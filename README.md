@@ -3,6 +3,12 @@
 
 Capture et stocke un etat d'une donnée à un instant T.
 
+## Documentation pour les assistants IA
+
+Le contexte technique partagé pour les assistants de développement est documenté dans
+[`AGENTS.md`](AGENTS.md). Les instructions spécifiques à GitHub Copilot sont dans
+[`.github/copilot-instructions.md`](.github/copilot-instructions.md).
+
 ## Structures 
 
     SourceGroup: (groupe of sources)
