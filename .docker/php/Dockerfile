@@ -1,5 +1,5 @@
-FROM php:8.1-fpm-buster
-ARG TIMEZONE
+FROM php:8.5-fpm-bookworm
+ARG TIMEZONE=UTC
 
 COPY php.ini /usr/local/etc/php/conf.d/docker-php-config.ini
 
@@ -18,6 +18,8 @@ RUN apt-get update && apt-get install -y \
     libicu-dev  \
     libonig-dev \
     libxslt1-dev \
+    ca-certificates \
+    curl \
     acl \
     && echo 'alias sf="php bin/console"' >> ~/.bashrc
 
@@ -25,7 +27,7 @@ RUN docker-php-ext-configure gd --with-jpeg --with-freetype
 
 RUN apt-get update \
  && apt-get install -y libpq-dev \
- && docker-php-ext-install pdo pdo_pgsql pdo_mysql zip xsl gd intl opcache exif mbstring
+ && docker-php-ext-install pdo_pgsql pdo_mysql zip xsl gd intl exif
 
 # Set timezone
 RUN ln -snf /usr/share/zoneinfo/${TIMEZONE} /etc/localtime && echo ${TIMEZONE} > /etc/timezone \
@@ -34,11 +36,9 @@ RUN ln -snf /usr/share/zoneinfo/${TIMEZONE} /etc/localtime && echo ${TIMEZONE} >
 
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
-RUN apt-get update && apt-get install -y \
-    software-properties-common \
-    npm
-RUN npm install npm@latest -g && \
-    npm install n -g && \
-    n latest
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt-get install -y nodejs \
+    && node --version \
+    && npm --version
 
 WORKDIR /var/www/app

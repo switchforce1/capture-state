@@ -4,7 +4,7 @@ Read this file before changing the repository. It is the shared project context 
 
 ## Stack and local environment
 
-This is a Symfony 6.2 application on PHP 8.1 using Doctrine ORM, PostgreSQL 9.6, EasyAdmin, Symfony HttpClient, and Webpack Encore. The supported local environment is Docker Compose:
+This is a Symfony 8.2 application on PHP 8.5 using Doctrine ORM 3, PostgreSQL 9.6, EasyAdmin 5, Symfony HttpClient, and Webpack Encore 7. The supported local environment is Docker Compose:
 
 - `php` is the application workspace and the container for Composer, Symfony, tests, and npm.
 - `db` is PostgreSQL, exposed on host port `5498`.
@@ -19,11 +19,13 @@ Run application commands in the `php` container unless dependencies are installe
 make start
 make composer-install
 make npm-install
+npm ci
 
 # Frontend
 make npm-dev
 make npm-watch
 make npm-prod
+npm run build
 
 # Tests
 make all-test
@@ -72,7 +74,9 @@ Keep reusable domain behavior in builders, factories, or formatters rather than 
 
 Preserve both snapshot representations: `data` is used for comparisons, while `rawData` preserves the original response. Group operations assume one snapshot per source and match records using the source identity/id.
 
-Use entity `add*`/`remove*` relationship methods when changing associations. New classes under `src/` are normally autowired and autoconfigured by `config/services.yaml`; entities and `Kernel` are excluded from service registration. Follow `.editorconfig`, which uses two-space indentation for PHP, YAML, JSON, Twig, and frontend files.
+Use entity `add*`/`remove*` relationship methods when changing associations. New classes under `src/` are normally autowired and autoconfigured by `config/services.yaml`; entities and `Kernel` are excluded from service registration. Routes use PHP attributes and `config/routes/**` must use `type: attribute`. Doctrine ORM 3 no longer supports `auto_generate_proxy_classes`; do not reintroduce that setting. Follow `.editorconfig`, which uses two-space indentation for PHP, YAML, JSON, Twig, and frontend files.
+
+The frontend uses Babel 8 through Encore 7. Keep Babel 8-compatible configuration: use `babel-plugin-polyfill-corejs3` with explicit options instead of the removed `useBuiltIns`/`corejs` preset options.
 
 ## Change workflow
 

@@ -4,7 +4,7 @@ The shared, tool-agnostic repository guide is maintained in [`AGENTS.md`](../AGE
 
 ## Project overview
 
-This is a Symfony 6.2 application running PHP 8.1 with Doctrine ORM, PostgreSQL, EasyAdmin, and Webpack Encore. The normal development environment is Docker Compose:
+This is a Symfony 8.2 application running PHP 8.5 with Doctrine ORM 3, PostgreSQL, EasyAdmin 5, and Webpack Encore 7. The normal development environment is Docker Compose:
 
 - `php` is the application/container workspace.
 - `db` is PostgreSQL 9.6, exposed locally on port `5498`.
@@ -20,6 +20,7 @@ Start the environment and install dependencies:
 make start
 make composer-install
 make npm-install
+npm ci
 ```
 
 Build frontend assets:
@@ -28,6 +29,7 @@ Build frontend assets:
 make npm-dev       # development build
 make npm-watch     # development watch mode
 make npm-prod      # production build
+npm run build       # direct production build
 # Equivalent package script: docker-compose exec php npm run build
 ```
 
@@ -100,4 +102,7 @@ Frontend entries are configured in `webpack.config.js`: `app`, `admin`, and `adm
 - Use Symfony/Doctrine entity relationships and their `add*`/`remove*` methods when changing associations so both sides remain synchronized.
 - EasyAdmin custom actions are defined in the relevant `*CrudController`, then redirect back through `AdminUrlGenerator` after persistence.
 - New services under `src/` normally need no manual service declaration because of autowiring/autoconfiguration. Configuration belongs in `config/`, not in entity classes.
+- Routes use PHP attributes and route imports must use `Symfony\Component\Routing\Attribute\Route`; route resource files use `type: attribute`.
+- Doctrine ORM 3 does not support `auto_generate_proxy_classes`; do not add that setting back to `config/packages/doctrine.yaml`.
+- Encore 7 uses Babel 8. Configure Core JS polyfills with `babel-plugin-polyfill-corejs3` and explicit options rather than the removed `useBuiltIns`/`corejs` preset options.
 - Follow the repository’s `.editorconfig`: two-space indentation for PHP, YAML, JSON, Twig, and frontend files.
