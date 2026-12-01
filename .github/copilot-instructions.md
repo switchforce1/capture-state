@@ -1,5 +1,7 @@
 # Copilot instructions
 
+The shared, tool-agnostic repository guide is maintained in [`AGENTS.md`](../AGENTS.md). Read it together with this file; update both when changing project-wide development guidance.
+
 ## Project overview
 
 This is a Symfony 6.2 application running PHP 8.1 with Doctrine ORM, PostgreSQL, EasyAdmin, and Webpack Encore. The normal development environment is Docker Compose:
