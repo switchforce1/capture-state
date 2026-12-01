@@ -9,6 +9,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\Tag;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -16,11 +17,10 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Dashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
 
+#[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
 {
-    #[Route('/admin', name: 'admin')]
     public function index(): Response
     {
         return $this->render('admin/dashboard/index.html.twig', [
@@ -40,21 +40,21 @@ class DashboardController extends AbstractDashboardController
 
         // CAPTURES
         yield MenuItem::section('Captures');
-        yield MenuItem::linkToCrud('SourceGroups', 'fa fa-archive', SourceGroup::class)
+        yield MenuItem::linkTo(SourceGroup::class, 'SourceGroups', 'fa fa-archive')
             ->setAction('index');
-        yield MenuItem::linkToCrud('Sources', 'fa fa-dot-circle', Source::class);
-        yield MenuItem::linkToCrud('Snapshots', 'fa fa-camera', Snapshot::class);
-        yield MenuItem::linkToCrud('Comparisons', 'fa fa-binoculars', Comparison::class);
+        yield MenuItem::linkTo(Source::class, 'Sources', 'fa fa-dot-circle')->setAction('index');
+        yield MenuItem::linkTo(Snapshot::class, 'Snapshots', 'fa fa-camera')->setAction('index');
+        yield MenuItem::linkTo(Comparison::class, 'Comparisons', 'fa fa-binoculars')->setAction('index');
 
         // GROUPS
         yield MenuItem::section('Groups');
-        yield MenuItem::linkToCrud('SourceGroupSnapshots', 'fa fa-layer-group', SourceGroupSnapshot::class)
+        yield MenuItem::linkTo(SourceGroupSnapshot::class, 'SourceGroupSnapshots', 'fa fa-layer-group')
             ->setAction('index');
-        yield MenuItem::linkToCrud('SourceGroupComparisons', 'fa fa-list-check', SourceGroupComparison::class);
+        yield MenuItem::linkTo(SourceGroupComparison::class, 'SourceGroupComparisons', 'fa fa-list-check')->setAction('index');
 
         // TAGS
         yield MenuItem::section('Tags');
-        yield MenuItem::linkToCrud('Tags', 'fas fa-tag', Tag::class);
+        yield MenuItem::linkTo(Tag::class, 'Tags', 'fas fa-tag')->setAction('index');
     }
 
     public function configureActions(): Actions

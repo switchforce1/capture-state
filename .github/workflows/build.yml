@@ -12,24 +12,18 @@ jobs:
   build-composer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Update package manager
-        run: sudo apt update -y
-      - name: Install PHP 8.1
-        run: sudo apt install -y --no-install-recommends php8.1
-      - name: Install PHP Extensions
-        run: sudo apt install -y php8.1-cli php8.1-common php8.1-mysql php8.1-zip php8.1-gd php8.1-mbstring php8.1-curl php8.1-xml php8.1-bcmath
-      - name: Install composer
-        run: curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-      - name: Update composer version
-        run: composer self-update --snapshot
-      - name: Check composer version
-        run: composer -v
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ctype, iconv, mbstring, curl, gd, intl, pdo_pgsql, pdo_mysql, xml, zip
+          tools: composer
       - name: Validate composer.json and composer.lock
         run: composer validate --strict
       - name: Cache Composer packages
         id: composer-cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: vendor
           key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
@@ -37,35 +31,18 @@ jobs:
             ${{ runner.os }}-php-
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
-#      - name: Archive vendor
-#        uses: actions/upload-artifact@v3
-#        with:
-#          name: vendor
-#          path: |
-#            vendor
-    #            !dist/**/*.md
-    # Add a test script to composer.json, for instance: "test": "vendor/bin/phpunit"
-    # Docs: https://getcomposer.org/doc/articles/scripts.md
-
-    # - name: Run test suite
-    #   run: composer run-script test
+      - name: Validate Symfony container
+        run: php bin/console lint:container
   build-npm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Update package manager
-        run: sudo apt update -y
-      - name: Install NPM
-        run: sudo apt install -y software-properties-common npm
-      - name: Install npm dependence
-        run: |
-          npm install npm@latest -g &&
-          npm install n -g latest
-      - name: Cache NPM packages
-        id: composer-cache
-        uses: actions/cache@v3
+      - uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
         with:
-          path: node_modules
-          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
+          node-version: '24'
+          cache: npm
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Build assets
+        run: npm run build
