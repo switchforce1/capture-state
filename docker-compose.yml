@@ -1,5 +1,3 @@
-version: "3"
-
 services:
   db:
     image: postgres:9.6-alpine
@@ -26,7 +24,7 @@ services:
     ports:
       - 8099:80
     env_file:
-      - ./.docker/.env.nginx.local
+      - ./.docker/.env.nginx
 volumes:
   app_sync:
   db_app:
