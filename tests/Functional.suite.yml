@@ -8,5 +8,7 @@
 actor: FunctionalTester
 modules:
     enabled:
-        # add a framework module here
+        - PhpBrowser:
+            url: http://nginx:80
+        - Asserts
 step_decorators: ~

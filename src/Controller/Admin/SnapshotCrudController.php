@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 use App\Entity\Snapshot;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -39,7 +40,9 @@ class SnapshotCrudController extends AbstractCrudController
                 AssociationField::new('sourceGroupSnapshot'),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
-                TextareaField::new('rawData'),
+                TextareaField::new('rawData')
+                    ->setLabel('Raw response')
+                    ->addCssClass('snapshot-raw-data'),
             ];
         }
         return [
@@ -47,5 +50,11 @@ class SnapshotCrudController extends AbstractCrudController
             DateTimeField::new('createdAt'),
             DateTimeField::new('updatedAt'),
         ];
+    }
+
+    public function configureAssets(Assets $assets): Assets
+    {
+        return parent::configureAssets($assets)
+            ->addWebpackEncoreEntry('admin');
     }
 }

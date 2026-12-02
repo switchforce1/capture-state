@@ -42,6 +42,21 @@ class Source
     #[ORM\Column(type: 'string', length: 10, nullable: true)]
     private $method = self::METHOD_GET;
 
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $headers = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $cookies = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $query = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $body = null;
+
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $options = null;
+
     public function __construct()
     {
         $this->comparisons = new ArrayCollection();
@@ -168,6 +183,110 @@ class Source
     public function setMethod(string $method): self
     {
         $this->method = $method;
+
+        return $this;
+    }
+
+    public function getHeaders(): ?string
+    {
+        return $this->headers;
+    }
+
+    public function setHeaders(?string $headers): self
+    {
+        $this->headers = $headers;
+
+        return $this;
+    }
+
+    /**
+     * @return list<array{key: string, value: string}>
+     */
+    public function getHeaderEntries(): array
+    {
+        if ($this->headers === null || trim($this->headers) === '') {
+            return [];
+        }
+
+        $headers = json_decode($this->headers, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($headers) || array_is_list($headers)) {
+            throw new \UnexpectedValueException('Source headers must contain a JSON object.');
+        }
+
+        return array_map(
+            static fn (string $key, mixed $value): array => [
+                'key' => $key,
+                'value' => (string) $value,
+            ],
+            array_keys($headers),
+            array_values($headers),
+        );
+    }
+
+    /**
+     * @param list<array{key?: string, value?: mixed}>|null $entries
+     */
+    public function setHeaderEntries(?array $entries): self
+    {
+        $headers = [];
+        foreach ($entries ?? [] as $entry) {
+            $key = trim((string) ($entry['key'] ?? ''));
+            if ($key !== '') {
+                $headers[$key] = (string) ($entry['value'] ?? '');
+            }
+        }
+
+        $this->headers = $headers === []
+            ? null
+            : json_encode($headers, JSON_THROW_ON_ERROR);
+
+        return $this;
+    }
+
+    public function getCookies(): ?string
+    {
+        return $this->cookies;
+    }
+
+    public function setCookies(?string $cookies): self
+    {
+        $this->cookies = $cookies;
+
+        return $this;
+    }
+
+    public function getQuery(): ?string
+    {
+        return $this->query;
+    }
+
+    public function setQuery(?string $query): self
+    {
+        $this->query = $query;
+
+        return $this;
+    }
+
+    public function getBody(): ?string
+    {
+        return $this->body;
+    }
+
+    public function setBody(?string $body): self
+    {
+        $this->body = $body;
+
+        return $this;
+    }
+
+    public function getOptions(): ?string
+    {
+        return $this->options;
+    }
+
+    public function setOptions(?string $options): self
+    {
+        $this->options = $options;
 
         return $this;
     }

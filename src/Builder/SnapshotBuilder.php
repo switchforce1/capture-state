@@ -7,6 +7,7 @@ use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Factory\SnapshotFactory;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class SnapshotBuilder
@@ -36,11 +37,27 @@ class SnapshotBuilder
 
         $method = $source->getMethod() ?? Request::METHOD_GET;
         try {
-            $response = $this->client->request($method, $source->getUrl(), ['timeout' => -1]);
+            $response = $this->client->request(
+                $method,
+                $source->getUrl(),
+                $this->buildRequestOptions($source),
+            );
             $rawContent = $response->getContent();
-        } catch (\Exception $exception) {
-            return null;
-//            throw new \Exception($exception->getMessage());
+        } catch (ExceptionInterface $exception) {
+            throw new \RuntimeException(sprintf(
+                'Unable to fetch source "%s": %s',
+                $source->getLabel(),
+                $exception->getMessage(),
+            ), 0, $exception);
+        }
+
+        if ($response->getStatusCode() >= 400) {
+            throw new \RuntimeException(sprintf(
+                'Unable to fetch source "%s": HTTP %d: %s',
+                $source->getLabel(),
+                $response->getStatusCode(),
+                $response->getContent(false),
+            ));
         }
         $json = json_decode($rawContent, true);
         $snapshot
@@ -49,5 +66,70 @@ class SnapshotBuilder
         ;
 
         return $snapshot;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildRequestOptions(Source $source): array
+    {
+        $options = ['timeout' => -1];
+        $options = array_merge($options, $this->decodeObject($source->getOptions(), 'options'));
+
+        $headers = $this->decodeObject($source->getHeaders(), 'headers');
+        if ($headers !== []) {
+            $options['headers'] = array_merge($options['headers'] ?? [], $headers);
+        }
+
+        $cookies = $this->decodeObject($source->getCookies(), 'cookies');
+        if ($cookies !== []) {
+            $cookieHeader = implode('; ', array_map(
+                static fn (string $name, mixed $value): string => sprintf('%s=%s', $name, (string) $value),
+                array_keys($cookies),
+                array_values($cookies),
+            ));
+            $options['headers']['Cookie'] = isset($options['headers']['Cookie'])
+                ? $options['headers']['Cookie'].'; '.$cookieHeader
+                : $cookieHeader;
+        }
+
+        $query = $this->decodeObject($source->getQuery(), 'query');
+        if ($query !== []) {
+            $options['query'] = $query;
+        }
+
+        if ($source->getBody() !== null && trim($source->getBody()) !== '') {
+            $options['body'] = $source->getBody();
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeObject(?string $value, string $field): array
+    {
+        if ($value === null || trim($value) === '') {
+            return [];
+        }
+
+        try {
+            $decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new \RuntimeException(sprintf(
+                'Source %s must contain valid JSON.',
+                $field,
+            ), 0, $exception);
+        }
+
+        if (!is_array($decoded) || array_is_list($decoded)) {
+            throw new \RuntimeException(sprintf(
+                'Source %s must contain a JSON object.',
+                $field,
+            ));
+        }
+
+        return $decoded;
     }
 }
