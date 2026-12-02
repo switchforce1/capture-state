@@ -4,12 +4,19 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
+use App\Factory\SourceFactory;
+use App\Form\SourceHeaderType;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
@@ -21,14 +28,89 @@ class SourceCrudController extends AbstractCrudController
         return Source::class;
     }
 
+    public function configureCrud(Crud $crud): Crud
+    {
+        return $crud->setFormThemes([
+            'form/source_header.html.twig',
+            '@EasyAdmin/crud/form_theme.html.twig',
+        ]);
+    }
+
     public function configureFields(string $pageName): iterable
     {
-        yield TextField::new('label');
-        yield TextField::new('typeCode')->setValue('JSON_URL');
-        yield TextField::new('method');
-        yield TextField::new('url');
+        yield TextField::new('label')
+            ->setLabel('Name')
+            ->setFormTypeOption('attr.placeholder', 'My API source');
+        yield TextField::new('typeCode')
+            ->setValue('JSON_URL')
+            ->hideOnForm();
+        yield ChoiceField::new('method')
+            ->setLabel('HTTP method')
+            ->setChoices([
+                'GET' => 'GET',
+                'POST' => 'POST',
+                'PUT' => 'PUT',
+                'PATCH' => 'PATCH',
+                'DELETE' => 'DELETE',
+                'HEAD' => 'HEAD',
+                'OPTIONS' => 'OPTIONS',
+            ]);
+        yield TextField::new('url')
+            ->setLabel('URL')
+            ->setHelp('The endpoint that returns the JSON data to capture.')
+            ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
+            ->setColumns(8);
         yield AssociationField::new('sourceGroup');
         yield AssociationField::new('tags');
+        yield FormField::addFieldset('Request parameters', 'fa fa-sliders')
+            ->collapsible()
+            ->renderCollapsed();
+        yield CollectionField::new('headerEntries', 'Headers')
+            ->setEntryType(SourceHeaderType::class)
+            ->setEntryIsComplex()
+            ->setEntryToStringMethod(static function (mixed $entry): string {
+                if (!is_array($entry)) {
+                    return 'New header';
+                }
+
+                $key = trim((string) ($entry['key'] ?? ''));
+                $value = trim((string) ($entry['value'] ?? ''));
+
+                if ($key === '') {
+                    return 'New header';
+                }
+
+                return $value === '' ? $key : sprintf('%s: %s', $key, $value);
+            })
+            ->setHelp('Add one header per row. Start typing a common header name to see suggestions.')
+            ->onlyOnForms();
+        yield TextareaField::new('headers')
+            ->setLabel('Headers (stored JSON)')
+            ->onlyOnDetail();
+        yield TextareaField::new('cookies')
+            ->setLabel('Cookies')
+            ->setNumOfRows(4)
+            ->setColumns(6)
+            ->setHelp('Optional JSON object, e.g. {"session":"token"}')
+            ->setFormTypeOption('attr.placeholder', '{"session":"token"}');
+        yield TextareaField::new('query')
+            ->setLabel('Query parameters')
+            ->setNumOfRows(3)
+            ->setColumns(6)
+            ->setHelp('Optional JSON object, e.g. {"page":1}')
+            ->setFormTypeOption('attr.placeholder', '{"page":1}');
+        yield TextareaField::new('body')
+            ->setLabel('Request body')
+            ->setNumOfRows(5)
+            ->setColumns(6)
+            ->setHelp('Optional raw request body. Use the advanced options for JSON bodies.')
+            ->setFormTypeOption('attr.placeholder', 'Request payload');
+        yield TextareaField::new('options')
+            ->setLabel('Advanced HTTP options')
+            ->setNumOfRows(5)
+            ->setColumns(12)
+            ->setHelp('Optional JSON object for Symfony HttpClient options, e.g. {"auth_bearer":"token"}')
+            ->setFormTypeOption('attr.placeholder', '{"auth_bearer":"token"}');
     }
 
     public function configureActions(Actions $actions): Actions
@@ -36,30 +118,68 @@ class SourceCrudController extends AbstractCrudController
         $createSnapshotAction = Action::new('CreateSnapshot', 'Create snapshot')
             ->setIcon('fa fa-camera')
             ->linkToCrudAction('createSnapshotAction');
+        $testEndpointAction = Action::new('testEndpoint', 'Test endpoint')
+            ->setIcon('fa fa-plug')
+            ->linkToCrudAction('testEndpointAction');
+        $duplicateAction = Action::new('duplicate', 'Duplicate')
+            ->setIcon('fa fa-copy')
+            ->linkToCrudAction('duplicateAction');
         $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'Create snapshot')
             ->setIcon('fa fa-camera')
             ->linkToCrudAction('createSelectedSnapshots');
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
+            ->add(Crud::PAGE_INDEX, $duplicateAction)
+            ->add(Crud::PAGE_EDIT, $testEndpointAction)
         ;
     }
 
-    public function createSnapshotAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
+    #[AdminRoute('/{id}/duplicate', name: 'duplicate')]
+    public function duplicateAction(AdminContext $adminContext, SourceFactory $sourceFactory)
     {
-        $id = $adminContext->getRequest()->query->get('entityId');
+        $id = $adminContext->getRequest()->attributes->get('id')
+            ?? $adminContext->getRequest()->query->get('entityId');
         /** @var Source $source */
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
             ->find($id);
 
-        $snapshot = $snapshotBuilder->buildSnapshot($source);
+        $duplicate = $sourceFactory->duplicate($source);
+        $this->persistEntity(
+            $this->container->get('doctrine')->getManagerForClass(Source::class),
+            $duplicate,
+        );
+        $this->addFlash('success', sprintf('Source "%s" duplicated.', $source->getLabel()));
 
-        if (!empty($snapshot)) {
-            $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $snapshot);
-            $this->addFlash('success', 'Snapshot created');
-        } else {
-            $this->addFlash('warning', 'Can not create snapshot !!!');
+        return $this->redirect($this->container->get(AdminUrlGenerator::class)
+            ->setController(SourceCrudController::class)
+            ->setAction(Action::INDEX)
+            ->generateUrl());
+    }
+
+    #[AdminRoute('/{id}/create-snapshot', name: 'create_snapshot')]
+    public function createSnapshotAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
+    {
+        $id = $adminContext->getRequest()->attributes->get('id')
+            ?? $adminContext->getRequest()->query->get('entityId');
+        /** @var Source $source */
+        $source = $this->container->get('doctrine')
+            ->getRepository(Source::class)
+            ->find($id);
+
+        try {
+            $snapshot = $snapshotBuilder->buildSnapshot($source);
+        } catch (\RuntimeException $exception) {
+            $this->addFlash('danger', $exception->getMessage());
+
+            return $this->redirect($this->container->get(AdminUrlGenerator::class)
+                ->setController(SourceCrudController::class)
+                ->setAction(Action::INDEX)
+                ->generateUrl());
         }
+
+        $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $snapshot);
+        $this->addFlash('success', 'Snapshot created');
 
 
         $url = $this->container->get(AdminUrlGenerator::class)
@@ -68,6 +188,26 @@ class SourceCrudController extends AbstractCrudController
             ->generateUrl();
 
         return $this->redirect($url);
+    }
+
+    #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint')]
+    public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
+    {
+        /** @var Source $source */
+        $source = $adminContext->getEntity()->getInstance();
+
+        try {
+            $snapshotBuilder->buildSnapshot($source);
+            $this->addFlash('success', sprintf('Endpoint "%s" responded successfully.', $source->getLabel()));
+        } catch (\Throwable $exception) {
+            $this->addFlash('danger', $exception->getMessage());
+        }
+
+        return $this->redirect($this->container->get(AdminUrlGenerator::class)
+            ->setController(SourceCrudController::class)
+            ->setAction(Action::EDIT)
+            ->setEntityId($source->getId())
+            ->generateUrl());
     }
 
     /**

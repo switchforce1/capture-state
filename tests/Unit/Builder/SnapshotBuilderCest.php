@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Builder;
+
+use App\Builder\SnapshotBuilder;
+use App\Entity\Source;
+use App\Factory\SnapshotFactory;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Tests\Support\UnitTester;
+
+final class SnapshotBuilderCest
+{
+    public function passesConfiguredRequestOptionsToHttpClient(UnitTester $I): void
+    {
+        $request = null;
+        $client = new MockHttpClient(static function (
+            string $method,
+            string $url,
+            array $options,
+        ) use (&$request): MockResponse {
+            $request = [$method, $url, $options];
+
+            return new MockResponse('{"ok":true}');
+        });
+        $source = (new Source())
+            ->setLabel('Example')
+            ->setUrl('https://example.test/data')
+            ->setMethod('POST')
+            ->setHeaders('{"Accept":"application/json"}')
+            ->setCookies('{"session":"token"}')
+            ->setQuery('{"page":1}')
+            ->setBody('payload')
+            ->setOptions('{"auth_bearer":"secret"}');
+
+        $snapshot = (new SnapshotBuilder($client, new SnapshotFactory()))->buildSnapshot($source);
+
+        $I->assertSame('POST', $request[0]);
+        $I->assertSame('https://example.test/data?page=1', $request[1]);
+        $I->assertSame(['page' => 1], $request[2]['query']);
+        $I->assertSame('payload', $request[2]['body']);
+        $I->assertContains('Accept: application/json', $request[2]['headers']);
+        $I->assertContains('Cookie: session=token', $request[2]['headers']);
+        $I->assertContains('Authorization: Bearer secret', $request[2]['headers']);
+        $I->assertSame(['ok' => true], $snapshot->getData());
+    }
+
+    public function rejectsInvalidJsonRequestOptions(UnitTester $I): void
+    {
+        $source = (new Source())
+            ->setLabel('Example')
+            ->setUrl('https://example.test/data')
+            ->setHeaders('{invalid');
+
+        $I->expectThrowable(
+            \RuntimeException::class,
+            fn () => (new SnapshotBuilder(
+                new MockHttpClient(new MockResponse('{}')),
+                new SnapshotFactory(),
+            ))->buildSnapshot($source),
+        );
+    }
+}

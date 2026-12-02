@@ -1,0 +1,15 @@
+{% block source_header_widget %}
+    <div class="row">
+        <div class="col-md-5">
+            {{ form_row(form.key) }}
+        </div>
+        <div class="col-md-7">
+            {{ form_row(form.value) }}
+        </div>
+    </div>
+    <datalist id="source-header-key-suggestions">
+        {% for header in suggested_headers %}
+            <option value="{{ header }}">
+        {% endfor %}
+    </datalist>
+{% endblock %}
