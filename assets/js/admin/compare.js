@@ -1,15 +1,125 @@
 import '../../styles/admin/compare.css'
-import $ from 'jquery';
 
-let dataString = $('.compare-main-data dd span').html();
-var obj = JSON.parse(dataString);
-var newJSON = JSON.stringify(obj, undefined, 2);
-$('.compare-main-data dd span').html('<pre>'+ newJSON +'</pre>');
+const escapeHtml = (value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
 
-let revertDataString = $('.compare-revert-data dd span').html();
-var objRevert = JSON.parse(revertDataString);
-var revertFormattedJson = JSON.stringify(objRevert, undefined, 2);
-$('.compare-revert-data dd span').html('<pre>'+ revertFormattedJson +'</pre>');
-if (dataString) {
-    alert('No comparison data , try to execute <Refresh compare data>');
+const valuesEqual = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+const renderValue = (value, otherValue, indent) => {
+    if (Array.isArray(value)) {
+        const lines = ['['];
+        value.forEach((item, index) => {
+            const child = renderValue(item, otherValue?.[index], indent + 1);
+            lines.push(`${'  '.repeat(indent + 1)}${child}${index < value.length - 1 ? ',' : ''}`);
+        });
+        lines.push(`${'  '.repeat(indent)}]`);
+        return lines.join('\n');
+    }
+
+    if (value && typeof value === 'object') {
+        const entries = Object.entries(value);
+        const lines = ['{'];
+        entries.forEach(([key, childValue], index) => {
+            const child = renderValue(childValue, otherValue?.[key], indent + 1);
+            const prefix = `${'  '.repeat(indent + 1)}${JSON.stringify(key)}: `;
+            const childLines = child.split('\n');
+            childLines[0] = prefix + childLines[0];
+            lines.push(`${childLines.join('\n')}${index < entries.length - 1 ? ',' : ''}`);
+        });
+        lines.push(`${'  '.repeat(indent)}}`);
+        return lines.join('\n');
+    }
+
+    const rendered = JSON.stringify(value);
+    return valuesEqual(value, otherValue)
+        ? rendered
+        : `__DIFF__${rendered}__END_DIFF__`;
+};
+
+const renderJson = (data) => {
+    const snapshot1 = data.snapshot1;
+    const snapshot2 = data.snapshot2;
+
+    return [['snapshot1', snapshot1, snapshot2], ['snapshot2', snapshot2, snapshot1]]
+        .map(([name, value, otherValue]) => {
+        const rendered = renderValue(value, otherValue, 0)
+            .split('\n')
+        .map((line) => `<span class="json-line">${escapeHtml(line)
+            .replaceAll('__DIFF__', '<mark class="json-difference">')
+            .replaceAll('__END_DIFF__', '</mark>')}</span>`)
+            .join('');
+
+        return `<section class="comparison-snapshot json-${name}">
+            <header>${name === 'snapshot1' ? 'Snapshot 1' : 'Snapshot 2'}</header>
+            <pre class="comparison-json-content">${rendered}</pre>
+        </section>`;
+        })
+        .join('');
+};
+
+const normalizeComparisonData = (data, reverse) => {
+    if (data && !data.snapshot1 && !data.snapshot2 && (data.old || data.new)) {
+        return reverse
+            ? { snapshot2: data.new, snapshot1: data.old }
+            : { snapshot1: data.old, snapshot2: data.new };
+    }
+
+    return data;
+};
+
+const formatComparisonField = (fieldSelector, reverse = false) => {
+    const field = document.querySelector(fieldSelector);
+    const value = field?.querySelector('.field-value span');
+    if (!field || !value) {
+        return;
+    }
+
+    const rawValue = value.textContent.trim();
+    const code = document.createElement('div');
+    code.className = 'comparison-json';
+
+    if (rawValue === '') {
+        field.classList.add('is-empty');
+        code.textContent = 'No comparison data available. Refresh the comparison to generate it.';
+    } else {
+        try {
+            code.innerHTML = renderJson(normalizeComparisonData(JSON.parse(rawValue), reverse));
+        } catch {
+            code.textContent = rawValue;
+        }
+    }
+
+    value.replaceChildren(code);
+
+    const copyButton = document.createElement('button');
+    copyButton.type = 'button';
+    copyButton.className = 'comparison-copy-button';
+    copyButton.textContent = 'Copy JSON';
+    copyButton.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(code.textContent);
+            copyButton.textContent = 'Copied';
+            window.setTimeout(() => {
+                copyButton.textContent = 'Copy JSON';
+            }, 1500);
+        } catch {
+            copyButton.textContent = 'Copy failed';
+        }
+    });
+    field.querySelector('.field-label')?.append(copyButton);
+};
+
+formatComparisonField('.compare-main-data');
+formatComparisonField('.compare-revert-data', true);
+
+const mainField = document.querySelector('.compare-main-data');
+if (mainField) {
+    const legend = document.createElement('div');
+    legend.className = 'comparison-legend';
+    legend.innerHTML = '<span class="legend-snapshot1">Snapshot 1</span><span class="legend-snapshot2">Snapshot 2</span>';
+    mainField.parentElement?.insertBefore(legend, mainField);
 }
