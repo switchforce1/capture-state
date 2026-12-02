@@ -51,11 +51,14 @@ docker-compose exec php composer validate --strict
 The application captures external API responses and compares successive versions:
 
 1. `SourceGroup` contains configured `Source` endpoints.
-2. `SnapshotBuilder` calls a source URL with Symfony HttpClient and builds a `Snapshot` containing decoded JSON in `data` and the exact response in `rawData`.
-3. `SourceGroupSnapshotCrudController` captures one snapshot per source in a group. A failed HTTP request returns no snapshot and is skipped.
-4. `ComparisonBuilder` compares two snapshots recursively and writes normal and reverse JSON diffs to `Comparison.mainData` and `Comparison.revertData`. Comparison depth is capped at 11 levels.
-5. Single comparison data is refreshed by the EasyAdmin “Refresh compare data” action.
-6. `SourceGroupComparisonCrudController` matches snapshots from two group snapshots by source and creates individual comparisons.
+2. `Source` stores optional HTTP request configuration (`headers`, `cookies`, `query`, `body`, and generic Symfony HttpClient `options`). Headers are edited through the `headerEntries` form collection and converted back to JSON for storage.
+3. `SnapshotBuilder` calls a source URL with Symfony HttpClient and builds a `Snapshot` containing decoded JSON in `data` and the exact response in `rawData`.
+4. `SourceGroupSnapshotCrudController` captures one snapshot per source in a group. A failed HTTP request returns no snapshot and is skipped.
+5. `Source` can be duplicated from the EasyAdmin index; duplication preserves request configuration, group, and tags but creates a new entity.
+6. The Source edit page provides a non-persisting endpoint test action that reports success or failure with a flash message.
+7. `ComparisonBuilder` compares two snapshots recursively and writes directional JSON diffs to `Comparison.mainData` and `Comparison.revertData`, using `snapshot1` and `snapshot2` in the order being compared. Comparison depth is capped at 11 levels.
+8. Single comparison data is refreshed by the EasyAdmin “Refresh compare data” action.
+9. `SourceGroupComparisonCrudController` matches snapshots from two group snapshots by source and creates individual `Comparison` records.
 
 Important failure behavior: invalid source URLs throw an exception; HTTP/client failures return `null` from `SnapshotBuilder`. Never persist a placeholder snapshot for a failed request.
 
@@ -72,7 +75,9 @@ Important failure behavior: invalid source URLs throw an exception; HTTP/client 
 
 Keep reusable domain behavior in builders, factories, or formatters rather than in CRUD controllers. Controllers should coordinate input, persistence, flash messages, and redirects.
 
-Preserve both snapshot representations: `data` is used for comparisons, while `rawData` preserves the original response. Group operations assume one snapshot per source and match records using the source identity/id.
+Preserve both snapshot representations: `data` is used for comparisons, while `rawData` preserves the original response. The Snapshot detail page formats valid JSON raw responses for display without changing stored data. Group operations assume one snapshot per source and match records using the source identity/id.
+
+Comparison detail data is rendered by `assets/js/admin/compare.js`; keep the two directions distinct (`Snapshot 1 -> Snapshot 2` and `Snapshot 2 -> Snapshot 1`). Do not normalize directional differences into a single old/new meaning.
 
 Use entity `add*`/`remove*` relationship methods when changing associations. New classes under `src/` are normally autowired and autoconfigured by `config/services.yaml`; entities and `Kernel` are excluded from service registration. Routes use PHP attributes and `config/routes/**` must use `type: attribute`. Doctrine ORM 3 no longer supports `auto_generate_proxy_classes`; do not reintroduce that setting. Follow `.editorconfig`, which uses two-space indentation for PHP, YAML, JSON, Twig, and frontend files.
 

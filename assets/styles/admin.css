@@ -1,0 +1,50 @@
+.snapshot-raw-data {
+    overflow: hidden;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+    box-shadow: 0 0.25rem 1rem rgb(15 23 42 / 8%);
+}
+
+.snapshot-raw-data .field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1rem;
+    background: var(--bs-tertiary-bg);
+    font-weight: 600;
+}
+
+.snapshot-raw-data .field-value {
+    max-block-size: none !important;
+    max-inline-size: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+}
+
+.snapshot-raw-data-content {
+    max-height: 48rem;
+    margin: 0;
+    overflow: auto;
+    padding: 1rem 1.1rem;
+    background: #101827;
+    color: #d7e3f4;
+    font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: pre;
+}
+
+.snapshot-copy-button {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.35rem;
+    padding: 0.25rem 0.55rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.snapshot-copy-button:hover {
+    border-color: var(--bs-primary);
+    background: var(--bs-primary);
+    color: #fff;
+}

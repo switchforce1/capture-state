@@ -80,11 +80,13 @@ docker-compose exec php bin/console doctrine:migrations:migrate --no-interaction
 The application captures external API state and compares versions of that state:
 
 1. A `SourceGroup` owns configured `Source` endpoints.
-2. `SnapshotBuilder` fetches a source URL through Symfony HttpClient and creates a `Snapshot` containing both decoded JSON (`data`) and the original response (`rawData`). Invalid URLs throw; HTTP/client exceptions return no snapshot, so callers must handle a `null` result.
-3. A `SourceGroupSnapshot` groups one snapshot per source for a source group. Its EasyAdmin action creates snapshots for all group sources and skips sources whose capture failed.
-4. `Comparison` compares two snapshots for one source. `ComparisonBuilder` recursively computes forward and reverse differences, capped at 11 nested levels.
-5. Comparison data is intentionally refreshed by the EasyAdmin “Refresh compare data” action rather than necessarily at creation time.
-6. `SourceGroupComparison` pairs two `SourceGroupSnapshot` records. Its EasyAdmin action matches snapshots by source and creates individual `Comparison` records.
+2. A `Source` stores optional HTTP request configuration (`headers`, `cookies`, `query`, `body`, and generic Symfony HttpClient `options`). The admin header editor uses the virtual `headerEntries` collection and persists it as JSON.
+3. `SnapshotBuilder` fetches a source URL through Symfony HttpClient and creates a `Snapshot` containing both decoded JSON (`data`) and the original response (`rawData`). Invalid URLs throw; HTTP/client exceptions return no snapshot, so callers must handle a `null` result.
+4. A `SourceGroupSnapshot` groups one snapshot per source for a source group. Its EasyAdmin action creates snapshots for all group sources and skips sources whose capture failed.
+5. Sources can be duplicated from the index; the duplication preserves request configuration, group, and tags while creating a new entity. The Source edit page also has a non-persisting endpoint test action.
+6. `Comparison` compares two snapshots for one source. `ComparisonBuilder` recursively computes directional differences, capped at 11 nested levels, with `snapshot1` and `snapshot2` reflecting the actual comparison order.
+7. Comparison data is intentionally refreshed by the EasyAdmin “Refresh compare data” action rather than necessarily at creation time.
+8. `SourceGroupComparison` pairs two `SourceGroupSnapshot` records. Its EasyAdmin action matches snapshots by source and creates individual `Comparison` records.
 
 Entities are in `src/Entity`, persistence queries in `src/Repository`, construction in `src/Factory`, capture/diff logic in `src/Builder`, and presentation-specific aggregation in `src/Formatter`. `src/Controller/Admin` contains EasyAdmin CRUD controllers and custom actions; the dashboard menu is the main entry point.
 
@@ -99,6 +101,7 @@ Frontend entries are configured in `webpack.config.js`: `app`, `admin`, and `adm
 - Treat a missing snapshot from `SnapshotBuilder` as an expected upstream/API failure. Do not persist a placeholder snapshot for a failed request.
 - Group operations rely on matching snapshots by the `Source` identity/id. When adding group behavior, preserve the one-snapshot-per-source assumption.
 - `Comparison` stores serialized JSON in `mainData` and `revertData`; the two directions represent the normal and reverse diff.
+- Keep comparison directions distinct: the detail page labels them `Snapshot 1 -> Snapshot 2` and `Snapshot 2 -> Snapshot 1`; do not collapse them into a generic old/new representation.
 - Use Symfony/Doctrine entity relationships and their `add*`/`remove*` methods when changing associations so both sides remain synchronized.
 - EasyAdmin custom actions are defined in the relevant `*CrudController`, then redirect back through `AdminUrlGenerator` after persistence.
 - New services under `src/` normally need no manual service declaration because of autowiring/autoconfiguration. Configuration belongs in `config/`, not in entity classes.

@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 
 use App\Builder\ComparisonBuilder;
 use App\Entity\Comparison;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
@@ -34,9 +35,9 @@ class ComparisonCrudController extends AbstractCrudController
                 AssociationField::new('snapshot2'),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
-                TextareaField::new('mainData')
+                TextareaField::new('mainData', 'Snapshot 1 -> Snapshot 2')
                     ->addCssClass('compare-main-data'),
-                TextareaField::new('revertData')
+                TextareaField::new('revertData', 'Snapshot 2 -> Snapshot 1')
                     ->addCssClass('compare-revert-data')
             ];
         }
@@ -68,9 +69,11 @@ class ComparisonCrudController extends AbstractCrudController
         ;
     }
 
+    #[AdminRoute('/{id}/refresh-data', name: 'refresh_data')]
     public function refreshDataAction(AdminContext $adminContext, ComparisonBuilder $comparisonBuilder)
     {
-        $id = $adminContext->getRequest()->query->get('entityId');
+        $id = $adminContext->getRequest()->attributes->get('id')
+            ?? $adminContext->getRequest()->query->get('entityId');
         /** @var Comparison $comparison */
         $comparison = $this->container->get('doctrine')
             ->getRepository(Comparison::class)
