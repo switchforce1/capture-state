@@ -108,4 +108,5 @@ Frontend entries are configured in `webpack.config.js`: `app`, `admin`, and `adm
 - Routes use PHP attributes and route imports must use `Symfony\Component\Routing\Attribute\Route`; route resource files use `type: attribute`.
 - Doctrine ORM 3 does not support `auto_generate_proxy_classes`; do not add that setting back to `config/packages/doctrine.yaml`.
 - Encore 7 uses Babel 8. Configure Core JS polyfills with `babel-plugin-polyfill-corejs3` and explicit options rather than the removed `useBuiltIns`/`corejs` preset options.
+- Use an application modal for every confirmation prompt. In EasyAdmin, prefer its built-in confirmation modal. Do not use native browser dialogs such as `window.confirm()`, or toasts for confirmations.
 - Follow the repository’s `.editorconfig`: two-space indentation for PHP, YAML, JSON, Twig, and frontend files.
