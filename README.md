@@ -101,3 +101,20 @@ Le contexte technique partagé pour les assistants de développement est documen
 * When source API got exception, snapshot can't be created
 * When creating single comparison (menu "**Comparison**"), the comparison si not make immediatly. 
 You may click on "**Refresh compare data button**" on show comparison page.
+
+## Comparaisons par IA
+
+Appliquez les migrations Doctrine puis définissez `AI_CONNECTOR_KEY` dans le fichier
+`.env.local` ou dans les secrets du déploiement. Générez sa valeur une fois avec
+`php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`. Conservez cette clé
+sur toutes les instances et lors des redéploiements pour pouvoir relire les clés API chiffrées.
+
+Dans le **menu utilisateur en haut à droite → Connecteurs IA**, chaque utilisateur peut enregistrer plusieurs clés nommées pour un même fournisseur et choisir la clé active à utiliser (OpenAI, Anthropic, xAI et DeepSeek). Indiquez une clé API et l’identifiant
+d’un modèle accessible à ce compte. Une clé laissée vide lors d’une modification est conservée.
+Le premier connecteur actif devient le choix par défaut. Si vous désactivez le choix par défaut,
+un autre connecteur actif prend sa place.
+
+Depuis la fiche d’une comparaison, ouvrez **Comparer avec une IA**, choisissez le connecteur,
+puis cliquez sur **Envoyer et analyser**. Seules les différences JSON sont transmises.
+Le compte du fournisseur associé à la clé prend en charge les éventuels frais.
+L’analyse s’affiche pour la requête en cours. Les captures identiques sont signalées localement.

@@ -1,5 +1,7 @@
 doctrine:
     dbal:
+        # Table gérée par les migrations SQL et AiConnectorRepository.
+        schema_filter: ~^(?!ai_connector(?:$|_id_seq$))~
 #        url: '%env(resolve:DATABASE_URL)%'
         driver: 'pdo_pgsql'
         charset: utf8
