@@ -1,0 +1,23 @@
+{% extends 'security/layout.html.twig' %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block content %}
+  <h1 id="account-title">Connexion à Capture State</h1>
+  {% for message in app.flashes('success') %}
+    <p class="account-notice" role="status">{{ message }}</p>
+  {% endfor %}
+  {% if error %}
+    <p class="account-error" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</p>
+  {% endif %}
+  <form method="post" action="{{ path('app_login') }}">
+    <label for="login-email">Adresse e-mail</label>
+    <input id="login-email" type="email" name="_username" value="{{ last_username }}" autocomplete="username" placeholder="nom@exemple.fr" required>
+    <label for="login-password">Mot de passe</label>
+    <input id="login-password" type="password" name="_password" autocomplete="current-password" required>
+    <a class="account-recovery" href="{{ path('app_password_reset') }}">Mot de passe oublié ?</a>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+    <button type="submit">Se connecter</button>
+  </form>
+  <footer class="account-footer"><a href="{{ path('app_register') }}">Créer un compte</a></footer>
+{% endblock %}

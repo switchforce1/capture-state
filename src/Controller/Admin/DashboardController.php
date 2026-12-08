@@ -41,7 +41,7 @@ class DashboardController extends AbstractDashboardController
 
         // CAPTURES
         yield MenuItem::section('Captures');
-        yield MenuItem::linkTo(SourceGroupCrudController::class, 'SourceGroups', 'fa fa-archive')
+        yield MenuItem::linkTo(SourceGroupCrudController::class, 'Collections de sources', 'fa fa-archive')
             ->setAction('index');
         yield MenuItem::linkTo(SourceCrudController::class, 'Sources', 'fa fa-dot-circle')->setAction('index');
         yield MenuItem::linkTo(SnapshotCrudController::class, 'Snapshots', 'fa fa-camera')->setAction('index');
@@ -49,13 +49,19 @@ class DashboardController extends AbstractDashboardController
 
         // GROUPS
         yield MenuItem::section('Groups');
-        yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'SourceGroupSnapshots', 'fa fa-layer-group')
+        yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'Captures de collections', 'fa fa-layer-group')
             ->setAction('index');
-        yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'SourceGroupComparisons', 'fa fa-list-check')->setAction('index');
+        yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'Comparaisons de collections', 'fa fa-list-check')->setAction('index');
 
         // TAGS
         yield MenuItem::section('Tags');
         yield MenuItem::linkTo(TagCrudController::class, 'Tags', 'fas fa-tag')->setAction('index');
+
+        yield MenuItem::section('Sécurité');
+        yield MenuItem::linkToRoute('Organisations', 'fa fa-users', 'admin_organizations_index');
+
+        yield MenuItem::section('Documentation');
+        yield MenuItem::linkToRoute('Guide d’utilisation', 'fa fa-book', 'admin_documentation_guide');
     }
 
     public function configureActions(): Actions

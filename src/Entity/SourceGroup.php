@@ -8,6 +8,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: SourceGroupRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 class SourceGroup
 {
     #[ORM\Id]
@@ -18,7 +19,7 @@ class SourceGroup
     #[ORM\Column(type: 'string', length: 255)]
     private $name;
 
-    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(type: 'text', nullable: true)]
     private $description;
 
     #[ORM\Column(type: 'datetime_immutable')]
@@ -32,6 +33,64 @@ class SourceGroup
 
     #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: SourceGroupSnapshot::class, orphanRemoval: true)]
     private $sourceGroupSnapshots;
+
+  #[ORM\ManyToOne]
+  private ?User $owner = null;
+
+  #[ORM\ManyToOne]
+  private ?Team $team = null;
+
+  #[ORM\ManyToOne]
+  private ?Organization $organization = null;
+
+  public function getOwner(): ?User
+  {
+    return $this->owner;
+  }
+
+  public function setOwner(User $owner): void
+  {
+    $this->owner = $owner;
+  }
+
+  public function getTeam(): ?Team
+  {
+    return $this->team;
+  }
+
+  public function getTeamName(): ?string
+  {
+    return $this->team?->getName();
+  }
+
+  public function getOrganizationName(): ?string
+  {
+    return $this->organization?->getName();
+  }
+
+  public function getOrganization(): ?Organization
+  {
+    return $this->organization;
+  }
+
+  public function assignToOrganization(Organization $organization): void
+  {
+    if ($this->organization !== null && $this->organization !== $organization) {
+      throw new \LogicException('Cette collection de sources est déjà rattachée à une autre organisation.');
+    }
+
+    $this->organization = $organization;
+  }
+
+  public function assignToTeam(Team $team): void
+  {
+    if ($this->team !== null && $this->team !== $team) {
+      throw new \LogicException('Cette collection de sources est déjà rattachée à un groupe.');
+    }
+
+    $this->assignToOrganization($team->getOrganization());
+    $this->team = $team;
+  }
 
     public function __construct()
     {
@@ -93,6 +152,12 @@ class SourceGroup
 
         return $this;
     }
+
+  #[ORM\PreUpdate]
+  public function refreshUpdatedAt(): void
+  {
+    $this->updatedAt = new \DateTimeImmutable();
+  }
 
     /**
      * @return Collection<int, Source>

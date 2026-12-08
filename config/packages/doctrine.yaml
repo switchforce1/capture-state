@@ -12,6 +12,9 @@ doctrine:
     orm:
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: true
+        filters:
+            capture_access:
+                class: App\Security\CaptureAccessFilter
         mappings:
             App:
                 is_bundle: false

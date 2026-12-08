@@ -28,7 +28,7 @@ class SnapshotCrudController extends AbstractCrudController
             return [
                 TextField::new('uuid'),
                 AssociationField::new('source'),
-                AssociationField::new('sourceGroupSnapshot'),
+                AssociationField::new('sourceGroupSnapshot', 'Capture de collection'),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
             ];
@@ -37,7 +37,7 @@ class SnapshotCrudController extends AbstractCrudController
             return [
                 TextField::new('uuid'),
                 AssociationField::new('source'),
-                AssociationField::new('sourceGroupSnapshot'),
+                AssociationField::new('sourceGroupSnapshot', 'Capture de collection'),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
                 TextareaField::new('rawData')
@@ -46,7 +46,7 @@ class SnapshotCrudController extends AbstractCrudController
             ];
         }
         return [
-            AssociationField::new('source'),
+            AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
             DateTimeField::new('createdAt'),
             DateTimeField::new('updatedAt'),
         ];
