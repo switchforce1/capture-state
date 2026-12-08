@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 
 use App\Builder\ComparisonBuilder;
 use App\Ai\AiProvider;
+use App\Repository\AiConnectorRepository;
 use App\Ai\AiComparison;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
@@ -81,33 +82,28 @@ class ComparisonCrudController extends AbstractCrudController
     }
 
     #[AdminRoute('/{id}/ai', name: 'ai', options: ['methods' => ['GET', 'POST']])]
-    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, ComparisonBuilder $builder): Response
+    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder): Response
     {
         $comparison = $context->getEntity()->getInstance();
         if (!$comparison instanceof Comparison) {
             throw $this->createNotFoundException();
         }
-        $choices = [];
-        foreach ($user->connectors() as $name => $item) {
-            if ($item['enabled']) {
-                $choices[$name] = ['label' => AiProvider::from($name)->label(), 'default' => $item['default'], 'model' => $item['model']];
-            }
-        }
+        $choices = $repository->listFor($user, true);
         $request = $context->getRequest();
         $result = $error = $selected = null;
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('ai_compare_'.$comparison->getId(), $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
-            $selected = $request->request->getString('provider');
-            if (!isset($choices[$selected])) {
+            $selected = $request->request->getInt('connector');
+            $item = $repository->activeKey($user, $selected);
+            if ($item === null) {
                 throw $this->createAccessDeniedException('Connecteur indisponible.');
             }
             try {
                 $copy = clone $comparison;
                 $diff = $builder->refreshComparisonData($copy)->getMainData();
-                $item = $user->connectors()[$selected];
-                $result = $ai->explain(AiProvider::from($selected), $item['model'], $vault->open($item['key']), $diff);
+                $result = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $diff);
             } catch (\JsonException) {
                 $error = 'Les données JSON de cette comparaison sont illisibles.';
             } catch (\DomainException|\RuntimeException $exception) {
