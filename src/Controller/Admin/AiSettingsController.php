@@ -5,8 +5,7 @@ namespace App\Controller\Admin;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
-use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\AiConnectorRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,14 +17,14 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class AiSettingsController extends AbstractController
 {
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
-  public function index(#[CurrentUser] User $user): Response
+  public function index(#[CurrentUser] User $user, AiConnectorRepository $repository): Response
   {
-    return $this->render('admin/ai/settings.html.twig', ['providers' => AiProvider::cases(), 'connectors' => $user->connectors()]);
+    return $this->render('admin/ai/settings.html.twig', ['providers' => AiProvider::cases(), 'connectors' => $repository->listFor($user)]);
   }
 
   #[AdminRoute('/save', name: 'save', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('ai_settings')]
-  public function save(Request $request, #[CurrentUser] User $user, ConnectorVault $vault, EntityManagerInterface $manager): Response
+  public function save(Request $request, #[CurrentUser] User $user, ConnectorVault $vault, AiConnectorRepository $repository): Response
   {
     $provider = AiProvider::tryFrom($request->request->getString('provider')) ?? throw $this->createNotFoundException();
     $model = trim($request->request->getString('model'));
@@ -41,14 +40,11 @@ final class AiSettingsController extends AbstractController
         throw new \DomainException('La clé API est invalide.');
       }
       $sealed = $secret === '' ? null : $vault->seal($secret);
-      $manager->wrapInTransaction(function () use ($manager, $user, $provider, $model, $sealed, $enabled, $preferred) {
-        $manager->refresh($user, LockMode::PESSIMISTIC_WRITE);
-        $key = $sealed ?? $user->connectors()[$provider->value]['key'] ?? null;
-        if ($key === null) {
-          throw new \DomainException('Saisissez une clé API pour configurer ce connecteur.');
-        }
-        $user->configureConnector($provider->value, $model, $key, $enabled, $preferred);
-      });
+      $name = trim($request->request->getString('name'));
+      if ($name === '' || mb_strlen($name) > 100) {
+        throw new \DomainException('Donnez un nom de 1 à 100 caractères à cette clé.');
+      }
+      $repository->save($user, $request->request->getInt('connector'), $name, $provider, $model, $sealed, $enabled, $preferred);
       $this->addFlash('success', 'Connecteur enregistré.');
     } catch (\DomainException $error) {
       $this->addFlash('warning', $error->getMessage());

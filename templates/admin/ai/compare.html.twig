@@ -5,9 +5,9 @@
     <form method="post">
       <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
       <label>Connecteur
-        <select name="provider" class="form-select">
+        <select name="connector" class="form-select">
           {% for name, item in choices %}
-            <option value="{{ name }}" {{ (selected ? selected == name : item.default) ? 'selected' : '' }}>{{ item.label }} · {{ item.model }}</option>
+            <option value="{{ name }}" {{ (selected ? selected == name : item.preferred) ? 'selected' : '' }}>{{ item.name }} · {{ item.provider }} · {{ item.model }}</option>
           {% endfor %}
         </select>
       </label>

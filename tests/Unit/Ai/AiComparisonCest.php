@@ -5,27 +5,12 @@ namespace Tests\Unit\Ai;
 use App\Ai\AiComparison;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
-use App\Entity\User;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\UnitTester;
 
 final class AiComparisonCest
 {
-  public function defaultAlwaysBelongsToAnActiveConnector(UnitTester $I): void
-  {
-    $user = new User('example@example.test');
-    $user->configureConnector('grok', 'model', 'sealed', true, false);
-    $I->assertTrue($user->connectors()['grok']['default']);
-    $user->configureConnector('claude', 'model', 'sealed', true, true);
-    $I->assertFalse($user->connectors()['grok']['default']);
-    $I->assertTrue($user->connectors()['claude']['default']);
-    $user->configureConnector('claude', 'model', 'sealed', false, false);
-    $I->assertTrue($user->connectors()['grok']['default']);
-    $user->configureConnector('grok', 'model', 'sealed', false, false);
-    $I->assertFalse($user->connectors()['grok']['default']);
-  }
-
   public function encryptsKeysWithFreshNonces(UnitTester $I): void
   {
     $vault = new ConnectorVault(base64_encode(random_bytes(32)));
