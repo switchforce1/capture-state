@@ -24,6 +24,19 @@ class Tag
     #[ORM\ManyToMany(targetEntity: Source::class, mappedBy: 'tags')]
     private $sources;
 
+  #[ORM\ManyToOne]
+  private ?User $owner = null;
+
+  public function getOwner(): ?User
+  {
+    return $this->owner;
+  }
+
+  public function setOwner(User $owner): void
+  {
+    $this->owner = $owner;
+  }
+
     public function __construct()
     {
         $this->sources = new ArrayCollection();

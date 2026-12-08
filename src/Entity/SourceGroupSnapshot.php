@@ -22,9 +22,6 @@ class SourceGroupSnapshot
     #[ORM\Column(type: 'string', length: 255)]
     private $code;
 
-    #[ORM\OneToMany(mappedBy: 'sourceGroupSnapshot', targetEntity: SourceGroupComparison::class, orphanRemoval: true)]
-    private $sourceGroupComparisons;
-
     #[ORM\ManyToOne(targetEntity: SourceGroup::class, inversedBy: 'sourceGroupSnapshots')]
     #[ORM\JoinColumn(nullable: false)]
     private $sourceGroup;
@@ -34,7 +31,6 @@ class SourceGroupSnapshot
 
     public function __construct()
     {
-        $this->sourceGroupComparisons = new ArrayCollection();
         $this->code = (string) Uuid::v4();
         $this->snapshots = new ArrayCollection();
     }
@@ -64,36 +60,6 @@ class SourceGroupSnapshot
     public function setCode(string $code): self
     {
         $this->code = $code;
-
-        return $this;
-    }
-
-    /**
-     * @return Collection<int, SourceGroupComparison>
-     */
-    public function getSourceGroupComparisons(): Collection
-    {
-        return $this->sourceGroupComparisons;
-    }
-
-    public function addSourceGroupComparison(SourceGroupComparison $sourceGroupComparison): self
-    {
-        if (!$this->sourceGroupComparisons->contains($sourceGroupComparison)) {
-            $this->sourceGroupComparisons[] = $sourceGroupComparison;
-            $sourceGroupComparison->setSourceGroupSnapshot($this);
-        }
-
-        return $this;
-    }
-
-    public function removeSourceGroupComparison(SourceGroupComparison $sourceGroupComparison): self
-    {
-        if ($this->sourceGroupComparisons->removeElement($sourceGroupComparison)) {
-            // set the owning side to null (unless already changed)
-            if ($sourceGroupComparison->getSourceGroupSnapshot() === $this) {
-                $sourceGroupComparison->setSourceGroupSnapshot(null);
-            }
-        }
 
         return $this;
     }

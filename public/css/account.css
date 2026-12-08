@@ -1,0 +1,113 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #17233c;
+  background: #edf2fb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 12% 10%, #d7ddfe, transparent 48%),
+    radial-gradient(ellipse at 94% 92%, #c8ede9, transparent 48%);
+}
+
+.account {
+  width: min(100% - 2rem, 29rem);
+  padding-block: 2rem;
+}
+
+.account-brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.account-brand span {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: .45rem solid #344cc4;
+  border-radius: .65rem;
+  box-shadow: inset 0 0 0 2px #fff;
+  background: #42b6a7;
+}
+
+.account-card {
+  padding: clamp(1.35rem, 5vw, 2.25rem);
+  border: 1px solid #dfe6f2;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 20px 55px #21376a24;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(1.45rem, 5vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+p { line-height: 1.55; }
+
+label {
+  display: block;
+  margin-bottom: .4rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+input, button {
+  width: 100%;
+  min-height: 2.85rem;
+  border-radius: .55rem;
+  font: inherit;
+}
+
+input {
+  padding: .6rem .8rem;
+  border: 1px solid #aebbd2;
+  margin-bottom: 1rem;
+}
+
+button {
+  margin-top: .75rem;
+  border: 0;
+  background: #344cc4;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover { background: #283da8; }
+a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid #4866e0; outline-offset: 3px; }
+
+.account-recovery {
+  display: block;
+  margin-bottom: .65rem;
+  text-align: end;
+  font-size: .9rem;
+}
+
+.account-footer {
+  margin-top: 1.4rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid #dfe6f2;
+  text-align: center;
+}
+
+.account-error, .account-notice {
+  padding: .7rem .85rem;
+  border-radius: .5rem;
+}
+
+.account-error { background: #fff0ef; color: #8c2424; }
+.account-notice { background: #e6f8ef; color: #195843; }

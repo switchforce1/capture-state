@@ -3,23 +3,66 @@
 namespace App\Controller\Admin;
 
 use App\Entity\Tag;
+use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class TagCrudController extends AbstractCrudController
 {
-    public static function getEntityFqcn(): string
-    {
-        return Tag::class;
-    }
+  public static function getEntityFqcn(): string
+  {
+    return Tag::class;
+  }
 
-    /*
-    public function configureFields(string $pageName): iterable
-    {
-        return [
-            IdField::new('id'),
-            TextField::new('title'),
-            TextEditorField::new('description'),
-        ];
+  public function createEntity(string $entityFqcn): Tag
+  {
+    /** @var User $user */
+    $user = $this->getUser();
+    $tag = new Tag();
+    $tag->setOwner($user);
+
+    return $tag;
+  }
+
+  public function configureFields(string $pageName): iterable
+  {
+    yield TextField::new('label');
+    yield TextareaField::new('description');
+  }
+
+  public function configureActions(Actions $actions): Actions
+  {
+    $ownsTag = fn (Tag $tag): bool => $tag->getOwner() === $this->getUser();
+
+    return parent::configureActions($actions)
+      ->disable(Action::BATCH_DELETE)
+      ->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->displayIf($ownsTag))
+      ->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $action) => $action->displayIf($ownsTag))
+      ->update(Crud::PAGE_DETAIL, Action::EDIT, static fn (Action $action) => $action->displayIf($ownsTag))
+      ->update(Crud::PAGE_DETAIL, Action::DELETE, static fn (Action $action) => $action->displayIf($ownsTag));
+  }
+
+  public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+  {
+    $this->requireOwner($entityInstance);
+    parent::updateEntity($entityManager, $entityInstance);
+  }
+
+  public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+  {
+    $this->requireOwner($entityInstance);
+    parent::deleteEntity($entityManager, $entityInstance);
+  }
+
+  private function requireOwner(Tag $tag): void
+  {
+    if ($tag->getOwner() !== $this->getUser()) {
+      throw $this->createAccessDeniedException();
     }
-    */
+  }
 }

@@ -1,0 +1,76 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content_title %}Guide d’utilisation{% endblock %}
+
+{% block head_stylesheets %}
+  {{ parent() }}
+  <style>
+    .guide-section {
+      background: color-mix(in srgb, var(--guide-accent) 7%, var(--body-bg));
+      border: 1px solid var(--border-color);
+      border-inline-start: 4px solid var(--guide-accent);
+      border-radius: .5rem;
+      margin-block-end: 1rem;
+      padding: 1.25rem;
+    }
+
+    .guide-section--setup {
+      --guide-accent: var(--color-primary);
+    }
+
+    .guide-section--source {
+      --guide-accent: var(--color-info);
+    }
+
+    .guide-section--group {
+      --guide-accent: var(--color-success);
+    }
+
+    .guide-section h2 {
+      font-size: 1.125rem;
+      margin-block: 0 .75rem;
+    }
+
+    .guide-section ol {
+      margin-block-end: 0;
+      padding-inline-start: 1.5rem;
+    }
+
+    .guide-section li + li {
+      margin-block-start: .5rem;
+    }
+  </style>
+{% endblock %}
+
+{% block main %}
+  <p>Pour partager des données, ouvrez <a href="{{ path('admin_organizations_index') }}">Organisations</a>,
+    créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources
+    pour donner aux membres accès à ses sources, captures et comparaisons.</p>
+
+  <section class="guide-section guide-section--setup">
+    <h2>Configurer une source</h2>
+    <ol>
+      <li>Créez une collection dans <strong>Collections de sources</strong> pour regrouper les API à suivre.</li>
+      <li>Dans <strong>Sources</strong>, créez une source avec son nom, sa méthode HTTP et son URL. Associez-la à la collection et renseignez les paramètres de requête nécessaires.</li>
+      <li>Enregistrez la source, puis ouvrez sa page de modification et cliquez sur <strong>Test endpoint</strong> pour vérifier la réponse sans enregistrer de capture.</li>
+    </ol>
+  </section>
+
+  <section class="guide-section guide-section--source">
+    <h2>Capturer et comparer une source</h2>
+    <ol>
+      <li>Dans <strong>Sources</strong>, utilisez <strong>Create snapshot</strong> sur la source à capturer. Consultez la réponse enregistrée dans <strong>Snapshots</strong>.</li>
+      <li>Répétez la capture à un autre moment, puis créez une entrée dans <strong>Comparisons</strong>. Choisissez la capture de référence en première position et la nouvelle capture en seconde position.</li>
+      <li>Sur la page de détail, cliquez sur <strong>Refresh compare data</strong> pour calculer les différences dans les deux sens.</li>
+    </ol>
+  </section>
+
+  <section class="guide-section guide-section--group">
+    <h2>Capturer et comparer une collection</h2>
+    <ol>
+      <li>Dans <strong>Captures de collections</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.</li>
+      <li>Créez une seconde capture de la même collection à un autre moment.</li>
+      <li>Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux captures de collection, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.</li>
+    </ol>
+  </section>
+{% endblock %}

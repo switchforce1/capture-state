@@ -2614,19 +2614,19 @@
                         "$ref": "#/$defs/nodes/http_client"
                     },
                     "mailer": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/mailer"
                     },
                     "notifier": {
                         "$ref": "#/$defs/types/variable"
                     },
                     "rate_limiter": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/rate_limiter"
                     },
                     "uid": {
                         "$ref": "#/$defs/nodes/uid"
                     },
                     "html_sanitizer": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/html_sanitizer"
                     },
                     "webhook": {
                         "$ref": "#/$defs/types/variable"
@@ -2953,6 +2953,458 @@
                     }
                 },
                 "additionalProperties": false
+            },
+            "html_sanitizer": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "sanitizers": {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "properties": {
+                                        "default_action": {
+                                            "anyOf": [
+                                                {
+                                                    "enum": [
+                                                        "drop",
+                                                        "block",
+                                                        "allow"
+                                                    ]
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/param"
+                                                }
+                                            ],
+                                            "description": "Defines how the sanitizer must behave by default."
+                                        },
+                                        "allow_safe_elements": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Allows \"safe\" elements and attributes."
+                                        },
+                                        "allow_static_elements": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Allows all static elements and attributes from the W3C Sanitizer API standard."
+                                        },
+                                        "allow_elements": {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/variable"
+                                            },
+                                            "description": "Configures the elements that the sanitizer should retain from the input. The element name is the key, the value is either a list of allowed attributes for this element or \"*\" to allow the default set of attributes (https://wicg.github.io/sanitizer-api/#default-configuration).",
+                                            "examples": [
+                                                {
+                                                    "i": "*",
+                                                    "a": [
+                                                        "title"
+                                                    ],
+                                                    "span": "class"
+                                                }
+                                            ]
+                                        },
+                                        "block_elements": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Configures elements as blocked. Blocked elements are elements the sanitizer should remove from the input, but retain their children."
+                                        },
+                                        "drop_elements": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Configures elements as dropped. Dropped elements are elements the sanitizer should remove from the input, including their children."
+                                        },
+                                        "allow_attributes": {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/variable"
+                                            },
+                                            "description": "Configures attributes as allowed. Allowed attributes are attributes the sanitizer should retain from the input."
+                                        },
+                                        "drop_attributes": {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/variable"
+                                            },
+                                            "description": "Configures attributes as dropped. Dropped attributes are attributes the sanitizer should remove from the input."
+                                        },
+                                        "force_attributes": {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/object_null",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                }
+                                            },
+                                            "description": "Forcefully set the values of certain attributes on certain elements."
+                                        },
+                                        "force_https_urls": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Transforms URLs using the HTTP scheme to use the HTTPS scheme instead."
+                                        },
+                                        "allowed_link_schemes": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Allows only a given list of schemes to be used in links href attributes."
+                                        },
+                                        "allowed_link_hosts": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "default": null,
+                                            "description": "Allows only a given list of hosts to be used in links href attributes."
+                                        },
+                                        "allow_relative_links": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Allows relative URLs to be used in links href attributes."
+                                        },
+                                        "allowed_media_schemes": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Allows only a given list of schemes to be used in media source attributes (img, audio, video, ...)."
+                                        },
+                                        "allowed_media_hosts": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "default": null,
+                                            "description": "Allows only a given list of hosts to be used in media source attributes (img, audio, video, ...)."
+                                        },
+                                        "allow_relative_medias": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Allows relative URLs to be used in media source attributes (img, audio, video, ...)."
+                                        },
+                                        "with_attribute_sanitizers": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Registers custom attribute sanitizers."
+                                        },
+                                        "without_attribute_sanitizers": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/string_null"
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "Unregisters custom attribute sanitizers."
+                                        },
+                                        "max_input_length": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 0,
+                                            "description": "The maximum length allowed for the sanitized input."
+                                        }
+                                    },
+                                    "patternProperties": {
+                                        "^allow_element$": {
+                                            "$ref": "#/$defs/types/variable"
+                                        },
+                                        "^block_element$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Configures elements as blocked. Blocked elements are elements the sanitizer should remove from the input, but retain their children."
+                                                }
+                                            ]
+                                        },
+                                        "^drop_element$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Configures elements as dropped. Dropped elements are elements the sanitizer should remove from the input, including their children."
+                                                }
+                                            ]
+                                        },
+                                        "^allow_attribute$": {
+                                            "$ref": "#/$defs/types/variable"
+                                        },
+                                        "^drop_attribute$": {
+                                            "$ref": "#/$defs/types/variable"
+                                        },
+                                        "^force_attribute$": {
+                                            "$ref": "#/$defs/types/variable"
+                                        },
+                                        "^allowed_link_scheme$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Allows only a given list of schemes to be used in links href attributes."
+                                                }
+                                            ]
+                                        },
+                                        "^allowed_link_host$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "default": null,
+                                                    "description": "Allows only a given list of hosts to be used in links href attributes."
+                                                }
+                                            ]
+                                        },
+                                        "^allowed_media_scheme$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Allows only a given list of schemes to be used in media source attributes (img, audio, video, ...)."
+                                                }
+                                            ]
+                                        },
+                                        "^allowed_media_host$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "default": null,
+                                                    "description": "Allows only a given list of hosts to be used in media source attributes (img, audio, video, ...)."
+                                                }
+                                            ]
+                                        },
+                                        "^with_attribute_sanitizer$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Registers custom attribute sanitizers."
+                                                }
+                                            ]
+                                        },
+                                        "^without_attribute_sanitizer$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/string_null"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/string_null"
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "description": "Unregisters custom attribute sanitizers."
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "patternProperties": {
+                            "^sanitizer$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "sanitizers": []
+                }
             },
             "http_client": {
                 "anyOf": [
@@ -3751,6 +4203,621 @@
                     "scoped_clients": []
                 }
             },
+            "mailer": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "message_bus": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null,
+                                "description": "The message bus to use. Defaults to the default bus if the Messenger component is installed."
+                            },
+                            "dsn": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null
+                            },
+                            "transports": {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "properties": {
+                                                "dsn": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                },
+                                                "rate_limiter": {
+                                                    "$ref": "#/$defs/types/scalar",
+                                                    "default": null,
+                                                    "description": "Rate limiter name used to limit the number of messages sent through this transport; when the limit is exceeded, sending fails with a RateLimitExceededException."
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": [
+                                                "string"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            "envelope": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "sender": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "recipients": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/array_null",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            },
+                                            {
+                                                "type": [
+                                                    "string"
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    "allowed_recipients": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/array_null",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            },
+                                            {
+                                                "type": [
+                                                    "string"
+                                                ]
+                                            }
+                                        ],
+                                        "description": "A list of regular expressions that allow recipients when \"recipients\" option is defined.",
+                                        "examples": [
+                                            [
+                                                ".*@example\\.com"
+                                            ]
+                                        ]
+                                    }
+                                },
+                                "patternProperties": {
+                                    "^recipient$": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/scalar"
+                                            },
+                                            {
+                                                "anyOf": [
+                                                    {
+                                                        "$ref": "#/$defs/types/array_null",
+                                                        "items": {
+                                                            "$ref": "#/$defs/types/scalar"
+                                                        }
+                                                    },
+                                                    {
+                                                        "type": [
+                                                            "string"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    "^allowed_recipient$": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/scalar"
+                                            },
+                                            {
+                                                "anyOf": [
+                                                    {
+                                                        "$ref": "#/$defs/types/array_null",
+                                                        "items": {
+                                                            "$ref": "#/$defs/types/scalar"
+                                                        }
+                                                    },
+                                                    {
+                                                        "type": [
+                                                            "string"
+                                                        ]
+                                                    }
+                                                ],
+                                                "description": "A list of regular expressions that allow recipients when \"recipients\" option is defined.",
+                                                "examples": [
+                                                    [
+                                                        ".*@example\\.com"
+                                                    ]
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "description": "Mailer Envelope configuration"
+                            },
+                            "headers": {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "properties": {
+                                                "value": {
+                                                    "$ref": "#/$defs/types/variable"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": [
+                                                "string"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            "tracking": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "opens": {
+                                        "anyOf": [
+                                            {
+                                                "enum": [
+                                                    true,
+                                                    false,
+                                                    null
+                                                ]
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/param"
+                                            }
+                                        ],
+                                        "default": null
+                                    },
+                                    "clicks": {
+                                        "anyOf": [
+                                            {
+                                                "enum": [
+                                                    true,
+                                                    false,
+                                                    null
+                                                ]
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/param"
+                                            }
+                                        ],
+                                        "default": null
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "default": {
+                                    "opens": null,
+                                    "clicks": null
+                                },
+                                "description": "Default open/click tracking for every message that does not carry an explicit \"X-Track\" header; null keeps each provider's default. An \"X-Track\" entry in the \"headers\" option wins over this one."
+                            },
+                            "dkim_signer": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false
+                                            },
+                                            "key": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "Key content, or path to key (in PEM format with the `file://` prefix)"
+                                            },
+                                            "domain": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": ""
+                                            },
+                                            "select": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": ""
+                                            },
+                                            "passphrase": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "The private key passphrase"
+                                            },
+                                            "options": {
+                                                "$ref": "#/$defs/types/object_null",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/variable"
+                                                }
+                                            }
+                                        },
+                                        "patternProperties": {
+                                            "^option$": {
+                                                "$ref": "#/$defs/types/variable"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": false,
+                                    "key": "",
+                                    "domain": "",
+                                    "select": "",
+                                    "passphrase": "",
+                                    "options": []
+                                },
+                                "description": "DKIM signer configuration"
+                            },
+                            "smime_signer": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false
+                                            },
+                                            "key": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "Path to key (in PEM format)"
+                                            },
+                                            "certificate": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "Path to certificate (in PEM format without the `file://` prefix)"
+                                            },
+                                            "passphrase": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": null,
+                                                "description": "The private key passphrase"
+                                            },
+                                            "extra_certificates": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": null
+                                            },
+                                            "sign_options": {
+                                                "$ref": "#/$defs/types/integer_null",
+                                                "default": null
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": false,
+                                    "key": "",
+                                    "certificate": "",
+                                    "passphrase": null,
+                                    "extra_certificates": null,
+                                    "sign_options": null
+                                },
+                                "description": "S/MIME signer configuration"
+                            },
+                            "smime_encrypter": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false
+                                            },
+                                            "repository": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "S/MIME certificate repository service. This service shall implement the `Symfony\\Component\\Mailer\\EventListener\\SmimeCertificateRepositoryInterface`."
+                                            },
+                                            "certificates": {
+                                                "$ref": "#/$defs/types/object_null",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                },
+                                                "description": "Recipient S/MIME certificates, as a map of email address to certificate file path. Cannot be used together with \"repository\"."
+                                            },
+                                            "on_missing_certificate": {
+                                                "anyOf": [
+                                                    {
+                                                        "enum": [
+                                                            "send_unencrypted",
+                                                            "fail",
+                                                            "encrypt",
+                                                            "skip"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "$ref": "#/$defs/types/param"
+                                                    }
+                                                ],
+                                                "default": "send_unencrypted",
+                                                "description": "Default behavior when a recipient has no S/MIME certificate: \"send_unencrypted\" (send the message unencrypted, deprecated since 8.2), \"fail\" (throw an exception), \"encrypt\" (encrypt for the recipients that have a certificate, the others receive an unreadable message), \"skip\" (encrypt for the recipients that have a certificate and drop the others from the envelope; note that \"mailer.envelope.recipients\" is applied afterwards and overrides that list). Can be overridden per message by setting the \"X-SMime-Encrypt\" header to one of these values."
+                                            },
+                                            "encrypt_for_sender": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false,
+                                                "description": "Also encrypt for the sender, when a certificate is available for its address, so that the sender can read the messages it sent."
+                                            },
+                                            "cipher": {
+                                                "$ref": "#/$defs/types/integer_null",
+                                                "default": null,
+                                                "description": "A set of algorithms used to encrypt the message"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": false,
+                                    "repository": "",
+                                    "certificates": [],
+                                    "on_missing_certificate": "send_unencrypted",
+                                    "encrypt_for_sender": false,
+                                    "cipher": null
+                                },
+                                "description": "S/MIME encrypter configuration"
+                            },
+                            "pgp_signer": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false
+                                            },
+                                            "secret_key": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "Path to the secret key (ASCII armored format without the `file://` prefix)"
+                                            },
+                                            "public_key": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": null,
+                                                "description": "Path to the public key (ASCII armored format without the `file://` prefix)"
+                                            },
+                                            "passphrase": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": null,
+                                                "description": "The secret key passphrase"
+                                            },
+                                            "binary": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "gpg",
+                                                "description": "Path to the GnuPG binary"
+                                            },
+                                            "digest_algorithm": {
+                                                "anyOf": [
+                                                    {
+                                                        "enum": [
+                                                            "SHA224",
+                                                            "SHA256",
+                                                            "SHA384",
+                                                            "SHA512"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "$ref": "#/$defs/types/param"
+                                                    }
+                                                ],
+                                                "default": "SHA512",
+                                                "description": "The digest algorithm used to sign the message"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": false,
+                                    "secret_key": "",
+                                    "public_key": null,
+                                    "passphrase": null,
+                                    "binary": "gpg",
+                                    "digest_algorithm": "SHA512"
+                                },
+                                "description": "PGP/MIME signer configuration"
+                            },
+                            "pgp_encrypter": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false
+                                            },
+                                            "repository": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "Service or class implementing `Symfony\\Component\\Mailer\\EventListener\\PgpPublicKeyRepositoryInterface` to provide recipient PGP public keys."
+                                            },
+                                            "keys": {
+                                                "$ref": "#/$defs/types/object_null",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                },
+                                                "description": "Recipient PGP public keys, as a map of email address to the path of a file holding exactly one key with a user ID for that address. Cannot be used together with \"repository\"."
+                                            },
+                                            "binary": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "gpg",
+                                                "description": "Path to the GnuPG binary"
+                                            },
+                                            "cipher_algorithm": {
+                                                "anyOf": [
+                                                    {
+                                                        "enum": [
+                                                            "AES",
+                                                            "AES192",
+                                                            "AES256",
+                                                            "TWOFISH",
+                                                            "CAMELLIA128",
+                                                            "CAMELLIA192",
+                                                            "CAMELLIA256"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "$ref": "#/$defs/types/param"
+                                                    }
+                                                ],
+                                                "default": "AES256",
+                                                "description": "The cipher algorithm used to encrypt the message"
+                                            },
+                                            "timeout": {
+                                                "$ref": "#/$defs/types/number",
+                                                "default": 60,
+                                                "description": "Timeout in seconds for the GPG process (null for no timeout)"
+                                            },
+                                            "hide_recipients": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false,
+                                                "description": "Hide every recipient's key ID in the encrypted message (gpg --hidden-recipient-file). Recipients listed in the Bcc header are always hidden regardless of this option; set it to true to also hide To and Cc recipients."
+                                            },
+                                            "on_missing_key": {
+                                                "anyOf": [
+                                                    {
+                                                        "enum": [
+                                                            "fail",
+                                                            "encrypt",
+                                                            "skip"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "$ref": "#/$defs/types/param"
+                                                    }
+                                                ],
+                                                "default": "fail",
+                                                "description": "Default behavior when a recipient has no PGP public key: \"fail\" (throw an exception), \"encrypt\" (encrypt for the recipients that have a key, the others receive an unreadable message), \"skip\" (encrypt for the recipients that have a key and drop the others from the envelope; note that \"mailer.envelope.recipients\" is applied afterwards and overrides that list). The message is never sent unencrypted. Can be overridden per message by setting the \"X-Pgp-Encrypt\" header to one of these values."
+                                            },
+                                            "encrypt_for_sender": {
+                                                "$ref": "#/$defs/types/boolean",
+                                                "default": false,
+                                                "description": "Also encrypt for the sender, when a public key is available for its address, so that the sender can read the messages it sent."
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": false,
+                                    "repository": "",
+                                    "keys": [],
+                                    "binary": "gpg",
+                                    "cipher_algorithm": "AES256",
+                                    "timeout": 60,
+                                    "hide_recipients": false,
+                                    "on_missing_key": "fail",
+                                    "encrypt_for_sender": false
+                                },
+                                "description": "PGP/MIME encrypter configuration"
+                            }
+                        },
+                        "patternProperties": {
+                            "^transport$": {
+                                "$ref": "#/$defs/types/variable"
+                            },
+                            "^header$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "message_bus": null,
+                    "dsn": null,
+                    "transports": [],
+                    "headers": [],
+                    "tracking": {
+                        "opens": null,
+                        "clicks": null
+                    },
+                    "dkim_signer": {
+                        "enabled": false,
+                        "key": "",
+                        "domain": "",
+                        "select": "",
+                        "passphrase": "",
+                        "options": []
+                    },
+                    "smime_signer": {
+                        "enabled": false,
+                        "key": "",
+                        "certificate": "",
+                        "passphrase": null,
+                        "extra_certificates": null,
+                        "sign_options": null
+                    },
+                    "smime_encrypter": {
+                        "enabled": false,
+                        "repository": "",
+                        "certificates": [],
+                        "on_missing_certificate": "send_unencrypted",
+                        "encrypt_for_sender": false,
+                        "cipher": null
+                    },
+                    "pgp_signer": {
+                        "enabled": false,
+                        "secret_key": "",
+                        "public_key": null,
+                        "passphrase": null,
+                        "binary": "gpg",
+                        "digest_algorithm": "SHA512"
+                    },
+                    "pgp_encrypter": {
+                        "enabled": false,
+                        "repository": "",
+                        "keys": [],
+                        "binary": "gpg",
+                        "cipher_algorithm": "AES256",
+                        "timeout": 60,
+                        "hide_recipients": false,
+                        "on_missing_key": "fail",
+                        "encrypt_for_sender": false
+                    }
+                }
+            },
             "maker": {
                 "$ref": "#/$defs/types/object_null",
                 "properties": {
@@ -3851,6 +4918,305 @@
                     "with_constructor_extractor": true
                 },
                 "description": "Property info configuration"
+            },
+            "rate_limiter": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "builder": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "lock_factory": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "auto",
+                                        "description": "The service ID of the lock factory to use with the RateLimiterBuilder."
+                                    },
+                                    "cache_pool": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "cache.rate_limiter",
+                                        "description": "The cache pool to use with RateLimiterBuilder."
+                                    },
+                                    "storage_service": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": null,
+                                        "description": "The service ID of a custom storage implementation, this precedes any configured \"cache_pool\"."
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "default": {
+                                    "lock_factory": "auto",
+                                    "cache_pool": "cache.rate_limiter",
+                                    "storage_service": null
+                                },
+                                "description": "Configuration for the RateLimiterBuilder service."
+                            },
+                            "limiters": {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "properties": {
+                                        "lock_factory": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "auto",
+                                            "description": "The service ID of the lock factory used by this limiter (or null to disable locking)."
+                                        },
+                                        "cache_pool": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": "cache.rate_limiter",
+                                            "description": "The cache pool to use for storing the current limiter state."
+                                        },
+                                        "storage_service": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "The service ID of a custom storage implementation, this precedes any configured \"cache_pool\"."
+                                        },
+                                        "policy": {
+                                            "anyOf": [
+                                                {
+                                                    "enum": [
+                                                        "fixed_window",
+                                                        "token_bucket",
+                                                        "sliding_window",
+                                                        "compound",
+                                                        "no_limit"
+                                                    ]
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/param"
+                                                }
+                                            ],
+                                            "description": "The algorithm to be used by this limiter."
+                                        },
+                                        "limiters": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/object_null",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/object_null",
+                                                        "properties": {
+                                                            "key": {
+                                                                "$ref": "#/$defs/types/scalar",
+                                                                "default": null,
+                                                                "description": "The key to pass to this limiter, instead of the one passed to the compound limiter's create() method."
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ],
+                                            "description": "The limiters to use when using the \"compound\" policy."
+                                        },
+                                        "limit": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "description": "The maximum allowed hits in a fixed interval or burst."
+                                        },
+                                        "interval": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "Configures the fixed interval if \"policy\" is set to \"fixed_window\" or \"sliding_window\". The value must be a number followed by \"second\", \"minute\", \"hour\", \"day\", \"week\" or \"month\" (or their plural equivalent)."
+                                        },
+                                        "rate": {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "properties": {
+                                                "interval": {
+                                                    "$ref": "#/$defs/types/scalar",
+                                                    "description": "Configures the rate interval. The value must be a number followed by \"second\", \"minute\", \"hour\", \"day\", \"week\" or \"month\" (or their plural equivalent)."
+                                                },
+                                                "amount": {
+                                                    "$ref": "#/$defs/types/integer",
+                                                    "default": 1,
+                                                    "description": "Amount of tokens to add each interval."
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "description": "Configures the fill rate if \"policy\" is set to \"token_bucket\"."
+                                        },
+                                        "anchor_at": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null,
+                                            "description": "Aligns the \"fixed_window\" policy to a calendar (e.g. \"2024-01-05 00:00:00 UTC\" combined with `interval: 1 month` resets the counter on the 5th of each month). UTC if not specified."
+                                        }
+                                    },
+                                    "patternProperties": {
+                                        "^limiter$": {
+                                            "$ref": "#/$defs/types/variable"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "patternProperties": {
+                            "^limiter$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/object_null",
+                            "properties": {
+                                "lock_factory": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": "auto",
+                                    "description": "The service ID of the lock factory used by this limiter (or null to disable locking)."
+                                },
+                                "cache_pool": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": "cache.rate_limiter",
+                                    "description": "The cache pool to use for storing the current limiter state."
+                                },
+                                "storage_service": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "The service ID of a custom storage implementation, this precedes any configured \"cache_pool\"."
+                                },
+                                "policy": {
+                                    "anyOf": [
+                                        {
+                                            "enum": [
+                                                "fixed_window",
+                                                "token_bucket",
+                                                "sliding_window",
+                                                "compound",
+                                                "no_limit"
+                                            ]
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/param"
+                                        }
+                                    ],
+                                    "description": "The algorithm to be used by this limiter."
+                                },
+                                "limiters": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/types/object_null",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/object_null",
+                                                "properties": {
+                                                    "key": {
+                                                        "$ref": "#/$defs/types/scalar",
+                                                        "default": null,
+                                                        "description": "The key to pass to this limiter, instead of the one passed to the compound limiter's create() method."
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        {
+                                            "type": [
+                                                "string"
+                                            ]
+                                        }
+                                    ],
+                                    "description": "The limiters to use when using the \"compound\" policy."
+                                },
+                                "limit": {
+                                    "$ref": "#/$defs/types/integer",
+                                    "description": "The maximum allowed hits in a fixed interval or burst."
+                                },
+                                "interval": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "description": "Configures the fixed interval if \"policy\" is set to \"fixed_window\" or \"sliding_window\". The value must be a number followed by \"second\", \"minute\", \"hour\", \"day\", \"week\" or \"month\" (or their plural equivalent)."
+                                },
+                                "rate": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "properties": {
+                                        "interval": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "description": "Configures the rate interval. The value must be a number followed by \"second\", \"minute\", \"hour\", \"day\", \"week\" or \"month\" (or their plural equivalent)."
+                                        },
+                                        "amount": {
+                                            "$ref": "#/$defs/types/integer",
+                                            "default": 1,
+                                            "description": "Amount of tokens to add each interval."
+                                        }
+                                    },
+                                    "additionalProperties": false,
+                                    "description": "Configures the fill rate if \"policy\" is set to \"token_bucket\"."
+                                },
+                                "anchor_at": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Aligns the \"fixed_window\" policy to a calendar (e.g. \"2024-01-05 00:00:00 UTC\" combined with `interval: 1 month` resets the counter on the 5th of each month). UTC if not specified."
+                                }
+                            },
+                            "patternProperties": {
+                                "^limiter$": {
+                                    "$ref": "#/$defs/types/variable"
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "builder": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "lock_factory": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "auto",
+                                        "description": "The service ID of the lock factory to use with the RateLimiterBuilder."
+                                    },
+                                    "cache_pool": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "cache.rate_limiter",
+                                        "description": "The cache pool to use with RateLimiterBuilder."
+                                    },
+                                    "storage_service": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": null,
+                                        "description": "The service ID of a custom storage implementation, this precedes any configured \"cache_pool\"."
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "default": {
+                                    "lock_factory": "auto",
+                                    "cache_pool": "cache.rate_limiter",
+                                    "storage_service": null
+                                },
+                                "description": "Configuration for the RateLimiterBuilder service."
+                            }
+                        },
+                        "propertyNames": {
+                            "not": {
+                                "enum": [
+                                    "limiters",
+                                    "limiter"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "builder": {
+                        "lock_factory": "auto",
+                        "cache_pool": "cache.rate_limiter",
+                        "storage_service": null
+                    },
+                    "limiters": []
+                }
             },
             "router": {
                 "anyOf": [
@@ -8493,14 +9859,23 @@
         "framework": {
             "$ref": "#/$defs/nodes/framework"
         },
+        "html_sanitizer": {
+            "$ref": "#/$defs/nodes/html_sanitizer"
+        },
         "http_client": {
             "$ref": "#/$defs/nodes/http_client"
+        },
+        "mailer": {
+            "$ref": "#/$defs/nodes/mailer"
         },
         "property_access": {
             "$ref": "#/$defs/nodes/property_access"
         },
         "property_info": {
             "$ref": "#/$defs/nodes/property_info"
+        },
+        "rate_limiter": {
+            "$ref": "#/$defs/nodes/rate_limiter"
         },
         "router": {
             "$ref": "#/$defs/nodes/router"
@@ -8550,10 +9925,16 @@
                 "framework": {
                     "$ref": "#/$defs/nodes/framework"
                 },
+                "html_sanitizer": {
+                    "$ref": "#/$defs/nodes/html_sanitizer"
+                },
                 "http_client": {
                     "$ref": "#/$defs/nodes/http_client"
                 },
                 "imports": true,
+                "mailer": {
+                    "$ref": "#/$defs/nodes/mailer"
+                },
                 "maker": {
                     "$ref": "#/$defs/nodes/maker"
                 },
@@ -8563,6 +9944,9 @@
                 },
                 "property_info": {
                     "$ref": "#/$defs/nodes/property_info"
+                },
+                "rate_limiter": {
+                    "$ref": "#/$defs/nodes/rate_limiter"
                 },
                 "router": {
                     "$ref": "#/$defs/nodes/router"
@@ -8618,14 +10002,23 @@
                 "framework": {
                     "$ref": "#/$defs/nodes/framework"
                 },
+                "html_sanitizer": {
+                    "$ref": "#/$defs/nodes/html_sanitizer"
+                },
                 "http_client": {
                     "$ref": "#/$defs/nodes/http_client"
+                },
+                "mailer": {
+                    "$ref": "#/$defs/nodes/mailer"
                 },
                 "property_access": {
                     "$ref": "#/$defs/nodes/property_access"
                 },
                 "property_info": {
                     "$ref": "#/$defs/nodes/property_info"
+                },
+                "rate_limiter": {
+                    "$ref": "#/$defs/nodes/rate_limiter"
                 },
                 "router": {
                     "$ref": "#/$defs/nodes/router"
