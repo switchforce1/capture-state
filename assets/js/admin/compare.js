@@ -10,6 +10,7 @@ const escapeHtml = (value) => value
 const valuesEqual = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 const renderValue = (value, otherValue, indent) => {
+    if (value === undefined) return 'Absent';
     if (Array.isArray(value)) {
         const lines = ['['];
         value.forEach((item, index) => {
@@ -41,10 +42,13 @@ const renderValue = (value, otherValue, indent) => {
 };
 
 const renderJson = (data) => {
+    if (Array.isArray(data) && data.length === 0) return 'Aucune différence.';
     const snapshot1 = data.snapshot1;
     const snapshot2 = data.snapshot2;
 
-    return [['snapshot1', snapshot1, snapshot2], ['snapshot2', snapshot2, snapshot1]]
+    const sides = [['snapshot1', snapshot1, snapshot2], ['snapshot2', snapshot2, snapshot1]];
+    if (Object.keys(data)[0] === 'snapshot2') sides.reverse();
+    return sides
         .map(([name, value, otherValue]) => {
         const rendered = renderValue(value, otherValue, 0)
             .split('\n')
@@ -101,7 +105,7 @@ const formatComparisonField = (fieldSelector, reverse = false) => {
     copyButton.textContent = 'Copy JSON';
     copyButton.addEventListener('click', async () => {
         try {
-            await navigator.clipboard.writeText(code.textContent);
+            await navigator.clipboard.writeText(rawValue);
             copyButton.textContent = 'Copied';
             window.setTimeout(() => {
                 copyButton.textContent = 'Copy JSON';

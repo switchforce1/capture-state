@@ -82,10 +82,13 @@ class ComparisonCrudController extends AbstractCrudController
         $comparison = $this->container->get('doctrine')
             ->getRepository(Comparison::class)
             ->find($id) ?? throw $this->createNotFoundException();
-        $comparison = $comparisonBuilder->refreshComparisonData($comparison);
-
-        $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);
-        $this->addFlash('success', 'Comparison data successfully refreshed.');
+        try {
+            $comparisonBuilder->refreshComparisonData($comparison);
+            $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);
+            $this->addFlash('success', 'Comparison data successfully refreshed.');
+        } catch (\JsonException $exception) {
+            $this->addFlash('warning', 'Comparaison impossible : les données JSON ne peuvent pas être traitées.');
+        }
 
         $url = $this->container->get(AdminUrlGenerator::class)
             ->setController(ComparisonCrudController::class)

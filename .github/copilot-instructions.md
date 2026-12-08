@@ -84,7 +84,7 @@ The application captures external API state and compares versions of that state:
 3. `SnapshotBuilder` fetches a source URL through Symfony HttpClient and creates a `Snapshot` containing both decoded JSON (`data`) and the original response (`rawData`). Invalid URLs throw; HTTP/client exceptions return no snapshot, so callers must handle a `null` result.
 4. A `SourceGroupSnapshot` groups one snapshot per source for a source group. Its EasyAdmin action creates snapshots for all group sources and skips sources whose capture failed.
 5. Sources can be duplicated from the index; the duplication preserves request configuration, group, and tags while creating a new entity. The Source edit page also has a non-persisting endpoint test action.
-6. `Comparison` compares two snapshots for one source. `ComparisonBuilder` recursively computes directional differences, capped at 11 nested levels, with `snapshot1` and `snapshot2` reflecting the actual comparison order.
+6. `Comparison` compares two snapshots for one source. `ComparisonBuilder` recursively computes directional differences, including all decoded levels and distinguishing missing keys from null, with `snapshot1` and `snapshot2` reflecting the actual comparison order.
 7. Comparison data is intentionally refreshed by the EasyAdmin “Refresh compare data” action rather than necessarily at creation time.
 8. `SourceGroupComparison` pairs two `SourceGroupSnapshot` records. Its EasyAdmin action matches snapshots by source and creates individual `Comparison` records.
 
