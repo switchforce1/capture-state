@@ -1,0 +1,22 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}Analyse IA de la comparaison n° {{ comparison.id }}{% endblock %}
+{% block main %}
+  {% if choices %}
+    <form method="post">
+      <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
+      <label>Connecteur
+        <select name="provider" class="form-select">
+          {% for name, item in choices %}
+            <option value="{{ name }}" {{ (selected ? selected == name : item.default) ? 'selected' : '' }}>{{ item.label }} · {{ item.model }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="mt-2">Les différences JSON seront envoyées au fournisseur sélectionné. L’appel utilise votre clé API et peut être facturé par le fournisseur.</p>
+      <button class="btn btn-primary">Envoyer et analyser</button>
+    </form>
+  {% else %}
+    <p>Activez un connecteur dans <a href="{{ path('admin_ai_settings_index') }}">vos paramètres IA</a> pour analyser cette comparaison.</p>
+  {% endif %}
+  {% if error %}<p role="alert" class="alert alert-warning mt-3">{{ error }}</p>{% endif %}
+  {% if result %}<section class="mt-3"><h2 class="h5">Résultat</h2><div style="white-space: pre-wrap">{{ result }}</div></section>{% endif %}
+{% endblock %}

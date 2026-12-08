@@ -23,6 +23,35 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
   #[ORM\Column]
   private string $password = '';
 
+  #[ORM\Column(type: 'json', options: ['default' => '{}'])]
+  private array $aiConnectors = [];
+
+  public function connectors(): array
+  {
+    return $this->aiConnectors;
+  }
+
+  public function configureConnector(string $provider, string $model, string $sealedKey, bool $enabled, bool $preferred): void
+  {
+    $this->aiConnectors[$provider] = [
+      'model' => $model, 'key' => $sealedKey, 'enabled' => $enabled,
+      'default' => $enabled && ($preferred || ($this->aiConnectors[$provider]['default'] ?? false)),
+    ];
+    if ($enabled && $preferred) {
+      foreach (array_keys($this->aiConnectors) as $name) {
+        $this->aiConnectors[$name]['default'] = $name === $provider;
+      }
+    }
+    if (!array_filter($this->aiConnectors, static fn ($item) => $item['default'])) {
+      foreach ($this->aiConnectors as $name => $item) {
+        if ($item['enabled']) {
+          $this->aiConnectors[$name]['default'] = true;
+          break;
+        }
+      }
+    }
+  }
+
   public function __construct(string $email)
   {
     $this->email = self::normalizeEmail($email);
