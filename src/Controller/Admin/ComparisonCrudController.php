@@ -18,6 +18,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+
 class ComparisonCrudController extends AbstractCrudController
 {
     public static function getEntityFqcn(): string
@@ -30,9 +32,9 @@ class ComparisonCrudController extends AbstractCrudController
         if (Crud::PAGE_DETAIL === $pageName) {
             return [
                 TextField::new('reason'),
-                AssociationField::new('source'),
-                AssociationField::new('snapshot1'),
-                AssociationField::new('snapshot2'),
+                AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+                AssociationField::new('snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+                AssociationField::new('snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
                 TextareaField::new('mainData', 'Snapshot 1 -> Snapshot 2')
@@ -44,9 +46,9 @@ class ComparisonCrudController extends AbstractCrudController
 
         return [
             TextField::new('reason'),
-            AssociationField::new('source'),
-            AssociationField::new('snapshot1'),
-            AssociationField::new('snapshot2'),
+            AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
             DateTimeField::new('createdAt'),
             DateTimeField::new('updatedAt'),
         ];
@@ -56,6 +58,7 @@ class ComparisonCrudController extends AbstractCrudController
     {
         $refreshDataAction = Action::new('RefreshData', 'Refresh compare data')
             ->setIcon('fa fa-cycle')
+            ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('refreshDataAction')
         ;
 //        $deleteSelectedItemsAction = Action::new('deleteSelectedItemsAction', 'Delete selected items')
@@ -69,7 +72,8 @@ class ComparisonCrudController extends AbstractCrudController
         ;
     }
 
-    #[AdminRoute('/{id}/refresh-data', name: 'refresh_data')]
+    #[AdminRoute('/{id}/refresh-data', name: 'refresh_data', options: ['methods' => ['POST']])]
+    #[IsCsrfTokenValid('capture_action')]
     public function refreshDataAction(AdminContext $adminContext, ComparisonBuilder $comparisonBuilder)
     {
         $id = $adminContext->getRequest()->attributes->get('id')
@@ -77,7 +81,7 @@ class ComparisonCrudController extends AbstractCrudController
         /** @var Comparison $comparison */
         $comparison = $this->container->get('doctrine')
             ->getRepository(Comparison::class)
-            ->find($id);
+            ->find($id) ?? throw $this->createNotFoundException();
         $comparison = $comparisonBuilder->refreshComparisonData($comparison);
 
         $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);

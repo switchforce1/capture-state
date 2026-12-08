@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Security;
+
+use App\Entity\Comparison;
+use App\Entity\Snapshot;
+use App\Entity\Source;
+use App\Entity\SourceGroup;
+use App\Entity\SourceGroupComparison;
+use App\Entity\SourceGroupSnapshot;
+use App\Entity\Tag;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Query\Filter\SQLFilter;
+
+final class CaptureAccessFilter extends SQLFilter
+{
+  public function addFilterConstraint(ClassMetadata $targetEntity, string $alias): string
+  {
+    return match ($targetEntity->getName()) {
+      SourceGroup::class => $this->sourceGroupAccess($alias),
+      Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      Snapshot::class => $this->snapshotAccess($alias),
+      Comparison::class => $this->accessibleSource("$alias.source_id")
+        .' AND '.$this->accessibleSnapshot("$alias.snapshot1_id")
+        .' AND '.$this->accessibleSnapshot("$alias.snapshot2_id"),
+      SourceGroupComparison::class => $this->accessibleGroupSnapshot("$alias.source_group_snapshot1_id")
+        .' AND '.$this->accessibleGroupSnapshot("$alias.source_group_snapshot2_id"),
+      Tag::class => "$alias.owner_id = ".$this->getParameter('user_id')
+        ." OR EXISTS (SELECT 1 FROM source_tag access_tag WHERE access_tag.tag_id = $alias.id AND "
+        .$this->accessibleSource('access_tag.source_id').')',
+      default => '',
+    };
+  }
+
+  private function sourceGroupAccess(string $alias): string
+  {
+    $userId = $this->getParameter('user_id');
+
+    return "$alias.owner_id = $userId OR EXISTS (
+      SELECT 1 FROM organization access_org
+      WHERE access_org.id = $alias.organization_id AND (
+        access_org.owner_id = $userId OR EXISTS (
+          SELECT 1 FROM team_member access_member
+          WHERE access_member.team_id = $alias.team_id AND access_member.user_id = $userId
+        ) OR ($alias.team_id IS NULL AND (
+          EXISTS (
+            SELECT 1 FROM organization_member access_org_member
+            WHERE access_org_member.organization_id = access_org.id AND access_org_member.user_id = $userId
+          ) OR EXISTS (
+            SELECT 1 FROM team access_team JOIN team_member access_org_team_member ON access_org_team_member.team_id = access_team.id
+            WHERE access_team.organization_id = access_org.id AND access_org_team_member.user_id = $userId
+          )
+        ))
+      )
+    )";
+  }
+
+  private function accessibleGroup(string $groupId): string
+  {
+    return "EXISTS (SELECT 1 FROM source_group access_group WHERE access_group.id = $groupId AND ("
+      .$this->sourceGroupAccess('access_group').'))';
+  }
+
+  private function accessibleSource(string $sourceId): string
+  {
+    return "EXISTS (SELECT 1 FROM source access_source WHERE access_source.id = $sourceId AND "
+      .$this->accessibleGroup('access_source.source_group_id').')';
+  }
+
+  private function accessibleGroupSnapshot(string $snapshotId): string
+  {
+    return "EXISTS (SELECT 1 FROM source_group_snapshot access_group_snapshot WHERE access_group_snapshot.id = $snapshotId AND "
+      .$this->accessibleGroup('access_group_snapshot.source_group_id').')';
+  }
+
+  private function snapshotAccess(string $alias): string
+  {
+    return $this->accessibleSource("$alias.source_id")
+      ." AND ($alias.source_group_snapshot_id IS NULL OR "
+      .$this->accessibleGroupSnapshot("$alias.source_group_snapshot_id").')';
+  }
+
+  private function accessibleSnapshot(string $snapshotId): string
+  {
+    return "EXISTS (SELECT 1 FROM snapshot access_snapshot WHERE access_snapshot.id = $snapshotId AND "
+      .$this->snapshotAccess('access_snapshot').')';
+  }
+}

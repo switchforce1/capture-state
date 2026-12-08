@@ -9,14 +9,9 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class DefaultController extends AbstractController
 {
-    #[Route(path: '/', name: 'index', methods: ['GET'])]
-    public function index(): Response
-    {
-        return new Response('Welcome to Latte and Code ');
-    }
-
-    public static function getSubscribedServices(): array
-    {
-        return [];
-    }
+  #[Route(path: '/', name: 'index', methods: ['GET'])]
+  public function index(): Response
+  {
+    return $this->render('default/index.html.twig');
+  }
 }

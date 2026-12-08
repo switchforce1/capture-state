@@ -4,18 +4,203 @@ declare(strict_types=1);
 
 namespace Tests\Acceptance\Admin;
 
+use App\Entity\Comparison;
+use App\Entity\Snapshot;
+use App\Entity\Source;
+use App\Entity\SourceGroup;
+use App\Entity\SourceGroupComparison;
+use App\Entity\SourceGroupSnapshot;
+use App\Entity\Tag;
+use App\Entity\User;
+use App\Kernel;
+use PHPUnit\Framework\Assert;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Dotenv\Dotenv;
+use Symfony\Component\HttpClient\HttpClient;
 use Tests\Support\AcceptanceTester;
 
 class DashboardCest
 {
-    public function _before(AcceptanceTester $I)
-    {
+  private const BASE_URL = 'http://nginx';
+  private const PASSWORD = 'capture-state-test-password';
+
+  public function dashboardRequiresLogin(AcceptanceTester $I): void
+  {
+    $I->amOnPage('/admin');
+    $I->seeCurrentUrlEquals('/login');
+    $I->see('Connexion à Capture State');
+    $I->click('Créer un compte');
+    $I->seeCurrentUrlEquals('/register');
+    $I->click('Retour à la connexion');
+    $I->click('Mot de passe oublié ?');
+    $I->seeCurrentUrlEquals('/password-reset');
+    $I->amOnPage('/css/account.css');
+    $I->seeResponseCodeIs(200);
+  }
+
+  public function signedAccountLinksCanOnlyBeUsedOnce(): void
+  {
+    (new Dotenv())->bootEnv(dirname(__DIR__, 3).'/.env');
+    $kernel = new Kernel($_SERVER['APP_ENV'], true);
+    $kernel->boot();
+    $application = new Application($kernel);
+    $command = new CommandTester($application->find('app:user:link'));
+    $connection = $kernel->getContainer()->get('doctrine')->getConnection();
+    $email = 'account-link-'.bin2hex(random_bytes(6)).'@example.test';
+    $client = new HttpBrowser(HttpClient::create());
+
+    try {
+      $command->execute(['email' => $email, '--base-url' => self::BASE_URL]);
+      $command->assertCommandIsSuccessful();
+      $invite = trim($command->getDisplay());
+      $client->request('GET', $invite);
+      $client->submitForm('Activer mon compte', ['password' => self::PASSWORD, 'confirmation' => self::PASSWORD]);
+      Assert::assertSame(self::BASE_URL.'/login', $client->getRequest()->getUri());
+      $client->request('GET', $invite);
+      Assert::assertSame(400, $client->getResponse()->getStatusCode());
+
+      $command->execute(['email' => $email, '--base-url' => self::BASE_URL, '--reset' => true]);
+      $command->assertCommandIsSuccessful();
+      $reset = trim($command->getDisplay());
+      $client->request('GET', $reset);
+      $newPassword = self::PASSWORD.'-changed';
+      $client->submitForm('Enregistrer mon mot de passe', ['password' => $newPassword, 'confirmation' => $newPassword]);
+      Assert::assertSame(self::BASE_URL.'/login', $client->getRequest()->getUri());
+      $client->request('GET', $reset);
+      Assert::assertSame(400, $client->getResponse()->getStatusCode());
+      $this->get($client, '/login');
+      $client->submitForm('Se connecter', ['_username' => $email, '_password' => $newPassword]);
+      Assert::assertSame(self::BASE_URL.'/admin', $client->getRequest()->getUri());
+    } finally {
+      $connection->delete('app_user', ['email' => $email]);
+      $kernel->shutdown();
+    }
+  }
+
+  public function teamMembershipControlsCaptures(): void
+  {
+    (new Dotenv())->bootEnv(dirname(__DIR__, 3).'/.env');
+    $kernel = new Kernel($_SERVER['APP_ENV'], false);
+    $kernel->boot();
+    $manager = $kernel->getContainer()->get('doctrine')->getManager();
+    $connection = $manager->getConnection();
+    $marker = 'capture-access-'.bin2hex(random_bytes(6));
+    $accounts = [];
+    foreach (['owner', 'member', 'outsider'] as $role) {
+      $account = new User("$marker-$role@example.test");
+      $account->setPassword(password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]));
+      $manager->persist($account);
+      $accounts[$role] = $account;
     }
 
-    public function dashboardContentTest(AcceptanceTester $I)
-    {
-        $I->amOnPage('admin');
-        $I->see('Snapshot Dashboard');
-        $I->see('Tags');
+    $group = (new SourceGroup())->setName("$marker-data");
+    $group->setOwner($accounts['owner']);
+    $source = (new Source())->setLabel($group->getName())->setUrl('https://example.test/data');
+    $group->addSource($source);
+    $tag = (new Tag())->setLabel($group->getName());
+    $tag->setOwner($accounts['owner']);
+    $tag->addSource($source);
+    $groupSnapshot = (new SourceGroupSnapshot())->setName($group->getName());
+    $group->addSourceGroupSnapshot($groupSnapshot);
+    $snapshot = (new Snapshot())->setSource($source)->setRawData('{"private": true}');
+    $groupSnapshot->addSnapshot($snapshot);
+    $comparison = (new Comparison())->setReason($group->getName())->setSource($source)
+      ->setSnapshot1($snapshot)->setSnapshot2($snapshot);
+    $groupComparison = (new SourceGroupComparison())->setReason($group->getName())
+      ->setSourceGroupSnapshot1($groupSnapshot)->setSourceGroupSnapshot2($groupSnapshot);
+    foreach ([$group, $source, $tag, $groupSnapshot, $snapshot, $comparison, $groupComparison] as $entity) {
+      $manager->persist($entity);
     }
+    $manager->flush();
+
+    try {
+      $owner = $this->login($accounts['owner']);
+      $member = $this->login($accounts['member']);
+      $outsider = $this->login($accounts['outsider']);
+      $this->get($member, '/admin/source-group/'.$group->getId(), 404);
+
+      $dashboard = $this->get($owner, '/admin');
+      Assert::assertSame(self::BASE_URL.'/admin/source', $dashboard->selectLink('Sources')->attr('href'));
+      Assert::assertSame(self::BASE_URL.'/admin/comparison', $dashboard->selectLink('Comparisons')->attr('href'));
+      Assert::assertStringContainsString('Create Source', $this->get($owner, '/admin/source/new')->text());
+      Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
+
+      $this->get($owner, '/admin/organizations');
+      $owner->submitForm('Créer une organisation', ['name' => $marker]);
+      $owner->submitForm('Créer un groupe', ['name' => 'Équipe de capture']);
+      $owner->submitForm('Ajouter le membre', ['email' => $accounts['member']->getUserIdentifier()]);
+      $owner->submitForm('Rattacher au groupe', ['source_group' => (string) $group->getId()]);
+
+      foreach ([
+        'source-group' => $group->getId(),
+        'source' => $source->getId(),
+        'snapshot' => $snapshot->getId(),
+        'comparison' => $comparison->getId(),
+        'source-group-snapshot' => $groupSnapshot->getId(),
+        'source-group-comparison' => $groupComparison->getId(),
+        'tag' => $tag->getId(),
+      ] as $section => $id) {
+        $this->get($member, "/admin/$section/$id");
+        $this->get($outsider, "/admin/$section/$id", 404);
+      }
+
+      $label = $group->getName();
+      $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');
+      Assert::assertSame(403, $member->getResponse()->getStatusCode());
+      Assert::assertStringContainsString($label, $this->get($member, '/admin/source')->text());
+      Assert::assertStringNotContainsString($label, $this->get($outsider, '/admin/source')->text());
+      $duplicateButton = $member->getCrawler()->filter('form[action$="/duplicate"] button');
+      Assert::assertCount(1, $duplicateButton);
+      $member->submit($duplicateButton->form());
+      Assert::assertSame(2, (int) $connection->fetchOne('SELECT COUNT(*) FROM source WHERE source_group_id = ?', [$group->getId()]));
+      Assert::assertStringContainsString(
+        'Refresh compare data',
+        $this->get($member, '/admin/comparison/'.$comparison->getId())->text(),
+      );
+
+      $this->get($owner, '/admin/organizations');
+      $owner->submitForm('Retirer');
+      $this->get($member, '/admin/snapshot/'.$snapshot->getId(), 404);
+      $this->get($member, '/admin/organizations');
+      $member->submitForm('Se déconnecter');
+      Assert::assertSame(self::BASE_URL.'/login', $member->getRequest()->getUri());
+    } finally {
+      $connection->delete('source_group_comparison', ['id' => $groupComparison->getId()]);
+      $connection->delete('comparison', ['id' => $comparison->getId()]);
+      $connection->delete('snapshot', ['id' => $snapshot->getId()]);
+      $connection->delete('source_group_snapshot', ['id' => $groupSnapshot->getId()]);
+      $connection->delete('source', ['source_group_id' => $group->getId()]);
+      $connection->delete('source_group', ['id' => $group->getId()]);
+      $connection->delete('tag', ['id' => $tag->getId()]);
+      $ownerId = $accounts['owner']->getId();
+      $connection->executeStatement('DELETE FROM team WHERE organization_id IN (SELECT id FROM organization WHERE owner_id = ?)', [$ownerId]);
+      $connection->delete('organization', ['owner_id' => $ownerId]);
+      foreach ($accounts as $account) {
+        $connection->delete('app_user', ['id' => $account->getId()]);
+      }
+      $kernel->shutdown();
+    }
+  }
+
+  private function login(User $user): HttpBrowser
+  {
+    $client = new HttpBrowser(HttpClient::create());
+    $this->get($client, '/login');
+    $client->submitForm('Se connecter', ['_username' => $user->getUserIdentifier(), '_password' => self::PASSWORD]);
+    Assert::assertSame(self::BASE_URL.'/admin', $client->getRequest()->getUri());
+    Assert::assertSame(200, $client->getResponse()->getStatusCode());
+
+    return $client;
+  }
+
+  private function get(HttpBrowser $client, string $path, int $status = 200): Crawler
+  {
+    $crawler = $client->request('GET', self::BASE_URL.$path);
+    Assert::assertSame($status, $client->getResponse()->getStatusCode(), $path);
+
+    return $crawler;
+  }
 }

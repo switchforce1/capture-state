@@ -25,7 +25,25 @@ services:
       - 8099:80
     env_file:
       - ./.docker/.env.nginx
+  maildev:
+    image: maildev/maildev:2.2.1
+    ports:
+      - "127.0.0.1:${MAILDEV_HOST_WEB_PORT:-18099}:1080"
+      - "127.0.0.1:${MAILDEV_HOST_SMTP_PORT:-15498}:1025"
+  pgadmin:
+    image: dpage/pgadmin4:6.12
+    depends_on:
+      - db
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL:-admin@example.com}"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:-capture-state-local}"
+    ports:
+      - "127.0.0.1:${PGADMIN_HOST_PORT:-18098}:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./.docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
 volumes:
+  pgadmin-data:
   app_sync:
   db_app:
   db-data:

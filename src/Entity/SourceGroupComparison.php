@@ -62,18 +62,6 @@ class SourceGroupComparison
         return $this;
     }
 
-    public function getSourceGroupSnapshot(): ?SourceGroupSnapshot
-    {
-        return $this->sourceGroupSnapshot;
-    }
-
-    public function setSourceGroupSnapshot(?SourceGroupSnapshot $sourceGroupSnapshot): self
-    {
-        $this->sourceGroupSnapshot = $sourceGroupSnapshot;
-
-        return $this;
-    }
-
     public function getSourceGroupSnapshot1(): ?SourceGroupSnapshot
     {
         return $this->sourceGroupSnapshot1;

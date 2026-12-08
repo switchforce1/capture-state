@@ -8,18 +8,27 @@ use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Factory\ComparisonFactory;
 use App\Formatter\SourceGroupSnapshotFormatter;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+
 class SourceGroupComparisonCrudController extends AbstractCrudController
 {
+    public function configureCrud(Crud $crud): Crud
+    {
+        return $crud->showEntityActionsInlined()
+            ->setEntityLabelInSingular('Comparaison de collection')
+            ->setEntityLabelInPlural('Comparaisons de collections');
+    }
+
     public static function getEntityFqcn(): string
     {
         return SourceGroupComparison::class;
@@ -28,34 +37,37 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         return [
-            IdField::new('reason'),
+            TextField::new('reason'),
             TextField::new('code'),
-            AssociationField::new('sourceGroupSnapshot1'),
-            AssociationField::new('sourceGroupSnapshot2'),
+            AssociationField::new('sourceGroupSnapshot1', 'Capture de collection 1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('sourceGroupSnapshot2', 'Capture de collection 2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
         ];
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        $createComparisonsAction = Action::new('CreateComparisons', 'Create group comparisons')
+        $createComparisonsAction = Action::new('CreateComparisons', 'Comparer les captures')
             ->setIcon('fa fa-camera')
+            ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('createComparisons');
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createComparisonsAction)
             ;
     }
 
+    #[AdminRoute('/{id}/create-comparisons', name: 'create_comparisons', options: ['methods' => ['POST']])]
+    #[IsCsrfTokenValid('capture_action')]
     public function createComparisons(
         AdminContext                 $adminContext,
         ComparisonBuilder            $comparisonBuilder,
         SourceGroupSnapshotFormatter $sourceGroupSnapshotFormatter,
         ComparisonFactory            $comparisonFactory
     ) {
-        $id = $adminContext->getRequest()->query->get('entityId');
+        $id = $adminContext->getRequest()->attributes->get('id');
         /** @var SourceGroupComparison $sourceGroupComparison */
         $sourceGroupComparison = $this->container->get('doctrine')
             ->getRepository(SourceGroupComparison::class)
-            ->find($id);
+            ->find($id) ?? throw $this->createNotFoundException();
         $sourceGroupSnapshot1 = $sourceGroupComparison->getSourceGroupSnapshot1();
         $formattedSourceSnapshots1 = $sourceGroupSnapshotFormatter->getFormattedSourceSnapshots($sourceGroupSnapshot1);
         $sourceGroupSnapshot2 = $sourceGroupComparison->getSourceGroupSnapshot2();
