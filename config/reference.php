@@ -236,6 +236,30 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         domain?: string|Param,
  *     }>,
  * }
+ * @psalm-type HtmlSanitizerConfig = bool|array{
+ *     enabled?: bool|Param, // Resolved at compile time // Default: true
+ *     sanitizers?: array<string, array{ // Default: []
+ *         default_action?: "drop"|"block"|"allow"|Param, // Defines how the sanitizer must behave by default. // Resolved at compile time
+ *         allow_safe_elements?: bool|Param, // Allows "safe" elements and attributes. // Resolved at compile time // Default: false
+ *         allow_static_elements?: bool|Param, // Allows all static elements and attributes from the W3C Sanitizer API standard. // Resolved at compile time // Default: false
+ *         allow_elements?: array<string, mixed>,
+ *         block_elements?: Param|string|list<string|Param>,
+ *         drop_elements?: Param|string|list<string|Param>,
+ *         allow_attributes?: array<string, mixed>,
+ *         drop_attributes?: array<string, mixed>,
+ *         force_attributes?: array<string, array<string, string|Param>>,
+ *         force_https_urls?: bool|Param, // Transforms URLs using the HTTP scheme to use the HTTPS scheme instead. // Default: false
+ *         allowed_link_schemes?: Param|string|list<string|Param>,
+ *         allowed_link_hosts?: Param|null|string|list<string|Param>,
+ *         allow_relative_links?: bool|Param, // Allows relative URLs to be used in links href attributes. // Default: false
+ *         allowed_media_schemes?: Param|string|list<string|Param>,
+ *         allowed_media_hosts?: Param|null|string|list<string|Param>,
+ *         allow_relative_medias?: bool|Param, // Allows relative URLs to be used in media source attributes (img, audio, video, ...). // Default: false
+ *         with_attribute_sanitizers?: Param|string|list<string|Param>,
+ *         without_attribute_sanitizers?: Param|string|list<string|Param>,
+ *         max_input_length?: int|Param, // The maximum length allowed for the sanitized input. // Resolved at compile time // Default: 0
+ *     }>,
+ * }
  * @psalm-type TypeInfoConfig = bool|array{
  *     enabled?: bool|Param, // Resolved at compile time // Default: true
  *     aliases?: array<string, scalar|Param|null>,
@@ -261,6 +285,30 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     time_based_uuid_version?: 7|6|1|Param, // Default: 7
  *     time_based_uuid_node?: scalar|Param|null,
  *     uuid47_secret?: scalar|Param|null, // A high-entropy secret used by the "uuid47_transformer" service. Defaults to the "kernel.secret" parameter; the service is not registered when neither is defined. // Default: null
+ * }
+ * @psalm-type RateLimiterConfig = bool|array{
+ *     enabled?: bool|Param, // Resolved at compile time // Default: true
+ *     builder?: array{ // Configuration for the RateLimiterBuilder service.
+ *         lock_factory?: scalar|Param|null, // The service ID of the lock factory to use with the RateLimiterBuilder. // Resolved at compile time // Default: "auto"
+ *         cache_pool?: scalar|Param|null, // The cache pool to use with RateLimiterBuilder. // Resolved at compile time // Default: "cache.rate_limiter"
+ *         storage_service?: scalar|Param|null, // The service ID of a custom storage implementation, this precedes any configured "cache_pool". // Resolved at compile time // Default: null
+ *     },
+ *     limiters?: array<string, array{ // Default: []
+ *         lock_factory?: scalar|Param|null, // The service ID of the lock factory used by this limiter (or null to disable locking). // Resolved at compile time // Default: "auto"
+ *         cache_pool?: scalar|Param|null, // The cache pool to use for storing the current limiter state. // Resolved at compile time // Default: "cache.rate_limiter"
+ *         storage_service?: scalar|Param|null, // The service ID of a custom storage implementation, this precedes any configured "cache_pool". // Resolved at compile time // Default: null
+ *         policy?: "fixed_window"|"token_bucket"|"sliding_window"|"compound"|"no_limit"|Param, // The algorithm to be used by this limiter. // Resolved at compile time
+ *         limiters?: Param|string|array<string, array{ // Default: []
+ *             key?: scalar|Param|null, // The key to pass to this limiter, instead of the one passed to the compound limiter's create() method. // Default: null
+ *         }>,
+ *         limit?: int|Param, // The maximum allowed hits in a fixed interval or burst.
+ *         interval?: scalar|Param|null, // Configures the fixed interval if "policy" is set to "fixed_window" or "sliding_window". The value must be a number followed by "second", "minute", "hour", "day", "week" or "month" (or their plural equivalent).
+ *         rate?: array{ // Configures the fill rate if "policy" is set to "token_bucket".
+ *             interval?: scalar|Param|null, // Configures the rate interval. The value must be a number followed by "second", "minute", "hour", "day", "week" or "month" (or their plural equivalent).
+ *             amount?: int|Param, // Amount of tokens to add each interval. // Default: 1
+ *         },
+ *         anchor_at?: scalar|Param|null, // Aligns the "fixed_window" policy to a calendar (e.g. "2024-01-05 00:00:00 UTC" combined with `interval: 1 month` resets the counter on the 5th of each month). UTC if not specified. // Default: null
+ *     }>,
  * }
  * @psalm-type HttpClientConfig = bool|array{
  *     enabled?: bool|Param, // Resolved at compile time // Default: true
@@ -377,6 +425,70 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         },
  *     }>,
  * }
+ * @psalm-type MailerConfig = bool|array{
+ *     enabled?: bool|Param, // Resolved at compile time // Default: true
+ *     message_bus?: scalar|Param|null, // The message bus to use. Defaults to the default bus if the Messenger component is installed. // Resolved at compile time // Default: null
+ *     dsn?: scalar|Param|null, // Default: null
+ *     transports?: array<string, Param|string|array{ // Default: []
+ *         dsn?: scalar|Param|null,
+ *         rate_limiter?: scalar|Param|null, // Rate limiter name used to limit the number of messages sent through this transport; when the limit is exceeded, sending fails with a RateLimitExceededException. // Resolved at compile time // Default: null
+ *     }>,
+ *     envelope?: array{ // Mailer Envelope configuration
+ *         sender?: scalar|Param|null,
+ *         recipients?: Param|string|list<scalar|Param|null>,
+ *         allowed_recipients?: Param|string|list<scalar|Param|null>,
+ *     },
+ *     headers?: array<string, Param|string|array{ // Default: []
+ *         value?: mixed,
+ *     }>,
+ *     tracking?: array{ // Default open/click tracking for every message that does not carry an explicit "X-Track" header; null keeps each provider's default. An "X-Track" entry in the "headers" option wins over this one.
+ *         opens?: true|false|Param|null, // Default: null
+ *         clicks?: true|false|Param|null, // Default: null
+ *     },
+ *     dkim_signer?: bool|array{ // DKIM signer configuration
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         key?: scalar|Param|null, // Key content, or path to key (in PEM format with the `file://` prefix) // Default: ""
+ *         domain?: scalar|Param|null, // Default: ""
+ *         select?: scalar|Param|null, // Default: ""
+ *         passphrase?: scalar|Param|null, // The private key passphrase // Default: ""
+ *         options?: array<string, mixed>,
+ *     },
+ *     smime_signer?: bool|array{ // S/MIME signer configuration
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         key?: scalar|Param|null, // Path to key (in PEM format) // Default: ""
+ *         certificate?: scalar|Param|null, // Path to certificate (in PEM format without the `file://` prefix) // Default: ""
+ *         passphrase?: scalar|Param|null, // The private key passphrase // Default: null
+ *         extra_certificates?: scalar|Param|null, // Default: null
+ *         sign_options?: int|Param, // Default: null
+ *     },
+ *     smime_encrypter?: bool|array{ // S/MIME encrypter configuration
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         repository?: scalar|Param|null, // S/MIME certificate repository service. This service shall implement the `Symfony\Component\Mailer\EventListener\SmimeCertificateRepositoryInterface`. // Resolved at compile time // Default: ""
+ *         certificates?: array<string, scalar|Param|null>,
+ *         on_missing_certificate?: "send_unencrypted"|"fail"|"encrypt"|"skip"|Param, // Default behavior when a recipient has no S/MIME certificate: "send_unencrypted" (send the message unencrypted, deprecated since 8.2), "fail" (throw an exception), "encrypt" (encrypt for the recipients that have a certificate, the others receive an unreadable message), "skip" (encrypt for the recipients that have a certificate and drop the others from the envelope; note that "mailer.envelope.recipients" is applied afterwards and overrides that list). Can be overridden per message by setting the "X-SMime-Encrypt" header to one of these values. // Default: "send_unencrypted"
+ *         encrypt_for_sender?: bool|Param, // Also encrypt for the sender, when a certificate is available for its address, so that the sender can read the messages it sent. // Default: false
+ *         cipher?: int|Param, // A set of algorithms used to encrypt the message // Default: null
+ *     },
+ *     pgp_signer?: bool|array{ // PGP/MIME signer configuration
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         secret_key?: scalar|Param|null, // Path to the secret key (ASCII armored format without the `file://` prefix) // Default: ""
+ *         public_key?: scalar|Param|null, // Path to the public key (ASCII armored format without the `file://` prefix) // Default: null
+ *         passphrase?: scalar|Param|null, // The secret key passphrase // Default: null
+ *         binary?: scalar|Param|null, // Path to the GnuPG binary // Default: "gpg"
+ *         digest_algorithm?: "SHA224"|"SHA256"|"SHA384"|"SHA512"|Param, // The digest algorithm used to sign the message // Default: "SHA512"
+ *     },
+ *     pgp_encrypter?: bool|array{ // PGP/MIME encrypter configuration
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         repository?: scalar|Param|null, // Service or class implementing `Symfony\Component\Mailer\EventListener\PgpPublicKeyRepositoryInterface` to provide recipient PGP public keys. // Resolved at compile time // Default: ""
+ *         keys?: array<string, scalar|Param|null>,
+ *         binary?: scalar|Param|null, // Path to the GnuPG binary // Default: "gpg"
+ *         cipher_algorithm?: "AES"|"AES192"|"AES256"|"TWOFISH"|"CAMELLIA128"|"CAMELLIA192"|"CAMELLIA256"|Param, // The cipher algorithm used to encrypt the message // Default: "AES256"
+ *         timeout?: float|Param, // Timeout in seconds for the GPG process (null for no timeout) // Default: 60.0
+ *         hide_recipients?: bool|Param, // Hide every recipient's key ID in the encrypted message (gpg --hidden-recipient-file). Recipients listed in the Bcc header are always hidden regardless of this option; set it to true to also hide To and Cc recipients. // Default: false
+ *         on_missing_key?: "fail"|"encrypt"|"skip"|Param, // Default behavior when a recipient has no PGP public key: "fail" (throw an exception), "encrypt" (encrypt for the recipients that have a key, the others receive an unreadable message), "skip" (encrypt for the recipients that have a key and drop the others from the envelope; note that "mailer.envelope.recipients" is applied afterwards and overrides that list). The message is never sent unencrypted. Can be overridden per message by setting the "X-Pgp-Encrypt" header to one of these values. // Default: "fail"
+ *         encrypt_for_sender?: bool|Param, // Also encrypt for the sender, when a public key is available for its address, so that the sender can read the messages it sent. // Default: false
+ *     },
+ * }
  * @psalm-type FrameworkConfig = array{
  *     secret?: scalar|Param|null, // A secret that must not change. The options that sign data default to it and take a list of secrets to rotate theirs.
  *     http_method_override?: bool|Param, // Set true to enable support for the '_method' request parameter to determine the intended HTTP method on POST requests. // Resolved at compile time // Default: false
@@ -466,11 +578,11 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     messenger?: mixed,
  *     scheduler?: mixed,
  *     http_client?: HttpClientConfig,
- *     mailer?: mixed,
+ *     mailer?: MailerConfig,
  *     notifier?: mixed,
- *     rate_limiter?: mixed,
+ *     rate_limiter?: RateLimiterConfig,
  *     uid?: UidConfig,
- *     html_sanitizer?: mixed,
+ *     html_sanitizer?: HtmlSanitizerConfig,
  *     webhook?: mixed,
  *     remote_event?: mixed,
  *     json_streamer?: mixed,
@@ -1475,11 +1587,14 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     asset?: AssetConfig,
  *     validation?: ValidationConfig,
  *     translation?: TranslationConfig,
+ *     html_sanitizer?: HtmlSanitizerConfig,
  *     type_info?: TypeInfoConfig,
  *     property_access?: PropertyAccessConfig,
  *     property_info?: PropertyInfoConfig,
  *     uid?: UidConfig,
+ *     rate_limiter?: RateLimiterConfig,
  *     http_client?: HttpClientConfig,
+ *     mailer?: MailerConfig,
  *     framework?: FrameworkConfig,
  *     doctrine?: DoctrineConfig,
  *     doctrine_migrations?: DoctrineMigrationsConfig,
@@ -1497,11 +1612,14 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         asset?: AssetConfig,
  *         validation?: ValidationConfig,
  *         translation?: TranslationConfig,
+ *         html_sanitizer?: HtmlSanitizerConfig,
  *         type_info?: TypeInfoConfig,
  *         property_access?: PropertyAccessConfig,
  *         property_info?: PropertyInfoConfig,
  *         uid?: UidConfig,
+ *         rate_limiter?: RateLimiterConfig,
  *         http_client?: HttpClientConfig,
+ *         mailer?: MailerConfig,
  *         framework?: FrameworkConfig,
  *         doctrine?: DoctrineConfig,
  *         doctrine_migrations?: DoctrineMigrationsConfig,
@@ -1521,11 +1639,14 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         asset?: AssetConfig,
  *         validation?: ValidationConfig,
  *         translation?: TranslationConfig,
+ *         html_sanitizer?: HtmlSanitizerConfig,
  *         type_info?: TypeInfoConfig,
  *         property_access?: PropertyAccessConfig,
  *         property_info?: PropertyInfoConfig,
  *         uid?: UidConfig,
+ *         rate_limiter?: RateLimiterConfig,
  *         http_client?: HttpClientConfig,
+ *         mailer?: MailerConfig,
  *         framework?: FrameworkConfig,
  *         doctrine?: DoctrineConfig,
  *         doctrine_migrations?: DoctrineMigrationsConfig,
@@ -1544,11 +1665,14 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         asset?: AssetConfig,
  *         validation?: ValidationConfig,
  *         translation?: TranslationConfig,
+ *         html_sanitizer?: HtmlSanitizerConfig,
  *         type_info?: TypeInfoConfig,
  *         property_access?: PropertyAccessConfig,
  *         property_info?: PropertyInfoConfig,
  *         uid?: UidConfig,
+ *         rate_limiter?: RateLimiterConfig,
  *         http_client?: HttpClientConfig,
+ *         mailer?: MailerConfig,
  *         framework?: FrameworkConfig,
  *         doctrine?: DoctrineConfig,
  *         doctrine_migrations?: DoctrineMigrationsConfig,

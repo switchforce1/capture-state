@@ -3,15 +3,33 @@
 namespace App\Controller\Admin;
 
 use App\Entity\SourceGroup;
+use App\Entity\User;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SourceGroupCrudController extends AbstractCrudController
 {
+  public function configureCrud(Crud $crud): Crud
+  {
+    return $crud
+      ->setEntityLabelInSingular('Collection de sources')
+      ->setEntityLabelInPlural('Collections de sources');
+  }
+
+    public function createEntity(string $entityFqcn): SourceGroup
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        $entity = new SourceGroup();
+        $entity->setOwner($user);
+
+        return $entity;
+    }
+
     public static function getEntityFqcn(): string
     {
         return SourceGroup::class;
@@ -22,7 +40,13 @@ class SourceGroupCrudController extends AbstractCrudController
         if (in_array($pageName, [Crud::PAGE_INDEX, Crud::PAGE_DETAIL])) {
             return [
                 TextField::new('name'),
-                TextField::new('description'),
+                $pageName === Crud::PAGE_DETAIL
+                    ? TextEditorField::new('description')->setTemplatePath('admin/field/source_group_description.html.twig')
+                    : TextField::new('description')->formatValue(
+                        static fn (?string $value): ?string => $value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    ),
+                TextField::new('teamName', 'Groupe')->onlyOnIndex()->setSortable(false),
+                TextField::new('organizationName', 'Organisation')->onlyOnIndex()->setSortable(false),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
                 AssociationField::new('sources'),
@@ -30,19 +54,9 @@ class SourceGroupCrudController extends AbstractCrudController
         }
         return [
             TextField::new('name'),
-            TextField::new('description'),
-            DateTimeField::new('createdAt'),
-            DateTimeField::new('updatedAt'),
+            TextEditorField::new('description')
+                ->setRequired(false)
+                ->setFormTypeOption('sanitize_html', true),
         ];
     }
-    /*
-    public function configureFields(string $pageName): iterable
-    {
-        return [
-            IdField::new('id'),
-            TextField::new('title'),
-            TextEditorField::new('description'),
-        ];
-    }
-    */
 }

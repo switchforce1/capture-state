@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
+use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -20,6 +21,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+
 class SourceCrudController extends AbstractCrudController
 {
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
@@ -30,7 +33,7 @@ class SourceCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->setFormThemes([
+        return $crud->showEntityActionsInlined()->setFormThemes([
             'form/source_header.html.twig',
             '@EasyAdmin/crud/form_theme.html.twig',
         ]);
@@ -60,8 +63,23 @@ class SourceCrudController extends AbstractCrudController
             ->setHelp('The endpoint that returns the JSON data to capture.')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
-        yield AssociationField::new('sourceGroup');
-        yield AssociationField::new('tags');
+        yield AssociationField::new('sourceGroup', 'Collection de sources')
+            ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
+        $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
+        $owner = $this->getUser();
+        yield AssociationField::new('tags')
+            ->setQueryBuilder(static function (QueryBuilder $query) use ($owner, $source): QueryBuilder {
+                $alias = $query->getRootAliases()[0];
+                $query->andWhere($source instanceof Source && $source->getId() !== null
+                    ? "$alias.owner = :owner OR :source MEMBER OF $alias.sources"
+                    : "$alias.owner = :owner");
+                $query->setParameter('owner', $owner);
+                if ($source instanceof Source && $source->getId() !== null) {
+                    $query->setParameter('source', $source);
+                }
+
+                return $query;
+            });
         yield FormField::addFieldset('Request parameters', 'fa fa-sliders')
             ->collapsible()
             ->renderCollapsed();
@@ -117,12 +135,15 @@ class SourceCrudController extends AbstractCrudController
     {
         $createSnapshotAction = Action::new('CreateSnapshot', 'Create snapshot')
             ->setIcon('fa fa-camera')
+            ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('createSnapshotAction');
         $testEndpointAction = Action::new('testEndpoint', 'Test endpoint')
             ->setIcon('fa fa-plug')
+            ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('testEndpointAction');
         $duplicateAction = Action::new('duplicate', 'Duplicate')
             ->setIcon('fa fa-copy')
+            ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('duplicateAction');
         $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'Create snapshot')
             ->setIcon('fa fa-camera')
@@ -134,7 +155,8 @@ class SourceCrudController extends AbstractCrudController
         ;
     }
 
-    #[AdminRoute('/{id}/duplicate', name: 'duplicate')]
+    #[AdminRoute('/{id}/duplicate', name: 'duplicate', options: ['methods' => ['POST']])]
+    #[IsCsrfTokenValid('capture_action')]
     public function duplicateAction(AdminContext $adminContext, SourceFactory $sourceFactory)
     {
         $id = $adminContext->getRequest()->attributes->get('id')
@@ -142,7 +164,7 @@ class SourceCrudController extends AbstractCrudController
         /** @var Source $source */
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
-            ->find($id);
+            ->find($id) ?? throw $this->createNotFoundException();
 
         $duplicate = $sourceFactory->duplicate($source);
         $this->persistEntity(
@@ -157,7 +179,8 @@ class SourceCrudController extends AbstractCrudController
             ->generateUrl());
     }
 
-    #[AdminRoute('/{id}/create-snapshot', name: 'create_snapshot')]
+    #[AdminRoute('/{id}/create-snapshot', name: 'create_snapshot', options: ['methods' => ['POST']])]
+    #[IsCsrfTokenValid('capture_action')]
     public function createSnapshotAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
     {
         $id = $adminContext->getRequest()->attributes->get('id')
@@ -165,10 +188,13 @@ class SourceCrudController extends AbstractCrudController
         /** @var Source $source */
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
-            ->find($id);
+            ->find($id) ?? throw $this->createNotFoundException();
 
         try {
             $snapshot = $snapshotBuilder->buildSnapshot($source);
+            if ($snapshot === null) {
+                throw new \RuntimeException('The endpoint did not return a snapshot.');
+            }
         } catch (\RuntimeException $exception) {
             $this->addFlash('danger', $exception->getMessage());
 
@@ -190,14 +216,20 @@ class SourceCrudController extends AbstractCrudController
         return $this->redirect($url);
     }
 
-    #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint')]
+    #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint', options: ['methods' => ['POST']])]
+    #[IsCsrfTokenValid('capture_action')]
     public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
     {
         /** @var Source $source */
         $source = $adminContext->getEntity()->getInstance();
+        if (!$source instanceof Source) {
+            throw $this->createNotFoundException();
+        }
 
         try {
-            $snapshotBuilder->buildSnapshot($source);
+            if ($snapshotBuilder->buildSnapshot($source) === null) {
+                throw new \RuntimeException('The endpoint did not return a snapshot.');
+            }
             $this->addFlash('success', sprintf('Endpoint "%s" responded successfully.', $source->getLabel()));
         } catch (\Throwable $exception) {
             $this->addFlash('danger', $exception->getMessage());
