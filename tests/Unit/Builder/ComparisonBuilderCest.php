@@ -51,10 +51,10 @@ final class ComparisonBuilderCest
 
         $I->assertSame([
             'snapshot1' => ['product' => ['sku' => '119112']],
-            'snapshot2' => ['product' => ''],
+            'snapshot2' => [],
         ], json_decode($comparison->getMainData(), true));
         $I->assertSame([
-            'snapshot2' => ['product' => null],
+            'snapshot2' => [],
             'snapshot1' => ['product' => ['sku' => '119112']],
         ], json_decode($comparison->getRevertData(), true));
     }
@@ -76,5 +76,31 @@ final class ComparisonBuilderCest
             'snapshot1' => $firstData,
             'snapshot2' => $secondData,
         ], json_decode($comparison->getMainData(), true));
+    }
+
+    public function detectsDeepTypedChangesAndMissingNull(UnitTester $I): void
+    {
+        $before = ['stock' => 1, 'removed' => null];
+        $after = ['stock' => '1', 'added' => null];
+        for ($i = 0; $i < 15; ++$i) {
+            $before = ['nested' => $before];
+            $after = ['nested' => $after];
+        }
+
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setData($before))
+            ->setSnapshot2((new Snapshot())->setData($after));
+        (new ComparisonBuilder())->refreshComparisonData($comparison);
+        $I->assertSame(['snapshot1' => $before, 'snapshot2' => $after], json_decode($comparison->getMainData(), true));
+        $I->assertSame(['snapshot2' => $after, 'snapshot1' => $before], json_decode($comparison->getRevertData(), true));
+    }
+
+    public function distinguishesEmptyObjectFromEmptyList(UnitTester $I): void
+    {
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setRawData('{}'))
+            ->setSnapshot2((new Snapshot())->setRawData('[]'));
+        (new ComparisonBuilder())->refreshComparisonData($comparison);
+        $I->assertSame('{"snapshot1":{},"snapshot2":[]}', $comparison->getMainData());
     }
 }
