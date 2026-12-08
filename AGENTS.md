@@ -56,7 +56,7 @@ The application captures external API responses and compares successive versions
 4. `SourceGroupSnapshotCrudController` captures one snapshot per source in a group. A failed HTTP request returns no snapshot and is skipped.
 5. `Source` can be duplicated from the EasyAdmin index; duplication preserves request configuration, group, and tags but creates a new entity.
 6. The Source edit page provides a non-persisting endpoint test action that reports success or failure with a flash message.
-7. `ComparisonBuilder` compares two snapshots recursively and writes directional JSON diffs to `Comparison.mainData` and `Comparison.revertData`, using `snapshot1` and `snapshot2` in the order being compared. Comparison depth is capped at 11 levels.
+7. `ComparisonBuilder` compares two snapshots recursively and writes directional JSON diffs to `Comparison.mainData` and `Comparison.revertData`, using `snapshot1` and `snapshot2` in the order being compared. Both projections retain changed JSON paths throughout the decoded document. Missing keys are omitted from the corresponding side; explicit nulls are retained.
 8. Single comparison data is refreshed by the EasyAdmin “Refresh compare data” action.
 9. `SourceGroupComparisonCrudController` matches snapshots from two group snapshots by source and creates individual `Comparison` records.
 
