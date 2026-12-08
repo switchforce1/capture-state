@@ -150,7 +150,12 @@ class DashboardCest
       $label = $group->getName();
       $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');
       Assert::assertSame(403, $member->getResponse()->getStatusCode());
-      Assert::assertStringContainsString($label, $this->get($member, '/admin/source')->text());
+      $sourceIndex = $this->get($member, '/admin/source');
+      Assert::assertStringContainsString($label, $sourceIndex->text());
+      Assert::assertCount(1, $sourceIndex->filter(sprintf(
+        'form[method="post"][action$="/admin/source/%d/create-snapshot"]',
+        $source->getId(),
+      )));
       Assert::assertStringNotContainsString($label, $this->get($outsider, '/admin/source')->text());
       $duplicateButton = $member->getCrawler()->filter('form[action$="/duplicate"] button');
       Assert::assertCount(1, $duplicateButton);
