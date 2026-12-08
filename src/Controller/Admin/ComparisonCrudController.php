@@ -4,6 +4,13 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Builder\ComparisonBuilder;
+use App\Ai\AiProvider;
+use App\Repository\AiConnectorRepository;
+use App\Ai\AiComparison;
+use App\Ai\ConnectorVault;
+use App\Entity\User;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\HttpFoundation\Response;
 use App\Entity\Comparison;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -68,8 +75,44 @@ class ComparisonCrudController extends AbstractCrudController
 
         return parent::configureActions($actions)
             ->add(Crud::PAGE_DETAIL, $refreshDataAction)
+            ->add(Crud::PAGE_DETAIL, Action::new('aiComparison', 'Comparer avec une IA')
+                ->setIcon('fa fa-robot')->linkToCrudAction('aiComparison'))
 //            ->addBatchAction($deleteSelectedItemsAction)
         ;
+    }
+
+    #[AdminRoute('/{id}/ai', name: 'ai', options: ['methods' => ['GET', 'POST']])]
+    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder): Response
+    {
+        $comparison = $context->getEntity()->getInstance();
+        if (!$comparison instanceof Comparison) {
+            throw $this->createNotFoundException();
+        }
+        $choices = $repository->listFor($user, true);
+        $request = $context->getRequest();
+        $result = $error = $selected = null;
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('ai_compare_'.$comparison->getId(), $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException();
+            }
+            $selected = $request->request->getInt('connector');
+            $item = $repository->activeKey($user, $selected);
+            if ($item === null) {
+                throw $this->createAccessDeniedException('Connecteur indisponible.');
+            }
+            try {
+                $copy = clone $comparison;
+                $diff = $builder->refreshComparisonData($copy)->getMainData();
+                $result = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $diff);
+            } catch (\JsonException) {
+                $error = 'Les données JSON de cette comparaison sont illisibles.';
+            } catch (\DomainException|\RuntimeException $exception) {
+                $error = $exception->getMessage();
+            }
+        }
+        return $this->render('admin/ai/compare.html.twig', [
+            'comparison' => $comparison, 'choices' => $choices, 'result' => $result, 'error' => $error, 'selected' => $selected,
+        ])->setPrivate()->setMaxAge(0);
     }
 
     #[AdminRoute('/{id}/refresh-data', name: 'refresh_data', options: ['methods' => ['POST']])]

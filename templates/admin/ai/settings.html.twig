@@ -1,0 +1,31 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}Mes connecteurs IA{% endblock %}
+{% block main %}
+  {% for id in connectors|keys|merge([0]) %}
+    {% set item = connectors[id] ?? null %}
+    <form method="post" action="{{ path('admin_ai_settings_save') }}" class="card card-body mb-3">
+      <h2 class="h5">{{ item ? item.name : 'Ajouter une clé API' }}</h2>
+      <input type="hidden" name="_token" value="{{ csrf_token('ai_settings') }}">
+      <input type="hidden" name="connector" value="{{ id }}">
+      <label class="mb-2">Nom de la clé
+        <input class="form-control" name="name" maxlength="100" required value="{{ item.name ?? '' }}">
+      </label>
+      <label class="mb-2">Fournisseur IA
+        <select class="form-select" name="provider" required>
+          {% for provider in providers %}
+            <option value="{{ provider.value }}" {{ item and item.provider == provider.value ? 'selected' : '' }}>{{ provider.label() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="mb-2">Identifiant du modèle API
+        <input class="form-control" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
+      </label>
+      <label class="mb-2">Clé API {{ item ? '(laisser vide pour conserver la clé)' : '' }}
+        <input class="form-control" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? '' : 'required' }}>
+      </label>
+      <label><input type="checkbox" name="enabled" value="1" {{ item is null or item.enabled ? 'checked' : '' }}> Activer ce connecteur</label>
+      <label><input type="checkbox" name="preferred" value="1" {{ item and item.preferred ? 'checked' : '' }}> Choisir comme connecteur par défaut</label>
+      <div class="mt-2"><button class="btn btn-primary">Enregistrer</button></div>
+    </form>
+  {% endfor %}
+{% endblock %}
