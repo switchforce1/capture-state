@@ -1,12 +1,10 @@
-{% set confirmMessage = action.htmlAttributes['data-confirm-message'] ?? null %}
-<form method="post" action="{{ action.linkUrl }}" class="d-inline"
-  {% if confirmMessage %}
-    data-confirm-message="{{ confirmMessage|trans }}"
-    onsubmit="return window.confirm(this.dataset.confirmMessage)"
-  {% endif %}
->
+<form method="post" action="{{ action.linkUrl }}" class="d-inline">
   <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
-  <button type="submit" class="{{ isIncludedInDropdown|default(false) ? 'dropdown-item' : 'btn btn-secondary' }}">
+  <button type="submit" class="{{ isIncludedInDropdown|default(false) ? 'dropdown-item' : 'btn btn-secondary' }}"
+    {% for name, value in action.htmlAttributes|ea_html_attrs|filter(value => value is not null) %}
+      {{ name }}="{{ value }}"
+    {% endfor %}
+  >
     {% if action.icon %}<twig:ea:Icon name="{{ action.icon }}" aria-hidden="true" />{% endif %}
     {{ action.label|trans }}
   </button>

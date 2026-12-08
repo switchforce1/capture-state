@@ -83,6 +83,8 @@ Use entity `add*`/`remove*` relationship methods when changing associations. New
 
 The frontend uses Babel 8 through Encore 7. Keep Babel 8-compatible configuration: use `babel-plugin-polyfill-corejs3` with explicit options instead of the removed `useBuiltIns`/`corejs` preset options.
 
+Use an application modal for every confirmation prompt. In EasyAdmin, prefer its built-in confirmation modal. Do not use native browser dialogs such as `window.confirm()`, or toasts for confirmations.
+
 ## Change workflow
 
 Before editing, inspect the relevant entity, builder/factory, controller action, and test suite together. For persistence changes, inspect the related Doctrine mapping and migration history. For admin comparison changes, inspect the corresponding `admin_compare` asset as well as the CRUD controller.
