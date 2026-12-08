@@ -57,6 +57,9 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('Tags');
         yield MenuItem::linkTo(TagCrudController::class, 'Tags', 'fas fa-tag')->setAction('index');
 
+        yield MenuItem::section('Mes paramètres');
+        yield MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index');
+
         yield MenuItem::section('Sécurité');
         yield MenuItem::linkToRoute('Organisations', 'fa fa-users', 'admin_organizations_index');
 
