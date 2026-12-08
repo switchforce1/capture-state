@@ -152,12 +152,14 @@ class DashboardCest
       Assert::assertSame(403, $member->getResponse()->getStatusCode());
       $sourceIndex = $this->get($member, '/admin/source');
       Assert::assertStringContainsString($label, $sourceIndex->text());
-      Assert::assertCount(1, $sourceIndex->filter(sprintf(
+      $captureForm = $sourceIndex->filter(sprintf(
         'form[method="post"][action$="/admin/source/%d/create-snapshot"]',
         $source->getId(),
-      )));
+      ));
+      Assert::assertCount(1, $captureForm->filter('button[data-action-confirmation="true"]'));
+      Assert::assertCount(1, $sourceIndex->filter('#modal-action-confirmation'));
       Assert::assertStringNotContainsString($label, $this->get($outsider, '/admin/source')->text());
-      $duplicateButton = $member->getCrawler()->filter('form[action$="/duplicate"] button');
+      $duplicateButton = $member->getCrawler()->filter('form[action$="/duplicate"] button[data-action-confirmation="true"]');
       Assert::assertCount(1, $duplicateButton);
       $member->submit($duplicateButton->form());
       Assert::assertSame(2, (int) $connection->fetchOne('SELECT COUNT(*) FROM source WHERE source_group_id = ?', [$group->getId()]));
