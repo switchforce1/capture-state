@@ -8,6 +8,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Dashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
+use EasyCorp\Bundle\EasyAdminBundle\Config\UserMenu;
+use Symfony\Component\Security\Core\User\UserInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -35,6 +37,13 @@ class DashboardController extends AbstractDashboardController
             ->setTitle('Snapshot Dashboard');
     }
 
+    public function configureUserMenu(UserInterface $user): UserMenu
+    {
+        return parent::configureUserMenu($user)->addMenuItems([
+            MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index'),
+        ]);
+    }
+
     public function configureMenuItems(): iterable
     {
         yield MenuItem::linkToDashboard('MDM - Snapshot data', 'fa fa-dashboard');
@@ -56,9 +65,6 @@ class DashboardController extends AbstractDashboardController
         // TAGS
         yield MenuItem::section('Tags');
         yield MenuItem::linkTo(TagCrudController::class, 'Tags', 'fas fa-tag')->setAction('index');
-
-        yield MenuItem::section('Mes paramètres');
-        yield MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index');
 
         yield MenuItem::section('Sécurité');
         yield MenuItem::linkToRoute('Organisations', 'fa fa-users', 'admin_organizations_index');
