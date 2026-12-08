@@ -73,7 +73,8 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
         $sourceGroupSnapshot2 = $sourceGroupComparison->getSourceGroupSnapshot2();
         $formattedSourceSnapshots2 = $sourceGroupSnapshotFormatter->getFormattedSourceSnapshots($sourceGroupSnapshot2);
 
-        $comparisons = [];
+        $created = 0;
+        $failed = 0;
         /**
          * @var int $sourceId
          * @var Snapshot $snapShot1
@@ -94,7 +95,7 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
                 $sourceGroupComparison->getReason(),
                 $source->getLabel(),
                 $snapShot1->getCreatedAt()->format('Y-m-d H:i:s'),
-                $snapShot1->getCreatedAt()->format('Y-m-d H:i:s'),
+                $snapShot2->getCreatedAt()->format('Y-m-d H:i:s'),
                 (new \DateTime())->format('Y-m-d H:i:s')
             );
             $comparison = $comparisonFactory->create($snapShot1, $snapShot2);
@@ -103,17 +104,21 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
                 ->setReason($reason);
 
             try {
+                $comparisonBuilder->refreshComparisonData($comparison);
                 $this->persistEntity(
                     $this->container->get('doctrine')->getManagerForClass(Comparison::class),
                     $comparison
                 );
-                $comparisonBuilder->refreshComparisonData($comparison);
-                $comparisons[] = $comparisons;
-            } catch (\Exception $exception) {
-                continue;
+                ++$created;
+            } catch (\JsonException $exception) {
+                ++$failed;
             }
         }
-        $this->addFlash('success', sprintf(' %s snapshot comparison(s) created', count($comparisons)));
+        $this->addFlash($failed ? 'warning' : 'success', sprintf(
+            'Comparaisons créées : %d. Échecs de traitement JSON : %d.',
+            $created,
+            $failed
+        ));
 
         $url = $this->container->get(AdminUrlGenerator::class)
             ->setController(SourceGroupComparisonCrudController::class)
