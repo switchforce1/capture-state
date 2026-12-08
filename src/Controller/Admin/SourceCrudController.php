@@ -136,6 +136,7 @@ class SourceCrudController extends AbstractCrudController
         $createSnapshotAction = Action::new('CreateSnapshot', 'Create snapshot')
             ->setIcon('fa fa-camera')
             ->setTemplatePath('admin/security/capture_action.html.twig')
+            ->setHtmlAttributes(['data-confirm-message' => 'Voulez-vous lancer une capture pour cette source ?'])
             ->linkToCrudAction('createSnapshotAction');
         $testEndpointAction = Action::new('testEndpoint', 'Test endpoint')
             ->setIcon('fa fa-plug')
@@ -144,6 +145,7 @@ class SourceCrudController extends AbstractCrudController
         $duplicateAction = Action::new('duplicate', 'Duplicate')
             ->setIcon('fa fa-copy')
             ->setTemplatePath('admin/security/capture_action.html.twig')
+            ->setHtmlAttributes(['data-confirm-message' => 'Voulez-vous dupliquer cette source ?'])
             ->linkToCrudAction('duplicateAction');
         $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'Create snapshot')
             ->setIcon('fa fa-camera')
