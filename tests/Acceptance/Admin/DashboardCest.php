@@ -147,11 +147,24 @@ class DashboardCest
         $this->get($outsider, "/admin/$section/$id", 404);
       }
 
+      $snapshotPath = '/admin/snapshot/'.$snapshot->getId();
+      foreach ([$snapshotPath, $snapshotPath.'/edit'] as $path) {
+        $snapshotPage = $this->get($owner, $path);
+        $response = $snapshotPage->filter('pre[data-raw-response]');
+        Assert::assertCount(1, $response);
+        Assert::assertSame($snapshot->getRawData(), json_decode($response->attr('data-raw-response'), flags: JSON_THROW_ON_ERROR));
+        Assert::assertCount(0, $snapshotPage->filter('form pre[data-raw-response]'));
+      }
+
       $label = $group->getName();
       $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');
       Assert::assertSame(403, $member->getResponse()->getStatusCode());
       $sourceIndex = $this->get($member, '/admin/source');
       Assert::assertStringContainsString($label, $sourceIndex->text());
+      Assert::assertSame('1', $sourceIndex->filter(sprintf(
+        'tr[data-id="%d"] .source-snapshot-count',
+        $source->getId(),
+      ))->text());
       $captureForm = $sourceIndex->filter(sprintf(
         'form[method="post"][action$="/admin/source/%d/create-snapshot"]',
         $source->getId(),
@@ -161,12 +174,31 @@ class DashboardCest
       Assert::assertStringNotContainsString($label, $this->get($outsider, '/admin/source')->text());
       $duplicateButton = $member->getCrawler()->filter('form[action$="/duplicate"] button[data-action-confirmation="true"]');
       Assert::assertCount(1, $duplicateButton);
-      $member->submit($duplicateButton->form());
+      $sourceIndex = $member->submit($duplicateButton->form());
+      Assert::assertContains('0', $sourceIndex->filter('.source-snapshot-count')->each(
+        static fn (Crawler $cell): string => $cell->text(),
+      ));
       Assert::assertSame(2, (int) $connection->fetchOne('SELECT COUNT(*) FROM source WHERE source_group_id = ?', [$group->getId()]));
-      Assert::assertStringContainsString(
-        'Refresh compare data',
-        $this->get($member, '/admin/comparison/'.$comparison->getId())->text(),
-      );
+      $reportRepository = new \App\Repository\AiComparisonReportRepository($connection);
+      $reportRepository->save($comparison, $accounts['member'], '## Premier résultat');
+      $reportRepository->save($comparison, $accounts['member'], '## Résultat enregistré');
+      $analysisPath = '/admin/comparison/'.$comparison->getId().'/ai';
+      $analysisPage = $this->get($member, $analysisPath);
+      Assert::assertSame('## Résultat enregistré', $analysisPage->filter('textarea[aria-labelledby="ai-saved-title"]')->text());
+      Assert::assertCount(0, $this->get($owner, $analysisPath)->filter('#ai-saved-title'));
+
+      $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
+      Assert::assertStringContainsString('Refresh compare data', $comparisonPage->text());
+      foreach (['snapshot1', 'snapshot2'] as $side) {
+        $previewId = 'comparison-preview-'.$side;
+        Assert::assertCount(1, $comparisonPage->filter('[data-bs-target="#'.$previewId.'"]'));
+        $preview = $comparisonPage->filter('#'.$previewId);
+        Assert::assertCount(1, $preview->filter('[data-copy-snapshot]'));
+        Assert::assertSame($snapshot->getRawData(), json_decode(
+          $preview->filter('textarea')->attr('data-snapshot-content'),
+          flags: JSON_THROW_ON_ERROR,
+        ));
+      }
 
       $this->get($owner, '/admin/organizations');
       $owner->submitForm('Retirer');
