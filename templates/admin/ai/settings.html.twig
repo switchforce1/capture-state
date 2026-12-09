@@ -1,31 +1,55 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
-{% block content_title %}Mes connecteurs IA{% endblock %}
+
+{% block content_title %}
+  {{ showForm ? (connector ? 'Modifier le connecteur' : 'Ajouter un connecteur IA') : 'Mes connecteurs IA' }}
+{% endblock %}
+
+{% block page_actions %}
+  {% if not showForm and connectors is not empty %}
+    <a class="btn btn-primary" href="{{ path('admin_ai_settings_index', {connector: 'new'}) }}">Ajouter une clé API</a>
+  {% endif %}
+{% endblock %}
+
 {% block main %}
-  {% for id in connectors|keys|merge([0]) %}
-    {% set item = connectors[id] ?? null %}
-    <form method="post" action="{{ path('admin_ai_settings_save') }}" class="card card-body mb-3">
-      <h2 class="h5">{{ item ? item.name : 'Ajouter une clé API' }}</h2>
-      <input type="hidden" name="_token" value="{{ csrf_token('ai_settings') }}">
-      <input type="hidden" name="connector" value="{{ id }}">
-      <label class="mb-2">Nom de la clé
-        <input class="form-control" name="name" maxlength="100" required value="{{ item.name ?? '' }}">
-      </label>
-      <label class="mb-2">Fournisseur IA
-        <select class="form-select" name="provider" required>
-          {% for provider in providers %}
-            <option value="{{ provider.value }}" {{ item and item.provider == provider.value ? 'selected' : '' }}>{{ provider.label() }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="mb-2">Identifiant du modèle API
-        <input class="form-control" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
-      </label>
-      <label class="mb-2">Clé API {{ item ? '(laisser vide pour conserver la clé)' : '' }}
-        <input class="form-control" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? '' : 'required' }}>
-      </label>
-      <label><input type="checkbox" name="enabled" value="1" {{ item is null or item.enabled ? 'checked' : '' }}> Activer ce connecteur</label>
-      <label><input type="checkbox" name="preferred" value="1" {{ item and item.preferred ? 'checked' : '' }}> Choisir comme connecteur par défaut</label>
-      <div class="mt-2"><button class="btn btn-primary">Enregistrer</button></div>
-    </form>
-  {% endfor %}
+  {% if showForm %}
+    {% include 'admin/ai/_connector_form.html.twig' with {item: connector, id: connectorId, providers: providers} only %}
+  {% elseif connectors is empty %}
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h5">Aucun connecteur configuré</h2>
+        <p>Ajoutez une clé API pour analyser vos comparaisons avec le modèle de votre choix.</p>
+        <a class="btn btn-primary" href="{{ path('admin_ai_settings_index', {connector: 'new'}) }}">Ajouter une clé API</a>
+      </div>
+    </div>
+  {% else %}
+    {% set providerLabels = {} %}
+    {% for provider in providers %}
+      {% set providerLabels = providerLabels|merge({(provider.value): provider.label()}) %}
+    {% endfor %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+      {% for id, item in connectors %}
+        <div class="col">
+          <article class="card h-100">
+            <div class="card-body d-flex flex-column align-items-start">
+              <h2 class="h5 text-break">{{ item.name }}</h2>
+              <p class="mb-1">{{ providerLabels[item.provider] ?? item.provider }}</p>
+              <p class="text-body-secondary text-break mb-3">{{ item.model }}</p>
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                {% if item.enabled %}
+                  <span class="badge text-bg-success">Actif</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Désactivé</span>
+                {% endif %}
+                {% if item.preferred %}
+                  <span class="badge text-bg-primary">Par défaut</span>
+                {% endif %}
+              </div>
+              <a class="btn btn-secondary mt-auto" href="{{ path('admin_ai_settings_index', {connector: id}) }}"
+                aria-label="Modifier le connecteur {{ item.name }}">Modifier</a>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
 {% endblock %}

@@ -117,4 +117,6 @@ un autre connecteur actif prend sa place.
 Depuis la fiche d’une comparaison, ouvrez **Comparer avec une IA**, choisissez le connecteur,
 puis cliquez sur **Envoyer et analyser**. Seules les différences JSON sont transmises.
 Le compte du fournisseur associé à la clé prend en charge les éventuels frais.
-L’analyse s’affiche pour la requête en cours. Les captures identiques sont signalées localement.
+Le résultat est fourni en Markdown. Cliquez sur **Enregistrer l’analyse** pour le retrouver
+dans cette comparaison. Chaque utilisateur peut conserver une version par comparaison.
+Les captures identiques sont signalées localement.
