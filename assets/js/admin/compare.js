@@ -127,3 +127,24 @@ if (mainField) {
     legend.innerHTML = '<span class="legend-snapshot1">Snapshot 1</span><span class="legend-snapshot2">Snapshot 2</span>';
     mainField.parentElement?.insertBefore(legend, mainField);
 }
+
+document.querySelectorAll('[data-copy-snapshot]').forEach((button) => {
+    const modal = button.closest('.modal');
+    const content = modal.querySelector('[data-snapshot-content]');
+    const status = modal.querySelector('[data-snapshot-copy-status]');
+
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(JSON.parse(content.dataset.snapshotContent));
+            status.textContent = 'Contenu copié.';
+        } catch {
+            content.focus();
+            content.select();
+            status.textContent = 'Contenu sélectionné. Copiez-le avec Ctrl+C ou ⌘C.';
+        }
+    });
+
+    modal.addEventListener('hidden.bs.modal', () => {
+        status.textContent = '';
+    });
+});

@@ -1,0 +1,33 @@
+{% set snapshot = field.value %}
+{% if snapshot is not null %}
+  {% set previewId = 'comparison-preview-' ~ field.property %}
+  {% set title = field.label|trans ~ ' · Capture #' ~ snapshot.id %}
+  {% set content = snapshot.rawData ?? (snapshot.data is not null ? snapshot.data|json_encode(constant('JSON_PRETTY_PRINT')) : null) %}
+
+  <twig:ea:Modal:Trigger target="{{ '#' ~ previewId }}" variant="outline" type="button">
+    {{ field.formattedValue }}
+  </twig:ea:Modal:Trigger>
+
+  <twig:ea:Modal id="{{ previewId }}" size="xl" aria-labelledby="{{ previewId ~ '-title' }}">
+    <twig:block name="header">
+      <h2 class="h5 mb-0" id="{{ outerScope.previewId }}-title">{{ outerScope.title }}</h2>
+    </twig:block>
+    <twig:block name="body">
+      {% if outerScope.content is not null %}
+        <textarea class="form-control font-monospace" rows="16" readonly
+          aria-label="Contenu de la capture"
+          data-snapshot-content="{{ outerScope.content|json_encode }}">
+{{ outerScope.content }}</textarea>
+      {% else %}
+        <p>Aucun contenu enregistré pour cette capture.</p>
+      {% endif %}
+    </twig:block>
+    <twig:block name="footer">
+      <span class="me-auto" role="status" data-snapshot-copy-status></span>
+      <twig:ea:Modal:Close>Fermer</twig:ea:Modal:Close>
+      {% if outerScope.content is not null %}
+        <button type="button" class="btn btn-primary" data-copy-snapshot>Copier le contenu</button>
+      {% endif %}
+    </twig:block>
+  </twig:ea:Modal>
+{% endif %}

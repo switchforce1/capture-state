@@ -1,0 +1,48 @@
+<form method="post" action="{{ path('admin_ai_settings_save') }}" class="card col-12 col-lg-8 col-xl-6">
+  <div class="card-body">
+    <input type="hidden" name="_token" value="{{ csrf_token('ai_settings') }}">
+    <input type="hidden" name="connector" value="{{ id }}">
+    <div class="mb-3">
+      <label class="form-label" for="connector-name">Nom du connecteur</label>
+      <input class="form-control" id="connector-name" name="name" maxlength="100" required value="{{ item.name ?? '' }}">
+    </div>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="connector-provider">Fournisseur</label>
+        <select class="form-select" id="connector-provider" name="provider" required>
+          {% for provider in providers %}
+            <option value="{{ provider.value }}" {{ item and item.provider == provider.value ? 'selected' : '' }}>{{ provider.label() }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="connector-model">Identifiant du modèle API</label>
+        <input class="form-control" id="connector-model" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
+      </div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="connector-secret">{{ item ? 'Nouvelle clé API' : 'Clé API' }}</label>
+      <input class="form-control" id="connector-secret" type="password" name="secret" maxlength="2048"
+        autocomplete="new-password" {{ item ? 'aria-describedby="connector-secret-help"' : 'required' }}>
+      {% if item %}
+        <div class="form-text" id="connector-secret-help">
+          Laissez ce champ vide pour conserver la clé enregistrée. Un changement de fournisseur exige une nouvelle clé.
+        </div>
+      {% endif %}
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" id="connector-enabled" type="checkbox" name="enabled" value="1"
+        {{ item is null or item.enabled ? 'checked' : '' }}>
+      <label class="form-check-label" for="connector-enabled">Activer ce connecteur</label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" id="connector-preferred" type="checkbox" name="preferred" value="1"
+        {{ item and item.preferred ? 'checked' : '' }}>
+      <label class="form-check-label" for="connector-preferred">Choisir comme connecteur par défaut</label>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+      <button class="btn btn-primary" type="submit">{{ item ? 'Enregistrer les modifications' : 'Ajouter le connecteur' }}</button>
+      <a class="btn btn-secondary" href="{{ path('admin_ai_settings_index') }}">Annuler</a>
+    </div>
+  </div>
+</form>

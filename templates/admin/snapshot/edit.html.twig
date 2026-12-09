@@ -1,0 +1,6 @@
+{% extends '@EasyAdmin/crud/edit.html.twig' %}
+
+{% block main %}
+  {{ parent() }}
+  {% include 'admin/snapshot/_response.html.twig' with {snapshot: entity.instance} only %}
+{% endblock %}
