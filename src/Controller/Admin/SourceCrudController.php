@@ -7,16 +7,19 @@ use App\Entity\Source;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
+use App\Repository\SnapshotRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
@@ -26,6 +29,11 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 class SourceCrudController extends AbstractCrudController
 {
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
+
+    public function __construct(private readonly SnapshotRepository $snapshots)
+    {
+    }
+
     public static function getEntityFqcn(): string
     {
         return Source::class;
@@ -63,6 +71,11 @@ class SourceCrudController extends AbstractCrudController
             ->setHelp('The endpoint that returns the JSON data to capture.')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
+        yield IntegerField::new('snapshotCount', 'Captures')
+            ->setValue(0)
+            ->setSortable(false)
+            ->onlyOnIndex()
+            ->addCssClass('source-snapshot-count');
         yield AssociationField::new('sourceGroup', 'Collection de sources')
             ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
         $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
@@ -106,6 +119,7 @@ class SourceCrudController extends AbstractCrudController
             ->setLabel('Headers (stored JSON)')
             ->onlyOnDetail();
         yield TextareaField::new('cookies')
+            ->hideOnIndex()
             ->setLabel('Cookies')
             ->setNumOfRows(4)
             ->setColumns(6)
@@ -118,17 +132,39 @@ class SourceCrudController extends AbstractCrudController
             ->setHelp('Optional JSON object, e.g. {"page":1}')
             ->setFormTypeOption('attr.placeholder', '{"page":1}');
         yield TextareaField::new('body')
+            ->hideOnIndex()
             ->setLabel('Request body')
             ->setNumOfRows(5)
             ->setColumns(6)
             ->setHelp('Optional raw request body. Use the advanced options for JSON bodies.')
             ->setFormTypeOption('attr.placeholder', 'Request payload');
         yield TextareaField::new('options')
+            ->hideOnIndex()
             ->setLabel('Advanced HTTP options')
             ->setNumOfRows(5)
             ->setColumns(12)
             ->setHelp('Optional JSON object for Symfony HttpClient options, e.g. {"auth_bearer":"token"}')
             ->setFormTypeOption('attr.placeholder', '{"auth_bearer":"token"}');
+    }
+
+    public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+    {
+        if ($responseParameters->get('pageName') !== Crud::PAGE_INDEX || !$responseParameters->has('entities')) {
+            return $responseParameters;
+        }
+
+        $entities = $responseParameters->get('entities');
+        $sourceIds = [];
+        foreach ($entities as $entity) {
+            $sourceIds[] = (int) $entity->getPrimaryKeyValue();
+        }
+        $counts = $this->snapshots->countBySourceIds($sourceIds);
+        foreach ($entities as $entity) {
+            $count = $counts[$entity->getPrimaryKeyValue()] ?? 0;
+            $entity->getFields()->getByProperty('snapshotCount')?->setFormattedValue($count);
+        }
+
+        return $responseParameters;
     }
 
     public function configureActions(Actions $actions): Actions
