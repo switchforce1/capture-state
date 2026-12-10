@@ -4,6 +4,20 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
+use Doctrine\ORM\EntityManagerInterface;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
+use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
+use App\Repository\SourceRepository;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
@@ -31,21 +45,91 @@ class SourceCrudController extends AbstractCrudController
         return Source::class;
     }
 
+    public function __construct(private readonly SourceRepository $sourceRepository)
+    {
+    }
+
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->showEntityActionsInlined()->setFormThemes([
+        return $crud->overrideTemplate('crud/index', 'admin/source/index.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
             'form/source_header.html.twig',
             '@EasyAdmin/crud/form_theme.html.twig',
         ]);
+    }
+
+    public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+    {
+        if ($responseParameters->get('pageName') === Crud::PAGE_INDEX) {
+            $entities = $responseParameters->get('entities');
+            $sourceIds = [];
+            foreach ($entities as $entity) {
+                if ($entity->isAccessible()) {
+                    $sourceIds[] = $entity->getInstance()->getId();
+                }
+            }
+
+            $snapshotCounts = $this->sourceRepository->countSnapshotsBySource($sourceIds);
+            foreach ($entities as $entity) {
+                $count = (int) ($snapshotCounts[$entity->getInstance()->getId()] ?? 0);
+                $field = $entity->getFields()->getByProperty('snapshotCount');
+                $field?->setValue($count);
+                $field?->setFormattedValue($count);
+            }
+
+            $filterParameters = $this->renderFilters($this->getContext());
+            $responseParameters->set('inline_filters_form', $filterParameters->get('filters_form')->createView());
+            $responseParameters->set('inline_filters_query', $filterParameters->get('form_action_query_string_as_array'));
+        }
+
+        return $responseParameters;
+    }
+
+    public function configureFilters(Filters $filters): Filters
+    {
+        return $filters
+            ->add(TextFilter::new('label', 'Libellé'))
+            ->add(TextFilter::new('url', 'URL'))
+            ->add(DateTimeFilter::new('createdAt', 'Date de création'))
+            ->add(EntityFilter::new('sourceGroup', 'Groupe de sources'))
+            ->add(EntityFilter::new('tags', 'Tags'))
+            ->add(ChoiceFilter::new('method', 'Méthode HTTP')->setChoices(array_combine(
+                ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
+                ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
+            )));
+    }
+
+    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+    {
+        $query = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+        if ($searchDto->getSort() === []) {
+            $alias = $query->getRootAliases()[0];
+            $query->addSelect("CASE WHEN $alias.updatedAt IS NULL THEN 1 ELSE 0 END AS HIDDEN unknownUpdateDate")
+                ->addOrderBy('unknownUpdateDate', 'ASC')
+                ->addOrderBy("$alias.updatedAt", 'DESC')
+                ->addOrderBy("$alias.id", 'DESC');
+        }
+
+        return $query;
+    }
+
+    public function updateEntity(EntityManagerInterface $entityManager, mixed $entityInstance): void
+    {
+        if ($entityInstance instanceof Source) {
+            $entityInstance->markUpdated();
+        }
+
+        parent::updateEntity($entityManager, $entityInstance);
     }
 
     public function configureFields(string $pageName): iterable
     {
         yield TextField::new('label')
             ->setLabel('Name')
+            ->setMaxLength(40)
             ->setFormTypeOption('attr.placeholder', 'My API source');
         yield TextField::new('typeCode')
             ->setValue('JSON_URL')
+            ->hideOnIndex()
             ->hideOnForm();
         yield ChoiceField::new('method')
             ->setLabel('HTTP method')
@@ -60,6 +144,7 @@ class SourceCrudController extends AbstractCrudController
             ]);
         yield TextField::new('url')
             ->setLabel('URL')
+            ->setMaxLength(65)
             ->setHelp('The endpoint that returns the JSON data to capture.')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
@@ -67,6 +152,8 @@ class SourceCrudController extends AbstractCrudController
             ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
         $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
         $owner = $this->getUser();
+        yield IntegerField::new('snapshotCount', 'Snapshots')->setVirtual(true)->onlyOnIndex();
+        yield DateTimeField::new('updatedAt', 'Dernière modification')->onlyOnIndex();
         yield AssociationField::new('tags')
             ->setQueryBuilder(static function (QueryBuilder $query) use ($owner, $source): QueryBuilder {
                 $alias = $query->getRootAliases()[0];
@@ -106,24 +193,28 @@ class SourceCrudController extends AbstractCrudController
             ->setLabel('Headers (stored JSON)')
             ->onlyOnDetail();
         yield TextareaField::new('cookies')
+            ->hideOnIndex()
             ->setLabel('Cookies')
             ->setNumOfRows(4)
             ->setColumns(6)
             ->setHelp('Optional JSON object, e.g. {"session":"token"}')
             ->setFormTypeOption('attr.placeholder', '{"session":"token"}');
         yield TextareaField::new('query')
+            ->hideOnIndex()
             ->setLabel('Query parameters')
             ->setNumOfRows(3)
             ->setColumns(6)
             ->setHelp('Optional JSON object, e.g. {"page":1}')
             ->setFormTypeOption('attr.placeholder', '{"page":1}');
         yield TextareaField::new('body')
+            ->hideOnIndex()
             ->setLabel('Request body')
             ->setNumOfRows(5)
             ->setColumns(6)
             ->setHelp('Optional raw request body. Use the advanced options for JSON bodies.')
             ->setFormTypeOption('attr.placeholder', 'Request payload');
         yield TextareaField::new('options')
+            ->hideOnIndex()
             ->setLabel('Advanced HTTP options')
             ->setNumOfRows(5)
             ->setColumns(12)

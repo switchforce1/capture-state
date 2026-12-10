@@ -17,9 +17,24 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class AiSettingsController extends AbstractController
 {
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
-  public function index(#[CurrentUser] User $user, AiConnectorRepository $repository): Response
+  public function index(Request $request, #[CurrentUser] User $user, AiConnectorRepository $repository): Response
   {
-    return $this->render('admin/ai/settings.html.twig', ['providers' => AiProvider::cases(), 'connectors' => $repository->listFor($user)]);
+    $search = trim($request->query->getString('q'));
+    $connectors = $repository->listFor($user);
+    if ($search !== '') {
+      $connectors = array_filter($connectors, static fn (array $item): bool =>
+        mb_stripos($item['name'].' '.AiProvider::from($item['provider'])->label().' '.$item['model'], $search) !== false
+      );
+    }
+    return $this->render('admin/ai/settings.html.twig', [
+      'providers' => AiProvider::cases(), 'connectors' => $connectors, 'search' => $search,
+    ]);
+  }
+
+  #[AdminRoute('/new', name: 'new', options: ['methods' => ['GET']])]
+  public function new(): Response
+  {
+    return $this->render('admin/ai/new.html.twig', ['providers' => AiProvider::cases()]);
   }
 
   #[AdminRoute('/save', name: 'save', options: ['methods' => ['POST']])]

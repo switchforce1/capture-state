@@ -30,13 +30,26 @@ final class AiComparison
       $body = [];
     }
     try {
-      $result = $this->client->request('POST', $provider->endpoint(), [
+      $response = $this->client->request('POST', $provider->endpoint(), [
         'headers' => $headers,
         'json' => $body + ['model' => $model, 'messages' => $messages],
         'max_redirects' => 0,
         'max_duration' => 60,
         'extra' => ['trace_content' => false],
-      ])->toArray();
+      ]);
+      $status = $response->getStatusCode();
+      $result = $response->toArray(false);
+      if ($status >= 400) {
+        $code = $result['error']['code'] ?? $result['error']['type'] ?? '';
+        $message = match (true) {
+          $code === 'model_not_found' => 'Le modèle « '.$model.' » est introuvable ou inaccessible avec cette clé. Modifiez l’identifiant du modèle dans vos connecteurs IA.',
+          in_array($code, ['insufficient_quota', 'credit_balance_exhausted'], true) => 'Le crédit API du compte est épuisé. Rechargez le solde chez le fournisseur ou choisissez un autre connecteur disposant de crédit.',
+          $status === 401 => 'La clé API est refusée par le fournisseur. Vérifiez la clé du connecteur.',
+          $status === 429 => 'Le quota ou la limite de requêtes du fournisseur est atteint.',
+          default => 'Le fournisseur a refusé la demande (HTTP '.$status.'). Vérifiez le modèle et les droits du compte.',
+        };
+        throw new \DomainException($message);
+      }
     } catch (ExceptionInterface) {
       throw new \DomainException('Le fournisseur n’a pas pu répondre. Vérifiez la clé API, le modèle et le quota du compte.');
     }

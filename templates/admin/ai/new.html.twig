@@ -1,0 +1,14 @@
+{% extends 'admin/ai/settings.html.twig' %}
+{% block content_title %}Ajouter un connecteur IA{% endblock %}
+{% block main %}
+  <div class="ai-settings">
+    <a href="{{ path('admin_ai_settings_index') }}">← Mes connecteurs IA</a>
+    <div class="ai-settings-intro mt-4">
+      <h2>Ajouter un connecteur</h2>
+      <p>Choisissez votre fournisseur et renseignez le modèle et la clé API à utiliser pour vos analyses.</p>
+    </div>
+    <div class="ai-connector">
+      {% include 'admin/ai/_connector_form.html.twig' with {item: null, id: 0} %}
+    </div>
+  </div>
+{% endblock %}
