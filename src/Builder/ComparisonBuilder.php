@@ -8,6 +8,23 @@ use App\Entity\Snapshot;
 
 class ComparisonBuilder
 {
+    public function fullCapturePayload(Comparison $comparison): string
+    {
+        $first = $comparison->getSnapshot1();
+        $second = $comparison->getSnapshot2();
+        if ($first === null || $second === null) {
+            throw new \InvalidArgumentException('Comparison needs two snapshots.');
+        }
+
+        $firstJson = $this->captureJson($first);
+        $secondJson = $this->captureJson($second);
+        if (!json_validate($firstJson) || !json_validate($secondJson)) {
+            throw new \JsonException('Invalid capture JSON.');
+        }
+
+        return '{"snapshot1":'.$firstJson.',"snapshot2":'.$secondJson.'}';
+    }
+
     public function refreshComparisonData(Comparison $comparison): Comparison
     {
         $first = $comparison->getSnapshot1();
@@ -29,8 +46,12 @@ class ComparisonBuilder
     private function payload(Snapshot $snapshot): mixed
     {
         // Raw JSON preserves object/list distinctions lost by associative decoding.
-        $json = $snapshot->getRawData() ?? json_encode($snapshot->getData(), JSON_THROW_ON_ERROR);
-        return json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        return json_decode($this->captureJson($snapshot), false, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private function captureJson(Snapshot $snapshot): string
+    {
+        return $snapshot->getRawData() ?? json_encode($snapshot->getData(), JSON_THROW_ON_ERROR);
     }
 
     /** Return both projections, or null when the JSON values match. */
