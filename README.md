@@ -114,9 +114,11 @@ d’un modèle accessible à ce compte. Une clé laissée vide lors d’une modi
 Le premier connecteur actif devient le choix par défaut. Si vous désactivez le choix par défaut,
 un autre connecteur actif prend sa place.
 
-Depuis la fiche d’une comparaison, ouvrez **Comparer avec une IA**, choisissez le connecteur,
-puis cliquez sur **Envoyer et analyser**. Seules les différences JSON sont transmises.
-Le compte du fournisseur associé à la clé prend en charge les éventuels frais.
-Le résultat est fourni en Markdown. Cliquez sur **Enregistrer l’analyse** pour le retrouver
-dans cette comparaison. Chaque utilisateur peut conserver une version par comparaison.
-Les captures identiques sont signalées localement.
+Depuis la fiche d’une comparaison, choisissez l’action adaptée aux données à transmettre.
+
+- **Comparer avec une IA** envoie le JSON intégral des deux captures, champs inchangés compris. L’IA compare la première capture, qui sert de référence, à la seconde.
+- **Analyser les résultats de comparaison** envoie les différences JSON calculées par Capture State pour que l’IA les interprète. Si les captures sont identiques, ce mode le signale directement, sans appel au fournisseur.
+
+Choisissez le connecteur, puis cliquez sur **Prévisualiser le prompt**. La modale affiche les instructions système et le message JSON exact qui seront transmis. Faites défiler le contenu si nécessaire. **Envoyer et analyser** reste visible sous l’aperçu et déclenche l’appel, qui peut être facturé par le fournisseur. Les données JSON sont limitées à 64 000 octets par analyse.
+
+Le résultat est fourni en Markdown. Cliquez sur **Enregistrer l’analyse** pour le retrouver dans la fiche. Chaque utilisateur peut conserver une seule analyse enregistrée par comparaison, quel que soit le mode utilisé.

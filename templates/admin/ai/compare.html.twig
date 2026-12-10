@@ -1,9 +1,12 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
-{% block content_title %}Analyse IA de la comparaison n° {{ comparison.id }}{% endblock %}
+{% block content_title %}
+  {{ analyzeDiff ? 'Analyse IA des différences' : 'Comparaison IA des captures intégrales' }} · n° {{ comparison.id }}
+{% endblock %}
 {% block main %}
   {% if canAnalyze and choices %}
     <form method="post">
       <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
+      <input type="hidden" name="prompt_fingerprint" value="{{ promptFingerprint }}">
       <label>Connecteur
         <select name="connector" class="form-select">
           {% for name, item in choices %}
@@ -11,8 +14,30 @@
           {% endfor %}
         </select>
       </label>
-      <p class="mt-2">Les différences JSON seront envoyées au fournisseur sélectionné. L’appel utilise votre clé API et peut être facturé par le fournisseur.</p>
-      <button class="btn btn-primary">Envoyer et analyser</button>
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ai-prompt-confirmation">
+        Prévisualiser le prompt
+      </button>
+      <div class="modal fade" id="ai-prompt-confirmation" tabindex="-1" aria-labelledby="ai-prompt-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="ai-prompt-title">Confirmer l’envoi à l’IA</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body" tabindex="0" role="region" aria-label="Contenu du prompt" style="max-height: 55vh; overflow-y: auto">
+              <p>L’appel utilise votre clé API et peut être facturé par le fournisseur sélectionné.</p>
+              <h3 class="h6">Instructions système</h3>
+              <pre class="border rounded p-3 text-wrap" style="overflow-wrap: anywhere">{{ promptPreview.system }}</pre>
+              <h3 class="h6">Message utilisateur · {{ analyzeDiff ? 'différences JSON' : 'captures JSON intégrales' }}</h3>
+              <pre class="border rounded p-3 text-wrap mb-0" style="overflow-wrap: anywhere">{{ promptPreview.user }}</pre>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+              <button type="submit" class="btn btn-primary">Envoyer et analyser</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </form>
   {% elseif canAnalyze %}
     <p>Activez un connecteur dans <a href="{{ path('admin_ai_settings_index') }}">vos paramètres IA</a> pour analyser cette comparaison.</p>
