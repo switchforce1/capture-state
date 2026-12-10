@@ -57,8 +57,30 @@ class Source
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $options = null;
 
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $createdAt = null;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $updatedAt = null;
+
+    public function getUpdatedAt(): ?\DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    public function markUpdated(): void
+    {
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function getCreatedAt(): ?\DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     public function __construct()
     {
+        $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->comparisons = new ArrayCollection();
         $this->typeCode = self::TYPE_JSON_URL;
         $this->tags = new ArrayCollection();

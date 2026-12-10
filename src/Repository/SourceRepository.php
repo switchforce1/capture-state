@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Source;
+use App\Entity\Snapshot;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -19,6 +20,25 @@ class SourceRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Source::class);
+    }
+
+    /** @param list<int> $sourceIds */
+    public function countSnapshotsBySource(array $sourceIds): array
+    {
+        if ($sourceIds === []) {
+            return [];
+        }
+
+        $rows = $this->getEntityManager()->createQueryBuilder()
+            ->select('IDENTITY(snapshot.source) AS sourceId, COUNT(snapshot.id) AS snapshotCount')
+            ->from(Snapshot::class, 'snapshot')
+            ->where('snapshot.source IN (:sources)')
+            ->setParameter('sources', $sourceIds)
+            ->groupBy('snapshot.source')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'snapshotCount', 'sourceId');
     }
 
     public function add(Source $entity, bool $flush = false): void

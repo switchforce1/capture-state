@@ -48,3 +48,127 @@
     background: var(--bs-primary);
     color: #fff;
 }
+
+/* AI connector settings */
+.ai-settings {
+  width: 100%;
+  margin: 1rem 0 3rem;
+  --ai-accent: var(--color-primary, #5363d8);
+  --ai-surface: var(--bs-body-bg, #fff);
+  --ai-line: var(--border-color, #e4e7ef);
+}
+.ai-settings-intro { margin: 0 0 2rem; }
+.ai-settings-intro h2 {
+  font-size: 1.65rem;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  margin-bottom: .65rem;
+}
+.ai-settings-intro p,
+.ai-secret-help,
+.ai-connector-description,
+.ai-empty { color: var(--text-muted, #68758a); line-height: 1.65; }
+.ai-settings-intro p { max-width: 620px; font-size: .95rem; }
+.ai-connector {
+  margin-bottom: 1rem;
+  border: 1px solid var(--ai-line);
+  border-radius: 16px;
+  background: var(--ai-surface);
+  box-shadow: 0 3px 14px rgb(20 30 65 / 4%);
+  transition: border-color .2s, box-shadow .2s;
+}
+.ai-connector:hover { border-color: color-mix(in srgb, var(--ai-accent) 35%, var(--ai-line)); }
+.ai-connector[open] { box-shadow: 0 8px 28px rgb(20 30 65 / 7%); }
+.ai-connector summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.4rem 1.5rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 16px;
+}
+.ai-connector summary::-webkit-details-marker { display: none; }
+.ai-connector summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-left: .25rem;
+  transition: transform .2s;
+  opacity: .5;
+}
+.ai-connector[open] summary::after { transform: rotate(225deg); }
+.ai-connector summary:focus-visible { outline: 3px solid var(--ai-accent); outline-offset: 3px; }
+.ai-connector-heading { flex: 1; min-width: 0; }
+.ai-connector summary strong { font-size: 1rem; font-weight: 650; }
+.ai-connector-description { display: block; font-size: .82rem; margin-top: .2rem; overflow-wrap: anywhere; }
+.ai-connector-status {
+  flex-shrink: 0;
+  padding: .3rem .65rem;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text-muted, #68758a) 8%, var(--ai-surface));
+  color: var(--text-muted, #68758a);
+  font-size: .73rem;
+  font-weight: 600;
+}
+.ai-connector-status.is-active { color: #22815d; background: color-mix(in srgb, #30b57d 12%, var(--ai-surface)); }
+.ai-connector-new summary strong { color: var(--ai-accent); }
+.ai-connector-new .ai-connector-status { color: var(--ai-accent); background: color-mix(in srgb, var(--ai-accent) 9%, var(--ai-surface)); }
+.ai-connector[open] summary { border-bottom: 1px solid var(--ai-line); border-radius: 16px 16px 0 0; }
+.ai-connector-form { padding: 1.5rem; }
+.ai-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; }
+.ai-fields label { font-size: .85rem; font-weight: 600; min-width: 0; }
+.ai-fields .form-control,
+.ai-fields .form-select {
+  margin-top: .55rem;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--ai-line);
+  border-radius: 8px;
+  padding: .65rem .8rem;
+  background-color: var(--ai-surface);
+  box-shadow: 0 1px 2px rgb(20 30 65 / 3%);
+  font-size: .875rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.ai-fields .form-control:focus,
+.ai-fields .form-select:focus {
+  border-color: var(--ai-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-accent) 12%, transparent);
+}
+.ai-fields input::placeholder { color: var(--text-muted, #68758a); opacity: .75; }
+.ai-secret-help { font-size: .8rem; margin: .25rem 0 1.5rem; }
+.ai-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ai-accent) 4%, var(--ai-surface));
+}
+.ai-options label { display: flex; align-items: center; gap: .6rem; font-size: .85rem; cursor: pointer; }
+.ai-options input { width: 17px; height: 17px; accent-color: var(--ai-accent); cursor: pointer; }
+.ai-form-footer { display: flex; justify-content: flex-end; margin-top: 1.5rem; }
+.ai-form-footer .btn { border-radius: 8px; padding: .65rem 1.15rem; font-size: .85rem; font-weight: 600; }
+@media (max-width: 640px) {
+  .ai-settings { margin-top: .5rem; }
+  .ai-fields { grid-template-columns: 1fr; }
+  .ai-connector summary, .ai-connector-form { padding: 1rem; }
+  .ai-form-footer .btn { width: 100%; }
+}
+
+.source-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+.source-filter-field {
+  min-width: 0;
+}
+.source-filter-field .form-widget {
+  width: 100%;
+}
