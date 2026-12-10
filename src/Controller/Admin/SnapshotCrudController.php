@@ -10,9 +10,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SnapshotCrudController extends AbstractCrudController
@@ -20,6 +18,16 @@ class SnapshotCrudController extends AbstractCrudController
     public static function getEntityFqcn(): string
     {
         return Snapshot::class;
+    }
+
+    public function configureActions(Actions $actions): Actions
+    {
+        return $actions->disable(Action::NEW, Action::EDIT);
+    }
+
+    public function configureCrud(Crud $crud): Crud
+    {
+        return $crud->setDefaultRowAction(Action::DETAIL);
     }
 
     public function configureFields(string $pageName): iterable
@@ -45,11 +53,7 @@ class SnapshotCrudController extends AbstractCrudController
                     ->addCssClass('snapshot-raw-data'),
             ];
         }
-        return [
-            AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            DateTimeField::new('createdAt'),
-            DateTimeField::new('updatedAt'),
-        ];
+        return [];
     }
 
     public function configureAssets(Assets $assets): Assets

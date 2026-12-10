@@ -1,31 +1,45 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
+{% block head_stylesheets %}
+  {{ parent() }}
+  {{ encore_entry_link_tags('admin') }}
+{% endblock %}
+{% block body_javascript %}
+  {{ parent() }}
+  {{ encore_entry_script_tags('admin') }}
+{% endblock %}
 {% block content_title %}Mes connecteurs IA{% endblock %}
 {% block main %}
-  {% for id in connectors|keys|merge([0]) %}
-    {% set item = connectors[id] ?? null %}
-    <form method="post" action="{{ path('admin_ai_settings_save') }}" class="card card-body mb-3">
-      <h2 class="h5">{{ item ? item.name : 'Ajouter une clé API' }}</h2>
-      <input type="hidden" name="_token" value="{{ csrf_token('ai_settings') }}">
-      <input type="hidden" name="connector" value="{{ id }}">
-      <label class="mb-2">Nom de la clé
-        <input class="form-control" name="name" maxlength="100" required value="{{ item.name ?? '' }}">
+  <div class="ai-settings">
+    <div class="ai-settings-intro">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+        <h2 class="mb-0">Configurez votre assistant d’analyse</h2>
+        <a class="btn btn-primary" href="{{ path('admin_ai_settings_new') }}">+ Ajouter un connecteur</a>
+      </div>
+      <p>Associez un fournisseur et un modèle pour analyser vos comparaisons. Le connecteur par défaut sera proposé en priorité.</p>
+    </div>
+    <form method="get" action="{{ path('admin_ai_settings_index') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4" role="search" data-ai-search>
+      <label class="flex-grow-1">Rechercher un connecteur
+        <input type="search" class="form-control mt-2" name="q" value="{{ search }}" placeholder="Nom, fournisseur ou modèle — 3 caractères minimum">
       </label>
-      <label class="mb-2">Fournisseur IA
-        <select class="form-select" name="provider" required>
-          {% for provider in providers %}
-            <option value="{{ provider.value }}" {{ item and item.provider == provider.value ? 'selected' : '' }}>{{ provider.label() }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="mb-2">Identifiant du modèle API
-        <input class="form-control" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
-      </label>
-      <label class="mb-2">Clé API {{ item ? '(laisser vide pour conserver la clé)' : '' }}
-        <input class="form-control" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? '' : 'required' }}>
-      </label>
-      <label><input type="checkbox" name="enabled" value="1" {{ item is null or item.enabled ? 'checked' : '' }}> Activer ce connecteur</label>
-      <label><input type="checkbox" name="preferred" value="1" {{ item and item.preferred ? 'checked' : '' }}> Choisir comme connecteur par défaut</label>
-      <div class="mt-2"><button class="btn btn-primary">Enregistrer</button></div>
+      <button class="btn btn-primary" type="submit">Filtrer</button>
+      {% if search %}<a class="btn btn-secondary" href="{{ path('admin_ai_settings_index') }}">Réinitialiser</a>{% endif %}
     </form>
+    <p data-ai-search-status role="status" class="ai-secret-help"></p>
+    <div data-ai-results>
+  {% for id, item in connectors %}
+    <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null ? 'open' : '' }}>
+      <summary>
+        <span class="ai-connector-heading"><strong>{{ item ? item.name : 'Créer un assistant d’analyse' }}</strong>
+          <span class="ai-connector-description">{{ item ? item.model : 'Choisissez votre fournisseur et renseignez son modèle et sa clé API.' }}</span>
+          <span class="ai-connector-description">{% if item.created_at %}Créé le <time datetime="{{ item.created_at|date('c') }}">{{ item.created_at|date('d/m/Y à H:i') }}</time>{% else %}Date de création inconnue{% endif %}</span>
+        </span>
+        <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'Par défaut' : (item.enabled ? 'Actif' : 'Désactivé')) : '+' }}</span>
+      </summary>
+      {% include 'admin/ai/_connector_form.html.twig' %}
+    </details>
+  {% else %}
+    <p class="ai-empty">{{ search ? 'Aucun connecteur ne correspond à votre recherche.' : 'Vous n’avez pas encore de connecteur. Ajoutez-en un pour analyser vos comparaisons.' }}</p>
   {% endfor %}
+    </div>
+  </div>
 {% endblock %}
