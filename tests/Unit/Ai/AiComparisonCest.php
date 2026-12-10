@@ -5,6 +5,9 @@ namespace Tests\Unit\Ai;
 use App\Ai\AiComparison;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
+use App\Builder\ComparisonBuilder;
+use App\Entity\Comparison;
+use App\Entity\Snapshot;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\UnitTester;
@@ -66,5 +69,28 @@ final class AiComparisonCest
         $I->assertStringNotContainsString('provider-private-details', $exception->getMessage());
       }
     }
+  }
+
+  public function sendsBothCompleteCaptures(UnitTester $I): void
+  {
+    $first = '{"stock":1,"unchanged":{},"id":18446744073709551615}';
+    $second = '{"stock":2,"unchanged":{},"id":18446744073709551615}';
+    $comparison = (new Comparison())
+      ->setSnapshot1((new Snapshot())->setRawData($first))
+      ->setSnapshot2((new Snapshot())->setRawData($second));
+    $payload = (new ComparisonBuilder())->fullCapturePayload($comparison);
+    $I->assertSame('{"snapshot1":'.$first.',"snapshot2":'.$second.'}', $payload);
+
+    $client = new MockHttpClient(function ($method, $url, $options) use ($I, $payload) {
+      $body = json_decode($options['body'], true, flags: JSON_THROW_ON_ERROR);
+      $I->assertSame([
+        ['role' => 'system', 'content' => AiComparison::SYSTEM_PROMPT],
+        ['role' => 'user', 'content' => $payload],
+      ], $body['messages']);
+
+      return new MockResponse('{"choices":[{"message":{"content":"## Synthèse"}}]}');
+    });
+    (new AiComparison($client))->explain(AiProvider::OpenAI, 'test-model', 'test-key', $payload, AiComparison::SYSTEM_PROMPT);
+    $I->assertSame(1, $client->getRequestsCount());
   }
 }
