@@ -10,7 +10,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SnapshotCrudController extends AbstractCrudController
@@ -27,7 +26,10 @@ class SnapshotCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->setDefaultRowAction(Action::DETAIL);
+        return $crud
+            ->setDefaultRowAction(Action::DETAIL)
+            ->overrideTemplate('crud/detail', 'admin/snapshot/detail.html.twig')
+            ->overrideTemplate('crud/edit', 'admin/snapshot/edit.html.twig');
     }
 
     public function configureFields(string $pageName): iterable
@@ -48,9 +50,6 @@ class SnapshotCrudController extends AbstractCrudController
                 AssociationField::new('sourceGroupSnapshot', 'Capture de collection'),
                 DateTimeField::new('createdAt'),
                 DateTimeField::new('updatedAt'),
-                TextareaField::new('rawData')
-                    ->setLabel('Raw response')
-                    ->addCssClass('snapshot-raw-data'),
             ];
         }
         return [];

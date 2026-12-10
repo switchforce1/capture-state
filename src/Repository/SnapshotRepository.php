@@ -21,6 +21,27 @@ class SnapshotRepository extends ServiceEntityRepository
         parent::__construct($registry, Snapshot::class);
     }
 
+    /**
+     * @param list<int> $sourceIds
+     * @return array<int, int>
+     */
+    public function countBySourceIds(array $sourceIds): array
+    {
+        if ($sourceIds === []) {
+            return [];
+        }
+
+        $counts = $this->createQueryBuilder('snapshot')
+            ->select('IDENTITY(snapshot.source) AS sourceId', 'COUNT(snapshot.id) AS total')
+            ->where('snapshot.source IN (:sourceIds)')
+            ->setParameter('sourceIds', $sourceIds)
+            ->groupBy('snapshot.source')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map('intval', array_column($counts, 'total', 'sourceId'));
+    }
+
     public function add(Snapshot $entity, bool $flush = false): void
     {
         $this->getEntityManager()->persist($entity);
