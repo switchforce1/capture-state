@@ -27,7 +27,7 @@
     <p data-ai-search-status role="status" class="ai-secret-help"></p>
     <div data-ai-results>
   {% for id, item in connectors %}
-    <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null ? 'open' : '' }}>
+    <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null or connectorId == id ? 'open' : '' }}>
       <summary>
         <span class="ai-connector-heading"><strong>{{ item ? item.name : 'Créer un assistant d’analyse' }}</strong>
           <span class="ai-connector-description">{{ item ? item.model : 'Choisissez votre fournisseur et renseignez son modèle et sa clé API.' }}</span>

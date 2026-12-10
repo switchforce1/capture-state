@@ -2,37 +2,31 @@ import  '../styles/admin.css'
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');
-    const value = field?.querySelector('.field-value span');
-    if (!field || !value) {
+    const code = field?.querySelector('.snapshot-raw-data-content');
+    if (!code) {
         return;
     }
 
-    const rawValue = value.textContent.trim();
-    const code = document.createElement('pre');
-    code.className = 'snapshot-raw-data-content';
-
+    const rawValue = JSON.parse(code.dataset.rawResponse);
     try {
         code.textContent = JSON.stringify(JSON.parse(rawValue), null, 2);
-        field.classList.add('is-json');
     } catch {
         code.textContent = rawValue;
     }
 
-    value.replaceChildren(code);
-
     const copyButton = document.createElement('button');
     copyButton.type = 'button';
     copyButton.className = 'snapshot-copy-button';
-    copyButton.textContent = 'Copy response';
+    copyButton.textContent = 'Copier la réponse';
     copyButton.addEventListener('click', async () => {
         try {
-            await navigator.clipboard.writeText(code.textContent);
-            copyButton.textContent = 'Copied';
+            await navigator.clipboard.writeText(rawValue);
+            copyButton.textContent = 'Copié';
             window.setTimeout(() => {
-                copyButton.textContent = 'Copy response';
+                copyButton.textContent = 'Copier la réponse';
             }, 1500);
         } catch {
-            copyButton.textContent = 'Copy failed';
+            copyButton.textContent = 'Copie impossible';
         }
     });
     field.querySelector('.field-label')?.append(copyButton);

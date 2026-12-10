@@ -19,6 +19,10 @@ final class AiSettingsController extends AbstractController
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
   public function index(Request $request, #[CurrentUser] User $user, AiConnectorRepository $repository): Response
   {
+    $mode = $request->query->getString('connector');
+    if ($mode === 'new') {
+      return $this->redirectToRoute('admin_ai_settings_new');
+    }
     $search = trim($request->query->getString('q'));
     $connectors = $repository->listFor($user);
     if ($search !== '') {
@@ -27,7 +31,7 @@ final class AiSettingsController extends AbstractController
       );
     }
     return $this->render('admin/ai/settings.html.twig', [
-      'providers' => AiProvider::cases(), 'connectors' => $connectors, 'search' => $search,
+      'providers' => AiProvider::cases(), 'connectors' => $connectors, 'search' => $search, 'connectorId' => $mode,
     ]);
   }
 
@@ -42,6 +46,7 @@ final class AiSettingsController extends AbstractController
   public function save(Request $request, #[CurrentUser] User $user, ConnectorVault $vault, AiConnectorRepository $repository): Response
   {
     $provider = AiProvider::tryFrom($request->request->getString('provider')) ?? throw $this->createNotFoundException();
+    $id = $request->request->getInt('connector');
     $model = trim($request->request->getString('model'));
     $secret = trim($request->request->getString('secret'));
     $request->request->remove('secret');
@@ -59,13 +64,15 @@ final class AiSettingsController extends AbstractController
       if ($name === '' || mb_strlen($name) > 100) {
         throw new \DomainException('Donnez un nom de 1 à 100 caractères à cette clé.');
       }
-      $repository->save($user, $request->request->getInt('connector'), $name, $provider, $model, $sealed, $enabled, $preferred);
-      $this->addFlash('success', 'Connecteur enregistré.');
+      $repository->save($user, $id, $name, $provider, $model, $sealed, $enabled, $preferred);
+      $this->addFlash('success', $id === 0 ? 'Connecteur ajouté.' : 'Connecteur mis à jour.');
+
+      return $this->redirectToRoute('admin_ai_settings_index', status: 303);
     } catch (\DomainException $error) {
       $this->addFlash('warning', $error->getMessage());
     } catch (\RuntimeException) {
       $this->addFlash('warning', 'Enregistrement impossible. Vérifiez la configuration serveur du chiffrement.');
     }
-    return $this->redirectToRoute('admin_ai_settings_index', status: 303);
+    return $this->redirectToRoute('admin_ai_settings_index', ['connector' => $id ?: 'new'], status: 303);
   }
 }

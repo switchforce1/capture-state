@@ -4,7 +4,6 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
-use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
@@ -16,7 +15,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use App\Repository\SourceRepository;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
@@ -25,12 +23,14 @@ use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
@@ -40,6 +40,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 class SourceCrudController extends AbstractCrudController
 {
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
+
     public static function getEntityFqcn(): string
     {
         return Source::class;
@@ -148,11 +149,16 @@ class SourceCrudController extends AbstractCrudController
             ->setHelp('The endpoint that returns the JSON data to capture.')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
+        yield IntegerField::new('snapshotCount', 'Captures')
+            ->setValue(0)
+            ->setVirtual(true)
+            ->setSortable(false)
+            ->onlyOnIndex()
+            ->addCssClass('source-snapshot-count');
         yield AssociationField::new('sourceGroup', 'Collection de sources')
             ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
         $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
         $owner = $this->getUser();
-        yield IntegerField::new('snapshotCount', 'Snapshots')->setVirtual(true)->onlyOnIndex();
         yield DateTimeField::new('updatedAt', 'Dernière modification')->onlyOnIndex();
         yield AssociationField::new('tags')
             ->setQueryBuilder(static function (QueryBuilder $query) use ($owner, $source): QueryBuilder {

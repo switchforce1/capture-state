@@ -19,7 +19,7 @@
         <input class="form-control" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? '' : 'required' }}>
       </label>
       </div>
-      <p class="ai-secret-help">{{ item ? 'Une clé est déjà enregistrée. Laissez le champ vide pour la conserver.' : 'Renseignez la clé API fournie par votre fournisseur.' }}</p>
+      <p class="ai-secret-help">{{ item ? 'Une clé est déjà enregistrée. Laissez le champ vide pour la conserver. Un changement de fournisseur exige une nouvelle clé.' : 'Renseignez la clé API fournie par votre fournisseur.' }}</p>
       <div class="ai-options">
       <label><input type="checkbox" name="enabled" value="1" {{ item is null or item.enabled ? 'checked' : '' }}> Activer ce connecteur</label>
       <label><input type="checkbox" name="preferred" value="1" {{ item and item.preferred ? 'checked' : '' }}> Choisir comme connecteur par défaut</label>
