@@ -80,6 +80,11 @@ class ComparisonCrudController extends AbstractCrudController
             ->add(Crud::PAGE_DETAIL, $refreshDataAction)
             ->add(Crud::PAGE_DETAIL, Action::new('aiComparison', 'Comparer avec une IA')
                 ->setIcon('fa fa-robot')->linkToCrudAction('aiComparison'))
+            ->add(Crud::PAGE_DETAIL, Action::new('aiComparisonDiff', 'Analyser les résultats de comparaison')
+                ->setIcon('fa fa-chart-simple')->linkToRoute('admin_comparison_ai', static fn (Comparison $comparison) => [
+                    'id' => $comparison->getId(),
+                    'mode' => 'diff',
+                ]))
 //            ->addBatchAction($deleteSelectedItemsAction)
         ;
     }
@@ -92,12 +97,17 @@ class ComparisonCrudController extends AbstractCrudController
             throw $this->createNotFoundException();
         }
         $request = $context->getRequest();
+        $analyzeDiff = $request->query->getString('mode') === 'diff';
+        $routeParameters = ['id' => $comparison->getId(), 'mode' => $analyzeDiff ? 'diff' : 'captures'];
         if ($request->isMethod('POST') && !$this->isCsrfTokenValid('ai_compare_'.$comparison->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
 
         $session = $request->getSession();
         $draftKey = sprintf('ai_comparison_draft.%d.%d', $user->getId(), $comparison->getId());
+        if (!$analyzeDiff) {
+            $draftKey .= '.captures';
+        }
         $draft = $session->get($draftKey);
         $saved = $reports->findFor($comparison, $user);
         if ($request->isMethod('POST') && $request->request->getString('operation') === 'save') {
@@ -109,28 +119,41 @@ class ComparisonCrudController extends AbstractCrudController
                 $this->addFlash('success', 'Analyse Markdown enregistrée.');
             }
 
-            return $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getId()], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
         }
 
         $choices = [];
         $result = $error = $selected = null;
+        $promptPreview = $promptFingerprint = null;
         $canAnalyze = false;
         try {
-            $diff = $builder->refreshComparisonData(clone $comparison)->getMainData();
-            $canAnalyze = $diff !== '[]';
+            $payload = $analyzeDiff
+                ? $builder->refreshComparisonData(clone $comparison)->getMainData()
+                : $builder->fullCapturePayload($comparison);
+            $canAnalyze = $payload !== '[]';
             if ($canAnalyze) {
+                if (strlen($payload) > AiComparison::MAX_PAYLOAD_BYTES) {
+                    $canAnalyze = false;
+                    throw new \DomainException('Le contenu dépasse la limite de 64 000 octets par analyse.');
+                }
                 $choices = $repository->listFor($user, true);
+                $prompt = $analyzeDiff ? AiComparison::DIFF_PROMPT : AiComparison::SYSTEM_PROMPT;
+                $promptPreview = ['system' => $prompt, 'user' => $payload];
+                $promptFingerprint = hash('sha256', $prompt."\n".$payload);
                 if ($request->isMethod('POST')) {
                     $selected = $request->request->getInt('connector');
+                    if (!hash_equals($promptFingerprint, $request->request->getString('prompt_fingerprint'))) {
+                        throw new \DomainException('Le prompt a changé. Vérifiez le nouvel aperçu avant de confirmer l’envoi.');
+                    }
                     $item = $repository->activeKey($user, $selected);
                     if ($item === null) {
                         throw $this->createAccessDeniedException('Connecteur indisponible.');
                     }
-                    $markdown = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $diff);
+                    $markdown = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $payload, $prompt);
                     $draft = ['id' => bin2hex(random_bytes(16)), 'markdown' => $markdown];
                     $session->set($draftKey, $draft);
 
-                    return $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getId()], Response::HTTP_SEE_OTHER);
+                    return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
                 }
             } else {
                 $result = 'Les deux captures sont identiques.';
@@ -145,7 +168,8 @@ class ComparisonCrudController extends AbstractCrudController
 
         return $this->render('admin/ai/compare.html.twig', [
             'comparison' => $comparison, 'choices' => $choices, 'result' => $result, 'error' => $error, 'selected' => $selected, 'canAnalyze' => $canAnalyze,
-            'draft' => $draft, 'saved' => $saved,
+            'draft' => $draft, 'saved' => $saved, 'promptPreview' => $promptPreview, 'promptFingerprint' => $promptFingerprint,
+            'analyzeDiff' => $analyzeDiff,
         ])->setPrivate()->setMaxAge(0);
     }
 
