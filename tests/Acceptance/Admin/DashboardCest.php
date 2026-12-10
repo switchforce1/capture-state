@@ -148,13 +148,12 @@ class DashboardCest
       }
 
       $snapshotPath = '/admin/snapshot/'.$snapshot->getId();
-      foreach ([$snapshotPath, $snapshotPath.'/edit'] as $path) {
-        $snapshotPage = $this->get($owner, $path);
-        $response = $snapshotPage->filter('pre[data-raw-response]');
-        Assert::assertCount(1, $response);
-        Assert::assertSame($snapshot->getRawData(), json_decode($response->attr('data-raw-response'), flags: JSON_THROW_ON_ERROR));
-        Assert::assertCount(0, $snapshotPage->filter('form pre[data-raw-response]'));
-      }
+      $snapshotPage = $this->get($owner, $snapshotPath);
+      $response = $snapshotPage->filter('pre[data-raw-response]');
+      Assert::assertCount(1, $response);
+      Assert::assertSame($snapshot->getRawData(), json_decode($response->attr('data-raw-response'), flags: JSON_THROW_ON_ERROR));
+      Assert::assertCount(0, $snapshotPage->filter('form pre[data-raw-response]'));
+      $this->get($owner, $snapshotPath.'/edit', 403);
 
       $label = $group->getName();
       $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');

@@ -38,7 +38,7 @@ final class AiComparison
       $body = [];
     }
     try {
-      $result = $this->client->request('POST', $provider->endpoint(), [
+      $response = $this->client->request('POST', $provider->endpoint(), [
         'headers' => $headers,
         'json' => $body + ['model' => $model, 'messages' => $messages],
         'max_redirects' => 0,
@@ -49,7 +49,8 @@ final class AiComparison
       $response = $exception->getResponse();
       $status = $response->getStatusCode();
       try {
-        $code = $response->toArray(false)['error']['code'] ?? null;
+        $error = $response->toArray(false)['error'] ?? [];
+        $code = $error['code'] ?? $error['type'] ?? null;
       } catch (ExceptionInterface) {
         $code = null;
       }
@@ -58,7 +59,7 @@ final class AiComparison
         $status === 401 => 'La clé API a été refusée. Vérifiez la clé enregistrée dans le connecteur.',
         $status === 403 => 'Le fournisseur a refusé l’accès. Vérifiez les permissions de la clé API et l’accès au modèle.',
         $status === 404 || $code === 'model_not_found' => sprintf('Le modèle « %s » est introuvable ou inaccessible avec cette clé. Vérifiez son identifiant dans les paramètres du connecteur.', $model),
-        $status === 402 || $code === 'insufficient_quota' => 'Le quota API est insuffisant. Vérifiez les crédits et la facturation du compte fournisseur.',
+        $status === 402 || in_array($code, ['insufficient_quota', 'credit_balance_exhausted'], true) => 'Le quota API est insuffisant. Vérifiez les crédits et la facturation du compte fournisseur.',
         $status === 429 => 'La limite de requêtes du fournisseur est atteinte. Réessayez dans quelques instants.',
         $status >= 500 => sprintf('Le fournisseur est temporairement indisponible (HTTP %d). Réessayez plus tard.', $status),
         default => sprintf('Le fournisseur a rejeté la requête (HTTP %d). Vérifiez la configuration du modèle.', $status),

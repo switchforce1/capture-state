@@ -19,17 +19,26 @@ final class AiSettingsController extends AbstractController
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
   public function index(Request $request, #[CurrentUser] User $user, AiConnectorRepository $repository): Response
   {
+    $mode = $request->query->getString('connector');
+    if ($mode === 'new') {
+      return $this->redirectToRoute('admin_ai_settings_new');
+    }
+    $search = trim($request->query->getString('q'));
     $connectors = $repository->listFor($user);
-    $mode = $request->query->get('connector');
-    $connector = $connectors[$mode] ?? null;
-
+    if ($search !== '') {
+      $connectors = array_filter($connectors, static fn (array $item): bool =>
+        mb_stripos($item['name'].' '.AiProvider::from($item['provider'])->label().' '.$item['model'], $search) !== false
+      );
+    }
     return $this->render('admin/ai/settings.html.twig', [
-      'providers' => AiProvider::cases(),
-      'connectors' => $connectors,
-      'connector' => $connector,
-      'connectorId' => $connector !== null ? (int) $mode : 0,
-      'showForm' => $mode === 'new' || $connector !== null,
+      'providers' => AiProvider::cases(), 'connectors' => $connectors, 'search' => $search, 'connectorId' => $mode,
     ]);
+  }
+
+  #[AdminRoute('/new', name: 'new', options: ['methods' => ['GET']])]
+  public function new(): Response
+  {
+    return $this->render('admin/ai/new.html.twig', ['providers' => AiProvider::cases()]);
   }
 
   #[AdminRoute('/save', name: 'save', options: ['methods' => ['POST']])]

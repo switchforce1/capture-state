@@ -18,7 +18,7 @@ final class AiConnectorRepositoryCest
     ]);
     try {
       $db->executeStatement('CREATE TEMP TABLE app_user (id INT PRIMARY KEY)');
-      $db->executeStatement('CREATE TEMP TABLE ai_connector (id SERIAL PRIMARY KEY, user_id INT, name TEXT, provider TEXT, model TEXT, sealed_key TEXT, enabled BOOLEAN, preferred BOOLEAN DEFAULT FALSE)');
+      $db->executeStatement('CREATE TEMP TABLE ai_connector (id SERIAL PRIMARY KEY, user_id INT, name TEXT, provider TEXT, model TEXT, sealed_key TEXT, enabled BOOLEAN, preferred BOOLEAN DEFAULT FALSE, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
       $db->executeStatement('INSERT INTO app_user VALUES (1), (2)');
       $repo = new AiConnectorRepository($db);
       $user = new User('owner@example.test');

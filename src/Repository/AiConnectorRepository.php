@@ -15,7 +15,7 @@ final class AiConnectorRepository
   public function listFor(User $user, bool $activeOnly = false): array
   {
     return $this->db->fetchAllAssociativeIndexed(
-      'SELECT id, name, provider, model, enabled::int AS enabled, preferred::int AS preferred
+      'SELECT id, name, provider, model, created_at, enabled::int AS enabled, preferred::int AS preferred
        FROM ai_connector WHERE user_id = ?'.($activeOnly ? ' AND enabled' : '').' ORDER BY name, id',
       [$user->getId()]
     );

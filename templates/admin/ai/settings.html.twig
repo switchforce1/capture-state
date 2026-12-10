@@ -1,55 +1,45 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
-
-{% block content_title %}
-  {{ showForm ? (connector ? 'Modifier le connecteur' : 'Ajouter un connecteur IA') : 'Mes connecteurs IA' }}
+{% block head_stylesheets %}
+  {{ parent() }}
+  {{ encore_entry_link_tags('admin') }}
 {% endblock %}
-
-{% block page_actions %}
-  {% if not showForm and connectors is not empty %}
-    <a class="btn btn-primary" href="{{ path('admin_ai_settings_index', {connector: 'new'}) }}">Ajouter une clé API</a>
-  {% endif %}
+{% block body_javascript %}
+  {{ parent() }}
+  {{ encore_entry_script_tags('admin') }}
 {% endblock %}
-
+{% block content_title %}Mes connecteurs IA{% endblock %}
 {% block main %}
-  {% if showForm %}
-    {% include 'admin/ai/_connector_form.html.twig' with {item: connector, id: connectorId, providers: providers} only %}
-  {% elseif connectors is empty %}
-    <div class="card">
-      <div class="card-body">
-        <h2 class="h5">Aucun connecteur configuré</h2>
-        <p>Ajoutez une clé API pour analyser vos comparaisons avec le modèle de votre choix.</p>
-        <a class="btn btn-primary" href="{{ path('admin_ai_settings_index', {connector: 'new'}) }}">Ajouter une clé API</a>
+  <div class="ai-settings">
+    <div class="ai-settings-intro">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+        <h2 class="mb-0">Configurez votre assistant d’analyse</h2>
+        <a class="btn btn-primary" href="{{ path('admin_ai_settings_new') }}">+ Ajouter un connecteur</a>
       </div>
+      <p>Associez un fournisseur et un modèle pour analyser vos comparaisons. Le connecteur par défaut sera proposé en priorité.</p>
     </div>
+    <form method="get" action="{{ path('admin_ai_settings_index') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4" role="search" data-ai-search>
+      <label class="flex-grow-1">Rechercher un connecteur
+        <input type="search" class="form-control mt-2" name="q" value="{{ search }}" placeholder="Nom, fournisseur ou modèle — 3 caractères minimum">
+      </label>
+      <button class="btn btn-primary" type="submit">Filtrer</button>
+      {% if search %}<a class="btn btn-secondary" href="{{ path('admin_ai_settings_index') }}">Réinitialiser</a>{% endif %}
+    </form>
+    <p data-ai-search-status role="status" class="ai-secret-help"></p>
+    <div data-ai-results>
+  {% for id, item in connectors %}
+    <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null or connectorId == id ? 'open' : '' }}>
+      <summary>
+        <span class="ai-connector-heading"><strong>{{ item ? item.name : 'Créer un assistant d’analyse' }}</strong>
+          <span class="ai-connector-description">{{ item ? item.model : 'Choisissez votre fournisseur et renseignez son modèle et sa clé API.' }}</span>
+          <span class="ai-connector-description">{% if item.created_at %}Créé le <time datetime="{{ item.created_at|date('c') }}">{{ item.created_at|date('d/m/Y à H:i') }}</time>{% else %}Date de création inconnue{% endif %}</span>
+        </span>
+        <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'Par défaut' : (item.enabled ? 'Actif' : 'Désactivé')) : '+' }}</span>
+      </summary>
+      {% include 'admin/ai/_connector_form.html.twig' %}
+    </details>
   {% else %}
-    {% set providerLabels = {} %}
-    {% for provider in providers %}
-      {% set providerLabels = providerLabels|merge({(provider.value): provider.label()}) %}
-    {% endfor %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-      {% for id, item in connectors %}
-        <div class="col">
-          <article class="card h-100">
-            <div class="card-body d-flex flex-column align-items-start">
-              <h2 class="h5 text-break">{{ item.name }}</h2>
-              <p class="mb-1">{{ providerLabels[item.provider] ?? item.provider }}</p>
-              <p class="text-body-secondary text-break mb-3">{{ item.model }}</p>
-              <div class="d-flex flex-wrap gap-2 mb-3">
-                {% if item.enabled %}
-                  <span class="badge text-bg-success">Actif</span>
-                {% else %}
-                  <span class="badge text-bg-secondary">Désactivé</span>
-                {% endif %}
-                {% if item.preferred %}
-                  <span class="badge text-bg-primary">Par défaut</span>
-                {% endif %}
-              </div>
-              <a class="btn btn-secondary mt-auto" href="{{ path('admin_ai_settings_index', {connector: id}) }}"
-                aria-label="Modifier le connecteur {{ item.name }}">Modifier</a>
-            </div>
-          </article>
-        </div>
-      {% endfor %}
+    <p class="ai-empty">{{ search ? 'Aucun connecteur ne correspond à votre recherche.' : 'Vous n’avez pas encore de connecteur. Ajoutez-en un pour analyser vos comparaisons.' }}</p>
+  {% endfor %}
     </div>
-  {% endif %}
+  </div>
 {% endblock %}

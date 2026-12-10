@@ -51,6 +51,7 @@ final class AiComparisonCest
       [404, 'model_not_found', 'Le modèle « id-1 » est introuvable'],
       [401, 'invalid_api_key', 'La clé API a été refusée'],
       [429, 'insufficient_quota', 'Le quota API est insuffisant'],
+      [429, 'credit_balance_exhausted', 'Le quota API est insuffisant'],
     ] as [$status, $code, $expected]) {
       $response = new MockResponse(json_encode([
         'error' => ['code' => $code, 'message' => 'provider-private-details'],
