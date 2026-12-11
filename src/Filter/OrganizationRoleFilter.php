@@ -33,7 +33,7 @@ final class OrganizationRoleFilter implements FilterInterface
       ->setProperty($propertyName)
       ->setLabel($label)
       ->setFormType(ChoiceFilterType::class)
-      ->setFormTypeOption('value_type_options.choices', ['Propriétaire' => self::OWNER, 'Membre' => self::MEMBER]);
+      ->setFormTypeOption('value_type_options.choices', ['role.owner' => self::OWNER, 'role.member' => self::MEMBER]);
   }
 
   public function forUser(User $user): self

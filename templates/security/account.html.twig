@@ -1,39 +1,39 @@
 {% extends 'security/layout.html.twig' %}
 
-{% set heading = register ? 'Créer un compte' : 'Récupérer mon mot de passe' %}
+{% set heading = (register ? 'account.create_account' : 'account.recover_password')|trans %}
 {% block title %}{{ heading }}{% endblock %}
 
 {% block content %}
   <h1 id="account-title">{{ heading }}</h1>
   {% if valid %}
-    <p>Adresse du compte <strong>{{ email }}</strong></p>
+    <p>{{ 'account.account_address'|trans }} <strong>{{ email }}</strong></p>
     {% if error %}<p class="account-error" role="alert">{{ error }}</p>{% endif %}
     <form method="post">
-      <label for="new-password">Nouveau mot de passe (12 caractères minimum)</label>
+      <label for="new-password">{{ 'account.new_password'|trans }}</label>
       <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="12" required>
-      <label for="confirm-password">Confirmer le mot de passe</label>
+      <label for="confirm-password">{{ 'account.confirm_password'|trans }}</label>
       <input id="confirm-password" type="password" name="confirmation" autocomplete="new-password" minlength="12" required>
       <input type="hidden" name="_token" value="{{ csrf_token(register ? 'register' : 'reset_password') }}">
-      <button type="submit">{{ register ? 'Activer mon compte' : 'Enregistrer mon mot de passe' }}</button>
+      <button type="submit">{{ (register ? 'account.activate' : 'account.save_password')|trans }}</button>
     </form>
   {% else %}
     {% if has_link %}
-      <p class="account-error" role="alert">Ce lien est invalide, a expiré ou a déjà été utilisé.</p>
+      <p class="account-error" role="alert">{{ 'account.invalid_link'|trans }}</p>
     {% endif %}
     {% if register %}
-      <p>Demandez à la personne qui administre cette instance de vous transmettre un lien d’invitation associé à votre adresse e-mail.</p>
+      <p>{{ 'account.ask_invitation'|trans }}</p>
     {% else %}
       {% for message in app.flashes('password_reset_requested') %}
         <p class="account-notice" role="status">{{ message }}</p>
       {% endfor %}
       {% if error %}<p class="account-error" role="alert">{{ error }}</p>{% endif %}
       <form method="post" action="{{ path('app_password_reset') }}">
-        <label for="reset-email">Adresse e-mail</label>
+        <label for="reset-email">{{ 'account.email'|trans }}</label>
         <input id="reset-email" type="email" name="email" value="{{ requested_email }}" autocomplete="email" maxlength="180" required>
         <input type="hidden" name="_token" value="{{ csrf_token('request_password_reset') }}">
-        <button type="submit">Envoyer le lien de réinitialisation</button>
+        <button type="submit">{{ 'account.send_reset_link'|trans }}</button>
       </form>
     {% endif %}
   {% endif %}
-  <footer class="account-footer"><a href="{{ path('app_login') }}">Retour à la connexion</a></footer>
+  <footer class="account-footer"><a href="{{ path('app_login') }}">{{ 'account.back_to_login'|trans }}</a></footer>
 {% endblock %}

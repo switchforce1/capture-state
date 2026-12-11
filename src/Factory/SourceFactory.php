@@ -8,10 +8,11 @@ use App\Entity\Source;
 
 final class SourceFactory
 {
-    public function duplicate(Source $source): Source
+    /** @param string|null $label the copy's label, in the user's language; defaults to "Copy of <label>" */
+    public function duplicate(Source $source, ?string $label = null): Source
     {
         $duplicate = (new Source())
-            ->setLabel(sprintf('Copy of %s', $source->getLabel()))
+            ->setLabel($label ?? sprintf('Copy of %s', $source->getLabel()))
             ->setTypeCode((string) $source->getTypeCode())
             ->setUrl($source->getUrl())
             ->setMethod($source->getMethod() ?? 'GET')

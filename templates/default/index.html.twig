@@ -1,37 +1,38 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app.request.locale }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Capture State · Suivez les changements de vos API</title>
+  <title>{{ 'home.title'|trans }}</title>
   <link rel="stylesheet" href="{{ asset('css/home.css') }}">
 </head>
 <body>
   {% set signed_in = is_granted('ROLE_USER') %}
   {% set workspace = path(signed_in ? 'admin' : 'app_login') %}
   <header class="site-header">
-    <nav class="navigation container" aria-label="Navigation principale">
+    <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
       <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>Capture State</a>
-      <a class="navigation-link" href="#fonctionnement">Fonctionnement</a>
-      <a class="button button-outline" href="{{ workspace }}">{{ signed_in ? 'Mon espace' : 'Se connecter' }}</a>
+      <a class="navigation-link" href="#fonctionnement">{{ 'home.how_it_works'|trans }}</a>
+      <a class="button button-outline" href="{{ workspace }}">{{ (signed_in ? 'home.my_workspace' : 'home.sign_in')|trans }}</a>
+      {{ include('_partials/locale_switcher.html.twig') }}
     </nav>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="hero-title">
       <div class="container">
-        <h1 id="hero-title">Voyez ce qui change<br>dans vos <em>réponses API.</em></h1>
-        <p>Capturez vos réponses JSON et comparez deux versions pour repérer les champs ajoutés, supprimés ou modifiés.</p>
-        <a class="button button-primary" href="{{ workspace }}">Accéder à mon espace <span aria-hidden="true">→</span></a>
+        <h1 id="hero-title">{{ 'home.hero'|trans|raw }}</h1>
+        <p>{{ 'home.hero_text'|trans }}</p>
+        <a class="button button-primary" href="{{ workspace }}">{{ 'home.open_workspace'|trans }} <span aria-hidden="true">→</span></a>
 
         <figure class="preview">
           <figcaption class="preview-header">
-            <span>Exemple de comparaison</span>
+            <span>{{ 'home.example'|trans }}</span>
             <code>GET /api/catalogue</code>
           </figcaption>
           <div class="preview-grid">
             <div class="snapshot">
-              <h2>Capture précédente</h2>
+              <h2>{{ 'home.previous_capture'|trans }}</h2>
               <pre><code>{
   "produit": "Carnet",
 <span class="removed">− "prix": 12,</span>
@@ -39,7 +40,7 @@
 }</code></pre>
             </div>
             <div class="snapshot">
-              <h2>Nouvelle capture</h2>
+              <h2>{{ 'home.new_capture'|trans }}</h2>
               <pre><code>{
   "produit": "Carnet",
 <span class="added">+ "prix": 15,</span>
@@ -52,19 +53,19 @@
     </section>
 
     <section class="workflow container" id="fonctionnement" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">De la source à la comparaison</h2>
+      <h2 id="workflow-title">{{ 'home.workflow_title'|trans }}</h2>
       <div class="workflow-grid">
         <section>
-          <h3>Configurez vos sources</h3>
-          <p>Ajoutez vos endpoints et rassemblez-les par groupe.</p>
+          <h3>{{ 'home.configure_title'|trans }}</h3>
+          <p>{{ 'home.configure_text'|trans }}</p>
         </section>
         <section>
-          <h3>Capturez les réponses</h3>
-          <p>Enregistrez l’état des sources d’un groupe à un instant donné.</p>
+          <h3>{{ 'home.capture_title'|trans }}</h3>
+          <p>{{ 'home.capture_text'|trans }}</p>
         </section>
         <section>
-          <h3>Comparez les captures</h3>
-          <p>Choisissez deux captures pour voir les différences source par source.</p>
+          <h3>{{ 'home.compare_title'|trans }}</h3>
+          <p>{{ 'home.compare_text'|trans }}</p>
         </section>
       </div>
     </section>

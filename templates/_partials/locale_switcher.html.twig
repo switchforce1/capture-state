@@ -1,0 +1,11 @@
+{# Language links for the pages outside the admin (home, sign-in, account).
+   Each link reloads the current page with ?_locale=, see LocaleSubscriber. #}
+<nav class="locale-switcher" aria-label="{{ 'common.language'|trans }}">
+  {% for code, name in constant('App\\Translation\\Locales::NAMES') %}
+    {% if code == app.request.locale %}
+      <span aria-current="true" lang="{{ code }}">{{ code|upper }}</span>
+    {% else %}
+      <a href="?{{ app.request.query.all|merge({_locale: code})|url_encode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ name }}">{{ code|upper }}</a>
+    {% endif %}
+  {% endfor %}
+</nav>

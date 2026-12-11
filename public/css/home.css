@@ -183,3 +183,29 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
   .navigation-link { order: 1; width: 100%; }
   .preview-grid, .workflow-grid { grid-template-columns: 1fr; }
 }
+
+/* Language switcher (templates/_partials/locale_switcher.html.twig) */
+.locale-switcher {
+  display: flex;
+  gap: .15rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.locale-switcher a,
+.locale-switcher span {
+  padding: .2rem .45rem;
+  border-radius: .35rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.locale-switcher a:hover,
+.locale-switcher a:focus-visible {
+  color: var(--accent);
+}
+
+.locale-switcher [aria-current] {
+  background: var(--accent);
+  color: #fff;
+}

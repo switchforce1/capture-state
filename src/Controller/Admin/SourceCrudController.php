@@ -20,6 +20,9 @@ use App\Repository\SourceRepository;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
+use App\Translation\TranslatesMessages;
+use App\Translation\UserRuntimeException;
+use Symfony\Component\Translation\TranslatableMessage;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -40,6 +43,8 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceCrudController extends AbstractCrudController
 {
+    use TranslatesMessages;
+
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
 
     public static function getEntityFqcn(): string
@@ -53,7 +58,10 @@ class SourceCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->overrideTemplate('crud/index', 'admin/source/index.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
+        return $crud
+            ->setEntityLabelInSingular('entity.source.singular')
+            ->setEntityLabelInPlural('entity.source.plural')
+            ->overrideTemplate('crud/index', 'admin/source/index.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
             'form/source_header.html.twig',
             '@EasyAdmin/crud/form_theme.html.twig',
         ]);
@@ -89,13 +97,13 @@ class SourceCrudController extends AbstractCrudController
     public function configureFilters(Filters $filters): Filters
     {
         return $filters
-            ->add(TextFilter::new('label', 'Libellé'))
-            ->add(TextFilter::new('url', 'URL'))
-            ->add(DateTimeFilter::new('createdAt', 'Date de création'))
-            ->add(EntityFilter::new('sourceGroup', 'Groupe de sources'))
-            ->add(EntityFilter::new('tags', 'Tags'))
-            ->add(ChoiceFilter::new('typeCode', 'Type de contenu')->setChoices(SourceType::choices()))
-            ->add(ChoiceFilter::new('method', 'Méthode HTTP')->setChoices(array_combine(
+            ->add(TextFilter::new('label', 'field.label'))
+            ->add(TextFilter::new('url', 'field.url'))
+            ->add(DateTimeFilter::new('createdAt', 'field.created_at'))
+            ->add(EntityFilter::new('sourceGroup', 'field.source_group'))
+            ->add(EntityFilter::new('tags', 'field.tags'))
+            ->add(ChoiceFilter::new('typeCode', 'field.source_type')->setChoices(SourceType::choices()))
+            ->add(ChoiceFilter::new('method', 'field.method')->setChoices(array_combine(
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
             )));
@@ -127,17 +135,17 @@ class SourceCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         yield TextField::new('label')
-            ->setLabel('Name')
+            ->setLabel('field.name')
             ->setMaxLength(40)
-            ->setFormTypeOption('attr.placeholder', 'My API source');
+            ->setFormTypeOption('attr.placeholder', 'field.source_name_placeholder');
         // The code is stored, the label is displayed.
-        yield ChoiceField::new('typeCode', 'Type de contenu')
+        yield ChoiceField::new('typeCode', 'field.source_type')
             ->setChoices(SourceType::choices())
             ->setFormTypeOption('placeholder', false)
             ->renderAsBadges()
-            ->setHelp('Format de la réponse : il détermine comment la capture est lue et comparée.');
+            ->setHelp('field.source_type_help');
         yield ChoiceField::new('method')
-            ->setLabel('HTTP method')
+            ->setLabel('field.method')
             ->setChoices([
                 'GET' => 'GET',
                 'POST' => 'POST',
@@ -148,23 +156,23 @@ class SourceCrudController extends AbstractCrudController
                 'OPTIONS' => 'OPTIONS',
             ]);
         yield TextField::new('url')
-            ->setLabel('URL')
+            ->setLabel('field.url')
             ->setMaxLength(65)
-            ->setHelp('The endpoint that returns the JSON, HTML or XML content to capture.')
+            ->setHelp('field.url_help')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
-        yield IntegerField::new('snapshotCount', 'Captures')
+        yield IntegerField::new('snapshotCount', 'field.snapshot_count')
             ->setValue(0)
             ->setVirtual(true)
             ->setSortable(false)
             ->onlyOnIndex()
             ->addCssClass('source-snapshot-count');
-        yield AssociationField::new('sourceGroup', 'Collection de sources')
+        yield AssociationField::new('sourceGroup', 'field.source_group')
             ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
         $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
         $owner = $this->getUser();
-        yield DateTimeField::new('updatedAt', 'Dernière modification')->onlyOnIndex();
-        yield AssociationField::new('tags')
+        yield DateTimeField::new('updatedAt', 'field.updated_at')->onlyOnIndex();
+        yield AssociationField::new('tags', 'field.tags')
             ->setQueryBuilder(static function (QueryBuilder $query) use ($owner, $source): QueryBuilder {
                 $alias = $query->getRootAliases()[0];
                 $query->andWhere($source instanceof Source && $source->getId() !== null
@@ -177,84 +185,84 @@ class SourceCrudController extends AbstractCrudController
 
                 return $query;
             });
-        yield FormField::addFieldset('Request parameters', 'fa fa-sliders')
+        yield FormField::addFieldset('field.request_parameters', 'fa fa-sliders')
             ->collapsible()
             ->renderCollapsed();
-        yield CollectionField::new('headerEntries', 'Headers')
+        yield CollectionField::new('headerEntries', 'field.headers')
             ->setEntryType(SourceHeaderType::class)
             ->setEntryIsComplex()
-            ->setEntryToStringMethod(static function (mixed $entry): string {
+            ->setEntryToStringMethod(function (mixed $entry): string {
                 if (!is_array($entry)) {
-                    return 'New header';
+                    return $this->trans('field.new_header');
                 }
 
                 $key = trim((string) ($entry['key'] ?? ''));
                 $value = trim((string) ($entry['value'] ?? ''));
 
                 if ($key === '') {
-                    return 'New header';
+                    return $this->trans('field.new_header');
                 }
 
                 return $value === '' ? $key : sprintf('%s: %s', $key, $value);
             })
-            ->setHelp('Add one header per row. Start typing a common header name to see suggestions.')
+            ->setHelp('field.headers_help')
             ->onlyOnForms();
         yield TextareaField::new('headers')
-            ->setLabel('Headers (stored JSON)')
+            ->setLabel('field.headers_stored')
             ->onlyOnDetail();
         yield TextareaField::new('cookies')
             ->hideOnIndex()
-            ->setLabel('Cookies')
+            ->setLabel('field.cookies')
             ->setNumOfRows(4)
             ->setColumns(6)
-            ->setHelp('Optional JSON object, e.g. {"session":"token"}')
+            ->setHelp(new TranslatableMessage('field.json_object_help', ['example' => '{"session":"token"}']))
             ->setFormTypeOption('attr.placeholder', '{"session":"token"}');
         yield TextareaField::new('query')
             ->hideOnIndex()
-            ->setLabel('Query parameters')
+            ->setLabel('field.query')
             ->setNumOfRows(3)
             ->setColumns(6)
-            ->setHelp('Optional JSON object, e.g. {"page":1}')
+            ->setHelp(new TranslatableMessage('field.json_object_help', ['example' => '{"page":1}']))
             ->setFormTypeOption('attr.placeholder', '{"page":1}');
         yield TextareaField::new('body')
             ->hideOnIndex()
-            ->setLabel('Request body')
+            ->setLabel('field.body')
             ->setNumOfRows(5)
             ->setColumns(6)
-            ->setHelp('Optional raw request body. Use the advanced options for JSON bodies.')
-            ->setFormTypeOption('attr.placeholder', 'Request payload');
+            ->setHelp('field.body_help')
+            ->setFormTypeOption('attr.placeholder', 'field.body_placeholder');
         yield TextareaField::new('options')
             ->hideOnIndex()
-            ->setLabel('Advanced HTTP options')
+            ->setLabel('field.options')
             ->setNumOfRows(5)
             ->setColumns(12)
-            ->setHelp('Optional JSON object for Symfony HttpClient options, e.g. {"auth_bearer":"token"}')
+            ->setHelp(new TranslatableMessage('field.options_help', ['example' => '{"auth_bearer":"token"}']))
             ->setFormTypeOption('attr.placeholder', '{"auth_bearer":"token"}');
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        $createSnapshotAction = Action::new('CreateSnapshot', 'Create snapshot')
+        $createSnapshotAction = Action::new('CreateSnapshot', 'action.capture')
             ->setIcon('fa fa-camera')
             ->setTemplatePath('admin/security/capture_action.html.twig')
-            ->askConfirmation('Voulez-vous lancer une capture pour cette source ?', 'Lancer la capture')
+            ->askConfirmation(new TranslatableMessage('confirm.capture_source'), new TranslatableMessage('confirm.capture_button'))
             ->linkToCrudAction('createSnapshotAction');
-        $testEndpointAction = Action::new('testEndpoint', 'Test endpoint')
+        $testEndpointAction = Action::new('testEndpoint', 'action.test_endpoint')
             ->setIcon('fa fa-plug')
             ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('testEndpointAction');
-        $duplicateAction = Action::new('duplicate', 'Duplicate')
+        $duplicateAction = Action::new('duplicate', 'action.duplicate')
             ->setIcon('fa fa-copy')
             ->setTemplatePath('admin/security/capture_action.html.twig')
-            ->askConfirmation('Voulez-vous dupliquer cette source ?', 'Dupliquer')
+            ->askConfirmation(new TranslatableMessage('confirm.duplicate_source'), new TranslatableMessage('action.duplicate'))
             ->linkToCrudAction('duplicateAction');
-        $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'Create snapshot')
+        $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'action.capture')
             ->setIcon('fa fa-camera')
             ->linkToCrudAction('createSelectedSnapshots');
-        $snapshotsAction = Action::new('sourceSnapshots', 'Voir les captures')
+        $snapshotsAction = Action::new('sourceSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-camera')
             ->linkToRoute('admin_snapshot_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
-        $comparisonsAction = Action::new('sourceComparisons', 'Voir les comparaisons')
+        $comparisonsAction = Action::new('sourceComparisons', 'action.view_comparisons')
             ->setIcon('fa fa-binoculars')
             ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
 
@@ -279,12 +287,12 @@ class SourceCrudController extends AbstractCrudController
             ->getRepository(Source::class)
             ->find($id) ?? throw $this->createNotFoundException();
 
-        $duplicate = $sourceFactory->duplicate($source);
+        $duplicate = $sourceFactory->duplicate($source, $this->trans('field.copy_of', ['name' => (string) $source->getLabel()]));
         $this->persistEntity(
             $this->container->get('doctrine')->getManagerForClass(Source::class),
             $duplicate,
         );
-        $this->addFlash('success', sprintf('Source "%s" duplicated.', $source->getLabel()));
+        $this->flash('success', 'flash.source_duplicated', ['name' => (string) $source->getLabel()]);
 
         return $this->redirect($this->container->get(AdminUrlGenerator::class)
             ->setController(SourceCrudController::class)
@@ -306,10 +314,10 @@ class SourceCrudController extends AbstractCrudController
         try {
             $snapshot = $snapshotBuilder->buildSnapshot($source);
             if ($snapshot === null) {
-                throw new \RuntimeException('The endpoint did not return a snapshot.');
+                throw new UserRuntimeException('error.no_snapshot');
             }
         } catch (\RuntimeException $exception) {
-            $this->addFlash('danger', $exception->getMessage());
+            $this->addFlash('danger', $this->errorMessage($exception));
 
             return $this->redirect($this->container->get(AdminUrlGenerator::class)
                 ->setController(SourceCrudController::class)
@@ -318,7 +326,7 @@ class SourceCrudController extends AbstractCrudController
         }
 
         $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $snapshot);
-        $this->addFlash('success', 'Snapshot created');
+        $this->flash('success', 'flash.snapshot_created');
 
 
         $url = $this->container->get(AdminUrlGenerator::class)
@@ -341,11 +349,11 @@ class SourceCrudController extends AbstractCrudController
 
         try {
             if ($snapshotBuilder->buildSnapshot($source) === null) {
-                throw new \RuntimeException('The endpoint did not return a snapshot.');
+                throw new UserRuntimeException('error.no_snapshot');
             }
-            $this->addFlash('success', sprintf('Endpoint "%s" responded successfully.', $source->getLabel()));
+            $this->flash('success', 'flash.endpoint_ok', ['name' => (string) $source->getLabel()]);
         } catch (\Throwable $exception) {
-            $this->addFlash('danger', $exception->getMessage());
+            $this->addFlash('danger', $this->errorMessage($exception));
         }
 
         return $this->redirect($this->container->get(AdminUrlGenerator::class)
