@@ -1,4 +1,8 @@
 import  '../styles/admin.css'
+import '../styles/admin/themes.css';
+import { initThemePicker } from './admin/theme';
+
+initThemePicker();
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');

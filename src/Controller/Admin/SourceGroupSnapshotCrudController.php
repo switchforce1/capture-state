@@ -10,6 +10,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -24,7 +26,13 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
     {
         return $crud->showEntityActionsInlined()
             ->setEntityLabelInSingular('Capture de collection')
-            ->setEntityLabelInPlural('Captures de collections');
+            ->setEntityLabelInPlural('Captures de collections')
+            ->setDefaultSort(['id' => 'DESC']);
+    }
+
+    public function configureFilters(Filters $filters): Filters
+    {
+        return $filters->add(EntityFilter::new('sourceGroup', 'Collection de sources'));
     }
 
     public static function getEntityFqcn(): string
@@ -38,8 +46,14 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             ->setIcon('fa fa-camera')
             ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('createSnapshotsAction');
+        $snapshotsAction = Action::new('groupSnapshotSnapshots', 'Voir les captures')
+            ->setIcon('fa fa-camera')
+            ->linkToRoute('admin_snapshot_index', static fn (SourceGroupSnapshot $groupSnapshot): array => RelatedListLink::filter('sourceGroupSnapshot', $groupSnapshot->getId()));
+
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
+            ->add(Crud::PAGE_INDEX, $snapshotsAction)
+            ->add(Crud::PAGE_DETAIL, $snapshotsAction)
             ;
     }
 
@@ -75,7 +89,10 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
                     );
                 }
             }
-            $this->addFlash('success', 'Snapshot created');
+            $this->addFlash('success', 'Captures de la collection créées.');
+
+            // Show the captures that were just created.
+            return $this->redirectToRoute('admin_snapshot_index', RelatedListLink::filter('sourceGroupSnapshot', $sourceGroupSnapshot->getId()));
         }
 
         $url = $this->container->get(AdminUrlGenerator::class)

@@ -4,6 +4,8 @@ namespace App\Controller\Admin;
 
 use App\Entity\SourceGroup;
 use App\Entity\User;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -33,6 +35,22 @@ class SourceGroupCrudController extends AbstractCrudController
     public static function getEntityFqcn(): string
     {
         return SourceGroup::class;
+    }
+
+    public function configureActions(Actions $actions): Actions
+    {
+        $sources = Action::new('groupSources', 'Voir les sources')
+            ->setIcon('fa fa-dot-circle')
+            ->linkToRoute('admin_source_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
+        $captures = Action::new('groupSnapshots', 'Voir les captures')
+            ->setIcon('fa fa-layer-group')
+            ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
+
+        return parent::configureActions($actions)
+            ->add(Crud::PAGE_DETAIL, $sources)
+            ->add(Crud::PAGE_DETAIL, $captures)
+            ->add(Crud::PAGE_INDEX, $sources)
+            ->add(Crud::PAGE_INDEX, $captures);
     }
 
     public function configureFields(string $pageName): iterable
