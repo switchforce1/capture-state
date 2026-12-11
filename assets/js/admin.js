@@ -120,3 +120,116 @@ document.querySelector('[data-source-filters]')?.addEventListener('formdata', ({
         }
     }
 });
+
+// AI analysis: the provider can take a while to answer the form, so the page
+// shows a waiting screen with the elapsed time and blocks a second submission.
+const initAiAnalysisProgress = () => {
+    const form = document.querySelector('[data-ai-analysis-form]');
+    if (!form) {
+        return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'cs-ai-progress';
+    overlay.hidden = true;
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
+    overlay.innerHTML = `
+        <div class="cs-ai-progress-card">
+            <div class="cs-ai-progress-orb" aria-hidden="true"><span></span><span></span><span></span><i class="fa fa-robot"></i></div>
+            <h2 class="cs-ai-progress-title"></h2>
+            <p class="cs-ai-progress-text"></p>
+            <div class="cs-ai-progress-bar" aria-hidden="true"><span></span></div>
+            <p class="cs-ai-progress-elapsed"><span class="cs-ai-progress-elapsed-label"></span> <strong>0:00</strong></p>
+        </div>`;
+    overlay.querySelector('.cs-ai-progress-title').textContent = t('ai_running_title');
+    overlay.querySelector('.cs-ai-progress-text').textContent = t('ai_running_text');
+    overlay.querySelector('.cs-ai-progress-elapsed-label').textContent = `${t('ai_running_elapsed')} :`;
+    document.body.append(overlay);
+
+    const elapsed = overlay.querySelector('.cs-ai-progress-elapsed strong');
+    let timer = null;
+    let running = false;
+
+    const stop = () => {
+        running = false;
+        clearInterval(timer);
+        overlay.hidden = true;
+        document.body.classList.remove('cs-ai-running');
+        form.querySelectorAll('[data-ai-analysis-submit]').forEach((button) => {
+            button.disabled = false;
+            if (button.dataset.label) {
+                button.innerHTML = button.dataset.label;
+            }
+        });
+    };
+
+    form.addEventListener('submit', (event) => {
+        if (running) {
+            event.preventDefault();
+            return;
+        }
+        running = true;
+
+        const button = form.querySelector('[data-ai-analysis-submit]');
+        if (button) {
+            button.dataset.label = button.innerHTML;
+            button.innerHTML = `<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>${t('ai_running_button')}`;
+            // Disabled after the browser has taken the submission into account.
+            setTimeout(() => { button.disabled = true; });
+        }
+        form.closest('body')?.querySelectorAll('.modal.show').forEach((modal) => {
+            modal.classList.remove('show');
+            modal.style.display = 'none';
+        });
+        document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
+
+        const started = Date.now();
+        elapsed.textContent = '0:00';
+        timer = setInterval(() => {
+            const seconds = Math.floor((Date.now() - started) / 1000);
+            elapsed.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+        }, 1000);
+        overlay.hidden = false;
+        document.body.classList.add('cs-ai-running');
+    });
+
+    // Coming back with the browser history must not show a stale waiting screen.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            stop();
+        }
+    });
+};
+
+initAiAnalysisProgress();
+
+// "Unfold all" / "Fold all" buttons for a list of <details> (AI analysis history).
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-cs-unfold-all], [data-cs-fold-all]');
+    if (!button) {
+        return;
+    }
+    const open = button.hasAttribute('data-cs-unfold-all');
+    document.querySelectorAll(open ? button.dataset.csUnfoldAll : button.dataset.csFoldAll).forEach((details) => {
+        details.open = open;
+    });
+});
+
+// AI analyses: switch between the formatted Markdown and its source.
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-cs-ai-view]');
+    if (!button) {
+        return;
+    }
+    const body = button.closest('.cs-ai-history-body');
+    const view = button.dataset.csAiView;
+    body.querySelectorAll('[data-cs-ai-view]').forEach((other) => {
+        const active = other === button;
+        other.classList.toggle('active', active);
+        other.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    body.querySelectorAll('[data-cs-ai-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.csAiPanel !== view;
+    });
+});

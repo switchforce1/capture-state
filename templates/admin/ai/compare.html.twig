@@ -10,7 +10,8 @@
 {% endblock %}
 {% block main %}
   {% if canAnalyze and choices %}
-    <form method="post">
+    {# data-ai-analysis-form: admin.js shows the waiting screen while the provider answers. #}
+    <form method="post" data-ai-analysis-form>
       <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
       <input type="hidden" name="prompt_fingerprint" value="{{ promptFingerprint }}">
       <label>{{ 'ai.connector'|trans }}
@@ -39,7 +40,7 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
-              <button type="submit" class="btn btn-primary">{{ 'ai.send'|trans }}</button>
+              <button type="submit" class="btn btn-primary" data-ai-analysis-submit>{{ 'ai.send'|trans }}</button>
             </div>
           </div>
         </div>
@@ -50,26 +51,5 @@
   {% endif %}
   {% if error %}<p role="alert" class="alert alert-warning mt-3">{{ error }}</p>{% endif %}
   {% if result %}<section class="mt-3"><h2 class="h5">{{ 'ai.result'|trans }}</h2><div style="white-space: pre-wrap">{{ result }}</div></section>{% endif %}
-  {% if draft %}
-    <section class="mt-4" aria-labelledby="ai-draft-title">
-      <h2 class="h5" id="ai-draft-title">{{ 'ai.draft_title'|trans }}</h2>
-      <textarea class="form-control font-monospace mb-3" rows="12" readonly aria-labelledby="ai-draft-title">
-{{ draft.markdown }}</textarea>
-      <form method="post">
-        <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
-        <input type="hidden" name="draft" value="{{ draft.id }}">
-        <button class="btn btn-primary" type="submit" name="operation" value="save">
-          {{ (saved ? 'ai.replace_saved' : 'ai.save')|trans }}
-        </button>
-      </form>
-    </section>
-  {% endif %}
-  {% if saved %}
-    <section class="mt-4" aria-labelledby="ai-saved-title">
-      <h2 class="h5" id="ai-saved-title">{{ 'ai.saved_title'|trans }}</h2>
-      <p class="text-body-secondary">{{ 'ai.saved_at'|trans({date: saved.saved_at|date('d/m/Y H:i')}) }}</p>
-      <textarea class="form-control font-monospace" rows="12" readonly aria-labelledby="ai-saved-title">
-{{ saved.markdown }}</textarea>
-    </section>
-  {% endif %}
+  {{ include('admin/ai/_history.html.twig', {returnMode: analyzeDiff ? 'diff' : 'captures'}) }}
 {% endblock %}

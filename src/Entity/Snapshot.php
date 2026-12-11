@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Formatter\DateTimeFormatter;
 use App\Repository\SnapshotRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -111,7 +112,7 @@ class Snapshot
             '%s => %s -> %s',
             $this->source->__toString(),
             $this->uuid,
-            $this->updatedAt->format('Y-m-d H:i:s')
+            DateTimeFormatter::format($this->updatedAt)
         );
     }
 

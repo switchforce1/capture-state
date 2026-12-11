@@ -18,6 +18,8 @@ common:
   language: 'Idioma'
   logout: 'Cerrar sesión'
   summary: 'Resumen'
+  unfold_all: 'Desplegar todo'
+  fold_all: 'Plegar todo'
 
 menu:
   home: 'Inicio'
@@ -27,6 +29,7 @@ menu:
   ai_connectors: 'Conectores de IA'
   guide: 'Guía de uso'
   public_site: 'Sitio público'
+  user_tooltip: '{name} · Modificar sus preferencias'
 
 field:
   name: 'Nombre'
@@ -145,7 +148,7 @@ source_index:
 
 ai:
   connector: 'Conector'
-  preview_prompt: 'Previsualizar el prompt'
+  preview_prompt: 'Iniciar el análisis'
   send: 'Enviar y analizar'
   enable_connector: 'Active un conector en <a href="{url}">sus ajustes de IA</a> para analizar esta comparación.'
   replace_saved: 'Sustituir el análisis guardado'
@@ -212,6 +215,10 @@ home:
   open_workspace: 'Acceder a mi espacio'
 
 js:
+  ai_running_title: 'Análisis de IA en curso'
+  ai_running_text: 'El proveedor está comparando las capturas. Puede tardar hasta un minuto: mantenga esta página abierta.'
+  ai_running_button: 'Analizando…'
+  ai_running_elapsed: 'Tiempo transcurrido'
   copy_response: 'Copiar la respuesta'
   copied: 'Copiado'
   copy_failed: 'No se pudo copiar'
@@ -228,3 +235,18 @@ js:
   theme_ocean: 'Océano'
   theme_dusk: 'Crepúsculo'
   theme_blue: 'Azul profesional'
+
+consent:
+  title: 'Gestión de cookies'
+  intro: 'Capture State no utiliza cookies publicitarias ni de medición de audiencia. Algunas cookies son necesarias para el funcionamiento del servicio; sus preferencias de visualización solo se guardan en su navegador si las acepta.'
+  necessary_title: 'Cookies necesarias'
+  necessary_text: 'Inicio de sesión, seguridad de los formularios, idioma de la interfaz y memorización de esta elección.'
+  always_on: 'Siempre activas'
+  preferences_title: 'Preferencias de visualización'
+  preferences_text: 'Tema de colores, apariencia clara u oscura y ancho de los paneles de la administración.'
+  accept_all: 'Aceptar todo'
+  reject: 'Rechazar las preferencias'
+  customize: 'Personalizar'
+  save: 'Guardar mis elecciones'
+  learn_more: 'Más información sobre las cookies y sus datos'
+  manage: 'Gestionar las cookies'

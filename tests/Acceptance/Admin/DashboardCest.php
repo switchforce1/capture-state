@@ -138,6 +138,18 @@ class DashboardCest
       $this->get($member, '/admin/source-group/'.$group->getId(), 404);
 
       $dashboard = $this->get($owner, '/admin');
+      // One avatar menu (desktop and responsive header) holds the account and settings links.
+      Assert::assertCount(0, $dashboard->filter('.dropdown-settings-button'));
+      Assert::assertCount(2, $dashboard->filter('.cs-user-menu'));
+      $userMenu = $dashboard->filter('.navbar-custom-menu .cs-user-menu');
+      Assert::assertSame('C', $userMenu->filter('.cs-user-trigger .cs-avatar')->text());
+      Assert::assertSame($accounts['owner']->getUserIdentifier().' · Modifier vos préférences', $userMenu->filter('.cs-user-trigger')->attr('data-cs-hint'));
+      Assert::assertCount(4, $userMenu->filter('a[href*="_locale="]'));
+      Assert::assertCount(3, $userMenu->filter('a.dropdown-appearance-item'));
+      Assert::assertCount(1, $userMenu->filter('a[href$="/admin/settings/ai"]'));
+      Assert::assertStringContainsString('Déconnexion', $userMenu->text());
+      Assert::assertCount(1, $userMenu->filter('.cs-cookie-settings'));
+      Assert::assertCount(1, $dashboard->filter('dialog#cs-cookie-consent'));
       Assert::assertSame(self::BASE_URL.'/admin/source', $dashboard->selectLink('Sources')->attr('href'));
       Assert::assertSame(self::BASE_URL.'/admin/comparison', $dashboard->selectLink('Comparaisons de sources')->attr('href'));
       Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/snapshot/%d"]', $snapshot->getId())));
@@ -258,17 +270,47 @@ class DashboardCest
         static fn (Crawler $cell): string => $cell->text(),
       ));
       Assert::assertSame(2, (int) $connection->fetchOne('SELECT COUNT(*) FROM source WHERE source_group_id = ?', [$group->getId()]));
-      $reportRepository = new \App\Repository\AiComparisonReportRepository($connection);
-      $reportRepository->save($comparison, $accounts['member'], '## Premier résultat');
-      $reportRepository->save($comparison, $accounts['member'], '## Résultat enregistré');
+      // Every analysis is kept; everyone who sees the comparison sees the history, newest first.
+      $analyses = new \App\Repository\AiComparisonAnalysisRepository($connection);
+      $first = $analyses->record($comparison, $accounts['member'], 'diff', 'openai', 'gpt-test', 'fr', '## Premier résultat');
+      $connection->executeStatement("UPDATE ai_comparison_analysis SET created_at = created_at - INTERVAL '1 hour' WHERE id = ?", [$first]);
+      $unsafe = "## Second résultat\n\n<script>alert(1)</script>\n\n[lien](javascript:alert(1)) **important**";
+      $latest = $analyses->record($comparison, $accounts['owner'], 'captures', 'anthropic', 'claude-test', 'en', $unsafe);
       $analysisPath = '/admin/comparison/'.$comparison->getId().'/ai';
       $analysisPage = $this->get($member, $analysisPath);
-      Assert::assertSame('## Résultat enregistré', $analysisPage->filter('textarea[aria-labelledby="ai-saved-title"]')->text());
-      Assert::assertCount(0, $this->get($owner, $analysisPath)->filter('#ai-saved-title'));
+      Assert::assertSame([$unsafe, '## Premier résultat'], $analysisPage->filter('.cs-ai-history-markdown')->each(
+        static fn (Crawler $markdown): string => $markdown->text(null, false),
+      ));
+      // Formatted by default, the Markdown source on demand; the provider's HTML and risky links are neutralised.
+      $rendered = $analysisPage->filter('#analysis-'.$latest.' [data-cs-ai-panel="rendered"]');
+      Assert::assertSame('Second résultat', $rendered->filter('h2')->text());
+      Assert::assertSame('important', $rendered->filter('strong')->text());
+      Assert::assertCount(0, $rendered->filter('script'));
+      Assert::assertStringContainsString('<script>alert(1)</script>', $rendered->text());
+      Assert::assertCount(0, $rendered->filter('a[href^="javascript"]'));
+      Assert::assertSame('', $analysisPage->filter('#analysis-'.$latest.' [data-cs-ai-panel="source"]')->attr('hidden'));
+      Assert::assertCount(2, $analysisPage->filter('#analysis-'.$latest.' [data-cs-ai-view]'));
+      Assert::assertCount(1, $analysisPage->filter('#analysis-'.$latest.'[open]'));
+      Assert::assertStringContainsString($accounts['owner']->getUserIdentifier(), $analysisPage->filter('#analysis-'.$latest)->text());
+      // Only the author can delete an analysis.
+      Assert::assertCount(1, $analysisPage->filter('[data-bs-target="#ai-delete-'.$first.'"]'));
+      Assert::assertCount(0, $analysisPage->filter('[data-bs-target="#ai-delete-'.$latest.'"]'));
+      $historyPage = $this->get($owner, '/admin/comparison/'.$comparison->getId().'/ai/history?analysis='.$first);
+      Assert::assertCount(2, $historyPage->filter('.cs-ai-history-item'));
+      Assert::assertCount(1, $historyPage->filter('#analysis-'.$first.'[open]'));
+      // The history is shown on the detail page itself, without a header button.
+      Assert::assertCount(0, $this->get($owner, '/admin/comparison/'.$comparison->getId())->filter('a[href$="/comparison/'.$comparison->getId().'/ai/history"]'));
+      $member->submit($analysisPage->filter('#ai-delete-'.$first.' form')->form());
+      Assert::assertSame(self::BASE_URL.$analysisPath.'?mode=captures', $member->getRequest()->getUri());
+      Assert::assertSame(1, $analyses->countFor($comparison));
       Assert::assertSame('/admin/comparison/'.$comparison->getId(), $analysisPage->filter('.cs-back-link')->attr('href'));
       Assert::assertSame('/admin/settings/ai', $this->get($member, '/admin/settings/ai/new')->filter('.cs-back-link')->attr('href'));
 
       $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
+      // The technical comparison and the AI history fold on the detail page.
+      Assert::assertCount(1, $comparisonPage->filter('details#technical-comparison[open] .cs-detail-compare'));
+      Assert::assertCount(1, $comparisonPage->filter('details#ai-history[open]'));
+      Assert::assertCount(1, $comparisonPage->filter('#ai-history .cs-ai-history-item'));
       Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-main-data'));
       Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-revert-data'));
       Assert::assertStringContainsString('Recalculer la comparaison', $comparisonPage->text());

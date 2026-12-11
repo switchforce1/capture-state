@@ -1,0 +1,7 @@
+# Markdown of the AI analyses (|markdown_to_html). The text comes from a third-party
+# provider: raw HTML is escaped and javascript:, data:… links are dropped.
+twig_extra:
+    commonmark:
+        html_input: escape
+        allow_unsafe_links: false
+        max_nesting_level: 20

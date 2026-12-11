@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="{{ app.request.locale }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'legal.title'|trans }} · Capture State</title>
+  <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+</head>
+<body>
+  {% set signed_in = is_granted('ROLE_USER') %}
+  <header class="site-header">
+    <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
+      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>Capture State</a>
+      <a class="button button-outline" href="{{ path(signed_in ? 'admin' : 'app_login') }}">{{ (signed_in ? 'home.my_workspace' : 'home.sign_in')|trans }}</a>
+      {{ include('_partials/locale_switcher.html.twig') }}
+    </nav>
+  </header>
+
+  {# Operator details come from the LEGAL_* variables, see LegalController. #}
+  {% macro value(text) %}{{ text is empty ? ('<em class="legal-missing">' ~ 'legal.missing'|trans|e ~ '</em>')|raw : text }}{% endmacro %}
+  {% set missing = 'legal.missing'|trans %}
+  {% set email_link = operator.email is empty ? missing : '<a href="mailto:' ~ operator.email|e('html_attr') ~ '">' ~ operator.email|e ~ '</a>' %}
+  {% set sections = ['publisher', 'service', 'terms', 'data', 'cookies'] %}
+
+  <main class="legal container">
+    <header class="legal-header">
+      <h1>{{ 'legal.title'|trans }}</h1>
+      <p class="legal-updated">{{ 'legal.updated'|trans({date: updated_at}) }}</p>
+      <p>{{ 'legal.intro'|trans }}</p>
+    </header>
+
+    <nav class="legal-contents" aria-labelledby="legal-contents-title">
+      <h2 id="legal-contents-title">{{ 'legal.contents'|trans }}</h2>
+      <ol>
+        {% for section in sections %}
+          <li><a href="#{{ section }}">{{ ('legal.' ~ section ~ '.title')|trans }}</a></li>
+        {% endfor %}
+      </ol>
+    </nav>
+
+    <section id="publisher" class="legal-section">
+      <h2>{{ 'legal.publisher.title'|trans }}</h2>
+      <dl class="legal-facts">
+        <dt>{{ 'legal.publisher.name'|trans }}</dt><dd>{{ _self.value(operator.publisher) }}</dd>
+        <dt>{{ 'legal.publisher.address'|trans }}</dt><dd>{{ _self.value(operator.address) }}</dd>
+        <dt>{{ 'legal.publisher.contact'|trans }}</dt><dd>{{ operator.email is empty ? _self.value('') : email_link|raw }}</dd>
+        <dt>{{ 'legal.publisher.director'|trans }}</dt><dd>{{ _self.value(operator.director) }}</dd>
+      </dl>
+      <h3>{{ 'legal.host.title'|trans }}</h3>
+      <dl class="legal-facts">
+        <dt>{{ 'legal.host.name'|trans }}</dt><dd>{{ _self.value(operator.host) }}</dd>
+        <dt>{{ 'legal.host.address'|trans }}</dt><dd>{{ _self.value(operator.host_address) }}</dd>
+      </dl>
+    </section>
+
+    <section id="service" class="legal-section">
+      <h2>{{ 'legal.service.title'|trans }}</h2>
+      <p>{{ 'legal.service.text'|trans }}</p>
+    </section>
+
+    <section id="terms" class="legal-section">
+      <h2>{{ 'legal.terms.title'|trans }}</h2>
+      {# The catalogs are part of the code base: their <strong> tags are trusted. #}
+      {% for clause in ['access', 'sources', 'use', 'sharing', 'ai', 'availability', 'liability', 'ip', 'termination', 'changes', 'law'] %}
+        <p>{{ ('legal.terms.' ~ clause)|trans|raw }}</p>
+      {% endfor %}
+    </section>
+
+    <section id="data" class="legal-section">
+      <h2>{{ 'legal.data.title'|trans }}</h2>
+      <p>{{ 'legal.data.controller'|trans }}</p>
+      <h3>{{ 'legal.data.collected'|trans }}</h3>
+      <ul>
+        {% for item in ['account', 'membership', 'content', 'ai_keys', 'technical'] %}
+          <li>{{ ('legal.data.' ~ item)|trans }}</li>
+        {% endfor %}
+      </ul>
+      {% for paragraph in ['purposes', 'retention', 'recipients'] %}
+        <p>{{ ('legal.data.' ~ paragraph)|trans|raw }}</p>
+      {% endfor %}
+      <p>{{ 'legal.data.rights'|trans({email: email_link})|raw }}</p>
+    </section>
+
+    <section id="cookies" class="legal-section">
+      <h2>{{ 'legal.cookies.title'|trans }}</h2>
+      <p>{{ 'legal.cookies.intro'|trans }}</p>
+      <div class="legal-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'legal.cookies.name'|trans }}</th>
+              <th scope="col">{{ 'legal.cookies.kind'|trans }}</th>
+              <th scope="col">{{ 'legal.cookies.category'|trans }}</th>
+              <th scope="col">{{ 'legal.cookies.purpose'|trans }}</th>
+              <th scope="col">{{ 'legal.cookies.duration'|trans }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set rows = [
+              {names: ['PHPSESSID'], kind: 'cookie', category: 'necessary', purpose: 'session_purpose', duration: 'session_duration'},
+              {names: [constant('App\\EventSubscriber\\LocaleSubscriber::COOKIE')], kind: 'cookie', category: 'necessary', purpose: 'locale_purpose', duration: 'locale_duration'},
+              {names: ['capture_state_consent'], kind: 'cookie', category: 'necessary', purpose: 'consent_purpose', duration: 'consent_duration'},
+              {names: ['capture-state/theme'], kind: 'storage', category: 'preferences', purpose: 'theme_purpose', duration: 'until_removed'},
+              {names: ['ea/colorScheme'], kind: 'storage', category: 'preferences', purpose: 'scheme_purpose', duration: 'until_removed'},
+              {names: ['ea/sidebar/width', 'ea/content/width'], kind: 'storage', category: 'preferences', purpose: 'layout_purpose', duration: 'until_removed'},
+            ] %}
+            {% for row in rows %}
+              <tr>
+                <td>{% for name in row.names %}<code>{{ name }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                <td>{{ ('legal.cookies.' ~ row.kind)|trans }}</td>
+                <td>{{ ('legal.cookies.' ~ row.category)|trans }}</td>
+                <td>{{ ('legal.cookies.' ~ row.purpose)|trans }}</td>
+                <td>{{ ('legal.cookies.' ~ row.duration)|trans }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p>{{ 'legal.cookies.manage'|trans }}</p>
+    </section>
+  </main>
+
+  {{ include('_partials/site_footer.html.twig') }}
+</body>
+</html>
