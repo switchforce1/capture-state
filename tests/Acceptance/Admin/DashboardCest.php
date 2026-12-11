@@ -41,6 +41,21 @@ class DashboardCest
     $I->seeResponseCodeIs(200);
   }
 
+  public function chosenLanguageIsRemembered(): void
+  {
+    $client = new HttpBrowser(HttpClient::create());
+    Assert::assertSame('fr', $this->get($client, '/login')->filter('html')->attr('lang'));
+    foreach (['en' => 'Sign in to Capture State', 'es' => 'Iniciar sesión en Capture State', 'pt' => 'Iniciar sessão no Capture State'] as $locale => $heading) {
+      $this->get($client, '/login?_locale='.$locale);
+      // The cookie keeps the choice on the following pages.
+      $page = $this->get($client, '/login');
+      Assert::assertSame($locale, $page->filter('html')->attr('lang'));
+      Assert::assertStringContainsString($heading, $page->text());
+    }
+    $this->get($client, '/?_locale=fr');
+    Assert::assertStringContainsString('Connexion à Capture State', $this->get($client, '/login')->text());
+  }
+
   public function signedAccountLinksCanOnlyBeUsedOnce(): void
   {
     (new Dotenv())->bootEnv(dirname(__DIR__, 3).'/.env');
@@ -159,7 +174,7 @@ class DashboardCest
       $groupSnapshotSnapshots = $owner->click($groupSnapshotDetail->selectLink('Voir les captures')->link());
       Assert::assertCount(1, $groupSnapshotSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
       $newSource = $this->get($owner, '/admin/source/new');
-      Assert::assertStringContainsString('Create Source', $newSource->text());
+      Assert::assertStringContainsString('Créer "Source"', $newSource->text());
       Assert::assertSame(['JSON_URL', 'HTML_URL', 'XML_URL'], $newSource->filter('select[name="Source[typeCode]"] option')->each(
         static fn (Crawler $option): string => $option->attr('value'),
       ));
@@ -172,7 +187,7 @@ class DashboardCest
       $this->get($owner, '/admin/organizations');
       Assert::assertSame(self::BASE_URL.'/admin/organization', $owner->getRequest()->getUri());
       $this->get($owner, '/admin/organization/new');
-      $owner->submitForm('Create', ['Organization[name]' => $marker]);
+      $owner->submitForm('Créer', ['Organization[name]' => $marker]);
       $organizationPath = (string) parse_url($owner->getRequest()->getUri(), PHP_URL_PATH);
       Assert::assertMatchesRegularExpression('#^/admin/organization/\d+$#', $organizationPath);
       $owner->submitForm('Créer un groupe', ['name' => 'Équipe de capture']);
@@ -256,7 +271,7 @@ class DashboardCest
       $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
       Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-main-data'));
       Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-revert-data'));
-      Assert::assertStringContainsString('Refresh compare data', $comparisonPage->text());
+      Assert::assertStringContainsString('Recalculer la comparaison', $comparisonPage->text());
       foreach (['snapshot1', 'snapshot2'] as $side) {
         $previewId = 'comparison-preview-'.$side;
         Assert::assertCount(1, $comparisonPage->filter('[data-bs-target="#'.$previewId.'"]'));

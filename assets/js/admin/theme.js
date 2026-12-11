@@ -3,13 +3,15 @@
 // script registered in DashboardController::configureAssets() applies it
 // before the first paint. Styles live in assets/styles/admin/themes.css.
 
+import { t } from './i18n';
+
 export const THEME_STORAGE_KEY = 'capture-state/theme';
 
 export const THEMES = [
-    { id: 'default', label: 'Par défaut' },
-    { id: 'ocean', label: 'Océan' },
-    { id: 'dusk', label: 'Crépuscule' },
-    { id: 'blue', label: 'Bleu professionnel' },
+    { id: 'default', label: 'theme_default' },
+    { id: 'ocean', label: 'theme_ocean' },
+    { id: 'dusk', label: 'theme_dusk' },
+    { id: 'blue', label: 'theme_blue' },
 ];
 
 const isKnownTheme = (id) => THEMES.some((theme) => theme.id === id);
@@ -63,14 +65,14 @@ const buildPicker = (template) => {
     const header = document.createElement('li');
     header.className = 'dropdown-header';
     const headerLabel = document.createElement('span');
-    headerLabel.textContent = 'Thème';
+    headerLabel.textContent = t('theme');
     header.append(headerLabel);
     fragment.append(header);
 
     const groupItem = document.createElement('li');
     const group = document.createElement('ul');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Thème');
+    group.setAttribute('aria-label', t('theme'));
     group.className = 'dropdown-selectable-group dropdown-radio-group';
     groupItem.append(group);
     fragment.append(groupItem);
@@ -90,7 +92,7 @@ const buildPicker = (template) => {
         const label = [...option.children].find((child) => child !== icon && !child.classList.contains('dropdown-item-trailing'));
         icon?.replaceWith(swatch);
         if (label) {
-            label.textContent = theme.label;
+            label.textContent = t(theme.label);
         }
 
         option.addEventListener('click', (event) => {

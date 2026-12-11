@@ -1,0 +1,18 @@
+{% extends '@!EasyAdmin/layout.html.twig' %}
+
+{# Texts for the admin scripts, read by assets/js/admin/i18n.js. A {count}
+   placeholder is filled by the script. #}
+{% block configured_head_contents %}
+  {{ parent() }}
+  {% set cs_js_keys = [
+    'copy_response', 'copied', 'copy_failed', 'copy_json', 'no_difference', 'no_comparison_data',
+    'content_copied', 'content_selected', 'search_min_chars', 'searching', 'connectors_found_one',
+    'connectors_found_other', 'search_unavailable', 'theme', 'theme_default', 'theme_ocean', 'theme_dusk',
+    'theme_blue', 'snapshot1', 'snapshot2',
+  ] %}
+  {% set cs_js_texts = {} %}
+  {% for key in cs_js_keys %}
+    {% set cs_js_texts = cs_js_texts|merge({(key): ('js.' ~ key)|trans({count: '{count}'})}) %}
+  {% endfor %}
+  <script type="application/json" id="cs-i18n" data-locale="{{ app.request.locale }}">{{ cs_js_texts|json_encode|raw }}</script>
+{% endblock %}

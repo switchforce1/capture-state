@@ -18,8 +18,8 @@ class SourceGroupCrudController extends AbstractCrudController
   public function configureCrud(Crud $crud): Crud
   {
     return $crud
-      ->setEntityLabelInSingular('Collection de sources')
-      ->setEntityLabelInPlural('Collections de sources');
+      ->setEntityLabelInSingular('entity.source_group.singular')
+      ->setEntityLabelInPlural('entity.source_group.plural');
   }
 
     public function createEntity(string $entityFqcn): SourceGroup
@@ -39,10 +39,10 @@ class SourceGroupCrudController extends AbstractCrudController
 
     public function configureActions(Actions $actions): Actions
     {
-        $sources = Action::new('groupSources', 'Voir les sources')
+        $sources = Action::new('groupSources', 'action.view_sources')
             ->setIcon('fa fa-dot-circle')
             ->linkToRoute('admin_source_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
-        $captures = Action::new('groupSnapshots', 'Voir les captures')
+        $captures = Action::new('groupSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-layer-group')
             ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
 
@@ -57,22 +57,22 @@ class SourceGroupCrudController extends AbstractCrudController
     {
         if (in_array($pageName, [Crud::PAGE_INDEX, Crud::PAGE_DETAIL])) {
             return [
-                TextField::new('name'),
+                TextField::new('name', 'field.name'),
                 $pageName === Crud::PAGE_DETAIL
-                    ? TextEditorField::new('description')->setTemplatePath('admin/field/source_group_description.html.twig')
-                    : TextField::new('description')->formatValue(
+                    ? TextEditorField::new('description', 'field.description')->setTemplatePath('admin/field/source_group_description.html.twig')
+                    : TextField::new('description', 'field.description')->formatValue(
                         static fn (?string $value): ?string => $value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                     ),
-                TextField::new('teamName', 'Groupe')->onlyOnIndex()->setSortable(false),
-                TextField::new('organizationName', 'Organisation')->onlyOnIndex()->setSortable(false),
-                DateTimeField::new('createdAt'),
-                DateTimeField::new('updatedAt'),
-                AssociationField::new('sources'),
+                TextField::new('teamName', 'field.team')->onlyOnIndex()->setSortable(false),
+                TextField::new('organizationName', 'field.organization')->onlyOnIndex()->setSortable(false),
+                DateTimeField::new('createdAt', 'field.created_at'),
+                DateTimeField::new('updatedAt', 'field.updated_at'),
+                AssociationField::new('sources', 'field.sources'),
             ];
         }
         return [
-            TextField::new('name'),
-            TextEditorField::new('description')
+            TextField::new('name', 'field.name'),
+            TextEditorField::new('description', 'field.description')
                 ->setRequired(false)
                 ->setFormTypeOption('sanitize_html', true),
         ];

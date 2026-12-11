@@ -1,10 +1,10 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
 {% block content_title %}
-  {{ analyzeDiff ? 'Analyse IA des différences' : 'Comparaison IA des captures intégrales' }} · n° {{ comparison.id }}
+  {{ (analyzeDiff ? 'ai.diff_title' : 'ai.full_title')|trans }} · {{ 'common.comparison_number'|trans({id: comparison.id}) }}
 {% endblock %}
 {% block content_header %}
   <div class="content-header-title">
-    {{ include('admin/_back_link.html.twig', {url: path('admin_comparison_detail', {entityId: comparison.id}), label: 'Comparaison n° ' ~ comparison.id}, with_context: false) }}
+    {{ include('admin/_back_link.html.twig', {url: path('admin_comparison_detail', {entityId: comparison.id}), label: 'common.comparison_number'|trans({id: comparison.id})}, with_context: false) }}
     <h1 class="title">{{ block('content_title') }}</h1>
   </div>
 {% endblock %}
@@ -13,7 +13,7 @@
     <form method="post">
       <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
       <input type="hidden" name="prompt_fingerprint" value="{{ promptFingerprint }}">
-      <label>Connecteur
+      <label>{{ 'ai.connector'|trans }}
         <select name="connector" class="form-select">
           {% for name, item in choices %}
             <option value="{{ name }}" {{ (selected ? selected == name : item.preferred) ? 'selected' : '' }}>{{ item.name }} · {{ item.provider }} · {{ item.model }}</option>
@@ -21,53 +21,53 @@
         </select>
       </label>
       <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ai-prompt-confirmation">
-        Prévisualiser le prompt
+        {{ 'ai.preview_prompt'|trans }}
       </button>
       <div class="modal fade" id="ai-prompt-confirmation" tabindex="-1" aria-labelledby="ai-prompt-title" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
           <div class="modal-content">
             <div class="modal-header">
-              <h2 class="modal-title fs-5" id="ai-prompt-title">Confirmer l’envoi à l’IA</h2>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+              <h2 class="modal-title fs-5" id="ai-prompt-title">{{ 'ai.confirm_title'|trans }}</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
             </div>
-            <div class="modal-body" tabindex="0" role="region" aria-label="Contenu du prompt" style="max-height: 55vh; overflow-y: auto">
-              <p>L’appel utilise votre clé API et peut être facturé par le fournisseur sélectionné.</p>
-              <h3 class="h6">Instructions système</h3>
+            <div class="modal-body" tabindex="0" role="region" aria-label="{{ 'ai.prompt_content'|trans }}" style="max-height: 55vh; overflow-y: auto">
+              <p>{{ 'ai.billing_notice'|trans }}</p>
+              <h3 class="h6">{{ 'ai.system_instructions'|trans }}</h3>
               <pre class="border rounded p-3 text-wrap" style="overflow-wrap: anywhere">{{ promptPreview.system }}</pre>
-              <h3 class="h6">Message utilisateur · {{ analyzeDiff ? 'différences JSON' : 'captures JSON intégrales' }}</h3>
+              <h3 class="h6">{{ (analyzeDiff ? 'ai.user_message_diff' : 'ai.user_message_full')|trans }}</h3>
               <pre class="border rounded p-3 text-wrap mb-0" style="overflow-wrap: anywhere">{{ promptPreview.user }}</pre>
             </div>
             <div class="modal-footer">
-              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-              <button type="submit" class="btn btn-primary">Envoyer et analyser</button>
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+              <button type="submit" class="btn btn-primary">{{ 'ai.send'|trans }}</button>
             </div>
           </div>
         </div>
       </div>
     </form>
   {% elseif canAnalyze %}
-    <p>Activez un connecteur dans <a href="{{ path('admin_ai_settings_index') }}">vos paramètres IA</a> pour analyser cette comparaison.</p>
+    <p>{{ 'ai.enable_connector'|trans({url: path('admin_ai_settings_index')})|raw }}</p>
   {% endif %}
   {% if error %}<p role="alert" class="alert alert-warning mt-3">{{ error }}</p>{% endif %}
-  {% if result %}<section class="mt-3"><h2 class="h5">Résultat</h2><div style="white-space: pre-wrap">{{ result }}</div></section>{% endif %}
+  {% if result %}<section class="mt-3"><h2 class="h5">{{ 'ai.result'|trans }}</h2><div style="white-space: pre-wrap">{{ result }}</div></section>{% endif %}
   {% if draft %}
     <section class="mt-4" aria-labelledby="ai-draft-title">
-      <h2 class="h5" id="ai-draft-title">Résultat Markdown à enregistrer</h2>
+      <h2 class="h5" id="ai-draft-title">{{ 'ai.draft_title'|trans }}</h2>
       <textarea class="form-control font-monospace mb-3" rows="12" readonly aria-labelledby="ai-draft-title">
 {{ draft.markdown }}</textarea>
       <form method="post">
         <input type="hidden" name="_token" value="{{ csrf_token('ai_compare_' ~ comparison.id) }}">
         <input type="hidden" name="draft" value="{{ draft.id }}">
         <button class="btn btn-primary" type="submit" name="operation" value="save">
-          {{ saved ? 'Remplacer l’analyse enregistrée' : 'Enregistrer l’analyse' }}
+          {{ (saved ? 'ai.replace_saved' : 'ai.save')|trans }}
         </button>
       </form>
     </section>
   {% endif %}
   {% if saved %}
     <section class="mt-4" aria-labelledby="ai-saved-title">
-      <h2 class="h5" id="ai-saved-title">Analyse Markdown enregistrée</h2>
-      <p class="text-body-secondary">Enregistrée le {{ saved.saved_at|date('d/m/Y à H:i') }}</p>
+      <h2 class="h5" id="ai-saved-title">{{ 'ai.saved_title'|trans }}</h2>
+      <p class="text-body-secondary">{{ 'ai.saved_at'|trans({date: saved.saved_at|date('d/m/Y H:i')}) }}</p>
       <textarea class="form-control font-monospace" rows="12" readonly aria-labelledby="ai-saved-title">
 {{ saved.markdown }}</textarea>
     </section>

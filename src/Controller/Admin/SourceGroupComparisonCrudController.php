@@ -8,6 +8,7 @@ use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Factory\ComparisonFactory;
 use App\Formatter\SourceGroupSnapshotFormatter;
+use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -22,11 +23,13 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceGroupComparisonCrudController extends AbstractCrudController
 {
+    use TranslatesMessages;
+
     public function configureCrud(Crud $crud): Crud
     {
         return $crud->showEntityActionsInlined()
-            ->setEntityLabelInSingular('Comparaison de collection')
-            ->setEntityLabelInPlural('Comparaisons de collections')
+            ->setEntityLabelInSingular('entity.group_comparison.singular')
+            ->setEntityLabelInPlural('entity.group_comparison.plural')
             ->setDefaultSort(['id' => 'DESC']);
     }
 
@@ -38,16 +41,16 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         return [
-            TextField::new('reason'),
-            TextField::new('code'),
-            AssociationField::new('sourceGroupSnapshot1', 'Capture de collection 1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            AssociationField::new('sourceGroupSnapshot2', 'Capture de collection 2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            TextField::new('reason', 'field.reason'),
+            TextField::new('code', 'field.code'),
+            AssociationField::new('sourceGroupSnapshot1', 'field.group_snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('sourceGroupSnapshot2', 'field.group_snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
         ];
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        $createComparisonsAction = Action::new('CreateComparisons', 'Comparer les captures')
+        $createComparisonsAction = Action::new('CreateComparisons', 'action.compare_snapshots')
             ->setIcon('fa fa-camera')
             ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('createComparisons');
@@ -115,11 +118,7 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
                 ++$failed;
             }
         }
-        $this->addFlash($failed ? 'warning' : 'success', sprintf(
-            'Comparaisons créées : %d. Captures illisibles : %d.',
-            $created,
-            $failed
-        ));
+        $this->flash($failed ? 'warning' : 'success', 'flash.comparisons_created', ['created' => $created, 'failed' => $failed]);
 
         // The comparisons list is sorted newest first, so it shows the new ones.
         $url = $this->container->get(AdminUrlGenerator::class)

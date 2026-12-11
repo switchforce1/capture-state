@@ -2,6 +2,7 @@
 
 namespace App\Ai;
 
+use App\Translation\UserMessageException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
@@ -32,6 +33,25 @@ final class AiComparison
 
   public const MAX_PAYLOAD_BYTES = 64000;
 
+  /** Answer language and summary heading for each interface locale; French is the prompts' own. */
+  private const LANGUAGES = [
+    'en' => ['anglais', 'Summary'],
+    'es' => ['espagnol', 'Resumen'],
+    'pt' => ['portugais', 'Síntese'],
+  ];
+
+  /** The prompt asking for an answer in the interface language. */
+  public static function promptFor(string $prompt, string $locale): string
+  {
+    if (!isset(self::LANGUAGES[$locale])) {
+      return $prompt;
+    }
+
+    [$language, $heading] = self::LANGUAGES[$locale];
+
+    return strtr($prompt, ['en français' => 'en '.$language, '« Synthèse »' => '« '.$heading.' »']);
+  }
+
   public function __construct(private readonly HttpClientInterface $client)
   {
   }
@@ -42,7 +62,7 @@ final class AiComparison
       return 'Les deux captures sont identiques.';
     }
     if (strlen($diff) > self::MAX_PAYLOAD_BYTES) {
-      throw new \DomainException('Le contenu dépasse la limite de 64 000 octets par analyse.');
+      throw new UserMessageException('error.payload_too_large');
     }
     $messages = [['role' => 'user', 'content' => $diff]];
     if ($provider === AiProvider::Claude) {
@@ -71,34 +91,34 @@ final class AiComparison
         $code = null;
       }
 
-      $message = match (true) {
-        $status === 401 => 'La clé API a été refusée. Vérifiez la clé enregistrée dans le connecteur.',
-        $status === 403 => 'Le fournisseur a refusé l’accès. Vérifiez les permissions de la clé API et l’accès au modèle.',
-        $status === 404 || $code === 'model_not_found' => sprintf('Le modèle « %s » est introuvable ou inaccessible avec cette clé. Vérifiez son identifiant dans les paramètres du connecteur.', $model),
-        $status === 402 || in_array($code, ['insufficient_quota', 'credit_balance_exhausted'], true) => 'Le quota API est insuffisant. Vérifiez les crédits et la facturation du compte fournisseur.',
-        $status === 429 => 'La limite de requêtes du fournisseur est atteinte. Réessayez dans quelques instants.',
-        $status >= 500 => sprintf('Le fournisseur est temporairement indisponible (HTTP %d). Réessayez plus tard.', $status),
-        default => sprintf('Le fournisseur a rejeté la requête (HTTP %d). Vérifiez la configuration du modèle.', $status),
+      [$key, $parameters] = match (true) {
+        $status === 401 => ['error.ai_key_refused', []],
+        $status === 403 => ['error.ai_access_refused', []],
+        $status === 404 || $code === 'model_not_found' => ['error.ai_model_not_found', ['model' => $model]],
+        $status === 402 || in_array($code, ['insufficient_quota', 'credit_balance_exhausted'], true) => ['error.ai_quota', []],
+        $status === 429 => ['error.ai_rate_limited', []],
+        $status >= 500 => ['error.ai_unavailable', ['status' => $status]],
+        default => ['error.ai_rejected', ['status' => $status]],
       };
 
-      throw new \DomainException($message);
+      throw new UserMessageException($key, $parameters);
     } catch (TransportExceptionInterface) {
-      throw new \DomainException('La connexion au fournisseur a échoué ou a expiré. Réessayez dans quelques instants.');
+      throw new UserMessageException('error.ai_connection');
     } catch (ExceptionInterface) {
-      throw new \DomainException('Le fournisseur a renvoyé une réponse illisible.');
+      throw new UserMessageException('error.ai_unreadable');
     }
     $text = $provider === AiProvider::Claude
       ? implode("\n", array_column(array_filter($result['content'] ?? [], static fn ($block) => ($block['type'] ?? '') === 'text'), 'text'))
       : ($result['choices'][0]['message']['content'] ?? null);
     if (!is_string($text) || trim($text) === '') {
-      throw new \DomainException('Le fournisseur a renvoyé une réponse sans texte.');
+      throw new UserMessageException('error.ai_no_text');
     }
     $markdown = trim($text);
     if (preg_match('/\A```(?:markdown|md)?[ \t]*\R(.*)\R```\z/is', $markdown, $matches)) {
       $markdown = trim($matches[1]);
     }
     if ($markdown === '') {
-      throw new \DomainException('Le fournisseur a renvoyé un document Markdown vide.');
+      throw new UserMessageException('error.ai_empty_markdown');
     }
 
     return $markdown;

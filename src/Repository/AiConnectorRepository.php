@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Ai\AiProvider;
 use App\Entity\User;
+use App\Translation\UserMessageException;
 use Doctrine\DBAL\Connection;
 
 final class AiConnectorRepository
@@ -40,17 +41,17 @@ final class AiConnectorRepository
       }
       if ($id === 0) {
         if ($sealed === null) {
-          throw new \DomainException('Saisissez une clé API pour ce nouveau connecteur.');
+          throw new UserMessageException('error.connector_key_required');
         }
         $this->db->insert('ai_connector', $values + ['user_id' => $owner]);
         $id = (int) $this->db->fetchOne("SELECT currval(pg_get_serial_sequence('ai_connector', 'id'))");
       } else {
         $old = $this->db->fetchOne('SELECT provider FROM ai_connector WHERE user_id = ? AND id = ?', [$owner, $id]);
         if ($old === false) {
-          throw new \DomainException('Connecteur introuvable.');
+          throw new UserMessageException('error.connector_not_found');
         }
         if ($old !== $provider->value && $sealed === null) {
-          throw new \DomainException('Saisissez une nouvelle clé API pour changer de fournisseur.');
+          throw new UserMessageException('error.connector_new_key_required');
         }
         if (!$enabled) {
           $values['preferred'] = 0;

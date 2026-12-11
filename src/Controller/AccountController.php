@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Security\PasswordResetMailer;
+use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,6 +19,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class AccountController extends AbstractController
 {
+  use TranslatesMessages;
+
   public function __construct(
     private readonly EntityManagerInterface $manager,
     private readonly UserPasswordHasherInterface $hasher,
@@ -42,12 +45,12 @@ final class AccountController extends AbstractController
       $email = User::normalizeEmail($request->request->getString('email'));
       if (strlen($email) <= 180 && filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $mailer->send($email, $request->getClientIp());
-        $this->addFlash('password_reset_requested', 'Si un compte est associé à cette adresse, vous recevrez un lien de réinitialisation.');
+        $this->flash('password_reset_requested', 'flash.reset_link_sent');
 
         return $this->redirectToRoute('app_password_reset', status: Response::HTTP_SEE_OTHER);
       }
 
-      return $this->editPassword($request, false, 'Saisissez une adresse e-mail valide.', $email);
+      return $this->editPassword($request, false, $this->trans('error.invalid_email'), $email);
     }
 
     return $this->editPassword($request, false);
@@ -72,9 +75,9 @@ final class AccountController extends AbstractController
 
       $password = $request->request->getString('password');
       if (mb_strlen($password) < 12 || strlen($password) > 72) {
-        $error = 'Choisissez un mot de passe de 12 caractères minimum et de 72 octets maximum.';
+        $error = $this->trans('error.password_rules');
       } elseif ($password !== $request->request->getString('confirmation')) {
-        $error = 'Les deux mots de passe doivent correspondre.';
+        $error = $this->trans('error.password_mismatch');
       } else {
         try {
           $saved = $this->manager->wrapInTransaction(function () use ($register, $user, $email, $request, $password): bool {
@@ -97,7 +100,7 @@ final class AccountController extends AbstractController
         }
 
         if ($saved) {
-          $this->addFlash('success', $register ? 'Votre compte a été créé.' : 'Votre mot de passe a été modifié.');
+          $this->flash('success', $register ? 'flash.account_created' : 'flash.password_changed');
           return $this->redirectToRoute('app_login', status: Response::HTTP_SEE_OTHER);
         }
         $valid = false;

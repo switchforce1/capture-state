@@ -1,0 +1,196 @@
+# Functional texts: the business vocabulary of Capture State (sources, collections,
+# captures, comparisons, organizations, AI analyses, guide, home page pitch).
+# Buttons and other interface mechanics belong to the technical/ catalog of the
+# same language; both load into the same "messages" domain.
+
+common:
+  deleted_source: 'Source supprimée'
+  comparison_number: 'Comparaison n° {id}'
+  capture_number: 'Capture n° {id}'
+
+role:
+  owner: 'Propriétaire'
+  member: 'Membre'
+
+menu:
+  captures: 'Captures'
+  comparisons: 'Comparaisons'
+
+entity:
+  source_group:
+    singular: 'Collection de sources'
+    plural: 'Collections de sources'
+  source:
+    singular: 'Source'
+    plural: 'Sources'
+  tag:
+    singular: 'Tag'
+    plural: 'Tags'
+  snapshot:
+    singular: 'Capture de source'
+    plural: 'Captures de sources'
+  group_snapshot:
+    singular: 'Capture de collection'
+    plural: 'Captures de collections'
+  comparison:
+    singular: 'Comparaison de source'
+    plural: 'Comparaisons de sources'
+  group_comparison:
+    singular: 'Comparaison de collection'
+    plural: 'Comparaisons de collections'
+  organization:
+    singular: 'Organisation'
+    plural: 'Organisations'
+
+field:
+  reason: 'Motif'
+  source: 'Source'
+  sources: 'Sources'
+  source_group: 'Collection de sources'
+  team: 'Groupe'
+  organization: 'Organisation'
+  group_snapshot: 'Capture de collection'
+  group_snapshot1: 'Capture de collection 1'
+  group_snapshot2: 'Capture de collection 2'
+  snapshots: 'Captures'
+  snapshot1: 'Capture 1'
+  snapshot2: 'Capture 2'
+  main_data: 'Capture 1 → Capture 2'
+  revert_data: 'Capture 2 → Capture 1'
+  tags: 'Tags'
+  source_type: 'Type de contenu'
+  source_type_help: 'Format de la réponse : il détermine comment la capture est lue et comparée.'
+  url_help: 'L’endpoint qui renvoie le contenu JSON, HTML ou XML à capturer.'
+  source_name_placeholder: 'Ma source API'
+  snapshot_count: 'Captures'
+  organization_name: 'Nom de l’organisation'
+  my_role: 'Mon rôle'
+  owner: 'Propriétaire'
+  direct_members: 'Membres directs'
+  teams: 'Groupes'
+  collections: 'Collections'
+
+flash:
+  group_created: 'Groupe créé.'
+  member_added: 'Membre ajouté.'
+  member_removed: 'Membre retiré.'
+  owner_has_access: 'Le propriétaire de l’organisation a déjà accès à ses groupes.'
+  collection_in_other_organization: 'Cette collection de sources est déjà rattachée à une autre organisation.'
+  collection_in_other_team: 'Cette collection de sources est déjà rattachée à un autre groupe.'
+  collection_attached: 'Collection de sources rattachée.'
+  source_duplicated: 'Source « {name} » dupliquée.'
+  snapshot_created: 'Capture créée.'
+  endpoint_ok: 'L’endpoint « {name} » a répondu correctement.'
+  group_snapshot_not_empty: 'Cette capture de collection contient déjà des captures de sources. Créez une nouvelle capture de collection.'
+  group_snapshots_created: 'Captures de la collection créées.'
+  comparisons_created: 'Comparaisons créées : {created}. Captures illisibles : {failed}.'
+  comparison_refreshed: 'Comparaison recalculée.'
+  comparison_unreadable: 'Comparaison impossible : le contenu des captures ne peut pas être lu.'
+  analysis_expired: 'Ce résultat a expiré ou a été remplacé par une autre analyse.'
+  analysis_saved: 'Analyse Markdown enregistrée.'
+
+error:
+  invalid_url: 'Source « {name} » : l’URL « {url} » n’est pas valide. Aucune capture n’est possible.'
+  fetch_failed: 'Impossible d’interroger la source « {name} » : {details}'
+  fetch_http: 'Impossible d’interroger la source « {name} » : HTTP {status} : {details}'
+  no_snapshot: 'L’endpoint n’a renvoyé aucune capture.'
+  option_invalid_json: 'Le champ {field} de la source doit contenir du JSON valide.'
+  option_not_object: 'Le champ {field} de la source doit contenir un objet JSON.'
+  comparison_unreadable: 'Le contenu des captures de cette comparaison est illisible.'
+  payload_too_large: 'Le contenu dépasse la limite de 64 000 octets par analyse.'
+  prompt_changed: 'Le prompt a changé. Vérifiez le nouvel aperçu avant de confirmer l’envoi.'
+  identical_captures: 'Les deux captures sont identiques.'
+
+dashboard:
+  intro: 'Configurez vos sources, capturez leurs réponses, puis comparez deux captures pour voir ce qui a changé.'
+  steps: 'Étapes du parcours'
+  configure: 'Configurer'
+  configure_text: 'Regroupez vos endpoints dans une collection.'
+  collections: 'Collections'
+  capture: 'Capturer'
+  capture_text: 'Enregistrez l’état des réponses à un instant donné.'
+  compare: 'Comparer'
+  compare_text: 'Repérez les champs ajoutés, supprimés ou modifiés.'
+  recent_snapshots: 'Dernières captures'
+  recent_comparisons: 'Dernières comparaisons'
+  no_snapshots: 'Aucune capture pour le moment. Lancez-en une depuis la liste des <a href="{url}">sources</a>.'
+  no_comparisons: 'Aucune comparaison pour le moment.'
+
+organization:
+  members: '{count, plural, one {# membre} other {# membres}}'
+  teams: '{count, plural, one {# groupe} other {# groupes}}'
+  collections: '{count, plural, one {# collection} other {# collections}}'
+  managed_by: 'Gérée par {email}'
+  direct_members: 'Membres directs'
+  no_direct_members: 'Aucun membre direct.'
+  shared_collections: 'Collections partagées avec l’organisation'
+  no_collections: 'Aucune collection de sources.'
+  collection_label: 'Collection de sources à partager'
+  teams_title: 'Groupes'
+  my_teams_title: 'Mes groupes'
+  members_title: 'Membres'
+  collections_title: 'Collections'
+  no_team_members: 'Aucun membre ajouté.'
+  no_team_collections: 'Aucune collection rattachée.'
+  not_in_any_team: 'Vous ne faites partie d’aucun groupe de cette organisation.'
+  new_team: 'Nouveau groupe'
+
+snapshot:
+  content: 'Contenu de la capture'
+  no_content: 'Aucun contenu enregistré pour cette capture.'
+
+ai:
+  diff_title: 'Analyse IA des différences'
+  full_title: 'Comparaison IA des captures intégrales'
+  confirm_title: 'Confirmer l’envoi à l’IA'
+  prompt_content: 'Contenu du prompt'
+  billing_notice: 'L’appel utilise votre clé API et peut être facturé par le fournisseur sélectionné.'
+  system_instructions: 'Instructions système'
+  user_message_diff: 'Message utilisateur · différences'
+  user_message_full: 'Message utilisateur · captures intégrales'
+  result: 'Résultat'
+  draft_title: 'Résultat Markdown à enregistrer'
+  saved_title: 'Analyse Markdown enregistrée'
+  saved_at: 'Enregistrée le {date}'
+
+guide:
+  title: 'Guide d’utilisation'
+  sharing: 'Pour partager des données, ouvrez <a href="{url}">Organisations</a>, créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources pour donner aux membres accès à ses sources, captures et comparaisons.'
+  setup_title: 'Configurer une source'
+  setup_1: 'Créez une collection dans <strong>Collections de sources</strong> pour regrouper les API à suivre.'
+  setup_2: 'Dans <strong>Sources</strong>, créez une source avec son nom, sa méthode HTTP, son URL et son <strong>type de contenu</strong> : JSON, HTML ou XML. Le type détermine comment la réponse est lue et comparée. Associez-la à la collection et renseignez les paramètres de requête nécessaires.'
+  setup_3: 'Enregistrez la source, puis ouvrez sa page de modification et cliquez sur <strong>Tester l’endpoint</strong> pour vérifier la réponse sans enregistrer de capture.'
+  source_title: 'Capturer et comparer une source'
+  source_1: 'Dans <strong>Sources</strong>, utilisez <strong>Capturer</strong> sur la source à capturer. Consultez la réponse enregistrée dans <strong>Captures de sources</strong>, ou via <strong>Voir les captures</strong> depuis la source.'
+  source_2: 'Répétez la capture à un autre moment, puis créez une entrée dans <strong>Comparaisons de sources</strong>. Choisissez la capture de référence en première position et la nouvelle capture en seconde position.'
+  source_3: 'Sur la page de détail, cliquez sur <strong>Recalculer la comparaison</strong> pour calculer les différences dans les deux sens.'
+  ai_title: 'Utiliser l’IA sur une comparaison'
+  ai_1: 'Configurez un connecteur actif dans le menu, section <strong>Paramètres</strong>, sous <a href="{url}">Connecteurs IA</a>.'
+  ai_2: 'Sur la fiche de la comparaison, utilisez <strong>Comparer avec une IA</strong> pour transmettre les deux captures intégrales, ou <strong>Analyser les résultats de comparaison</strong> pour transmettre les différences calculées par Capture State. Dans ce second mode, les captures identiques sont signalées sans appel au fournisseur.'
+  ai_3: 'Choisissez le connecteur et cliquez sur <strong>Prévisualiser le prompt</strong>. Faites défiler les instructions et les données dans la modale. Le bouton <strong>Envoyer et analyser</strong> reste visible sous l’aperçu. Les données transmises sont limitées à 64 000 octets par analyse et l’appel peut être facturé par le fournisseur. L’analyse est rédigée dans la langue de l’interface.'
+  ai_4: 'Cliquez sur <strong>Enregistrer l’analyse</strong> pour retrouver le résultat Markdown sur la fiche. Vous pouvez conserver une analyse par comparaison, quel que soit le mode utilisé.'
+  group_title: 'Capturer et comparer une collection'
+  group_1: 'Dans <strong>Captures de collections</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.'
+  group_2: 'Créez une seconde capture de la même collection à un autre moment.'
+  group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux captures de collection, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
+
+home:
+  title: 'Capture State · Suivez les changements de vos API'
+  hero: 'Voyez ce qui change<br>dans vos <em>réponses API.</em>'
+  hero_text: 'Capturez vos réponses JSON, HTML ou XML et comparez deux versions pour repérer les champs ajoutés, supprimés ou modifiés.'
+  example: 'Exemple de comparaison'
+  previous_capture: 'Capture précédente'
+  new_capture: 'Nouvelle capture'
+  workflow_title: 'De la source à la comparaison'
+  configure_title: 'Configurez vos sources'
+  configure_text: 'Ajoutez vos endpoints et rassemblez-les par groupe.'
+  capture_title: 'Capturez les réponses'
+  capture_text: 'Enregistrez l’état des sources d’un groupe à un instant donné.'
+  compare_title: 'Comparez les captures'
+  compare_text: 'Choisissez deux captures pour voir les différences source par source.'
+
+js:
+  no_difference: 'Aucune différence.'
+  no_comparison_data: 'Aucune donnée de comparaison. Recalculez la comparaison pour la générer.'
+  snapshot1: 'Capture 1'
+  snapshot2: 'Capture 2'
