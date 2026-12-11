@@ -116,7 +116,7 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
             }
         }
         $this->addFlash($failed ? 'warning' : 'success', sprintf(
-            'Comparaisons créées : %d. Échecs de traitement JSON : %d.',
+            'Comparaisons créées : %d. Captures illisibles : %d.',
             $created,
             $failed
         ));

@@ -116,9 +116,9 @@ un autre connecteur actif prend sa place.
 
 Depuis la fiche d’une comparaison, choisissez l’action adaptée aux données à transmettre.
 
-- **Comparer avec une IA** envoie le JSON intégral des deux captures, champs inchangés compris. L’IA compare la première capture, qui sert de référence, à la seconde.
-- **Analyser les résultats de comparaison** envoie les différences JSON calculées par Capture State pour que l’IA les interprète. Si les captures sont identiques, ce mode le signale directement, sans appel au fournisseur.
+- **Comparer avec une IA** envoie le contenu intégral des deux captures (JSON tel quel, HTML ou XML en texte brut), champs inchangés compris. L’IA compare la première capture, qui sert de référence, à la seconde.
+- **Analyser les résultats de comparaison** envoie les différences calculées par Capture State pour que l’IA les interprète. Si les captures sont identiques, ce mode le signale directement, sans appel au fournisseur.
 
-Choisissez le connecteur, puis cliquez sur **Prévisualiser le prompt**. La modale affiche les instructions système et le message JSON exact qui seront transmis. Faites défiler le contenu si nécessaire. **Envoyer et analyser** reste visible sous l’aperçu et déclenche l’appel, qui peut être facturé par le fournisseur. Les données JSON sont limitées à 64 000 octets par analyse.
+Choisissez le connecteur, puis cliquez sur **Prévisualiser le prompt**. La modale affiche les instructions système et le message JSON exact qui seront transmis. Faites défiler le contenu si nécessaire. **Envoyer et analyser** reste visible sous l’aperçu et déclenche l’appel, qui peut être facturé par le fournisseur. Les données transmises sont limitées à 64 000 octets par analyse.
 
 Le résultat est fourni en Markdown. Cliquez sur **Enregistrer l’analyse** pour le retrouver dans la fiche. Chaque utilisateur peut conserver une seule analyse enregistrée par comparaison, quel que soit le mode utilisé.
