@@ -4,6 +4,6 @@
   {{ parent() }}
   <form method="post" action="{{ path('app_logout') }}" class="cs-orgs-logout">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-    <button class="btn btn-sm btn-secondary" type="submit"><i class="fa fa-right-from-bracket" aria-hidden="true"></i> Se déconnecter</button>
+    <button class="btn btn-sm btn-secondary" type="submit"><i class="fa fa-right-from-bracket" aria-hidden="true"></i> {{ 'common.logout'|trans }}</button>
   </form>
 {% endblock %}

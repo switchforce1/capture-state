@@ -8,6 +8,7 @@ use App\Ai\ConnectorVault;
 use App\Builder\ComparisonBuilder;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
+use App\Translation\UserMessageException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\UnitTester;
@@ -51,11 +52,11 @@ final class AiComparisonCest
   public function explainsProviderErrorsWithoutExposingTheirResponse(UnitTester $I): void
   {
     foreach ([
-      [404, 'model_not_found', 'Le modèle « id-1 » est introuvable'],
-      [401, 'invalid_api_key', 'La clé API a été refusée'],
-      [429, 'insufficient_quota', 'Le quota API est insuffisant'],
-      [429, 'credit_balance_exhausted', 'Le quota API est insuffisant'],
-    ] as [$status, $code, $expected]) {
+      [404, 'model_not_found', 'error.ai_model_not_found', ['model' => 'id-1']],
+      [401, 'invalid_api_key', 'error.ai_key_refused', []],
+      [429, 'insufficient_quota', 'error.ai_quota', []],
+      [429, 'credit_balance_exhausted', 'error.ai_quota', []],
+    ] as [$status, $code, $expected, $parameters]) {
       $response = new MockResponse(json_encode([
         'error' => ['code' => $code, 'message' => 'provider-private-details'],
       ], JSON_THROW_ON_ERROR), ['http_code' => $status]);
@@ -64,9 +65,10 @@ final class AiComparisonCest
       try {
         $ai->explain(AiProvider::OpenAI, 'id-1', 'test-key', '{"snapshot1":1,"snapshot2":2}');
         $I->fail('A provider error should stop the analysis.');
-      } catch (\DomainException $exception) {
-        $I->assertStringContainsString($expected, $exception->getMessage());
-        $I->assertStringNotContainsString('provider-private-details', $exception->getMessage());
+      } catch (UserMessageException $exception) {
+        // The message is a translation key: the provider response never reaches the user.
+        $I->assertSame($expected, $exception->getMessage());
+        $I->assertSame($parameters, $exception->getParameters());
       }
     }
   }
@@ -92,5 +94,17 @@ final class AiComparisonCest
     });
     (new AiComparison($client))->explain(AiProvider::OpenAI, 'test-model', 'test-key', $payload, AiComparison::SYSTEM_PROMPT);
     $I->assertSame(1, $client->getRequestsCount());
+  }
+
+  public function asksForAnAnswerInTheInterfaceLanguage(UnitTester $I): void
+  {
+    $I->assertSame(AiComparison::SYSTEM_PROMPT, AiComparison::promptFor(AiComparison::SYSTEM_PROMPT, 'fr'));
+    foreach (['en' => ['en anglais', '« Summary »'], 'es' => ['en espagnol', '« Resumen »'], 'pt' => ['en portugais', '« Síntese »']] as $locale => [$language, $heading]) {
+      $system = AiComparison::promptFor(AiComparison::SYSTEM_PROMPT, $locale);
+      $I->assertStringContainsString('Réponds '.$language, $system);
+      $I->assertStringContainsString($heading, $system);
+      $I->assertStringNotContainsString('français', $system);
+      $I->assertStringContainsString('Interprète '.$language, AiComparison::promptFor(AiComparison::DIFF_PROMPT, $locale));
+    }
   }
 }

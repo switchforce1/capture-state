@@ -36,10 +36,10 @@
             {% endif %}
           </li>
         {% else %}
-          <li class="cs-empty">Aucun élément.</li>
+          <li class="cs-empty">{{ 'common.no_items'|trans }}</li>
         {% endfor %}
         {% if field.value|length > limit %}
-          <li class="cs-empty">et {{ field.value|length - limit }} de plus</li>
+          <li class="cs-empty">{{ 'common.and_more'|trans({count: field.value|length - limit}) }}</li>
         {% endif %}
       </ul>
     {% else %}

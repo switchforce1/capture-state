@@ -1,9 +1,15 @@
 framework:
-    default_locale: en
+    default_locale: fr
+    # The interface languages; App\Translation\Locales lists their names.
+    enabled_locales: ['fr', 'en', 'es', 'pt']
     translator:
         default_path: '%kernel.project_dir%/translations'
+        # Two groups of the same "messages" domain: interface mechanics and business vocabulary.
+        paths:
+            - '%kernel.project_dir%/translations/technical'
+            - '%kernel.project_dir%/translations/functional'
         fallbacks:
-            - en
+            - fr
 #        providers:
 #            crowdin:
 #                dsn: '%env(CROWDIN_DSN)%'

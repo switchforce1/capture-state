@@ -23,6 +23,7 @@ use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
 use App\Controller\Admin\TagCrudController;
 use App\Entity\Comparison;
+use App\Translation\Locales;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -57,8 +58,11 @@ class DashboardController extends AbstractDashboardController
 
     public function configureDashboard(): Dashboard
     {
+        // Shows the language switcher in the settings menu (gear icon); the
+        // ?_locale= choice it links to is handled by App\EventSubscriber\LocaleSubscriber.
         return Dashboard::new()
-            ->setTitle('Capture State');
+            ->setTitle('Capture State')
+            ->setLocales(Locales::NAMES);
     }
 
     public function configureCrud(): Crud
@@ -79,38 +83,38 @@ class DashboardController extends AbstractDashboardController
     public function configureUserMenu(UserInterface $user): UserMenu
     {
         return parent::configureUserMenu($user)->addMenuItems([
-            MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index'),
+            MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index'),
         ]);
     }
 
     public function configureMenuItems(): iterable
     {
-        yield MenuItem::linkToDashboard('Accueil', 'fa fa-house');
+        yield MenuItem::linkToDashboard('menu.home', 'fa fa-house');
 
         // The order follows the workflow: configure, capture, then compare.
-        yield MenuItem::section('Configuration');
-        yield MenuItem::linkTo(SourceGroupCrudController::class, 'Collections de sources', 'fa fa-archive')
+        yield MenuItem::section('menu.configuration');
+        yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');
-        yield MenuItem::linkTo(SourceCrudController::class, 'Sources', 'fa fa-dot-circle')->setAction('index');
-        yield MenuItem::linkTo(TagCrudController::class, 'Tags', 'fas fa-tag')->setAction('index');
+        yield MenuItem::linkTo(SourceCrudController::class, 'entity.source.plural', 'fa fa-dot-circle')->setAction('index');
+        yield MenuItem::linkTo(TagCrudController::class, 'entity.tag.plural', 'fas fa-tag')->setAction('index');
 
-        yield MenuItem::section('Captures');
-        yield MenuItem::linkTo(SnapshotCrudController::class, 'Captures de sources', 'fa fa-camera')->setAction('index');
-        yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'Captures de collections', 'fa fa-layer-group')
-            ->setAction('index');
-
-        yield MenuItem::section('Comparaisons');
-        yield MenuItem::linkTo(ComparisonCrudController::class, 'Comparaisons de sources', 'fa fa-binoculars')->setAction('index');
-        yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'Comparaisons de collections', 'fa fa-list-check')
+        yield MenuItem::section('menu.captures');
+        yield MenuItem::linkTo(SnapshotCrudController::class, 'entity.snapshot.plural', 'fa fa-camera')->setAction('index');
+        yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'entity.group_snapshot.plural', 'fa fa-layer-group')
             ->setAction('index');
 
-        yield MenuItem::section('Paramètres');
-        yield MenuItem::linkTo(OrganizationCrudController::class, 'Organisations', 'fa fa-users')->setAction('index');
-        yield MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index');
+        yield MenuItem::section('menu.comparisons');
+        yield MenuItem::linkTo(ComparisonCrudController::class, 'entity.comparison.plural', 'fa fa-binoculars')->setAction('index');
+        yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'entity.group_comparison.plural', 'fa fa-list-check')
+            ->setAction('index');
 
-        yield MenuItem::section('Aide');
-        yield MenuItem::linkToRoute('Guide d’utilisation', 'fa fa-book', 'admin_documentation_guide');
-        yield MenuItem::linkToRoute('Site public', 'fa fa-arrow-up-right-from-square', 'index');
+        yield MenuItem::section('menu.settings');
+        yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
+        yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
+
+        yield MenuItem::section('menu.help');
+        yield MenuItem::linkToRoute('menu.guide', 'fa fa-book', 'admin_documentation_guide');
+        yield MenuItem::linkToRoute('menu.public_site', 'fa fa-arrow-up-right-from-square', 'index');
     }
 
     public function configureActions(): Actions

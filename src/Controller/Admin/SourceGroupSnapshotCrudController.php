@@ -6,6 +6,7 @@ use App\Builder\SnapshotBuilder;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroupSnapshot;
+use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -22,17 +23,19 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceGroupSnapshotCrudController extends AbstractCrudController
 {
+    use TranslatesMessages;
+
     public function configureCrud(Crud $crud): Crud
     {
         return $crud->showEntityActionsInlined()
-            ->setEntityLabelInSingular('Capture de collection')
-            ->setEntityLabelInPlural('Captures de collections')
+            ->setEntityLabelInSingular('entity.group_snapshot.singular')
+            ->setEntityLabelInPlural('entity.group_snapshot.plural')
             ->setDefaultSort(['id' => 'DESC']);
     }
 
     public function configureFilters(Filters $filters): Filters
     {
-        return $filters->add(EntityFilter::new('sourceGroup', 'Collection de sources'));
+        return $filters->add(EntityFilter::new('sourceGroup', 'field.source_group'));
     }
 
     public static function getEntityFqcn(): string
@@ -42,11 +45,11 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
 
     public function configureActions(Actions $actions): Actions
     {
-        $createSnapshotAction = Action::new('CreateSnapshot', 'Capturer les sources')
+        $createSnapshotAction = Action::new('CreateSnapshot', 'action.capture_sources')
             ->setIcon('fa fa-camera')
             ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('createSnapshotsAction');
-        $snapshotsAction = Action::new('groupSnapshotSnapshots', 'Voir les captures')
+        $snapshotsAction = Action::new('groupSnapshotSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-camera')
             ->linkToRoute('admin_snapshot_index', static fn (SourceGroupSnapshot $groupSnapshot): array => RelatedListLink::filter('sourceGroupSnapshot', $groupSnapshot->getId()));
 
@@ -70,10 +73,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             ->find($id) ?? throw $this->createNotFoundException();
         $existingSnapshots =  $sourceGroupSnapshot->getSnapshots();
         if (!$existingSnapshots->isEmpty()) {
-            $this->addFlash(
-                'warning',
-                'Cette capture de collection contient déjà des captures de sources. Créez une nouvelle capture de collection.'
-            );
+            $this->flash('warning', 'flash.group_snapshot_not_empty');
         } else {
             $sourceGroup = $sourceGroupSnapshot->getSourceGroup();
             $sources = $sourceGroup->getSources();
@@ -89,7 +89,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
                     );
                 }
             }
-            $this->addFlash('success', 'Captures de la collection créées.');
+            $this->flash('success', 'flash.group_snapshots_created');
 
             // Show the captures that were just created.
             return $this->redirectToRoute('admin_snapshot_index', RelatedListLink::filter('sourceGroupSnapshot', $sourceGroupSnapshot->getId()));
@@ -107,16 +107,16 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
     {
         if (in_array($pageName, [Crud::PAGE_DETAIL, Crud::PAGE_INDEX])) {
             return [
-                TextField::new('name'),
-                TextField::new('code'),
-                AssociationField::new('sourceGroup', 'Collection de sources')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-                AssociationField::new('snapshots'),
+                TextField::new('name', 'field.name'),
+                TextField::new('code', 'field.code'),
+                AssociationField::new('sourceGroup', 'field.source_group')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+                AssociationField::new('snapshots', 'field.snapshots'),
             ];
         }
         return [
-            TextField::new('name'),
-            TextField::new('code'),
-            AssociationField::new('sourceGroup', 'Collection de sources')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            TextField::new('name', 'field.name'),
+            TextField::new('code', 'field.code'),
+            AssociationField::new('sourceGroup', 'field.source_group')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
         ];
     }
 }

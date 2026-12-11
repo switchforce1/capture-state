@@ -1,73 +1,73 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
 
-{% block content_title %}Accueil{% endblock %}
+{% block content_title %}{{ 'menu.home'|trans }}{% endblock %}
 
 {% block main %}
   <div class="cs-home">
     <p class="cs-home-intro">
-      Configurez vos sources, capturez leurs réponses, puis comparez deux captures pour voir ce qui a changé.
-      <a href="{{ path('admin_documentation_guide') }}">Lire le guide d’utilisation</a>
+      {{ 'dashboard.intro'|trans }}
+      <a href="{{ path('admin_documentation_guide') }}">{{ 'dashboard.read_guide'|trans }}</a>
     </p>
 
-    <ol class="cs-steps" aria-label="Étapes du parcours">
+    <ol class="cs-steps" aria-label="{{ 'dashboard.steps'|trans }}">
       <li class="cs-step">
         <span class="cs-step-number" aria-hidden="true">1</span>
         <div class="cs-step-body">
-          <h2>Configurer</h2>
-          <p>Regroupez vos endpoints dans une collection.</p>
+          <h2>{{ 'dashboard.configure'|trans }}</h2>
+          <p>{{ 'dashboard.configure_text'|trans }}</p>
           <ul class="cs-step-links">
             <li>
-              <a href="{{ path('admin_source_group_index') }}">Collections</a>
+              <a href="{{ path('admin_source_group_index') }}">{{ 'dashboard.collections'|trans }}</a>
               <span class="cs-count">{{ counts.groups }}</span>
             </li>
             <li>
-              <a href="{{ path('admin_source_index') }}">Sources</a>
+              <a href="{{ path('admin_source_index') }}">{{ 'entity.source.plural'|trans }}</a>
               <span class="cs-count">{{ counts.sources }}</span>
             </li>
           </ul>
           <div class="cs-step-actions">
-            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_new') }}"><i class="fa fa-plus" aria-hidden="true"></i> Nouvelle source</a>
-            <a class="btn btn-secondary btn-sm" href="{{ path('admin_source_group_new') }}">Nouvelle collection</a>
+            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_new') }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'dashboard.new_source'|trans }}</a>
+            <a class="btn btn-secondary btn-sm" href="{{ path('admin_source_group_new') }}">{{ 'dashboard.new_collection'|trans }}</a>
           </div>
         </div>
       </li>
       <li class="cs-step">
         <span class="cs-step-number" aria-hidden="true">2</span>
         <div class="cs-step-body">
-          <h2>Capturer</h2>
-          <p>Enregistrez l’état des réponses à un instant donné.</p>
+          <h2>{{ 'dashboard.capture'|trans }}</h2>
+          <p>{{ 'dashboard.capture_text'|trans }}</p>
           <ul class="cs-step-links">
             <li>
-              <a href="{{ path('admin_snapshot_index') }}">Captures de sources</a>
+              <a href="{{ path('admin_snapshot_index') }}">{{ 'entity.snapshot.plural'|trans }}</a>
               <span class="cs-count">{{ counts.snapshots }}</span>
             </li>
             <li>
-              <a href="{{ path('admin_source_group_snapshot_index') }}">Captures de collections</a>
+              <a href="{{ path('admin_source_group_snapshot_index') }}">{{ 'entity.group_snapshot.plural'|trans }}</a>
               <span class="cs-count">{{ counts.groupSnapshots }}</span>
             </li>
           </ul>
           <div class="cs-step-actions">
-            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_group_snapshot_new') }}"><i class="fa fa-camera" aria-hidden="true"></i> Capturer une collection</a>
+            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_group_snapshot_new') }}"><i class="fa fa-camera" aria-hidden="true"></i> {{ 'dashboard.capture_collection'|trans }}</a>
           </div>
         </div>
       </li>
       <li class="cs-step">
         <span class="cs-step-number" aria-hidden="true">3</span>
         <div class="cs-step-body">
-          <h2>Comparer</h2>
-          <p>Repérez les champs ajoutés, supprimés ou modifiés.</p>
+          <h2>{{ 'dashboard.compare'|trans }}</h2>
+          <p>{{ 'dashboard.compare_text'|trans }}</p>
           <ul class="cs-step-links">
             <li>
-              <a href="{{ path('admin_comparison_index') }}">Comparaisons de sources</a>
+              <a href="{{ path('admin_comparison_index') }}">{{ 'entity.comparison.plural'|trans }}</a>
               <span class="cs-count">{{ counts.comparisons }}</span>
             </li>
             <li>
-              <a href="{{ path('admin_source_group_comparison_index') }}">Comparaisons de collections</a>
+              <a href="{{ path('admin_source_group_comparison_index') }}">{{ 'entity.group_comparison.plural'|trans }}</a>
               <span class="cs-count">{{ counts.groupComparisons }}</span>
             </li>
           </ul>
           <div class="cs-step-actions">
-            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_group_comparison_new') }}"><i class="fa fa-binoculars" aria-hidden="true"></i> Comparer deux captures</a>
+            <a class="btn btn-primary btn-sm" href="{{ path('admin_source_group_comparison_new') }}"><i class="fa fa-binoculars" aria-hidden="true"></i> {{ 'dashboard.compare_snapshots'|trans }}</a>
           </div>
         </div>
       </li>
@@ -76,16 +76,16 @@
     <div class="cs-recent-grid">
       <section class="cs-recent" aria-labelledby="recent-snapshots-title">
         <header>
-          <h2 id="recent-snapshots-title">Dernières captures</h2>
-          <a href="{{ path('admin_snapshot_index') }}">Tout voir</a>
+          <h2 id="recent-snapshots-title">{{ 'dashboard.recent_snapshots'|trans }}</h2>
+          <a href="{{ path('admin_snapshot_index') }}">{{ 'common.view_all'|trans }}</a>
         </header>
         {% if recentSnapshots is empty %}
-          <p class="cs-empty">Aucune capture pour le moment. Lancez-en une depuis la liste des <a href="{{ path('admin_source_index') }}">sources</a>.</p>
+          <p class="cs-empty">{{ 'dashboard.no_snapshots'|trans({url: path('admin_source_index')})|raw }}</p>
         {% else %}
           <ul>
             {% for snapshot in recentSnapshots %}
               <li>
-                <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.id}) }}">{{ snapshot.source ? snapshot.source.label : 'Source supprimée' }}</a>
+                <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.id}) }}">{{ snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans }}</a>
                 <time datetime="{{ snapshot.createdAt|date('c') }}">{{ snapshot.createdAt|date('d/m/Y H:i') }}</time>
               </li>
             {% endfor %}
@@ -95,16 +95,16 @@
 
       <section class="cs-recent" aria-labelledby="recent-comparisons-title">
         <header>
-          <h2 id="recent-comparisons-title">Dernières comparaisons</h2>
-          <a href="{{ path('admin_comparison_index') }}">Tout voir</a>
+          <h2 id="recent-comparisons-title">{{ 'dashboard.recent_comparisons'|trans }}</h2>
+          <a href="{{ path('admin_comparison_index') }}">{{ 'common.view_all'|trans }}</a>
         </header>
         {% if recentComparisons is empty %}
-          <p class="cs-empty">Aucune comparaison pour le moment.</p>
+          <p class="cs-empty">{{ 'dashboard.no_comparisons'|trans }}</p>
         {% else %}
           <ul>
             {% for comparison in recentComparisons %}
               <li>
-                <a href="{{ path('admin_comparison_detail', {entityId: comparison.id}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'Comparaison #' ~ comparison.id) }}</a>
+                <a href="{{ path('admin_comparison_detail', {entityId: comparison.id}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'common.comparison_number'|trans({id: comparison.id})) }}</a>
                 <time datetime="{{ comparison.createdAt|date('c') }}">{{ comparison.createdAt|date('d/m/Y H:i') }}</time>
               </li>
             {% endfor %}

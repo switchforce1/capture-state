@@ -1,4 +1,5 @@
 import '../../styles/admin/compare.css'
+import { t } from './i18n';
 
 const escapeHtml = (value) => value
     .replaceAll('&', '&amp;')
@@ -42,7 +43,7 @@ const renderValue = (value, otherValue, indent) => {
 };
 
 const renderJson = (data) => {
-    if (Array.isArray(data) && data.length === 0) return 'Aucune différence.';
+    if (Array.isArray(data) && data.length === 0) return t('no_difference');
     const snapshot1 = data.snapshot1;
     const snapshot2 = data.snapshot2;
 
@@ -58,7 +59,7 @@ const renderJson = (data) => {
             .join('');
 
         return `<section class="comparison-snapshot json-${name}">
-            <header>${name === 'snapshot1' ? 'Snapshot 1' : 'Snapshot 2'}</header>
+            <header>${escapeHtml(t(name))}</header>
             <pre class="comparison-json-content">${rendered}</pre>
         </section>`;
         })
@@ -88,7 +89,7 @@ const formatComparisonField = (fieldSelector, reverse = false) => {
 
     if (rawValue === '') {
         field.classList.add('is-empty');
-        code.textContent = 'No comparison data available. Refresh the comparison to generate it.';
+        code.textContent = t('no_comparison_data');
     } else {
         try {
             code.innerHTML = renderJson(normalizeComparisonData(JSON.parse(rawValue), reverse));
@@ -102,16 +103,16 @@ const formatComparisonField = (fieldSelector, reverse = false) => {
     const copyButton = document.createElement('button');
     copyButton.type = 'button';
     copyButton.className = 'comparison-copy-button';
-    copyButton.textContent = 'Copy JSON';
+    copyButton.textContent = t('copy_json');
     copyButton.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(rawValue);
-            copyButton.textContent = 'Copied';
+            copyButton.textContent = t('copied');
             window.setTimeout(() => {
-                copyButton.textContent = 'Copy JSON';
+                copyButton.textContent = t('copy_json');
             }, 1500);
         } catch {
-            copyButton.textContent = 'Copy failed';
+            copyButton.textContent = t('copy_failed');
         }
     });
     field.querySelector('.field-label')?.append(copyButton);
@@ -124,7 +125,7 @@ const mainField = document.querySelector('.compare-main-data');
 if (mainField) {
     const legend = document.createElement('div');
     legend.className = 'comparison-legend';
-    legend.innerHTML = '<span class="legend-snapshot1">Snapshot 1</span><span class="legend-snapshot2">Snapshot 2</span>';
+    legend.innerHTML = `<span class="legend-snapshot1">${escapeHtml(t('snapshot1'))}</span><span class="legend-snapshot2">${escapeHtml(t('snapshot2'))}</span>`;
     mainField.parentElement?.insertBefore(legend, mainField);
 }
 
@@ -136,11 +137,11 @@ document.querySelectorAll('[data-copy-snapshot]').forEach((button) => {
     button.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(JSON.parse(content.dataset.snapshotContent));
-            status.textContent = 'Contenu copié.';
+            status.textContent = t('content_copied');
         } catch {
             content.focus();
             content.select();
-            status.textContent = 'Contenu sélectionné. Copiez-le avec Ctrl+C ou ⌘C.';
+            status.textContent = t('content_selected');
         }
     });
 

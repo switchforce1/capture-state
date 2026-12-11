@@ -1,0 +1,196 @@
+# Functional texts: the business vocabulary of Capture State (sources, collections,
+# captures, comparisons, organizations, AI analyses, guide, home page pitch).
+# Buttons and other interface mechanics belong to the technical/ catalog of the
+# same language; both load into the same "messages" domain.
+
+common:
+  deleted_source: 'Deleted source'
+  comparison_number: 'Comparison #{id}'
+  capture_number: 'Capture #{id}'
+
+role:
+  owner: 'Owner'
+  member: 'Member'
+
+menu:
+  captures: 'Captures'
+  comparisons: 'Comparisons'
+
+entity:
+  source_group:
+    singular: 'Source collection'
+    plural: 'Source collections'
+  source:
+    singular: 'Source'
+    plural: 'Sources'
+  tag:
+    singular: 'Tag'
+    plural: 'Tags'
+  snapshot:
+    singular: 'Source capture'
+    plural: 'Source captures'
+  group_snapshot:
+    singular: 'Collection capture'
+    plural: 'Collection captures'
+  comparison:
+    singular: 'Source comparison'
+    plural: 'Source comparisons'
+  group_comparison:
+    singular: 'Collection comparison'
+    plural: 'Collection comparisons'
+  organization:
+    singular: 'Organization'
+    plural: 'Organizations'
+
+field:
+  reason: 'Reason'
+  source: 'Source'
+  sources: 'Sources'
+  source_group: 'Source collection'
+  team: 'Group'
+  organization: 'Organization'
+  group_snapshot: 'Collection capture'
+  group_snapshot1: 'Collection capture 1'
+  group_snapshot2: 'Collection capture 2'
+  snapshots: 'Captures'
+  snapshot1: 'Capture 1'
+  snapshot2: 'Capture 2'
+  main_data: 'Capture 1 → Capture 2'
+  revert_data: 'Capture 2 → Capture 1'
+  tags: 'Tags'
+  source_type: 'Content type'
+  source_type_help: 'Response format: it determines how the capture is read and compared.'
+  url_help: 'The endpoint that returns the JSON, HTML or XML content to capture.'
+  source_name_placeholder: 'My API source'
+  snapshot_count: 'Captures'
+  organization_name: 'Organization name'
+  my_role: 'My role'
+  owner: 'Owner'
+  direct_members: 'Direct members'
+  teams: 'Groups'
+  collections: 'Collections'
+
+flash:
+  group_created: 'Group created.'
+  member_added: 'Member added.'
+  member_removed: 'Member removed.'
+  owner_has_access: 'The organization owner already has access to its groups.'
+  collection_in_other_organization: 'This source collection is already attached to another organization.'
+  collection_in_other_team: 'This source collection is already attached to another group.'
+  collection_attached: 'Source collection attached.'
+  source_duplicated: 'Source “{name}” duplicated.'
+  snapshot_created: 'Capture created.'
+  endpoint_ok: 'The endpoint “{name}” responded successfully.'
+  group_snapshot_not_empty: 'This collection capture already contains source captures. Create a new collection capture.'
+  group_snapshots_created: 'Collection captures created.'
+  comparisons_created: 'Comparisons created: {created}. Unreadable captures: {failed}.'
+  comparison_refreshed: 'Comparison recomputed.'
+  comparison_unreadable: 'Comparison failed: the capture content cannot be read.'
+  analysis_expired: 'This result has expired or was replaced by another analysis.'
+  analysis_saved: 'Markdown analysis saved.'
+
+error:
+  invalid_url: 'Source “{name}”: the URL “{url}” is not valid. No capture can be taken.'
+  fetch_failed: 'Unable to fetch source “{name}”: {details}'
+  fetch_http: 'Unable to fetch source “{name}”: HTTP {status}: {details}'
+  no_snapshot: 'The endpoint did not return a capture.'
+  option_invalid_json: 'The source {field} field must contain valid JSON.'
+  option_not_object: 'The source {field} field must contain a JSON object.'
+  comparison_unreadable: 'The capture content of this comparison is unreadable.'
+  payload_too_large: 'The content exceeds the limit of 64,000 bytes per analysis.'
+  prompt_changed: 'The prompt has changed. Check the new preview before confirming.'
+  identical_captures: 'Both captures are identical.'
+
+dashboard:
+  intro: 'Configure your sources, capture their responses, then compare two captures to see what changed.'
+  steps: 'Workflow steps'
+  configure: 'Configure'
+  configure_text: 'Group your endpoints in a collection.'
+  collections: 'Collections'
+  capture: 'Capture'
+  capture_text: 'Record the state of the responses at a given time.'
+  compare: 'Compare'
+  compare_text: 'Spot added, removed or modified fields.'
+  recent_snapshots: 'Latest captures'
+  recent_comparisons: 'Latest comparisons'
+  no_snapshots: 'No captures yet. Start one from the <a href="{url}">sources</a> list.'
+  no_comparisons: 'No comparisons yet.'
+
+organization:
+  members: '{count, plural, one {# member} other {# members}}'
+  teams: '{count, plural, one {# group} other {# groups}}'
+  collections: '{count, plural, one {# collection} other {# collections}}'
+  managed_by: 'Managed by {email}'
+  direct_members: 'Direct members'
+  no_direct_members: 'No direct members.'
+  shared_collections: 'Collections shared with the organization'
+  no_collections: 'No source collections.'
+  collection_label: 'Source collection to share'
+  teams_title: 'Groups'
+  my_teams_title: 'My groups'
+  members_title: 'Members'
+  collections_title: 'Collections'
+  no_team_members: 'No members added.'
+  no_team_collections: 'No collections attached.'
+  not_in_any_team: 'You are not a member of any group in this organization.'
+  new_team: 'New group'
+
+snapshot:
+  content: 'Capture content'
+  no_content: 'No content saved for this capture.'
+
+ai:
+  diff_title: 'AI analysis of the differences'
+  full_title: 'AI comparison of the full captures'
+  confirm_title: 'Confirm sending to the AI'
+  prompt_content: 'Prompt content'
+  billing_notice: 'The call uses your API key and may be billed by the selected provider.'
+  system_instructions: 'System instructions'
+  user_message_diff: 'User message · differences'
+  user_message_full: 'User message · full captures'
+  result: 'Result'
+  draft_title: 'Markdown result to save'
+  saved_title: 'Saved Markdown analysis'
+  saved_at: 'Saved on {date}'
+
+guide:
+  title: 'User guide'
+  sharing: 'To share data, open <a href="{url}">Organizations</a>, create an organization and then a group, and add its members by email address. Then attach your source collection to give the members access to its sources, captures and comparisons.'
+  setup_title: 'Configure a source'
+  setup_1: 'Create a collection in <strong>Source collections</strong> to group the APIs to monitor.'
+  setup_2: 'In <strong>Sources</strong>, create a source with its name, HTTP method, URL and <strong>content type</strong>: JSON, HTML or XML. The type determines how the response is read and compared. Attach it to the collection and fill in the request parameters it needs.'
+  setup_3: 'Save the source, then open its edit page and click <strong>Test endpoint</strong> to check the response without saving a capture.'
+  source_title: 'Capture and compare a source'
+  source_1: 'In <strong>Sources</strong>, use <strong>Capture</strong> on the source to capture. View the saved response in <strong>Source captures</strong>, or through <strong>View captures</strong> from the source.'
+  source_2: 'Capture again at another time, then create an entry in <strong>Source comparisons</strong>. Choose the reference capture first and the new capture second.'
+  source_3: 'On the detail page, click <strong>Recompute the comparison</strong> to compute the differences in both directions.'
+  ai_title: 'Use AI on a comparison'
+  ai_1: 'Set up an active connector in the menu, <strong>Settings</strong> section, under <a href="{url}">AI connectors</a>.'
+  ai_2: 'On the comparison page, use <strong>Compare with AI</strong> to send both full captures, or <strong>Analyze the comparison results</strong> to send the differences computed by Capture State. In this second mode, identical captures are reported without calling the provider.'
+  ai_3: 'Choose the connector and click <strong>Preview the prompt</strong>. Scroll through the instructions and data in the dialog. The <strong>Send and analyze</strong> button stays visible below the preview. The data sent is limited to 64,000 bytes per analysis and the call may be billed by the provider. The analysis is written in the interface language.'
+  ai_4: 'Click <strong>Save the analysis</strong> to find the Markdown result on the comparison page. You can keep one analysis per comparison, whichever mode you use.'
+  group_title: 'Capture and compare a collection'
+  group_1: 'In <strong>Collection captures</strong>, create an entry for the collection, then use <strong>Capture the sources</strong>. If a request fails, no capture is saved for that source.'
+  group_2: 'Create a second capture of the same collection at another time.'
+  group_3: 'In <strong>Collection comparisons</strong>, select both collection captures, save the comparison, then use <strong>Compare the captures</strong> to compare the results source by source.'
+
+home:
+  title: 'Capture State · Track changes in your APIs'
+  hero: 'See what changes<br>in your <em>API responses.</em>'
+  hero_text: 'Capture your JSON, HTML or XML responses and compare two versions to spot added, removed or modified fields.'
+  example: 'Comparison example'
+  previous_capture: 'Previous capture'
+  new_capture: 'New capture'
+  workflow_title: 'From source to comparison'
+  configure_title: 'Configure your sources'
+  configure_text: 'Add your endpoints and group them.'
+  capture_title: 'Capture the responses'
+  capture_text: 'Record the state of a group’s sources at a given time.'
+  compare_title: 'Compare the captures'
+  compare_text: 'Choose two captures to see the differences source by source.'
+
+js:
+  no_difference: 'No difference.'
+  no_comparison_data: 'No comparison data. Recompute the comparison to generate it.'
+  snapshot1: 'Capture 1'
+  snapshot2: 'Capture 2'

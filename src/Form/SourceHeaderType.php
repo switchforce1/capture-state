@@ -32,16 +32,16 @@ final class SourceHeaderType extends AbstractType
     {
         $builder
             ->add('key', TextType::class, [
-                'label' => 'Header name',
+                'label' => 'field.header_name',
                 'attr' => [
                     'list' => 'source-header-key-suggestions',
-                    'placeholder' => 'e.g. Authorization',
+                    'placeholder' => 'field.header_name_placeholder',
                 ],
             ])
             ->add('value', TextType::class, [
-                'label' => 'Value',
+                'label' => 'field.header_value',
                 'attr' => [
-                    'placeholder' => 'Header value',
+                    'placeholder' => 'field.header_value_placeholder',
                 ],
             ]);
     }

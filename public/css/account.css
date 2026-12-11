@@ -118,3 +118,43 @@ a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
 
 .account-error { background: #fff0ef; color: #8c2424; }
 .account-notice { background: #e6f8ef; color: #195843; }
+
+/* Language switcher (templates/_partials/locale_switcher.html.twig) */
+.account > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.account > header .account-brand {
+  margin-bottom: 0;
+}
+
+.locale-switcher {
+  display: flex;
+  gap: .15rem;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.locale-switcher a,
+.locale-switcher span {
+  padding: .2rem .45rem;
+  border-radius: .35rem;
+  color: #4a5870;
+  text-decoration: none;
+}
+
+.locale-switcher a:hover,
+.locale-switcher a:focus-visible {
+  background: #fff;
+  color: #344cc4;
+}
+
+.locale-switcher [aria-current] {
+  background: #344cc4;
+  color: #fff;
+}

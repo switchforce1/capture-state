@@ -17,7 +17,7 @@
         </p>
       </div>
       {% if cs_to_many is not empty %}
-        <ul class="cs-org-stats" aria-label="Résumé">
+        <ul class="cs-org-stats" aria-label="{{ 'common.summary'|trans }}">
           {% for field in cs_to_many %}
             <li>{{ field.value|length }} {{ field.label|trans|striptags|lower }}</li>
           {% endfor %}
@@ -26,7 +26,7 @@
     </header>
 
     {# Group the fields by fieldset: one card per section rather than one per field. #}
-    {% set cs_sections = [{label: 'Informations', icon: 'fa fa-circle-info', fields: []}] %}
+    {% set cs_sections = [{label: 'detail.information', icon: 'fa fa-circle-info', fields: []}] %}
     {% set cs_compare = [] %}
     {% for field in entity.fields %}
       {% if field.isFormLayoutField %}
@@ -45,7 +45,7 @@
       <div class="cs-detail-section">
         <h3 class="cs-org-section-title">
           {% if section.icon %}<i class="{{ section.icon }}" aria-hidden="true"></i>{% endif %}
-          {{ section.label ? section.label|trans|raw : 'Informations' }}
+          {{ (section.label ?: 'detail.information')|trans|raw }}
         </h3>
         <div class="cs-detail-fields">
           {% for field in section.fields %}

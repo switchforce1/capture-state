@@ -691,3 +691,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* compare.js inserts the legend before the first projection: span the row. */
+.cs-detail-compare > .comparison-legend {
+  grid-column: 1 / -1;
+}

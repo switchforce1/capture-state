@@ -12,6 +12,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class PasswordResetMailer
 {
@@ -20,6 +21,7 @@ final class PasswordResetMailer
     private readonly AccountLinkGenerator $links,
     private readonly MailerInterface $mailer,
     private readonly LoggerInterface $logger,
+    private readonly TranslatorInterface $translator,
     #[Autowire(service: 'limiter.password_reset_ip')]
     private readonly RateLimiterFactoryInterface $ipLimiter,
     #[Autowire(service: 'limiter.password_reset_email')]
@@ -48,9 +50,9 @@ final class PasswordResetMailer
       $this->mailer->send((new Email())
         ->from($this->from)
         ->to($email)
-        ->subject('Réinitialisation de votre mot de passe Capture State')
-        ->text("Pour choisir un nouveau mot de passe, ouvrez ce lien valable 30 minutes :\n\n$link\n\n"
-          ."Si vous n’avez pas demandé cette réinitialisation, ignorez cet e-mail."));
+        // Written in the language of the request that asks for the reset.
+        ->subject($this->translator->trans('account.reset_subject'))
+        ->text($this->translator->trans('account.reset_body', ['link' => $link])));
     } catch (TransportExceptionInterface $exception) {
       $this->logger->error('Password reset email delivery failed.', ['exception_class' => $exception::class]);
     }
