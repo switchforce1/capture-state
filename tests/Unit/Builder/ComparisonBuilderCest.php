@@ -7,6 +7,7 @@ namespace Tests\Unit\Builder;
 use App\Builder\ComparisonBuilder;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
+use App\Entity\Source;
 use Tests\Support\UnitTester;
 
 final class ComparisonBuilderCest
@@ -35,6 +36,36 @@ final class ComparisonBuilderCest
             'snapshot2' => ['name' => 'after', 'nested' => ['value' => 2]],
             'snapshot1' => ['name' => 'before', 'nested' => ['value' => 1]],
         ], json_decode($comparison->getRevertData(), true));
+    }
+
+    public function comparesXmlCapturesByElementPath(UnitTester $I): void
+    {
+        $source = (new Source())->setTypeCode('XML_URL');
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setSource($source)->setRawData('<catalog><item id="1"><price>12</price></item></catalog>'))
+            ->setSnapshot2((new Snapshot())->setSource($source)->setRawData('<catalog><item id="1"><price>15</price></item><item id="2"/></catalog>'));
+
+        $builder = new ComparisonBuilder();
+        $builder->refreshComparisonData($comparison);
+
+        $I->assertSame([
+            'snapshot1' => ['catalog' => ['item[1]' => ['price[1]' => ['#text' => '12']]]],
+            'snapshot2' => ['catalog' => ['item[1]' => ['price[1]' => ['#text' => '15']], 'item[2]' => ['@id' => '2']]],
+        ], json_decode($comparison->getMainData(), true));
+        $I->assertSame(
+            '<catalog><item id="1"><price>12</price></item></catalog>',
+            json_decode($builder->fullCapturePayload($comparison), true)['snapshot1'],
+        );
+    }
+
+    public function rejectsUnreadableHtmlOrXmlCaptures(UnitTester $I): void
+    {
+        $source = (new Source())->setTypeCode('XML_URL');
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setSource($source)->setRawData('<a><b></a>'))
+            ->setSnapshot2((new Snapshot())->setSource($source)->setRawData('<a/>'));
+
+        $I->expectThrowable(\JsonException::class, fn () => (new ComparisonBuilder())->refreshComparisonData($comparison));
     }
 
     public function refreshComparisonDataIncludesBothDirections(UnitTester $I): void

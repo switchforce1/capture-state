@@ -158,7 +158,15 @@ class DashboardCest
       $groupSnapshotDetail = $this->get($owner, '/admin/source-group-snapshot/'.$groupSnapshot->getId());
       $groupSnapshotSnapshots = $owner->click($groupSnapshotDetail->selectLink('Voir les captures')->link());
       Assert::assertCount(1, $groupSnapshotSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
-      Assert::assertStringContainsString('Create Source', $this->get($owner, '/admin/source/new')->text());
+      $newSource = $this->get($owner, '/admin/source/new');
+      Assert::assertStringContainsString('Create Source', $newSource->text());
+      Assert::assertSame(['JSON_URL', 'HTML_URL', 'XML_URL'], $newSource->filter('select[name="Source[typeCode]"] option')->each(
+        static fn (Crawler $option): string => $option->attr('value'),
+      ));
+      Assert::assertSame('JSON_URL', $newSource->filter('select[name="Source[typeCode]"] option[selected]')->attr('value'));
+      $sourceRow = $this->get($owner, '/admin/source')->filter(sprintf('tr[data-id="%d"]', $source->getId()));
+      Assert::assertStringContainsString('JSON', $sourceRow->text());
+      Assert::assertStringNotContainsString('JSON_URL', $sourceRow->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
 
       $this->get($owner, '/admin/organizations');
