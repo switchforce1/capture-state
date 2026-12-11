@@ -86,7 +86,7 @@
             {% for snapshot in recentSnapshots %}
               <li>
                 <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.id}) }}">{{ snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans }}</a>
-                <time datetime="{{ snapshot.createdAt|date('c') }}">{{ snapshot.createdAt|date('d/m/Y H:i') }}</time>
+                <time datetime="{{ snapshot.createdAt|date('c') }}">{{ snapshot.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}
           </ul>
@@ -105,7 +105,7 @@
             {% for comparison in recentComparisons %}
               <li>
                 <a href="{{ path('admin_comparison_detail', {entityId: comparison.id}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'common.comparison_number'|trans({id: comparison.id})) }}</a>
-                <time datetime="{{ comparison.createdAt|date('c') }}">{{ comparison.createdAt|date('d/m/Y H:i') }}</time>
+                <time datetime="{{ comparison.createdAt|date('c') }}">{{ comparison.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}
           </ul>

@@ -6,7 +6,7 @@ namespace App\Controller\Admin;
 use App\Builder\ComparisonBuilder;
 use App\Ai\AiProvider;
 use App\Repository\AiConnectorRepository;
-use App\Repository\AiComparisonReportRepository;
+use App\Repository\AiComparisonAnalysisRepository;
 use App\Ai\AiComparison;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
@@ -21,6 +21,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
@@ -48,6 +49,21 @@ class ComparisonCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('entity.comparison.singular')
             ->setEntityLabelInPlural('entity.comparison.plural')
             ->setDefaultSort(['createdAt' => 'DESC']);
+    }
+
+    public function __construct(private readonly AiComparisonAnalysisRepository $analyses)
+    {
+    }
+
+    /** The detail page also shows the AI analysis history, see crud/detail.html.twig. */
+    public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+    {
+        $entity = $responseParameters->get('entity');
+        if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL && $entity?->getInstance() instanceof Comparison) {
+            $responseParameters->set('ai_history', $this->analyses->listFor($entity->getInstance()));
+        }
+
+        return $responseParameters;
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -112,7 +128,7 @@ class ComparisonCrudController extends AbstractCrudController
     }
 
     #[AdminRoute('/{id}/ai', name: 'ai', options: ['methods' => ['GET', 'POST']])]
-    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder, AiComparisonReportRepository $reports): Response
+    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder, AiComparisonAnalysisRepository $analyses): Response
     {
         $comparison = $context->getEntity()->getInstance();
         if (!$comparison instanceof Comparison) {
@@ -125,24 +141,6 @@ class ComparisonCrudController extends AbstractCrudController
             throw $this->createAccessDeniedException();
         }
 
-        $session = $request->getSession();
-        $draftKey = sprintf('ai_comparison_draft.%d.%d', $user->getId(), $comparison->getId());
-        if (!$analyzeDiff) {
-            $draftKey .= '.captures';
-        }
-        $draft = $session->get($draftKey);
-        $saved = $reports->findFor($comparison, $user);
-        if ($request->isMethod('POST') && $request->request->getString('operation') === 'save') {
-            if ($draft === null || !hash_equals($draft['id'], $request->request->getString('draft'))) {
-                $this->flash('warning', 'flash.analysis_expired');
-            } else {
-                $reports->save($comparison, $user, $draft['markdown']);
-                $session->remove($draftKey);
-                $this->flash('success', 'flash.analysis_saved');
-            }
-
-            return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
-        }
 
         $choices = [];
         $result = $error = $selected = null;
@@ -172,10 +170,15 @@ class ComparisonCrudController extends AbstractCrudController
                         throw $this->createAccessDeniedException('Connecteur indisponible.');
                     }
                     $markdown = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $payload, $prompt);
-                    $draft = ['id' => bin2hex(random_bytes(16)), 'markdown' => $markdown];
-                    $session->set($draftKey, $draft);
+                    // Every analysis goes to the history; the page then opens on it.
+                    $id = $analyses->record(
+                        $comparison, $user,
+                        $analyzeDiff ? AiComparisonAnalysisRepository::MODE_DIFF : AiComparisonAnalysisRepository::MODE_CAPTURES,
+                        $item['provider'], $item['model'], $request->getLocale(), $markdown,
+                    );
+                    $this->flash('success', 'flash.analysis_recorded');
 
-                    return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
+                    return $this->redirectToRoute('admin_comparison_ai', $routeParameters + ['analysis' => $id], Response::HTTP_SEE_OTHER);
                 }
             } else {
                 $result = $this->trans('error.identical_captures');
@@ -190,9 +193,54 @@ class ComparisonCrudController extends AbstractCrudController
 
         return $this->render('admin/ai/compare.html.twig', [
             'comparison' => $comparison, 'choices' => $choices, 'result' => $result, 'error' => $error, 'selected' => $selected, 'canAnalyze' => $canAnalyze,
-            'draft' => $draft, 'saved' => $saved, 'promptPreview' => $promptPreview, 'promptFingerprint' => $promptFingerprint,
-            'analyzeDiff' => $analyzeDiff,
+            'promptPreview' => $promptPreview, 'promptFingerprint' => $promptFingerprint, 'analyzeDiff' => $analyzeDiff,
+            'history' => $analyses->listFor($comparison), 'openAnalysis' => $request->query->getInt('analysis'),
         ])->setPrivate()->setMaxAge(0);
+    }
+
+    #[AdminRoute('/{id}/ai/history', name: 'ai_history', options: ['methods' => ['GET']])]
+    public function aiHistory(AdminContext $context, AiComparisonAnalysisRepository $analyses): Response
+    {
+        $comparison = $context->getEntity()->getInstance();
+        if (!$comparison instanceof Comparison) {
+            throw $this->createNotFoundException();
+        }
+
+        return $this->render('admin/ai/history.html.twig', [
+            'comparison' => $comparison,
+            'history' => $analyses->listFor($comparison),
+            'openAnalysis' => $context->getRequest()->query->getInt('analysis'),
+        ])->setPrivate()->setMaxAge(0);
+    }
+
+    #[AdminRoute('/{id}/ai/history/{analysis}/delete', name: 'ai_history_delete', options: ['methods' => ['POST'], 'requirements' => ['analysis' => '\d+']])]
+    public function deleteAiAnalysis(AdminContext $context, #[CurrentUser] User $user, AiComparisonAnalysisRepository $analyses): Response
+    {
+        $comparison = $context->getEntity()->getInstance();
+        if (!$comparison instanceof Comparison) {
+            throw $this->createNotFoundException();
+        }
+        $request = $context->getRequest();
+        $id = (int) $request->attributes->get('analysis');
+        if (!$this->isCsrfTokenValid('ai_analysis_delete_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$analyses->delete($comparison, $user, $id)) {
+            throw $this->createNotFoundException();
+        }
+        $this->flash('success', 'flash.analysis_deleted');
+
+        // Back to the page the deletion was made from: the history, the detail or an analysis page.
+        $mode = $request->request->getString('return_mode');
+        if ($mode === 'detail') {
+            return $this->redirect($this->container->get(AdminUrlGenerator::class)
+                ->setController(self::class)->setAction(Action::DETAIL)->setEntityId($comparison->getId())
+                ->generateUrl().'#ai-history', Response::HTTP_SEE_OTHER);
+        }
+
+        return in_array($mode, [AiComparisonAnalysisRepository::MODE_DIFF, AiComparisonAnalysisRepository::MODE_CAPTURES], true)
+            ? $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getId(), 'mode' => $mode], Response::HTTP_SEE_OTHER)
+            : $this->redirectToRoute('admin_comparison_ai_history', ['id' => $comparison->getId()], Response::HTTP_SEE_OTHER);
     }
 
     #[AdminRoute('/{id}/refresh-data', name: 'refresh_data', options: ['methods' => ['POST']])]

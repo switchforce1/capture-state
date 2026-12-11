@@ -1,0 +1,21 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}
+  {{ 'ai.history_title'|trans }} · {{ 'common.comparison_number'|trans({id: comparison.id}) }}
+{% endblock %}
+{% block content_header %}
+  <div class="content-header-title">
+    {{ include('admin/_back_link.html.twig', {url: path('admin_comparison_detail', {entityId: comparison.id}), label: 'common.comparison_number'|trans({id: comparison.id})}, with_context: false) }}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+{% endblock %}
+{% block main %}
+  <div class="cs-ai-history-links">
+    <a class="btn btn-outline-primary btn-sm" href="{{ path('admin_comparison_ai', {id: comparison.id, mode: 'diff'}) }}">
+      <i class="fa fa-chart-simple" aria-hidden="true"></i> {{ 'action.ai_analyze'|trans }}
+    </a>
+    <a class="btn btn-outline-primary btn-sm" href="{{ path('admin_comparison_ai', {id: comparison.id, mode: 'captures'}) }}">
+      <i class="fa fa-robot" aria-hidden="true"></i> {{ 'action.ai_compare'|trans }}
+    </a>
+  </div>
+  {{ include('admin/ai/_history.html.twig', {returnMode: null}) }}
+{% endblock %}

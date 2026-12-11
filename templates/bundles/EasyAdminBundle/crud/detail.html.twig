@@ -55,11 +55,23 @@
       </div>
     {% endfor %}
 
+    {# The differences computed by the code, then the AI analyses: both fold. #}
     {% if cs_compare is not empty %}
-      <div class="cs-detail-compare">
-        {% for field in cs_compare %}
-          {{ include('admin/crud/detail/_field.html.twig', {entity: entity, field: field}, with_context: false) }}
-        {% endfor %}
+      <details class="cs-collapsible cs-detail-section" id="technical-comparison" open>
+        <summary class="cs-collapsible-summary">
+          <h3 class="cs-org-section-title"><i class="fa fa-code-compare" aria-hidden="true"></i> {{ 'detail.technical_comparison'|trans }}</h3>
+        </summary>
+        <div class="cs-collapsible-body cs-detail-compare">
+          {% for field in cs_compare %}
+            {{ include('admin/crud/detail/_field.html.twig', {entity: entity, field: field}, with_context: false) }}
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+
+    {% if ai_history is defined %}
+      <div class="cs-detail-ai-history">
+        {{ include('admin/ai/_history.html.twig', {comparison: entity.instance, history: ai_history, openAnalysis: 0, returnMode: 'detail'}) }}
       </div>
     {% endif %}
   </section>

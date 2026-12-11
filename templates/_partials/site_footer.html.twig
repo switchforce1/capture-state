@@ -1,0 +1,7 @@
+{# Footer of the pages outside the admin, with the legal notice. #}
+<footer class="site-footer">
+  <span>© {{ 'now'|date('Y') }} Capture State</span>
+  <a href="{{ path('legal') }}">{{ 'legal.link'|trans }}</a>
+  <button type="button" class="cs-cookie-settings site-footer-button">{{ 'consent.manage'|trans }}</button>
+</footer>
+{{ include('_partials/cookie_consent.html.twig') }}

@@ -16,6 +16,11 @@
     <section class="account-card" aria-labelledby="account-title">
       {% block content %}{% endblock %}
     </section>
+    <p class="account-legal">
+      <a href="{{ path('legal') }}">{{ 'legal.link'|trans }}</a>
+      · <button type="button" class="cs-cookie-settings">{{ 'consent.manage'|trans }}</button>
+    </p>
   </main>
+  {{ include('_partials/cookie_consent.html.twig') }}
 </body>
 </html>

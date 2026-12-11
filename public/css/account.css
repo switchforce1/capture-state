@@ -158,3 +158,18 @@ a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
   background: #344cc4;
   color: #fff;
 }
+
+.account-legal { margin: 1rem 0 0; text-align: center; font-size: .85rem; }
+.account-legal a { color: inherit; opacity: .75; }
+.account-legal a:hover, .account-legal a:focus-visible { opacity: 1; }
+.account-legal button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  opacity: .75;
+  cursor: pointer;
+}
+.account-legal button:hover, .account-legal button:focus-visible { opacity: 1; }
