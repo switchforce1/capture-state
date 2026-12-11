@@ -99,7 +99,7 @@ Le contexte technique partagé pour les assistants de développement est documen
 ## Some rules
 * The site is based on **easy admin** dashboard
 * When source API got exception, snapshot can't be created
-* When creating single comparison (menu "**Comparison**"), the comparison si not make immediatly. 
+* When creating single comparison (menu "**Comparaisons de sources**"), the comparison si not make immediatly.
 You may click on "**Refresh compare data button**" on show comparison page.
 
 ## Comparaisons par IA
@@ -109,7 +109,7 @@ Appliquez les migrations Doctrine puis définissez `AI_CONNECTOR_KEY` dans le fi
 `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`. Conservez cette clé
 sur toutes les instances et lors des redéploiements pour pouvoir relire les clés API chiffrées.
 
-Dans le **menu utilisateur en haut à droite → Connecteurs IA**, chaque utilisateur peut enregistrer plusieurs clés nommées pour un même fournisseur et choisir la clé active à utiliser (OpenAI, Anthropic, xAI et DeepSeek). Indiquez une clé API et l’identifiant
+Dans le **menu latéral → Paramètres → Connecteurs IA** (ou le menu utilisateur en haut à droite), chaque utilisateur peut enregistrer plusieurs clés nommées pour un même fournisseur et choisir la clé active à utiliser (OpenAI, Anthropic, xAI et DeepSeek). Indiquez une clé API et l’identifiant
 d’un modèle accessible à ce compte. Une clé laissée vide lors d’une modification est conservée.
 Le premier connecteur actif devient le choix par défaut. Si vous désactivez le choix par défaut,
 un autre connecteur actif prend sa place.

@@ -247,9 +247,19 @@ class SourceCrudController extends AbstractCrudController
         $createSelectedSnapshotsAction = Action::new('createSelectedSnapshots', 'Create snapshot')
             ->setIcon('fa fa-camera')
             ->linkToCrudAction('createSelectedSnapshots');
+        $snapshotsAction = Action::new('sourceSnapshots', 'Voir les captures')
+            ->setIcon('fa fa-camera')
+            ->linkToRoute('admin_snapshot_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+        $comparisonsAction = Action::new('sourceComparisons', 'Voir les comparaisons')
+            ->setIcon('fa fa-binoculars')
+            ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
             ->add(Crud::PAGE_INDEX, $duplicateAction)
+            ->add(Crud::PAGE_INDEX, $snapshotsAction)
+            ->add(Crud::PAGE_DETAIL, $snapshotsAction)
+            ->add(Crud::PAGE_DETAIL, $comparisonsAction)
             ->add(Crud::PAGE_EDIT, $testEndpointAction)
         ;
     }

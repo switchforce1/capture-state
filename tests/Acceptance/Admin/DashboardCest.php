@@ -124,7 +124,39 @@ class DashboardCest
 
       $dashboard = $this->get($owner, '/admin');
       Assert::assertSame(self::BASE_URL.'/admin/source', $dashboard->selectLink('Sources')->attr('href'));
-      Assert::assertSame(self::BASE_URL.'/admin/comparison', $dashboard->selectLink('Comparisons')->attr('href'));
+      Assert::assertSame(self::BASE_URL.'/admin/comparison', $dashboard->selectLink('Comparaisons de sources')->attr('href'));
+      Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/snapshot/%d"]', $snapshot->getId())));
+      Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/comparison/%d"]', $comparison->getId())));
+
+      foreach (['comparison', 'snapshot', 'source-group-snapshot', 'source-group-comparison', 'source-group', 'tag'] as $section) {
+        $this->get($owner, "/admin/$section");
+      }
+      $sourceDetail = $this->get($owner, '/admin/source/'.$source->getId());
+      foreach ([
+        '/admin/source/'.$source->getId() => '/admin/source',
+        '/admin/source/new' => '/admin/source',
+        '/admin/source/'.$source->getId().'/edit' => '/admin/source',
+        '/admin/snapshot/'.$snapshot->getId() => '/admin/snapshot',
+        '/admin/source-group/'.$group->getId() => '/admin/source-group',
+      ] as $path => $listPath) {
+        $page = $this->get($owner, $path);
+        $backLink = $page->filter('.content-header-title a.cs-back-link');
+        Assert::assertCount(1, $backLink, $path);
+        Assert::assertSame(self::BASE_URL.$listPath, $backLink->attr('href'), $path);
+        Assert::assertCount(0, $page->filter('.page-actions .action-index'), $path);
+      }
+      Assert::assertStringContainsString('Captures de sources', $this->get($owner, '/admin/snapshot/'.$snapshot->getId())->filter('.cs-back-link')->text());
+      $sourceComparisons = $owner->click($sourceDetail->selectLink('Voir les comparaisons')->link());
+      Assert::assertCount(1, $sourceComparisons->filter(sprintf('tr[data-id="%d"]', $comparison->getId())));
+      $sourceSnapshots = $owner->click($sourceDetail->selectLink('Voir les captures')->link());
+      Assert::assertSame(200, $owner->getResponse()->getStatusCode());
+      Assert::assertCount(1, $sourceSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
+      $groupDetail = $this->get($owner, '/admin/source-group/'.$group->getId());
+      $groupSources = $owner->click($groupDetail->selectLink('Voir les sources')->link());
+      Assert::assertCount(1, $groupSources->filter(sprintf('tr[data-id="%d"]', $source->getId())));
+      $groupSnapshotDetail = $this->get($owner, '/admin/source-group-snapshot/'.$groupSnapshot->getId());
+      $groupSnapshotSnapshots = $owner->click($groupSnapshotDetail->selectLink('Voir les captures')->link());
+      Assert::assertCount(1, $groupSnapshotSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
       Assert::assertStringContainsString('Create Source', $this->get($owner, '/admin/source/new')->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
 
@@ -185,6 +217,8 @@ class DashboardCest
       $analysisPage = $this->get($member, $analysisPath);
       Assert::assertSame('## Résultat enregistré', $analysisPage->filter('textarea[aria-labelledby="ai-saved-title"]')->text());
       Assert::assertCount(0, $this->get($owner, $analysisPath)->filter('#ai-saved-title'));
+      Assert::assertSame('/admin/comparison/'.$comparison->getId(), $analysisPage->filter('.cs-back-link')->attr('href'));
+      Assert::assertSame('/admin/settings/ai', $this->get($member, '/admin/settings/ai/new')->filter('.cs-back-link')->attr('href'));
 
       $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
       Assert::assertStringContainsString('Refresh compare data', $comparisonPage->text());
