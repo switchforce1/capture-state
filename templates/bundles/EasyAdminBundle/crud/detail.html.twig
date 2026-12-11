@@ -1,2 +1,66 @@
 {% extends '@!EasyAdmin/crud/detail.html.twig' %}
 {% use 'admin/crud/_back_link.html.twig' %}
+
+{# Card layout shared with the organization page: a header with the record's
+   initial, label and related counts, then one panel per field. #}
+{% block detail_fields %}
+  {% set cs_title = block('content_title')|striptags|trim %}
+  {% set cs_to_many = entity.fields|filter(field => not field.isFormLayoutField and field.customOptions.get('associationType') == 'toMany') %}
+  <section class="cs-org cs-detail" aria-labelledby="cs-detail-title">
+    <header class="cs-org-header">
+      <span class="cs-org-mark" aria-hidden="true">{{ cs_title|first|upper }}</span>
+      <div class="cs-org-heading">
+        <h2 id="cs-detail-title">{{ cs_title }}</h2>
+        <p>
+          <span class="badge badge-secondary">{{ ea.crud.entityLabelInSingular|trans }}</span>
+          <span class="cs-detail-id">#{{ entity.primaryKeyValue }}</span>
+        </p>
+      </div>
+      {% if cs_to_many is not empty %}
+        <ul class="cs-org-stats" aria-label="Résumé">
+          {% for field in cs_to_many %}
+            <li>{{ field.value|length }} {{ field.label|trans|striptags|lower }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </header>
+
+    {# Group the fields by fieldset: one card per section rather than one per field. #}
+    {% set cs_sections = [{label: 'Informations', icon: 'fa fa-circle-info', fields: []}] %}
+    {% set cs_compare = [] %}
+    {% for field in entity.fields %}
+      {% if field.isFormLayoutField %}
+        {% if field.formType == 'EasyCorp\\Bundle\\EasyAdminBundle\\Form\\Type\\Layout\\EaFormFieldsetOpenType' %}
+          {% set cs_sections = cs_sections|merge([{label: field.label, icon: field.customOptions.get('icon'), fields: []}]) %}
+        {% endif %}
+      {% elseif 'compare-' in field.cssClass %}
+        {% set cs_compare = cs_compare|merge([field]) %}
+      {% else %}
+        {% set cs_last = cs_sections|last %}
+        {% set cs_sections = cs_sections|slice(0, cs_sections|length - 1)|merge([cs_last|merge({fields: cs_last.fields|merge([field])})]) %}
+      {% endif %}
+    {% endfor %}
+
+    {% for section in cs_sections|filter(section => section.fields is not empty) %}
+      <div class="cs-detail-section">
+        <h3 class="cs-org-section-title">
+          {% if section.icon %}<i class="{{ section.icon }}" aria-hidden="true"></i>{% endif %}
+          {{ section.label ? section.label|trans|raw : 'Informations' }}
+        </h3>
+        <div class="cs-detail-fields">
+          {% for field in section.fields %}
+            {{ include('admin/crud/detail/_field.html.twig', {entity: entity, field: field}, with_context: false) }}
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+
+    {% if cs_compare is not empty %}
+      <div class="cs-detail-compare">
+        {% for field in cs_compare %}
+          {{ include('admin/crud/detail/_field.html.twig', {entity: entity, field: field}, with_context: false) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock detail_fields %}
