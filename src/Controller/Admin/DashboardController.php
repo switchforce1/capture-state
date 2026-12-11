@@ -105,7 +105,7 @@ class DashboardController extends AbstractDashboardController
             ->setAction('index');
 
         yield MenuItem::section('Paramètres');
-        yield MenuItem::linkToRoute('Organisations', 'fa fa-users', 'admin_organizations_index');
+        yield MenuItem::linkTo(OrganizationCrudController::class, 'Organisations', 'fa fa-users')->setAction('index');
         yield MenuItem::linkToRoute('Connecteurs IA', 'fa fa-robot', 'admin_ai_settings_index');
 
         yield MenuItem::section('Aide');

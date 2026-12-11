@@ -23,6 +23,16 @@ class Organization
   #[ORM\InverseJoinColumn(name: 'user_id', onDelete: 'CASCADE')]
   private Collection $members;
 
+  /** @var Collection<int, Team> */
+  #[ORM\OneToMany(mappedBy: 'organization', targetEntity: Team::class)]
+  #[ORM\OrderBy(['name' => 'ASC'])]
+  private Collection $teams;
+
+  /** @var Collection<int, SourceGroup> */
+  #[ORM\OneToMany(mappedBy: 'organization', targetEntity: SourceGroup::class)]
+  #[ORM\OrderBy(['name' => 'ASC'])]
+  private Collection $sourceGroups;
+
   public function __construct(
     #[ORM\Column(length: 255)]
     private string $name,
@@ -31,6 +41,8 @@ class Organization
     private User $owner,
   ) {
     $this->members = new ArrayCollection();
+    $this->teams = new ArrayCollection();
+    $this->sourceGroups = new ArrayCollection();
   }
 
   public function getId(): ?int
@@ -43,6 +55,11 @@ class Organization
     return $this->name;
   }
 
+  public function setName(string $name): void
+  {
+    $this->name = $name;
+  }
+
   public function getOwner(): User
   {
     return $this->owner;
@@ -52,6 +69,33 @@ class Organization
   public function getMembers(): Collection
   {
     return $this->members;
+  }
+
+  /** @return Collection<int, Team> */
+  public function getTeams(): Collection
+  {
+    return $this->teams;
+  }
+
+  /** @return Collection<int, SourceGroup> Every collection shared with the organization or one of its teams. */
+  public function getSourceGroups(): Collection
+  {
+    return $this->sourceGroups;
+  }
+
+  public function isManagedBy(User $user): bool
+  {
+    return $this->owner === $user;
+  }
+
+  /** The owner, a direct member, or a member of one of its teams. */
+  public function hasParticipant(User $user): bool
+  {
+    if ($this->isManagedBy($user) || $this->members->contains($user)) {
+      return true;
+    }
+
+    return $this->teams->exists(static fn (int $key, Team $team): bool => $team->getMembers()->contains($user));
   }
 
   public function addMember(User $user): void

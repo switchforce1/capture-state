@@ -40,7 +40,7 @@ class SourceGroup
   #[ORM\ManyToOne]
   private ?Team $team = null;
 
-  #[ORM\ManyToOne]
+  #[ORM\ManyToOne(inversedBy: 'sourceGroups')]
   private ?Organization $organization = null;
 
   public function getOwner(): ?User

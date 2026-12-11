@@ -1,0 +1,5 @@
+{% if entity.instance.isManagedBy(app.user) %}
+  <span class="badge badge-success">Propriétaire</span>
+{% else %}
+  <span class="badge badge-secondary">Membre</span>
+{% endif %}

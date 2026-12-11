@@ -152,6 +152,7 @@ class DashboardCest
       Assert::assertSame(200, $owner->getResponse()->getStatusCode());
       Assert::assertCount(1, $sourceSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
       $groupDetail = $this->get($owner, '/admin/source-group/'.$group->getId());
+      Assert::assertCount(1, $groupDetail->filter(sprintf('.cs-chip a[href$="/admin/source/%d"]', $source->getId())));
       $groupSources = $owner->click($groupDetail->selectLink('Voir les sources')->link());
       Assert::assertCount(1, $groupSources->filter(sprintf('tr[data-id="%d"]', $source->getId())));
       $groupSnapshotDetail = $this->get($owner, '/admin/source-group-snapshot/'.$groupSnapshot->getId());
@@ -161,10 +162,32 @@ class DashboardCest
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
 
       $this->get($owner, '/admin/organizations');
-      $owner->submitForm('Créer une organisation', ['name' => $marker]);
+      Assert::assertSame(self::BASE_URL.'/admin/organization', $owner->getRequest()->getUri());
+      $this->get($owner, '/admin/organization/new');
+      $owner->submitForm('Create', ['Organization[name]' => $marker]);
+      $organizationPath = (string) parse_url($owner->getRequest()->getUri(), PHP_URL_PATH);
+      Assert::assertMatchesRegularExpression('#^/admin/organization/\d+$#', $organizationPath);
       $owner->submitForm('Créer un groupe', ['name' => 'Équipe de capture']);
       $owner->submitForm('Ajouter le membre', ['email' => $accounts['member']->getUserIdentifier()]);
       $owner->submitForm('Rattacher au groupe', ['source_group' => (string) $group->getId()]);
+      Assert::assertCount(1, $owner->getCrawler()->filter('article.cs-team'));
+
+      $roleFilter = static fn (string $role): string => '/admin/organization?'.http_build_query([
+        'filters' => ['role' => ['comparison' => '=', 'value' => $role]],
+      ]);
+      $ownerRow = $this->get($owner, '/admin/organization')->filter('tbody tr')->reduce(
+        static fn (Crawler $row): bool => str_contains($row->text(), $marker),
+      );
+      Assert::assertCount(1, $ownerRow);
+      Assert::assertStringContainsString('Propriétaire', $ownerRow->text());
+      Assert::assertStringContainsString($marker, $this->get($member, $roleFilter('member'))->filter('tbody')->text());
+      Assert::assertStringNotContainsString($marker, $this->get($member, $roleFilter('owner'))->filter('tbody')->text());
+      Assert::assertStringNotContainsString($marker, $this->get($outsider, '/admin/organization')->filter('tbody')->text());
+      $memberView = $this->get($member, $organizationPath);
+      Assert::assertStringContainsString('Équipe de capture', $memberView->text());
+      Assert::assertCount(0, $memberView->filter('form[action*="/admin/organizations/"]'));
+      $this->get($member, $organizationPath.'/edit', 404);
+      $this->get($outsider, $organizationPath, 404);
 
       foreach ([
         'source-group' => $group->getId(),
@@ -175,7 +198,9 @@ class DashboardCest
         'source-group-comparison' => $groupComparison->getId(),
         'tag' => $tag->getId(),
       ] as $section => $id) {
-        $this->get($member, "/admin/$section/$id");
+        $detail = $this->get($member, "/admin/$section/$id");
+        Assert::assertCount(1, $detail->filter('.cs-detail .cs-org-header'), $section);
+        Assert::assertGreaterThan(0, $detail->filter('.cs-detail-section .cs-detail-field')->count(), $section);
         $this->get($outsider, "/admin/$section/$id", 404);
       }
 
@@ -221,6 +246,8 @@ class DashboardCest
       Assert::assertSame('/admin/settings/ai', $this->get($member, '/admin/settings/ai/new')->filter('.cs-back-link')->attr('href'));
 
       $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
+      Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-main-data'));
+      Assert::assertCount(1, $comparisonPage->filter('.cs-detail-compare > .compare-revert-data'));
       Assert::assertStringContainsString('Refresh compare data', $comparisonPage->text());
       foreach (['snapshot1', 'snapshot2'] as $side) {
         $previewId = 'comparison-preview-'.$side;
@@ -233,10 +260,10 @@ class DashboardCest
         ));
       }
 
-      $this->get($owner, '/admin/organizations');
+      $this->get($owner, $organizationPath);
       $owner->submitForm('Retirer');
       $this->get($member, '/admin/snapshot/'.$snapshot->getId(), 404);
-      $this->get($member, '/admin/organizations');
+      $this->get($member, '/admin/organization');
       $member->submitForm('Se déconnecter');
       Assert::assertSame(self::BASE_URL.'/login', $member->getRequest()->getUri());
     } finally {

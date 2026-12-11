@@ -1,0 +1,49 @@
+{# One detail field. Inside a section it is a borderless row; the two
+   comparison projections keep their own panel (see .cs-detail-compare).
+   Keeps EasyAdmin's field-group/field-label/field-value classes: compare.js
+   and the snapshot styles rely on them. #}
+{% set is_to_many = field.customOptions.get('associationType') == 'toMany' %}
+{% set is_compare = 'compare-' in field.cssClass %}
+{% set is_wide = is_to_many
+  or field.fieldFqcn in [
+    'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\TextareaField',
+    'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\TextEditorField',
+    'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\CodeEditorField',
+    'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\ArrayField',
+    'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\CollectionField',
+  ] %}
+{% set classes = is_compare ? 'cs-detail-panel' : 'cs-detail-field' ~ (is_wide ? ' cs-detail-field-wide') %}
+<div class="field-group {{ classes }} {{ field.cssClass }}" {% for name, value in field.htmlAttributes %}{{ name }}="{{ value|e('html') }}" {% endfor %}>
+  {% if field.label is not same as(false) %}
+    <div class="field-label">
+      <h4{% if field.help is not empty %} data-bs-toggle="tooltip" data-bs-title="{{ field.help|trans|e('html') }}"{% endif %}>
+        {{ field.label|trans|raw }}
+        {% if is_to_many %}<span class="cs-count">{{ field.value|length }}</span>{% endif %}
+      </h4>
+    </div>
+  {% endif %}
+  <div class="field-value">
+    {% if is_to_many and field.templatePath ends with 'crud/field/association.html.twig' %}
+      {% set limit = 30 %}
+      <ul class="cs-chips">
+        {% for item in field.value|slice(0, limit) %}
+          {% set url = cs_detail_url(item) %}
+          <li class="cs-chip cs-chip-collection">
+            {% if url %}
+              <a class="cs-chip-label" href="{{ url }}" title="{{ item }}">{{ item }}</a>
+            {% else %}
+              <span class="cs-chip-label" title="{{ item }}">{{ item }}</span>
+            {% endif %}
+          </li>
+        {% else %}
+          <li class="cs-empty">Aucun élément.</li>
+        {% endfor %}
+        {% if field.value|length > limit %}
+          <li class="cs-empty">et {{ field.value|length - limit }} de plus</li>
+        {% endif %}
+      </ul>
+    {% else %}
+      {{ include(field.templatePath, {field: field, entity: entity}, with_context: false) }}
+    {% endif %}
+  </div>
+</div>
