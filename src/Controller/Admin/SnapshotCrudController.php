@@ -5,8 +5,10 @@ namespace App\Controller\Admin;
 use App\Entity\Snapshot;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
-use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -27,9 +29,19 @@ class SnapshotCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setDefaultRowAction(Action::DETAIL)
+            ->setEntityLabelInSingular('Capture de source')
+            ->setEntityLabelInPlural('Captures de sources')
+            ->setDefaultSort(['createdAt' => 'DESC'])
             ->overrideTemplate('crud/detail', 'admin/snapshot/detail.html.twig')
             ->overrideTemplate('crud/edit', 'admin/snapshot/edit.html.twig');
+    }
+
+    public function configureFilters(Filters $filters): Filters
+    {
+        return $filters
+            ->add(EntityFilter::new('source', 'Source'))
+            ->add(EntityFilter::new('sourceGroupSnapshot', 'Capture de collection'))
+            ->add(DateTimeFilter::new('createdAt', 'Date de capture'));
     }
 
     public function configureFields(string $pageName): iterable
@@ -53,11 +65,5 @@ class SnapshotCrudController extends AbstractCrudController
             ];
         }
         return [];
-    }
-
-    public function configureAssets(Assets $assets): Assets
-    {
-        return parent::configureAssets($assets)
-            ->addWebpackEncoreEntry('admin');
     }
 }

@@ -3,7 +3,7 @@
     border: 1px solid var(--bs-border-color);
     border-radius: 0.75rem;
     background: var(--bs-body-bg);
-    box-shadow: 0 0.25rem 1rem rgb(15 23 42 / 8%);
+    box-shadow: var(--cs-card-shadow, 0 0.25rem 1rem rgb(15 23 42 / 8%));
 }
 
 .snapshot-raw-data .field-label {
@@ -27,8 +27,8 @@
     margin: 0;
     overflow: auto;
     padding: 1rem 1.1rem;
-    background: #101827;
-    color: #d7e3f4;
+    background: var(--cs-code-bg, #101827);
+    color: var(--cs-code-color, #d7e3f4);
     font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     white-space: pre;
 }
@@ -171,4 +171,182 @@
 }
 .source-filter-field .form-widget {
   width: 100%;
+}
+
+/* Admin home */
+.cs-home {
+  display: grid;
+  gap: 1.5rem;
+}
+.cs-home-intro {
+  max-width: 48rem;
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.cs-home-intro a {
+  white-space: nowrap;
+}
+.cs-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-step {
+  display: flex;
+  gap: 0.85rem;
+  padding: 1.1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  background: var(--content-bg, var(--bs-body-bg));
+  box-shadow: var(--cs-card-shadow, 0 0.25rem 1rem rgb(15 23 42 / 8%));
+}
+.cs-step-number {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--ea-primary, var(--bs-primary));
+  color: var(--ea-primary-foreground, #fff);
+  font-weight: 700;
+}
+.cs-step-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cs-step h2,
+.cs-recent h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.cs-step p {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.cs-step-links {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.cs-step-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--border-color);
+}
+.cs-count {
+  min-width: 1.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--secondary-bg, var(--bs-tertiary-bg));
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+.cs-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+.cs-recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+.cs-recent {
+  padding: 1.1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  background: var(--content-bg, var(--bs-body-bg));
+}
+.cs-recent header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+.cs-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-recent li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.cs-recent li:last-child {
+  border-bottom: 0;
+}
+.cs-recent li a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-recent time {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.cs-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Back to list: chevron link above the page title */
+.cs-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.35rem -0.35rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.3rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+.cs-back-link:hover,
+.cs-back-link:focus-visible {
+  background: color-mix(in oklab, var(--ea-primary, var(--bs-primary)) 10%, transparent);
+  color: var(--ea-primary-text, var(--ea-primary, var(--bs-primary)));
+  text-decoration: none;
+}
+.cs-back-link:focus-visible {
+  outline: 2px solid var(--ea-primary, var(--bs-primary));
+  outline-offset: 2px;
+}
+.cs-back-link-icon {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.cs-back-link:hover .cs-back-link-icon {
+  transform: translateX(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-back-link,
+  .cs-back-link-icon {
+    transition: none;
+  }
+  .cs-back-link:hover .cs-back-link-icon {
+    transform: none;
+  }
 }
