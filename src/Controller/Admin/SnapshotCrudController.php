@@ -29,8 +29,8 @@ class SnapshotCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setEntityLabelInSingular('Capture de source')
-            ->setEntityLabelInPlural('Captures de sources')
+            ->setEntityLabelInSingular('entity.snapshot.singular')
+            ->setEntityLabelInPlural('entity.snapshot.plural')
             ->setDefaultSort(['createdAt' => 'DESC'])
             ->overrideTemplate('crud/detail', 'admin/snapshot/detail.html.twig')
             ->overrideTemplate('crud/edit', 'admin/snapshot/edit.html.twig');
@@ -39,29 +39,29 @@ class SnapshotCrudController extends AbstractCrudController
     public function configureFilters(Filters $filters): Filters
     {
         return $filters
-            ->add(EntityFilter::new('source', 'Source'))
-            ->add(EntityFilter::new('sourceGroupSnapshot', 'Capture de collection'))
-            ->add(DateTimeFilter::new('createdAt', 'Date de capture'));
+            ->add(EntityFilter::new('source', 'field.source'))
+            ->add(EntityFilter::new('sourceGroupSnapshot', 'field.group_snapshot'))
+            ->add(DateTimeFilter::new('createdAt', 'field.captured_at'));
     }
 
     public function configureFields(string $pageName): iterable
     {
         if ($pageName === Crud::PAGE_INDEX) {
             return [
-                TextField::new('uuid'),
-                AssociationField::new('source'),
-                AssociationField::new('sourceGroupSnapshot', 'Capture de collection'),
-                DateTimeField::new('createdAt'),
-                DateTimeField::new('updatedAt'),
+                TextField::new('uuid', 'field.uuid'),
+                AssociationField::new('source', 'field.source'),
+                AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
+                DateTimeField::new('createdAt', 'field.captured_at'),
+                DateTimeField::new('updatedAt', 'field.updated_at'),
             ];
         }
         if ($pageName == Crud::PAGE_DETAIL) {
             return [
-                TextField::new('uuid'),
-                AssociationField::new('source'),
-                AssociationField::new('sourceGroupSnapshot', 'Capture de collection'),
-                DateTimeField::new('createdAt'),
-                DateTimeField::new('updatedAt'),
+                TextField::new('uuid', 'field.uuid'),
+                AssociationField::new('source', 'field.source'),
+                AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
+                DateTimeField::new('createdAt', 'field.captured_at'),
+                DateTimeField::new('updatedAt', 'field.updated_at'),
             ];
         }
         return [];

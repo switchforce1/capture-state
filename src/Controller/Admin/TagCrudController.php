@@ -19,6 +19,13 @@ class TagCrudController extends AbstractCrudController
     return Tag::class;
   }
 
+  public function configureCrud(Crud $crud): Crud
+  {
+    return $crud
+      ->setEntityLabelInSingular('entity.tag.singular')
+      ->setEntityLabelInPlural('entity.tag.plural');
+  }
+
   public function createEntity(string $entityFqcn): Tag
   {
     /** @var User $user */
@@ -31,8 +38,8 @@ class TagCrudController extends AbstractCrudController
 
   public function configureFields(string $pageName): iterable
   {
-    yield TextField::new('label');
-    yield TextareaField::new('description');
+    yield TextField::new('label', 'field.label');
+    yield TextareaField::new('description', 'field.description');
   }
 
   public function configureActions(Actions $actions): Actions

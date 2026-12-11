@@ -7,6 +7,7 @@ use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Factory\SnapshotFactory;
 use App\Formatter\SourceContentNormalizer;
+use App\Translation\UserRuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -33,11 +34,10 @@ class SnapshotBuilder
             throw new \Exception('Unable to build snapshot without any source specified');
         }
         if (!filter_var($source->getUrl(), FILTER_VALIDATE_URL)) {
-            throw new \Exception(sprintf(
-                'Source %s : Url {%s} is not valid. No snapshot can be taken',
-                $source->getLabel(),
-                (string) $source->getUrl()
-            ));
+            throw new UserRuntimeException('error.invalid_url', [
+                'name' => (string) $source->getLabel(),
+                'url' => (string) $source->getUrl(),
+            ]);
         }
         $snapshot = $this->snapshotFactory->create($source);
 
@@ -50,20 +50,18 @@ class SnapshotBuilder
             );
             $rawContent = $response->getContent();
         } catch (ExceptionInterface $exception) {
-            throw new \RuntimeException(sprintf(
-                'Unable to fetch source "%s": %s',
-                $source->getLabel(),
-                $exception->getMessage(),
-            ), 0, $exception);
+            throw new UserRuntimeException('error.fetch_failed', [
+                'name' => (string) $source->getLabel(),
+                'details' => $exception->getMessage(),
+            ], $exception);
         }
 
         if ($response->getStatusCode() >= 400) {
-            throw new \RuntimeException(sprintf(
-                'Unable to fetch source "%s": HTTP %d: %s',
-                $source->getLabel(),
-                $response->getStatusCode(),
-                $response->getContent(false),
-            ));
+            throw new UserRuntimeException('error.fetch_http', [
+                'name' => (string) $source->getLabel(),
+                'status' => $response->getStatusCode(),
+                'details' => $response->getContent(false),
+            ]);
         }
         // data holds the parsed content (null when unreadable), rawData the exact response.
         $snapshot
@@ -134,17 +132,11 @@ class SnapshotBuilder
         try {
             $decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
-            throw new \RuntimeException(sprintf(
-                'Source %s must contain valid JSON.',
-                $field,
-            ), 0, $exception);
+            throw new UserRuntimeException('error.option_invalid_json', ['field' => $field], $exception);
         }
 
         if (!is_array($decoded) || array_is_list($decoded)) {
-            throw new \RuntimeException(sprintf(
-                'Source %s must contain a JSON object.',
-                $field,
-            ));
+            throw new UserRuntimeException('error.option_not_object', ['field' => $field]);
         }
 
         return $decoded;

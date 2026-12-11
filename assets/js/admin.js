@@ -1,6 +1,7 @@
 import  '../styles/admin.css'
 import '../styles/admin/themes.css';
 import { initThemePicker } from './admin/theme';
+import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 
@@ -21,16 +22,16 @@ const formatRawData = () => {
     const copyButton = document.createElement('button');
     copyButton.type = 'button';
     copyButton.className = 'snapshot-copy-button';
-    copyButton.textContent = 'Copier la réponse';
+    copyButton.textContent = t('copy_response');
     copyButton.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(rawValue);
-            copyButton.textContent = 'Copié';
+            copyButton.textContent = t('copied');
             window.setTimeout(() => {
-                copyButton.textContent = 'Copier la réponse';
+                copyButton.textContent = t('copy_response');
             }, 1500);
         } catch {
-            copyButton.textContent = 'Copie impossible';
+            copyButton.textContent = t('copy_failed');
         }
     });
     field.querySelector('.field-label')?.append(copyButton);
@@ -65,7 +66,7 @@ if (searchForm) {
         results.removeAttribute('aria-busy');
         const query = input.value.trim();
         status.textContent = query.length > 0 && query.length < 3
-            ? 'Saisissez au moins 3 caractères.'
+            ? t('search_min_chars')
             : '';
         if (query.length > 0 && query.length < 3) {
             return;
@@ -77,7 +78,7 @@ if (searchForm) {
             const url = new URL(searchForm.action);
             url.searchParams.set('q', query);
             results.setAttribute('aria-busy', 'true');
-            status.textContent = 'Recherche en cours…';
+            status.textContent = t('searching');
             try {
                 const response = await fetch(url, { signal: controller.signal });
                 if (!response.ok) {
@@ -94,10 +95,10 @@ if (searchForm) {
                 results.replaceChildren(...updatedResults.childNodes);
                 window.history.replaceState(null, '', url);
                 const count = results.querySelectorAll('.ai-connector').length;
-                status.textContent = count + (count === 1 ? ' connecteur trouvé.' : ' connecteurs trouvés.');
+                status.textContent = tPlural('connectors_found', count);
             } catch (error) {
                 if (error.name !== 'AbortError') {
-                    status.textContent = 'Recherche indisponible. Utilisez le bouton Filtrer pour réessayer.';
+                    status.textContent = t('search_unavailable');
                 }
             } finally {
                 if (pendingRequest === controller) {

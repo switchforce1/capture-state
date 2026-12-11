@@ -13,6 +13,8 @@ use App\Entity\User;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\HttpFoundation\Response;
 use App\Entity\Comparison;
+use App\Translation\TranslatesMessages;
+use App\Translation\UserMessageException;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -33,6 +35,8 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class ComparisonCrudController extends AbstractCrudController
 {
+    use TranslatesMessages;
+
     public static function getEntityFqcn(): string
     {
         return Comparison::class;
@@ -41,50 +45,50 @@ class ComparisonCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setEntityLabelInSingular('Comparaison de source')
-            ->setEntityLabelInPlural('Comparaisons de sources')
+            ->setEntityLabelInSingular('entity.comparison.singular')
+            ->setEntityLabelInPlural('entity.comparison.plural')
             ->setDefaultSort(['createdAt' => 'DESC']);
     }
 
     public function configureFilters(Filters $filters): Filters
     {
         return $filters
-            ->add(EntityFilter::new('source', 'Source'))
-            ->add(DateTimeFilter::new('createdAt', 'Date de création'));
+            ->add(EntityFilter::new('source', 'field.source'))
+            ->add(DateTimeFilter::new('createdAt', 'field.created_at'));
     }
 
     public function configureFields(string $pageName): iterable
     {
         if (Crud::PAGE_DETAIL === $pageName) {
             return [
-                TextField::new('reason'),
-                AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-                AssociationField::new('snapshot1')
+                TextField::new('reason', 'field.reason'),
+                AssociationField::new('source', 'field.source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+                AssociationField::new('snapshot1', 'field.snapshot1')
                     ->setTemplatePath('admin/comparison/snapshot_preview.html.twig'),
-                AssociationField::new('snapshot2')
+                AssociationField::new('snapshot2', 'field.snapshot2')
                     ->setTemplatePath('admin/comparison/snapshot_preview.html.twig'),
-                DateTimeField::new('createdAt'),
-                DateTimeField::new('updatedAt'),
-                TextareaField::new('mainData', 'Snapshot 1 -> Snapshot 2')
+                DateTimeField::new('createdAt', 'field.created_at'),
+                DateTimeField::new('updatedAt', 'field.updated_at'),
+                TextareaField::new('mainData', 'field.main_data')
                     ->addCssClass('compare-main-data'),
-                TextareaField::new('revertData', 'Snapshot 2 -> Snapshot 1')
+                TextareaField::new('revertData', 'field.revert_data')
                     ->addCssClass('compare-revert-data')
             ];
         }
 
         return [
-            TextField::new('reason'),
-            AssociationField::new('source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            AssociationField::new('snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            AssociationField::new('snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            DateTimeField::new('createdAt'),
-            DateTimeField::new('updatedAt'),
+            TextField::new('reason', 'field.reason'),
+            AssociationField::new('source', 'field.source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('snapshot1', 'field.snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('snapshot2', 'field.snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            DateTimeField::new('createdAt', 'field.created_at'),
+            DateTimeField::new('updatedAt', 'field.updated_at'),
         ];
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        $refreshDataAction = Action::new('RefreshData', 'Refresh compare data')
+        $refreshDataAction = Action::new('RefreshData', 'action.refresh_comparison')
             ->setIcon('fa fa-cycle')
             ->setTemplatePath('admin/security/capture_action.html.twig')
             ->linkToCrudAction('refreshDataAction')
@@ -96,9 +100,9 @@ class ComparisonCrudController extends AbstractCrudController
 
         return parent::configureActions($actions)
             ->add(Crud::PAGE_DETAIL, $refreshDataAction)
-            ->add(Crud::PAGE_DETAIL, Action::new('aiComparison', 'Comparer avec une IA')
+            ->add(Crud::PAGE_DETAIL, Action::new('aiComparison', 'action.ai_compare')
                 ->setIcon('fa fa-robot')->linkToCrudAction('aiComparison'))
-            ->add(Crud::PAGE_DETAIL, Action::new('aiComparisonDiff', 'Analyser les résultats de comparaison')
+            ->add(Crud::PAGE_DETAIL, Action::new('aiComparisonDiff', 'action.ai_analyze')
                 ->setIcon('fa fa-chart-simple')->linkToRoute('admin_comparison_ai', static fn (Comparison $comparison) => [
                     'id' => $comparison->getId(),
                     'mode' => 'diff',
@@ -130,11 +134,11 @@ class ComparisonCrudController extends AbstractCrudController
         $saved = $reports->findFor($comparison, $user);
         if ($request->isMethod('POST') && $request->request->getString('operation') === 'save') {
             if ($draft === null || !hash_equals($draft['id'], $request->request->getString('draft'))) {
-                $this->addFlash('warning', 'Ce résultat a expiré ou a été remplacé par une autre analyse.');
+                $this->flash('warning', 'flash.analysis_expired');
             } else {
                 $reports->save($comparison, $user, $draft['markdown']);
                 $session->remove($draftKey);
-                $this->addFlash('success', 'Analyse Markdown enregistrée.');
+                $this->flash('success', 'flash.analysis_saved');
             }
 
             return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
@@ -152,16 +156,16 @@ class ComparisonCrudController extends AbstractCrudController
             if ($canAnalyze) {
                 if (strlen($payload) > AiComparison::MAX_PAYLOAD_BYTES) {
                     $canAnalyze = false;
-                    throw new \DomainException('Le contenu dépasse la limite de 64 000 octets par analyse.');
+                    throw new UserMessageException('error.payload_too_large');
                 }
                 $choices = $repository->listFor($user, true);
-                $prompt = $analyzeDiff ? AiComparison::DIFF_PROMPT : AiComparison::SYSTEM_PROMPT;
+                $prompt = AiComparison::promptFor($analyzeDiff ? AiComparison::DIFF_PROMPT : AiComparison::SYSTEM_PROMPT, $request->getLocale());
                 $promptPreview = ['system' => $prompt, 'user' => $payload];
                 $promptFingerprint = hash('sha256', $prompt."\n".$payload);
                 if ($request->isMethod('POST')) {
                     $selected = $request->request->getInt('connector');
                     if (!hash_equals($promptFingerprint, $request->request->getString('prompt_fingerprint'))) {
-                        throw new \DomainException('Le prompt a changé. Vérifiez le nouvel aperçu avant de confirmer l’envoi.');
+                        throw new UserMessageException('error.prompt_changed');
                     }
                     $item = $repository->activeKey($user, $selected);
                     if ($item === null) {
@@ -174,14 +178,14 @@ class ComparisonCrudController extends AbstractCrudController
                     return $this->redirectToRoute('admin_comparison_ai', $routeParameters, Response::HTTP_SEE_OTHER);
                 }
             } else {
-                $result = 'Les deux captures sont identiques.';
+                $result = $this->trans('error.identical_captures');
             }
         } catch (\JsonException) {
-            $error = 'Le contenu des captures de cette comparaison est illisible.';
+            $error = $this->trans('error.comparison_unreadable');
         } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException $exception) {
             throw $exception;
         } catch (\DomainException|\RuntimeException $exception) {
-            $error = $exception->getMessage();
+            $error = $this->errorMessage($exception);
         }
 
         return $this->render('admin/ai/compare.html.twig', [
@@ -204,9 +208,9 @@ class ComparisonCrudController extends AbstractCrudController
         try {
             $comparisonBuilder->refreshComparisonData($comparison);
             $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);
-            $this->addFlash('success', 'Comparison data successfully refreshed.');
+            $this->flash('success', 'flash.comparison_refreshed');
         } catch (\JsonException $exception) {
-            $this->addFlash('warning', 'Comparaison impossible : le contenu des captures ne peut pas être lu.');
+            $this->flash('warning', 'flash.comparison_unreadable');
         }
 
         $url = $this->container->get(AdminUrlGenerator::class)

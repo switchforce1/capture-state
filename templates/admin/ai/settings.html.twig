@@ -7,38 +7,38 @@
   {{ parent() }}
   {{ encore_entry_script_tags('admin') }}
 {% endblock %}
-{% block content_title %}Mes connecteurs IA{% endblock %}
+{% block content_title %}{{ 'ai.settings_title'|trans }}{% endblock %}
 {% block main %}
   <div class="ai-settings">
     <div class="ai-settings-intro">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
-        <h2 class="mb-0">Configurez votre assistant d’analyse</h2>
-        <a class="btn btn-primary" href="{{ path('admin_ai_settings_new') }}">+ Ajouter un connecteur</a>
+        <h2 class="mb-0">{{ 'ai.settings_heading'|trans }}</h2>
+        <a class="btn btn-primary" href="{{ path('admin_ai_settings_new') }}">{{ 'ai.add_connector_button'|trans }}</a>
       </div>
-      <p>Associez un fournisseur et un modèle pour analyser vos comparaisons. Le connecteur par défaut sera proposé en priorité.</p>
+      <p>{{ 'ai.settings_intro'|trans }}</p>
     </div>
     <form method="get" action="{{ path('admin_ai_settings_index') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4" role="search" data-ai-search>
-      <label class="flex-grow-1">Rechercher un connecteur
-        <input type="search" class="form-control mt-2" name="q" value="{{ search }}" placeholder="Nom, fournisseur ou modèle — 3 caractères minimum">
+      <label class="flex-grow-1">{{ 'ai.search_label'|trans }}
+        <input type="search" class="form-control mt-2" name="q" value="{{ search }}" placeholder="{{ 'ai.search_placeholder'|trans }}">
       </label>
-      <button class="btn btn-primary" type="submit">Filtrer</button>
-      {% if search %}<a class="btn btn-secondary" href="{{ path('admin_ai_settings_index') }}">Réinitialiser</a>{% endif %}
+      <button class="btn btn-primary" type="submit">{{ 'common.filter'|trans }}</button>
+      {% if search %}<a class="btn btn-secondary" href="{{ path('admin_ai_settings_index') }}">{{ 'common.reset'|trans }}</a>{% endif %}
     </form>
     <p data-ai-search-status role="status" class="ai-secret-help"></p>
     <div data-ai-results>
   {% for id, item in connectors %}
     <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null or connectorId == id ? 'open' : '' }}>
       <summary>
-        <span class="ai-connector-heading"><strong>{{ item ? item.name : 'Créer un assistant d’analyse' }}</strong>
-          <span class="ai-connector-description">{{ item ? item.model : 'Choisissez votre fournisseur et renseignez son modèle et sa clé API.' }}</span>
-          <span class="ai-connector-description">{% if item.created_at %}Créé le <time datetime="{{ item.created_at|date('c') }}">{{ item.created_at|date('d/m/Y à H:i') }}</time>{% else %}Date de création inconnue{% endif %}</span>
+        <span class="ai-connector-heading"><strong>{{ item ? item.name : 'ai.new_assistant'|trans }}</strong>
+          <span class="ai-connector-description">{{ item ? item.model : 'ai.new_assistant_help'|trans }}</span>
+          <span class="ai-connector-description">{% if item.created_at %}<time datetime="{{ item.created_at|date('c') }}">{{ 'ai.created_at'|trans({date: item.created_at|date('d/m/Y H:i')}) }}</time>{% else %}{{ 'ai.created_unknown'|trans }}{% endif %}</span>
         </span>
-        <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'Par défaut' : (item.enabled ? 'Actif' : 'Désactivé')) : '+' }}</span>
+        <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'ai.status_default' : (item.enabled ? 'ai.status_active' : 'ai.status_disabled'))|trans : '+' }}</span>
       </summary>
       {% include 'admin/ai/_connector_form.html.twig' %}
     </details>
   {% else %}
-    <p class="ai-empty">{{ search ? 'Aucun connecteur ne correspond à votre recherche.' : 'Vous n’avez pas encore de connecteur. Ajoutez-en un pour analyser vos comparaisons.' }}</p>
+    <p class="ai-empty">{{ (search ? 'ai.no_match' : 'ai.no_connectors')|trans }}</p>
   {% endfor %}
     </div>
   </div>

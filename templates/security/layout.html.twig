@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app.request.locale }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,10 @@
 </head>
 <body>
   <main class="account">
-    <header><a class="account-brand" href="{{ path('index') }}" title="Retour à l’accueil"><span aria-hidden="true"></span>Capture State</a></header>
+    <header>
+      <a class="account-brand" href="{{ path('index') }}" title="{{ 'account.back_home'|trans }}"><span aria-hidden="true"></span>Capture State</a>
+      {{ include('_partials/locale_switcher.html.twig') }}
+    </header>
     <section class="account-card" aria-labelledby="account-title">
       {% block content %}{% endblock %}
     </section>

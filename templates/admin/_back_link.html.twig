@@ -1,12 +1,12 @@
 {# Chevron link displayed above a page title to go back to the parent page.
    Parameters: url, label (the parent page name, or null for a generic text). #}
-<a class="cs-back-link" href="{{ url }}" title="Retour">
+<a class="cs-back-link" href="{{ url }}" title="{{ 'common.back'|trans }}">
   <svg class="cs-back-link-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
     <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
   {% if label %}
-    <span><span class="visually-hidden">Retour : </span>{{ label }}</span>
+    <span><span class="visually-hidden">{{ 'common.back_prefix'|trans }}</span>{{ label }}</span>
   {% else %}
-    <span>Retour à la liste</span>
+    <span>{{ 'common.back_to_list'|trans }}</span>
   {% endif %}
 </a>

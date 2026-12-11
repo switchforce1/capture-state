@@ -9,6 +9,7 @@ use App\Entity\Organization;
 use App\Entity\Team;
 use App\Entity\User;
 use App\Filter\OrganizationRoleFilter;
+use App\Translation\TranslatesMessages;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
@@ -33,6 +34,8 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 
 final class OrganizationCrudController extends AbstractCrudController
 {
+  use TranslatesMessages;
+
   public function __construct(private readonly OrganizationOverviewBuilder $overviewBuilder)
   {
   }
@@ -45,11 +48,11 @@ final class OrganizationCrudController extends AbstractCrudController
   public function configureCrud(Crud $crud): Crud
   {
     return $crud
-      ->setEntityLabelInSingular('Organisation')
-      ->setEntityLabelInPlural('Organisations')
+      ->setEntityLabelInSingular('entity.organization.singular')
+      ->setEntityLabelInPlural('entity.organization.plural')
       ->setPageTitle(Crud::PAGE_DETAIL, static fn (Organization $organization): string => $organization->getName())
-      ->setPageTitle(Crud::PAGE_EDIT, static fn (Organization $organization): string => 'Renommer '.$organization->getName())
-      ->setPageTitle(Crud::PAGE_NEW, 'Nouvelle organisation')
+      ->setPageTitle(Crud::PAGE_EDIT, fn (Organization $organization): string => $this->trans('page.organization_edit', ['name' => $organization->getName()]))
+      ->setPageTitle(Crud::PAGE_NEW, 'page.organization_new')
       ->setDefaultSort(['name' => 'ASC'])
       ->setSearchFields(['name'])
       ->setPaginatorPageSize(20)
@@ -63,36 +66,36 @@ final class OrganizationCrudController extends AbstractCrudController
 
     return parent::configureActions($actions)
       ->disable(Action::DELETE, Action::BATCH_DELETE)
-      ->update(Crud::PAGE_INDEX, Action::NEW, static fn (Action $action) => $action->setLabel('Créer une organisation')->setIcon('fa fa-plus'))
-      ->update(Crud::PAGE_INDEX, Action::DETAIL, static fn (Action $action) => $action->setLabel('Voir')->setIcon('fa fa-eye'))
-      ->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->setLabel('Renommer')->displayIf($manages))
-      ->update(Crud::PAGE_DETAIL, Action::EDIT, static fn (Action $action) => $action->setLabel('Renommer')->setIcon('fa fa-pen')->displayIf($manages));
+      ->update(Crud::PAGE_INDEX, Action::NEW, static fn (Action $action) => $action->setLabel('action.create_organization')->setIcon('fa fa-plus'))
+      ->update(Crud::PAGE_INDEX, Action::DETAIL, static fn (Action $action) => $action->setLabel('action.view')->setIcon('fa fa-eye'))
+      ->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->setLabel('action.rename')->displayIf($manages))
+      ->update(Crud::PAGE_DETAIL, Action::EDIT, static fn (Action $action) => $action->setLabel('action.rename')->setIcon('fa fa-pen')->displayIf($manages));
   }
 
   public function configureFilters(Filters $filters): Filters
   {
     return $filters
-      ->add(TextFilter::new('name', 'Nom'))
-      ->add(OrganizationRoleFilter::new('role', 'Mon rôle')->forUser($this->currentUser()));
+      ->add(TextFilter::new('name', 'field.name'))
+      ->add(OrganizationRoleFilter::new('role', 'field.my_role')->forUser($this->currentUser()));
   }
 
   public function configureFields(string $pageName): iterable
   {
     if ($pageName === Crud::PAGE_INDEX) {
       return [
-        TextField::new('name', 'Nom'),
-        Field::new('id', 'Mon rôle')
+        TextField::new('name', 'field.name'),
+        Field::new('id', 'field.my_role')
           ->setSortable(false)
           ->setTemplatePath('admin/field/organization_role.html.twig'),
-        TextField::new('owner.userIdentifier', 'Propriétaire')->setSortable(false),
-        AssociationField::new('members', 'Membres directs')->setSortable(false),
-        AssociationField::new('teams', 'Groupes')->setSortable(false),
-        AssociationField::new('sourceGroups', 'Collections')->setSortable(false),
+        TextField::new('owner.userIdentifier', 'field.owner')->setSortable(false),
+        AssociationField::new('members', 'field.direct_members')->setSortable(false),
+        AssociationField::new('teams', 'field.teams')->setSortable(false),
+        AssociationField::new('sourceGroups', 'field.collections')->setSortable(false),
       ];
     }
 
     return [
-      TextField::new('name', 'Nom de l’organisation')
+      TextField::new('name', 'field.organization_name')
         ->setFormTypeOptions([
           'empty_data' => '',
           'constraints' => [new NotBlank(), new Length(max: 255)],

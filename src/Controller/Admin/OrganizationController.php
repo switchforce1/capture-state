@@ -8,6 +8,7 @@ use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
+use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -21,6 +22,8 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 #[AdminRoute('/organizations', name: 'organizations')]
 final class OrganizationController extends AbstractController
 {
+  use TranslatesMessages;
+
   public function __construct(private readonly EntityManagerInterface $entityManager)
   {
   }
@@ -42,7 +45,7 @@ final class OrganizationController extends AbstractController
     if ($name !== null) {
       $this->entityManager->persist(new Team($name, $organization));
       $this->entityManager->flush();
-      $this->addFlash('success', 'Groupe créé.');
+      $this->flash('success', 'flash.group_created');
     }
 
     return $this->redirectToOrganization($organization);
@@ -74,21 +77,21 @@ final class OrganizationController extends AbstractController
       $member = $this->entityManager->getRepository(User::class)
         ->findOneBy(['email' => User::normalizeEmail($request->request->getString('email'))]);
       if ($member === null) {
-        $this->addFlash('warning', 'Aucun compte ne correspond à cette adresse.');
+        $this->flash('warning', 'flash.no_such_account');
         return;
       }
 
       if ($member === $user) {
-        $this->addFlash('info', 'Le propriétaire de l’organisation a déjà accès à ses groupes.');
+        $this->flash('info', 'flash.owner_has_access');
         return;
       }
 
       if ($operation === 'add') {
         $target->addMember($member);
-        $this->addFlash('success', 'Membre ajouté.');
+        $this->flash('success', 'flash.member_added');
       } else {
         $target->removeMember($member);
-        $this->addFlash('success', 'Membre retiré.');
+        $this->flash('success', 'flash.member_removed');
       }
     });
 
@@ -122,11 +125,11 @@ final class OrganizationController extends AbstractController
 
       $this->entityManager->refresh($sourceGroup, LockMode::PESSIMISTIC_WRITE);
       if ($sourceGroup->getOrganization() !== null && $sourceGroup->getOrganization() !== $organization) {
-        $this->addFlash('warning', 'Cette collection de sources est déjà rattachée à une autre organisation.');
+        $this->flash('warning', 'flash.collection_in_other_organization');
         return;
       }
       if ($team !== null && $sourceGroup->getTeam() !== null && $sourceGroup->getTeam() !== $team) {
-        $this->addFlash('warning', 'Cette collection de sources est déjà rattachée à un autre groupe.');
+        $this->flash('warning', 'flash.collection_in_other_team');
         return;
       }
 
@@ -135,7 +138,7 @@ final class OrganizationController extends AbstractController
       } else {
         $sourceGroup->assignToTeam($team);
       }
-      $this->addFlash('success', 'Collection de sources rattachée.');
+      $this->flash('success', 'flash.collection_attached');
     });
 
     return $this->redirectToOrganization($organization);
@@ -171,7 +174,7 @@ final class OrganizationController extends AbstractController
   {
     $name = trim($request->request->getString('name'));
     if ($name === '' || mb_strlen($name) > 255) {
-      $this->addFlash('warning', 'Saisissez un nom de 1 à 255 caractères.');
+      $this->flash('warning', 'flash.name_length');
       return null;
     }
 
