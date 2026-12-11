@@ -6,6 +6,7 @@ namespace App\Builder;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Factory\SnapshotFactory;
+use App\Formatter\SourceContentNormalizer;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -14,11 +15,16 @@ class SnapshotBuilder
 {
     private HttpClientInterface $client;
     private SnapshotFactory $snapshotFactory;
+    private SourceContentNormalizer $normalizer;
 
-    public function __construct(HttpClientInterface $client, SnapshotFactory $snapshotFactory)
-    {
+    public function __construct(
+        HttpClientInterface $client,
+        SnapshotFactory $snapshotFactory,
+        ?SourceContentNormalizer $normalizer = null,
+    ) {
         $this->client = $client;
         $this->snapshotFactory = $snapshotFactory;
+        $this->normalizer = $normalizer ?? new SourceContentNormalizer();
     }
 
     public function buildSnapshot(Source $source): ?Snapshot
@@ -59,9 +65,9 @@ class SnapshotBuilder
                 $response->getContent(false),
             ));
         }
-        $json = json_decode($rawContent, true);
+        // data holds the parsed content (null when unreadable), rawData the exact response.
         $snapshot
-            ->setData($json)
+            ->setData($this->normalizer->toData($source->getType(), $rawContent))
             ->setRawData($rawContent)
         ;
 
@@ -79,6 +85,17 @@ class SnapshotBuilder
         $headers = $this->decodeObject($source->getHeaders(), 'headers');
         if ($headers !== []) {
             $options['headers'] = array_merge($options['headers'] ?? [], $headers);
+        }
+        // Headers may be keyed by name or given as "Name: value" lines.
+        $headerNames = array_map(
+            static fn (int|string $name, mixed $value): string => strtolower(trim(
+                is_int($name) && is_string($value) ? strstr($value, ':', true) ?: $value : (string) $name,
+            )),
+            array_keys($options['headers'] ?? []),
+            array_values($options['headers'] ?? []),
+        );
+        if (!in_array('accept', $headerNames, true)) {
+            $options['headers']['Accept'] = $source->getType()->acceptHeader();
         }
 
         $cookies = $this->decodeObject($source->getCookies(), 'cookies');

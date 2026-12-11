@@ -13,7 +13,6 @@ class Source
     private const METHOD_GET = 'GET';
     private const METHOD_POST = 'GET';
     private const METHOD_PUT = 'GET';
-    private const TYPE_JSON_URL = 'JSON_URL';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -82,7 +81,7 @@ class Source
     {
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->comparisons = new ArrayCollection();
-        $this->typeCode = self::TYPE_JSON_URL;
+        $this->typeCode = SourceType::JSON_URL->value;
         $this->tags = new ArrayCollection();
     }
 
@@ -108,11 +107,24 @@ class Source
         return $this->typeCode;
     }
 
+    /**
+     * @throws \ValueError when the code is not a SourceType value
+     */
     public function setTypeCode(string $typeCode): self
     {
-        $this->typeCode = $typeCode;
+        $this->typeCode = SourceType::from($typeCode)->value;
 
         return $this;
+    }
+
+    public function getType(): SourceType
+    {
+        return SourceType::tryFrom((string) $this->typeCode) ?? SourceType::JSON_URL;
+    }
+
+    public function getTypeLabel(): string
+    {
+        return $this->getType()->label();
     }
 
     public function getUrl()

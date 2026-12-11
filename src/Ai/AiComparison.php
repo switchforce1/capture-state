@@ -10,10 +10,10 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 final class AiComparison
 {
   public const SYSTEM_PROMPT = <<<'PROMPT'
-    Compare les deux captures JSON intégrales fournies dans le message utilisateur.
+    Compare les deux captures intégrales fournies dans le message utilisateur. Une capture JSON est fournie telle quelle ; une capture HTML ou XML est fournie sous forme de texte brut.
     Utilise snapshot1 comme état de référence et snapshot2 comme nouvel état.
     Repère les ajouts, suppressions et modifications, y compris dans les objets et tableaux imbriqués.
-    Distingue les champs absents des valeurs nulles et cite les chemins JSON et les valeurs avant et après quand ils éclairent un changement.
+    Distingue les champs absents des valeurs nulles et cite les chemins (JSON, éléments HTML ou XML) et les valeurs avant et après quand ils éclairent un changement.
     Regroupe les changements répétitifs et signale explicitement si les captures ne présentent aucune différence.
     Réponds en français, uniquement en Markdown CommonMark, sans HTML ni bloc de code englobant.
     Commence par un titre de niveau 2 « Synthèse » et présente les changements les plus significatifs en premier.
@@ -21,7 +21,8 @@ final class AiComparison
     PROMPT;
 
   public const DIFF_PROMPT = <<<'PROMPT'
-    Interprète en français les différences JSON déjà calculées entre snapshot1 et snapshot2.
+    Interprète en français les différences déjà calculées entre snapshot1 et snapshot2.
+    Pour une capture HTML ou XML, une clé « nom[n] » désigne le n-ième élément enfant de ce nom, « @nom » un attribut et « #text » le texte propre de l’élément.
     Ces deux projections ne contiennent que les chemins modifiés. Un champ absent d’une projection ne permet pas de déduire le contenu des captures en dehors des chemins fournis.
     Réponds uniquement en Markdown CommonMark, sans HTML et sans bloc de code englobant la réponse.
     Commence par un titre de niveau 2 « Synthèse », puis utilise des titres et des listes

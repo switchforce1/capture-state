@@ -177,7 +177,7 @@ class ComparisonCrudController extends AbstractCrudController
                 $result = 'Les deux captures sont identiques.';
             }
         } catch (\JsonException) {
-            $error = 'Les données JSON de cette comparaison sont illisibles.';
+            $error = 'Le contenu des captures de cette comparaison est illisible.';
         } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException $exception) {
             throw $exception;
         } catch (\DomainException|\RuntimeException $exception) {
@@ -206,7 +206,7 @@ class ComparisonCrudController extends AbstractCrudController
             $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);
             $this->addFlash('success', 'Comparison data successfully refreshed.');
         } catch (\JsonException $exception) {
-            $this->addFlash('warning', 'Comparaison impossible : les données JSON ne peuvent pas être traitées.');
+            $this->addFlash('warning', 'Comparaison impossible : le contenu des captures ne peut pas être lu.');
         }
 
         $url = $this->container->get(AdminUrlGenerator::class)

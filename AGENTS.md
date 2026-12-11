@@ -5,7 +5,7 @@ Read this guide before editing. Capture State uses Symfony 8.2, PHP 8.5, Doctrin
 ## Capture and comparison
 
 - `SourceGroup` holds API endpoints. `Source` stores headers, cookies, query, body, and Symfony HttpClient options. The `headerEntries` form collection maps headers back to JSON. Duplicating a source creates a new entity with the same request configuration, group, and tags. Testing an endpoint flashes the result without persisting a capture.
-- `SnapshotBuilder` stores decoded JSON in `data` for comparisons and the exact response in `rawData`. The detail page formats valid JSON for display only. Invalid URLs throw. HTTP client failures return `null`. Group capture skips failures and stores at most one snapshot per source.
+- `Source::typeCode` stores an uppercase `SourceType` code (`JSON_URL`, `HTML_URL`, `XML_URL`); the admin displays its label. `SnapshotBuilder` sends the type's `Accept` header unless one is configured, stores the exact response in `rawData` and the parsed content in `data`. `SourceContentNormalizer` turns HTML and XML into a tree keyed `name[n]`, `@attribute` and `#text` that comparisons diff like JSON. The detail page formats valid JSON for display only. Invalid URLs throw. HTTP client failures return `null`. Group capture skips failures and stores at most one snapshot per source.
 - Group comparison matches snapshots by source identity and creates individual comparisons. `ComparisonBuilder` writes two directional projections in `mainData` and `revertData`. Preserve changed paths at every depth, omit missing keys on their corresponding side, and retain explicit nulls. **Refresh compare data** recomputes both directions. Keep their order distinct in `assets/js/admin/compare.js`.
 
 ## Conventions
