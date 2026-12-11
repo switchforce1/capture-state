@@ -1,0 +1,95 @@
+{# History of the AI analyses of a comparison, newest first.
+   Parameters: comparison, history (AiComparisonAnalysisRepository::listFor),
+   openAnalysis (id of the analysis to unfold, 0 for the latest),
+   returnMode (the page to come back to after a deletion: diff, captures,
+   detail, or null for the history page). The whole history and each analysis
+   fold and unfold. #}
+<details class="cs-collapsible cs-ai-history mt-4" id="ai-history" open>
+  <summary class="cs-collapsible-summary">
+    <h2 class="h5 cs-ai-history-title">
+      <i class="fa fa-clock-rotate-left" aria-hidden="true"></i>
+      {{ 'ai.history_title'|trans }}
+      <span class="badge rounded-pill text-bg-secondary">{{ history|length }}</span>
+    </h2>
+  </summary>
+  <div class="cs-collapsible-body">
+  {% if history|length > 1 %}
+    <div class="cs-ai-history-toolbar">
+      <button type="button" class="btn btn-sm btn-link" data-cs-unfold-all="#ai-history .cs-ai-history-item details">
+        <i class="fa fa-angles-down" aria-hidden="true"></i> {{ 'common.unfold_all'|trans }}
+      </button>
+      <button type="button" class="btn btn-sm btn-link" data-cs-fold-all="#ai-history .cs-ai-history-item details">
+        <i class="fa fa-angles-up" aria-hidden="true"></i> {{ 'common.fold_all'|trans }}
+      </button>
+    </div>
+  {% endif %}
+
+  {% if history is empty %}
+    <p class="text-body-secondary">{{ 'ai.history_empty'|trans }}</p>
+  {% else %}
+    {% set open_id = openAnalysis ?: history|first.id %}
+    <ol class="cs-ai-history-list">
+      {% for analysis in history %}
+        {% set mine = analysis.user_id is not null and analysis.user_id == app.user.id %}
+        <li class="cs-ai-history-item">
+          <details {{ analysis.id == open_id ? 'open' }} id="analysis-{{ analysis.id }}">
+            <summary>
+              <span class="cs-ai-history-when">{{ analysis.created_at|format_datetime('medium', 'short') }}</span>
+              {% if loop.first %}<span class="badge text-bg-primary">{{ 'ai.history_latest'|trans }}</span>{% endif %}
+              {% if analysis.mode %}
+                <span class="badge text-bg-light">{{ ('ai.mode_' ~ analysis.mode)|trans }}</span>
+              {% endif %}
+              <span class="cs-ai-history-meta">
+                <i class="fa fa-user" aria-hidden="true"></i> {{ analysis.author ?? 'ai.history_deleted_author'|trans }}
+                {% if analysis.provider %}
+                  · <i class="fa fa-robot" aria-hidden="true"></i> {{ analysis.provider }}{% if analysis.model %} · {{ analysis.model }}{% endif %}
+                {% endif %}
+              </span>
+            </summary>
+            <div class="cs-ai-history-body">
+              {# Formatted view by default, Markdown source on demand (admin.js). The
+                 provider's raw HTML is escaped, see config/packages/twig_extra.yaml. #}
+              <div class="cs-ai-view-switch btn-group btn-group-sm" role="group" aria-label="{{ 'ai.view_label'|trans }}">
+                <button type="button" class="btn btn-outline-secondary active" aria-pressed="true" data-cs-ai-view="rendered">
+                  <i class="fa fa-eye" aria-hidden="true"></i> {{ 'ai.view_rendered'|trans }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" aria-pressed="false" data-cs-ai-view="source">
+                  <i class="fa fa-code" aria-hidden="true"></i> {{ 'ai.view_source'|trans }}
+                </button>
+              </div>
+              <div class="cs-ai-markdown-rendered" data-cs-ai-panel="rendered">{{ analysis.markdown|markdown_to_html }}</div>
+              <pre class="cs-ai-history-markdown" data-cs-ai-panel="source" hidden>{{ analysis.markdown }}</pre>
+              {% if mine %}
+                <div class="cs-ai-history-actions">
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#ai-delete-{{ analysis.id }}">
+                    <i class="fa fa-trash" aria-hidden="true"></i> {{ 'ai.history_delete'|trans }}
+                  </button>
+                </div>
+                <div class="modal fade" id="ai-delete-{{ analysis.id }}" tabindex="-1" aria-labelledby="ai-delete-{{ analysis.id }}-title" aria-hidden="true">
+                  <div class="modal-dialog">
+                    <form class="modal-content" method="post" action="{{ path('admin_comparison_ai_history_delete', {id: comparison.id, analysis: analysis.id}) }}">
+                      <input type="hidden" name="_token" value="{{ csrf_token('ai_analysis_delete_' ~ analysis.id) }}">
+                      {% if returnMode %}<input type="hidden" name="return_mode" value="{{ returnMode }}">{% endif %}
+                      <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="ai-delete-{{ analysis.id }}-title">{{ 'ai.history_delete_title'|trans }}</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+                      </div>
+                      <div class="modal-body">
+                        <p class="mb-0">{{ 'ai.history_delete_text'|trans({date: analysis.created_at|format_datetime('medium', 'short')}) }}</p>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+                        <button type="submit" class="btn btn-danger">{{ 'ai.history_delete'|trans }}</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+          </details>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+  </div>
+</details>

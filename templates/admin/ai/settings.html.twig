@@ -31,7 +31,7 @@
       <summary>
         <span class="ai-connector-heading"><strong>{{ item ? item.name : 'ai.new_assistant'|trans }}</strong>
           <span class="ai-connector-description">{{ item ? item.model : 'ai.new_assistant_help'|trans }}</span>
-          <span class="ai-connector-description">{% if item.created_at %}<time datetime="{{ item.created_at|date('c') }}">{{ 'ai.created_at'|trans({date: item.created_at|date('d/m/Y H:i')}) }}</time>{% else %}{{ 'ai.created_unknown'|trans }}{% endif %}</span>
+          <span class="ai-connector-description">{% if item.created_at %}<time datetime="{{ item.created_at|date('c') }}">{{ 'ai.created_at'|trans({date: item.created_at|format_datetime('medium', 'short')}) }}</time>{% else %}{{ 'ai.created_unknown'|trans }}{% endif %}</span>
         </span>
         <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'ai.status_default' : (item.enabled ? 'ai.status_active' : 'ai.status_disabled'))|trans : '+' }}</span>
       </summary>

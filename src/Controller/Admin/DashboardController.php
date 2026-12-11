@@ -67,8 +67,12 @@ class DashboardController extends AbstractDashboardController
 
     public function configureCrud(): Crud
     {
+        // Dates follow the interface language, without seconds, like the custom pages
+        // (|format_datetime('medium', 'short') and App\Formatter\DateTimeFormatter).
         return parent::configureCrud()
-            ->setDefaultRowAction(Action::DETAIL);
+            ->setDefaultRowAction(Action::DETAIL)
+            ->setDateFormat('medium')
+            ->setDateTimeFormat('medium', 'short');
     }
 
     public function configureAssets(): Assets
@@ -84,6 +88,8 @@ class DashboardController extends AbstractDashboardController
     {
         return parent::configureUserMenu($user)->addMenuItems([
             MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index'),
+            // Opens the cookie dialog, see public/js/cookie-consent.js.
+            MenuItem::linkToUrl('consent.manage', 'fa fa-cookie-bite', '#')->setCssClass('cs-cookie-settings'),
         ]);
     }
 
@@ -115,6 +121,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('menu.help');
         yield MenuItem::linkToRoute('menu.guide', 'fa fa-book', 'admin_documentation_guide');
         yield MenuItem::linkToRoute('menu.public_site', 'fa fa-arrow-up-right-from-square', 'index');
+        yield MenuItem::linkToRoute('legal.link', 'fa fa-scale-balanced', 'legal');
     }
 
     public function configureActions(): Actions

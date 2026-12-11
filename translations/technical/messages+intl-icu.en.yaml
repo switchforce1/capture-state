@@ -18,6 +18,8 @@ common:
   language: 'Language'
   logout: 'Sign out'
   summary: 'Summary'
+  unfold_all: 'Unfold all'
+  fold_all: 'Fold all'
 
 menu:
   home: 'Home'
@@ -27,6 +29,7 @@ menu:
   ai_connectors: 'AI connectors'
   guide: 'User guide'
   public_site: 'Public site'
+  user_tooltip: '{name} · Edit your preferences'
 
 field:
   name: 'Name'
@@ -145,7 +148,7 @@ source_index:
 
 ai:
   connector: 'Connector'
-  preview_prompt: 'Preview the prompt'
+  preview_prompt: 'Start the analysis'
   send: 'Send and analyze'
   enable_connector: 'Enable a connector in <a href="{url}">your AI settings</a> to analyze this comparison.'
   replace_saved: 'Replace the saved analysis'
@@ -212,6 +215,10 @@ home:
   open_workspace: 'Open my workspace'
 
 js:
+  ai_running_title: 'AI analysis in progress'
+  ai_running_text: 'The provider is comparing the captures. This can take up to a minute: keep this page open.'
+  ai_running_button: 'Analysing…'
+  ai_running_elapsed: 'Elapsed time'
   copy_response: 'Copy the response'
   copied: 'Copied'
   copy_failed: 'Copy failed'
@@ -228,3 +235,18 @@ js:
   theme_ocean: 'Ocean'
   theme_dusk: 'Dusk'
   theme_blue: 'Professional blue'
+
+consent:
+  title: 'Cookie settings'
+  intro: 'Capture State uses no advertising or audience measurement cookies. Some cookies are needed for the service to work; your display preferences are kept in your browser only if you accept them.'
+  necessary_title: 'Necessary cookies'
+  necessary_text: 'Sign-in, form security, interface language and remembering this choice.'
+  always_on: 'Always on'
+  preferences_title: 'Display preferences'
+  preferences_text: 'Colour theme, light or dark appearance and width of the administration panels.'
+  accept_all: 'Accept all'
+  reject: 'Refuse preferences'
+  customize: 'Customise'
+  save: 'Save my choices'
+  learn_more: 'Learn more about cookies and your data'
+  manage: 'Cookie settings'
