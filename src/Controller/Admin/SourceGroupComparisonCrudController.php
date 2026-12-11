@@ -26,7 +26,8 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
     {
         return $crud->showEntityActionsInlined()
             ->setEntityLabelInSingular('Comparaison de collection')
-            ->setEntityLabelInPlural('Comparaisons de collections');
+            ->setEntityLabelInPlural('Comparaisons de collections')
+            ->setDefaultSort(['id' => 'DESC']);
     }
 
     public static function getEntityFqcn(): string
@@ -120,8 +121,9 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
             $failed
         ));
 
+        // The comparisons list is sorted newest first, so it shows the new ones.
         $url = $this->container->get(AdminUrlGenerator::class)
-            ->setController(SourceGroupComparisonCrudController::class)
+            ->setController($created > 0 ? ComparisonCrudController::class : SourceGroupComparisonCrudController::class)
             ->setAction(Action::INDEX)
             ->generateUrl();
 

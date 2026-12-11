@@ -1,0 +1,27 @@
+{# Replaces the "Back to listing" button with a chevron link placed above the
+   page title. The link reuses the URL of the index action, so the list keeps
+   its filters, search, sorting and page. Used by the crud/detail, crud/edit
+   and crud/new overrides in templates/bundles/EasyAdminBundle/crud. #}
+
+{% block content_header %}
+  {% set cs_back_action = entity.actions.get('index') %}
+  <div class="content-header-title">
+    {% if cs_back_action is not null and not cs_back_action.isActionGroup %}
+      {% set cs_list_label = ea.crud.entityLabelInPlural is null ? null : ea.crud.entityLabelInPlural|trans %}
+      {{ include('admin/_back_link.html.twig', {url: cs_back_action.linkUrl, label: cs_list_label}, with_context: false) }}
+    {% endif %}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+
+  {{ block('page_actions_wrapper') }}
+{% endblock %}
+
+{% block page_actions %}
+  {% for item in entity.actions|reverse %}
+    {% if item.isActionGroup %}
+      {{ include(item.templatePath, {group: item, entity: entity}, with_context: false) }}
+    {% elseif item.name != 'index' %}
+      {{ include(item.templatePath, {action: item, entity: entity}, with_context: false) }}
+    {% endif %}
+  {% endfor %}
+{% endblock %}

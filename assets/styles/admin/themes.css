@@ -1,0 +1,262 @@
+/*
+ * Additional admin themes, selected from the settings menu (gear icon) and
+ * stored in localStorage by assets/js/admin/theme.js.
+ *
+ * EasyAdmin declares its design tokens in cascade layers, so these unlayered
+ * rules win. Derived tokens (--ea-primary-soft, --body-bg, ...) are computed on
+ * :root in the light scheme and on body.ea-dark-scheme in the dark scheme:
+ * light values therefore target <html> and dark values target the body.
+ */
+
+/* Shared tokens for the JSON viewers (snapshot and comparison pages). */
+:root {
+  --cs-code-bg: #101827;
+  --cs-code-header-bg: #1e293b;
+  --cs-code-color: #d7e3f4;
+  --cs-card-shadow: 0 0.25rem 1rem rgb(15 23 42 / 8%);
+}
+
+/* ---------------------------------------------------------------- Océan */
+html[data-cs-theme="ocean"] {
+  --ea-primary: oklch(0.511 0.096 186.391);
+  --ea-primary-foreground: oklch(0.984 0.014 180.72);
+  --ea-radius: 0.5rem;
+  --gray-50: var(--mist-50);
+  --gray-100: var(--mist-100);
+  --gray-200: var(--mist-200);
+  --gray-300: var(--mist-300);
+  --gray-400: var(--mist-400);
+  --gray-500: var(--mist-500);
+  --gray-600: var(--mist-600);
+  --gray-700: var(--mist-700);
+  --gray-800: var(--mist-800);
+  --gray-900: var(--mist-900);
+  --gray-950: var(--mist-950);
+  --cs-accent-2: oklch(0.6 0.12 235);
+  --cs-code-bg: oklch(0.2 0.03 220);
+  --cs-code-header-bg: oklch(0.27 0.04 215);
+  --cs-code-color: oklch(0.92 0.03 195);
+}
+
+html[data-cs-theme="ocean"] body.ea-dark-scheme {
+  --ea-primary: oklch(0.777 0.152 181.912);
+  --ea-primary-foreground: oklch(0.277 0.046 192.524);
+  --gray-50: var(--mist-50);
+  --gray-100: var(--mist-100);
+  --gray-200: var(--mist-200);
+  --gray-300: var(--mist-300);
+  --gray-400: var(--mist-400);
+  --gray-500: var(--mist-500);
+  --gray-600: var(--mist-600);
+  --gray-700: var(--mist-700);
+  --gray-800: var(--mist-800);
+  --gray-900: var(--mist-900);
+  --gray-950: var(--mist-950);
+  --cs-accent-2: oklch(0.72 0.12 235);
+  --cs-code-bg: oklch(0.17 0.02 225);
+  --cs-code-header-bg: oklch(0.24 0.03 220);
+}
+
+/* ----------------------------------------------------------- Crépuscule */
+html[data-cs-theme="dusk"] {
+  --ea-primary: oklch(0.491 0.27 292.581);
+  --ea-primary-foreground: oklch(0.969 0.016 293.756);
+  --ea-radius: 0.5rem;
+  --gray-50: var(--mauve-50);
+  --gray-100: var(--mauve-100);
+  --gray-200: var(--mauve-200);
+  --gray-300: var(--mauve-300);
+  --gray-400: var(--mauve-400);
+  --gray-500: var(--mauve-500);
+  --gray-600: var(--mauve-600);
+  --gray-700: var(--mauve-700);
+  --gray-800: var(--mauve-800);
+  --gray-900: var(--mauve-900);
+  --gray-950: var(--mauve-950);
+  --cs-accent-2: oklch(0.6 0.2 350);
+  --cs-code-bg: oklch(0.2 0.04 290);
+  --cs-code-header-bg: oklch(0.27 0.06 290);
+  --cs-code-color: oklch(0.92 0.03 300);
+}
+
+html[data-cs-theme="dusk"] body.ea-dark-scheme {
+  --ea-primary: oklch(0.702 0.183 293.541);
+  --ea-primary-foreground: oklch(0.21 0.06 290);
+  --gray-50: var(--mauve-50);
+  --gray-100: var(--mauve-100);
+  --gray-200: var(--mauve-200);
+  --gray-300: var(--mauve-300);
+  --gray-400: var(--mauve-400);
+  --gray-500: var(--mauve-500);
+  --gray-600: var(--mauve-600);
+  --gray-700: var(--mauve-700);
+  --gray-800: var(--mauve-800);
+  --gray-900: var(--mauve-900);
+  --gray-950: var(--mauve-950);
+  --cs-accent-2: oklch(0.74 0.15 350);
+  --cs-code-bg: oklch(0.16 0.03 290);
+  --cs-code-header-bg: oklch(0.23 0.05 290);
+}
+
+/* ------------------------------------------------- Bleu professionnel */
+html[data-cs-theme="blue"] {
+  --ea-primary: oklch(0.488 0.243 264.376);
+  --ea-primary-foreground: oklch(0.97 0.014 254.604);
+  --ea-radius: 0.375rem;
+  --gray-50: var(--blue-gray-50);
+  --gray-100: var(--blue-gray-100);
+  --gray-200: var(--blue-gray-200);
+  --gray-300: var(--blue-gray-300);
+  --gray-400: var(--blue-gray-400);
+  --gray-500: var(--blue-gray-500);
+  --gray-600: var(--blue-gray-600);
+  --gray-700: var(--blue-gray-700);
+  --gray-800: var(--blue-gray-800);
+  --gray-900: var(--blue-gray-900);
+  --gray-950: var(--blue-gray-950);
+  --cs-accent-2: oklch(0.55 0.15 240);
+  --cs-code-bg: oklch(0.2 0.03 260);
+  --cs-code-header-bg: oklch(0.27 0.04 260);
+  --cs-code-color: oklch(0.92 0.02 255);
+}
+
+html[data-cs-theme="blue"] body.ea-dark-scheme {
+  --ea-primary: oklch(0.707 0.165 254.624);
+  --ea-primary-foreground: oklch(0.21 0.05 265);
+  --gray-50: var(--blue-gray-50);
+  --gray-100: var(--blue-gray-100);
+  --gray-200: var(--blue-gray-200);
+  --gray-300: var(--blue-gray-300);
+  --gray-400: var(--blue-gray-400);
+  --gray-500: var(--blue-gray-500);
+  --gray-600: var(--blue-gray-600);
+  --gray-700: var(--blue-gray-700);
+  --gray-800: var(--blue-gray-800);
+  --gray-900: var(--blue-gray-900);
+  --gray-950: var(--blue-gray-950);
+  --cs-accent-2: oklch(0.72 0.12 235);
+  --cs-code-bg: oklch(0.16 0.02 260);
+  --cs-code-header-bg: oklch(0.23 0.03 260);
+}
+
+/* A sober look: no background glow behind the chrome. */
+html[data-cs-theme="blue"] body .wrapper {
+  background-image: none;
+}
+
+/* ------------------------------------------------- Shared visual finish */
+html[data-cs-theme] {
+  --sidebar-bg: color-mix(in oklab, var(--ea-primary) 6%, var(--gray-50));
+  --sidebar-menu-active-item-bg: color-mix(in oklab, var(--ea-primary) 14%, var(--white));
+  --cs-card-shadow: 0 1px 2px color-mix(in oklab, var(--ea-primary) 10%, transparent),
+    0 0.5rem 1.5rem color-mix(in oklab, var(--ea-primary) 9%, transparent);
+}
+
+html[data-cs-theme] body.ea-dark-scheme {
+  --sidebar-bg: color-mix(in oklab, var(--ea-primary) 7%, var(--gray-950));
+  --sidebar-menu-active-item-bg: color-mix(in oklab, var(--ea-primary) 18%, var(--gray-900));
+  --cs-card-shadow: 0 0.5rem 1.5rem color-mix(in oklab, var(--black) 40%, transparent);
+}
+
+/* A soft glow behind the chrome around the content panel. */
+html[data-cs-theme] .wrapper {
+  background-image:
+    radial-gradient(60rem 30rem at 0% 0%, color-mix(in oklab, var(--ea-primary) 12%, transparent), transparent 70%),
+    radial-gradient(40rem 30rem at 100% 100%, color-mix(in oklab, var(--cs-accent-2) 10%, transparent), transparent 70%);
+  background-attachment: fixed;
+}
+
+html[data-cs-theme] .ea-sidebar,
+html[data-cs-theme] .ea-sidebar-footer {
+  background: transparent;
+}
+
+/* Active menu item: an accent bar on the start edge. */
+html[data-cs-theme] .ea-sidebar-item.is-active {
+  box-shadow: inset 3px 0 0 var(--ea-primary);
+  font-weight: 600;
+}
+
+/* Page title with a gradient underline. */
+html[data-cs-theme] .content-header-title .title {
+  letter-spacing: -0.02em;
+}
+
+html[data-cs-theme] .content-header-title .title::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 3px;
+  margin-top: 0.4rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ea-primary), var(--cs-accent-2));
+}
+
+/* Primary buttons: a subtle gradient and lift. */
+html[data-cs-theme] .btn-primary {
+  background-image: linear-gradient(135deg, var(--ea-primary), color-mix(in oklab, var(--ea-primary) 70%, var(--cs-accent-2)));
+  border-color: transparent;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--ea-primary) 30%, transparent);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+html[data-cs-theme] .btn-primary:hover {
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--ea-primary) 35%, transparent);
+  transform: translateY(-1px);
+}
+
+/* Tables: tinted header and row hover. */
+html[data-cs-theme] {
+  --table-hover-cell-bg: color-mix(in oklab, var(--ea-primary) 5%, var(--white));
+}
+
+html[data-cs-theme] body.ea-dark-scheme {
+  --table-hover-cell-bg: color-mix(in oklab, var(--ea-primary) 10%, var(--gray-900));
+}
+
+html[data-cs-theme] .datagrid thead th {
+  background: color-mix(in oklab, var(--ea-primary) 5%, transparent);
+}
+
+/* Focus rings follow the theme. */
+html[data-cs-theme] .form-control:focus,
+html[data-cs-theme] .form-select:focus {
+  border-color: var(--ea-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ea-primary) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-cs-theme] .btn-primary {
+    transition: none;
+  }
+
+  html[data-cs-theme] .btn-primary:hover {
+    transform: none;
+  }
+}
+
+/* Theme picker preview dots in the settings menu. */
+.cs-theme-swatch {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.cs-theme-swatch[data-cs-swatch="default"] {
+  background: linear-gradient(135deg, oklch(0.205 0 0) 50%, oklch(0.922 0 0) 50%);
+}
+
+.cs-theme-swatch[data-cs-swatch="ocean"] {
+  background: linear-gradient(135deg, oklch(0.511 0.096 186.391), oklch(0.6 0.12 235));
+}
+
+.cs-theme-swatch[data-cs-swatch="dusk"] {
+  background: linear-gradient(135deg, oklch(0.491 0.27 292.581), oklch(0.6 0.2 350));
+}
+
+.cs-theme-swatch[data-cs-swatch="blue"] {
+  background: linear-gradient(135deg, oklch(0.488 0.243 264.376), oklch(0.55 0.15 240));
+}

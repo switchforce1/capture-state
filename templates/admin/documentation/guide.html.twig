@@ -59,8 +59,8 @@
   <section class="guide-section guide-section--source">
     <h2>Capturer et comparer une source</h2>
     <ol>
-      <li>Dans <strong>Sources</strong>, utilisez <strong>Create snapshot</strong> sur la source à capturer. Consultez la réponse enregistrée dans <strong>Snapshots</strong>.</li>
-      <li>Répétez la capture à un autre moment, puis créez une entrée dans <strong>Comparisons</strong>. Choisissez la capture de référence en première position et la nouvelle capture en seconde position.</li>
+      <li>Dans <strong>Sources</strong>, utilisez <strong>Create snapshot</strong> sur la source à capturer. Consultez la réponse enregistrée dans <strong>Captures de sources</strong>, ou via <strong>Voir les captures</strong> depuis la source.</li>
+      <li>Répétez la capture à un autre moment, puis créez une entrée dans <strong>Comparaisons de sources</strong>. Choisissez la capture de référence en première position et la nouvelle capture en seconde position.</li>
       <li>Sur la page de détail, cliquez sur <strong>Refresh compare data</strong> pour calculer les différences dans les deux sens.</li>
     </ol>
   </section>
@@ -68,7 +68,7 @@
   <section class="guide-section guide-section--source">
     <h2>Utiliser l’IA sur une comparaison</h2>
     <ol>
-      <li>Configurez un connecteur actif dans le menu utilisateur, sous <a href="{{ path('admin_ai_settings_index') }}">Connecteurs IA</a>.</li>
+      <li>Configurez un connecteur actif dans le menu, section <strong>Paramètres</strong>, sous <a href="{{ path('admin_ai_settings_index') }}">Connecteurs IA</a>.</li>
       <li>Sur la fiche de la comparaison, utilisez <strong>Comparer avec une IA</strong> pour transmettre les deux captures JSON intégrales, ou <strong>Analyser les résultats de comparaison</strong> pour transmettre les différences calculées par Capture State. Dans ce second mode, les captures identiques sont signalées sans appel au fournisseur.</li>
       <li>Choisissez le connecteur et cliquez sur <strong>Prévisualiser le prompt</strong>. Faites défiler les instructions et le JSON dans la modale. Le bouton <strong>Envoyer et analyser</strong> reste visible sous l’aperçu. Les données JSON sont limitées à 64 000 octets par analyse et l’appel peut être facturé par le fournisseur.</li>
       <li>Cliquez sur <strong>Enregistrer l’analyse</strong> pour retrouver le résultat Markdown sur la fiche. Vous pouvez conserver une analyse par comparaison, quel que soit le mode utilisé.</li>

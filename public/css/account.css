@@ -24,11 +24,18 @@ body {
 
 .account-brand {
   display: flex;
+  color: inherit;
+  text-decoration: none;
   align-items: center;
   gap: .75rem;
   margin-bottom: 1.25rem;
   font-size: 1.125rem;
   font-weight: 750;
+}
+
+.account-brand:hover,
+.account-brand:focus-visible {
+  text-decoration: underline;
 }
 
 .account-brand span {
