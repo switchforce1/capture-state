@@ -4,8 +4,21 @@
   {% set title = field.label|trans ~ ' · ' ~ 'common.capture_number'|trans({id: snapshot.id}) %}
   {% set content = snapshot.rawData ?? (snapshot.data is not null ? snapshot.data|json_encode(constant('JSON_PRETTY_PRINT')) : null) %}
 
-  <twig:ea:Modal:Trigger target="{{ '#' ~ previewId }}" variant="outline" type="button">
-    {{ field.formattedValue }}
+  {# The capture is shown as source, number, date and identifier on separate
+     lines that shorten instead of overflowing the card; the full text stays in
+     the tooltip. #}
+  {% set source_label = snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans %}
+  {% set captured_at = snapshot.updatedAt ?? snapshot.createdAt %}
+  <twig:ea:Modal:Trigger target="{{ '#' ~ previewId }}" variant="outline" type="button"
+    class="cs-snapshot-trigger" title="{{ field.formattedValue }}">
+    <span class="cs-snapshot-trigger-icon" aria-hidden="true"><i class="fa fa-camera"></i></span>
+    <span class="cs-snapshot-trigger-text">
+      <span class="cs-snapshot-trigger-name">{{ source_label }}</span>
+      <span class="cs-snapshot-trigger-meta">
+        {{ 'common.capture_number'|trans({id: snapshot.id}) }}{% if captured_at %} · {{ captured_at|format_datetime('medium', 'short') }}{% endif %}
+      </span>
+      <code class="cs-snapshot-trigger-uuid">{{ snapshot.uuid }}</code>
+    </span>
   </twig:ea:Modal:Trigger>
 
   <twig:ea:Modal id="{{ previewId }}" size="xl" aria-labelledby="{{ previewId ~ '-title' }}">

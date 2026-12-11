@@ -18,6 +18,8 @@ common:
   language: 'Idioma'
   logout: 'Terminar sessão'
   summary: 'Resumo'
+  unfold_all: 'Expandir tudo'
+  fold_all: 'Recolher tudo'
 
 menu:
   home: 'Início'
@@ -27,6 +29,7 @@ menu:
   ai_connectors: 'Conectores de IA'
   guide: 'Guia de utilização'
   public_site: 'Site público'
+  user_tooltip: '{name} · Alterar as suas preferências'
 
 field:
   name: 'Nome'
@@ -145,7 +148,7 @@ source_index:
 
 ai:
   connector: 'Conector'
-  preview_prompt: 'Pré-visualizar o prompt'
+  preview_prompt: 'Iniciar a análise'
   send: 'Enviar e analisar'
   enable_connector: 'Ative um conector nas <a href="{url}">suas definições de IA</a> para analisar esta comparação.'
   replace_saved: 'Substituir a análise guardada'
@@ -212,6 +215,10 @@ home:
   open_workspace: 'Aceder ao meu espaço'
 
 js:
+  ai_running_title: 'Análise de IA em curso'
+  ai_running_text: 'O fornecedor está a comparar as capturas. Pode demorar até um minuto: mantenha esta página aberta.'
+  ai_running_button: 'A analisar…'
+  ai_running_elapsed: 'Tempo decorrido'
   copy_response: 'Copiar a resposta'
   copied: 'Copiado'
   copy_failed: 'Não foi possível copiar'
@@ -228,3 +235,18 @@ js:
   theme_ocean: 'Oceano'
   theme_dusk: 'Crepúsculo'
   theme_blue: 'Azul profissional'
+
+consent:
+  title: 'Gestão de cookies'
+  intro: 'O Capture State não utiliza cookies de publicidade nem de medição de audiência. Alguns cookies são necessários ao funcionamento do serviço; as suas preferências de visualização só são guardadas no seu navegador se as aceitar.'
+  necessary_title: 'Cookies necessários'
+  necessary_text: 'Início de sessão, segurança dos formulários, idioma da interface e memorização desta escolha.'
+  always_on: 'Sempre ativos'
+  preferences_title: 'Preferências de visualização'
+  preferences_text: 'Tema de cores, aparência clara ou escura e largura dos painéis da administração.'
+  accept_all: 'Aceitar tudo'
+  reject: 'Recusar as preferências'
+  customize: 'Personalizar'
+  save: 'Guardar as minhas escolhas'
+  learn_more: 'Saber mais sobre os cookies e os seus dados'
+  manage: 'Gerir os cookies'

@@ -1,4 +1,4 @@
-// Theme picker added to the EasyAdmin settings menu (gear icon). The choice is
+// Theme picker added to the avatar menu (admin/layout/_user_menu.html.twig). The choice is
 // stored in localStorage and applied as data-cs-theme on <html>; the inline
 // script registered in DashboardController::configureAssets() applies it
 // before the first paint. Styles live in assets/styles/admin/themes.css.
@@ -33,7 +33,13 @@ const applyTheme = (id) => {
     }
 };
 
+// Display preferences are kept only if accepted in the cookie dialog.
+const preferencesAllowed = () => /(?:^|;\s*)capture_state_consent=preferences(?:;|$)/.test(document.cookie);
+
 const saveTheme = (id) => {
+    if (!preferencesAllowed()) {
+        return;
+    }
     try {
         if ('default' === id) {
             localStorage.removeItem(THEME_STORAGE_KEY);
@@ -113,7 +119,7 @@ const buildPicker = (template) => {
 export const initThemePicker = () => {
     applyTheme(readTheme());
 
-    // pages contain two settings menus (desktop and responsive header)
+    // pages contain two avatar menus (desktop and responsive header)
     document.querySelectorAll('.dropdown-settings').forEach((menu) => {
         if (menu.querySelector('[data-cs-theme-option]')) {
             return;

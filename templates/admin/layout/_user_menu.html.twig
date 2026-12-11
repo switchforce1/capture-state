@@ -1,0 +1,55 @@
+{# The account and settings menu merged into one: only an avatar is shown in the
+   header; hovering it names the user, clicking opens the account links, the
+   language, the light/dark appearance and the theme (added by theme.js).
+   The dropdown-settings class keeps EasyAdmin's appearance script and the theme
+   picker working. Expects the user_menu variable of EasyAdmin's layout. #}
+{% set cs_user_name = ea.user is null ? 'user.anonymous'|trans(domain: 'EasyAdminBundle') : ea.userMenu.name %}
+{% set cs_user_hint = 'menu.user_tooltip'|trans({name: cs_user_name}) %}
+
+<twig:ea:ActionMenu class="user-menu-wrapper dropdown-settings cs-user-menu {{ is_granted(impersonator_permission) ? 'user-is-impersonated' }}">
+  <twig:ea:ActionMenu:Button class="user-details cs-user-trigger" data-bs-offset="0,8" withoutDropdownToggleMarker
+    aria-label="{{ cs_user_hint }}" data-cs-hint="{{ cs_user_hint }}">
+    <span class="cs-avatar" aria-hidden="true">{{ cs_user_name|first|upper }}</span>
+  </twig:ea:ActionMenu:Button>
+
+  <twig:ea:ActionMenu:Overlay>
+    <twig:ea:ActionMenu:ActionList align="end" class="cs-user-dropdown">
+      <twig:ea:ActionMenu:ActionList:Content class="dropdown-user-details cs-user-card">
+        <span class="cs-avatar cs-avatar-lg" aria-hidden="true">{{ cs_user_name|first|upper }}</span>
+        <div>
+          <span class="user-label">{{ 'user.logged_in_as'|trans(domain: 'EasyAdminBundle') }}</span>
+          <span class="user-name">{{ cs_user_name }}</span>
+        </div>
+      </twig:ea:ActionMenu:ActionList:Content>
+
+      {{ user_menu }}
+
+      {% if ea.dashboardLocales %}
+        <twig:ea:ActionMenu:ActionList:Divider/>
+        <twig:ea:ActionMenu:ActionList:RadioList label="{{ 'settings.locale'|trans(domain: 'EasyAdminBundle') }}" labelClass="dropdown-locales-label">
+          {% for localeDto in ea.dashboardLocales %}
+            {% set url = ea_url(app.current_route_parameters)
+              .set('_locale', localeDto.locale)
+              .set('entityId', app.request.attributes.get('entityId')) %}
+            <twig:ea:ActionMenu:ActionList:Item
+              url="{{ url.generateUrl() }}"
+              icon="{{ localeDto.icon }}" label="{{ localeDto.name }}"
+              :selected="app.request.locale == localeDto.locale" />
+          {% endfor %}
+        </twig:ea:ActionMenu:ActionList:RadioList>
+      {% endif %}
+
+      {% if ea.dashboardHasDarkModeEnabled %}
+        <twig:ea:ActionMenu:ActionList:Divider/>
+        <twig:ea:ActionMenu:ActionList:RadioList label="{{ 'settings.appearance.label'|trans(domain: 'EasyAdminBundle') }}" labelClass="dropdown-appearance-label">
+          <twig:ea:ActionMenu:ActionList:Item class="dropdown-appearance-item" url="#" icon="internal:sun"
+            data-ea-color-scheme="light" :selected="false" label="{{ 'settings.appearance.light'|trans(domain: 'EasyAdminBundle') }}" />
+          <twig:ea:ActionMenu:ActionList:Item class="dropdown-appearance-item" url="#" icon="internal:moon"
+            data-ea-color-scheme="dark" :selected="false" label="{{ 'settings.appearance.dark'|trans(domain: 'EasyAdminBundle') }}" />
+          <twig:ea:ActionMenu:ActionList:Item class="dropdown-appearance-item" url="#" icon="internal:desktop"
+            data-ea-color-scheme="auto" :selected="true" label="{{ 'settings.appearance.auto'|trans(domain: 'EasyAdminBundle') }}" />
+        </twig:ea:ActionMenu:ActionList:RadioList>
+      {% endif %}
+    </twig:ea:ActionMenu:ActionList>
+  </twig:ea:ActionMenu:Overlay>
+</twig:ea:ActionMenu>

@@ -7,6 +7,7 @@ use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Factory\ComparisonFactory;
+use App\Formatter\DateTimeFormatter;
 use App\Formatter\SourceGroupSnapshotFormatter;
 use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -98,9 +99,9 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
                 '%s : %s => {%s} VS {%s} at %s',
                 $sourceGroupComparison->getReason(),
                 $source->getLabel(),
-                $snapShot1->getCreatedAt()->format('Y-m-d H:i:s'),
-                $snapShot2->getCreatedAt()->format('Y-m-d H:i:s'),
-                (new \DateTime())->format('Y-m-d H:i:s')
+                DateTimeFormatter::format($snapShot1->getCreatedAt()),
+                DateTimeFormatter::format($snapShot2->getCreatedAt()),
+                DateTimeFormatter::format(new \DateTimeImmutable())
             );
             $comparison = $comparisonFactory->create($snapShot1, $snapShot2);
             $comparison

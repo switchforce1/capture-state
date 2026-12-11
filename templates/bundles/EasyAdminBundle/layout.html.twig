@@ -8,7 +8,8 @@
     'copy_response', 'copied', 'copy_failed', 'copy_json', 'no_difference', 'no_comparison_data',
     'content_copied', 'content_selected', 'search_min_chars', 'searching', 'connectors_found_one',
     'connectors_found_other', 'search_unavailable', 'theme', 'theme_default', 'theme_ocean', 'theme_dusk',
-    'theme_blue', 'snapshot1', 'snapshot2',
+    'theme_blue', 'snapshot1', 'snapshot2', 'ai_running_title', 'ai_running_text', 'ai_running_button',
+    'ai_running_elapsed',
   ] %}
   {% set cs_js_texts = {} %}
   {% for key in cs_js_keys %}
@@ -16,3 +17,32 @@
   {% endfor %}
   <script type="application/json" id="cs-i18n" data-locale="{{ app.request.locale }}">{{ cs_js_texts|json_encode|raw }}</script>
 {% endblock %}
+
+{# One avatar menu replaces EasyAdmin's user menu and its separate settings (gear) menu. #}
+{% block header_custom_menu %}
+  {{ include('admin/layout/_user_menu.html.twig') }}
+{% endblock header_custom_menu %}
+
+{% block settings_dropdown_wrapper %}{% endblock settings_dropdown_wrapper %}
+
+{% block responsive_header %}
+  <twig:ea:Button type="button" variant="ghost" icon="internal:menu-bars" id="navigation-toggler" aria-label="Toggle navigation" aria-expanded="false"></twig:ea:Button>
+
+  <div id="responsive-header-logo" class="text-truncate">
+    {% block responsive_header_logo %}
+      <a class="responsive-logo" title="{{ ea.dashboardTitle|striptags }}" href="{{ path(ea.dashboardRouteName) }}">
+        {{ ea.dashboardTitle|raw }}
+      </a>
+    {% endblock responsive_header_logo %}
+  </div>
+
+  <div class="responsive-header-actions">
+    {{ include('admin/layout/_user_menu.html.twig') }}
+  </div>
+{% endblock responsive_header %}
+
+{# Cookie dialog, also shown on the public pages. #}
+{% block body_javascript %}
+  {{ parent() }}
+  {{ include('_partials/cookie_consent.html.twig') }}
+{% endblock body_javascript %}

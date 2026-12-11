@@ -11,6 +11,7 @@
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.8",
         "easycorp/easyadmin-bundle": "^5.10",
+        "league/commonmark": "^2.10",
         "symfony/console": "8.2.*",
         "symfony/dotenv": "8.2.*",
         "symfony/flex": "^2.12",
@@ -21,7 +22,9 @@
         "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/webpack-encore-bundle": "^2.4",
-        "symfony/yaml": "8.2.*"
+        "symfony/yaml": "8.2.*",
+        "twig/intl-extra": "^3.31",
+        "twig/markdown-extra": "^3.31"
     },
     "require-dev": {
         "codeception/codeception": "^5.3",
