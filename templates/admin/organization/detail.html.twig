@@ -1,0 +1,186 @@
+{% extends '@EasyAdmin/crud/detail.html.twig' %}
+
+{% macro member_chip(email, action, token, label) %}
+  <li class="cs-chip">
+    <span class="cs-avatar" aria-hidden="true">{{ email|first|upper }}</span>
+    <span class="cs-chip-label" title="{{ email }}">{{ email }}</span>
+    {% if action %}
+      <form method="post" action="{{ action }}">
+        <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
+        <input type="hidden" name="email" value="{{ email }}">
+        <button class="cs-chip-remove" name="operation" value="remove" type="submit" title="{{ label }} {{ email }}">
+          <i class="fa fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ label }} {{ email }}</span>
+        </button>
+      </form>
+    {% endif %}
+  </li>
+{% endmacro %}
+
+{% macro collection_chip(source_group) %}
+  <li class="cs-chip cs-chip-collection">
+    <i class="fa fa-layer-group" aria-hidden="true"></i>
+    <a class="cs-chip-label" href="{{ path('admin_source_group_detail', {entityId: source_group.id}) }}" title="{{ source_group.name }}">{{ source_group.name }}</a>
+  </li>
+{% endmacro %}
+
+{% macro plural(count, word) %}{{ count }} {{ word }}{{ count > 1 ? 's' }}{% endmacro %}
+
+{% block main %}
+  {% import _self as ui %}
+  {% set organization = entity.instance %}
+
+  <div class="cs-orgs">
+    <section class="cs-org" aria-labelledby="organization-title">
+      <header class="cs-org-header">
+        <span class="cs-org-mark" aria-hidden="true">{{ organization.name|first|upper }}</span>
+        <div class="cs-org-heading">
+          <h2 id="organization-title">{{ organization.name }}</h2>
+          <p>
+            {% if can_manage %}
+              <span class="badge badge-success">Propriétaire</span>
+            {% else %}
+              <span class="badge badge-secondary">Membre</span> Gérée par {{ organization.owner.userIdentifier }}
+            {% endif %}
+          </p>
+        </div>
+        <ul class="cs-org-stats" aria-label="Résumé">
+          <li><i class="fa fa-user" aria-hidden="true"></i> {{ ui.plural(organization.members|length, 'membre') }}</li>
+          <li><i class="fa fa-users" aria-hidden="true"></i> {{ ui.plural(organization.teams|length, 'groupe') }}</li>
+          <li><i class="fa fa-layer-group" aria-hidden="true"></i> {{ ui.plural(organization.sourceGroups|length, 'collection') }}</li>
+        </ul>
+      </header>
+
+      <div class="cs-org-overview">
+        {% if can_manage %}
+          <div class="cs-org-panel">
+            <h3>Membres directs</h3>
+            <ul class="cs-chips">
+              {% for member in organization.members %}
+                {{ ui.member_chip(member.userIdentifier, path('admin_organizations_organization_membership', {id: organization.id}), 'organization_membership', 'Retirer de l’organisation') }}
+              {% else %}
+                <li class="cs-empty">Aucun membre direct.</li>
+              {% endfor %}
+            </ul>
+            <form method="post" action="{{ path('admin_organizations_organization_membership', {id: organization.id}) }}">
+              <input type="hidden" name="_token" value="{{ csrf_token('organization_membership') }}">
+              <label for="organization-member" class="visually-hidden">Adresse e-mail d’un compte existant</label>
+              <div class="input-group input-group-sm">
+                <input id="organization-member" name="email" type="email" class="form-control" maxlength="180" required placeholder="E-mail d’un compte existant">
+                <button class="btn btn-secondary" name="operation" value="add" type="submit">Ajouter à l’organisation</button>
+              </div>
+            </form>
+          </div>
+        {% endif %}
+
+        <div class="cs-org-panel">
+          <h3>Collections partagées avec l’organisation</h3>
+          <ul class="cs-chips">
+            {% for source_group in organization_sources %}
+              {{ ui.collection_chip(source_group) }}
+            {% else %}
+              <li class="cs-empty">Aucune collection de sources.</li>
+            {% endfor %}
+          </ul>
+          {% if can_manage and unassigned is not empty %}
+            <form method="post" action="{{ path('admin_organizations_attach_to_organization', {id: organization.id}) }}">
+              <input type="hidden" name="_token" value="{{ csrf_token('attach_to_organization') }}">
+              <label for="organization-sources" class="visually-hidden">Collection de sources à partager</label>
+              <div class="input-group input-group-sm">
+                <select id="organization-sources" name="source_group" class="form-select" required>
+                  <option value="">Choisir une collection…</option>
+                  {% for source_group in unassigned %}
+                    <option value="{{ source_group.id }}">{{ source_group.name }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-secondary" type="submit">Rattacher à l’organisation</button>
+              </div>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <h3 class="cs-org-section-title">
+        {{ can_manage ? 'Groupes' : 'Mes groupes' }} <span class="cs-count">{{ teams|length }}</span>
+      </h3>
+      <div class="cs-team-grid">
+        {% for team in teams %}
+          {% set team_sources = sources_by_team[team.id]|default([]) %}
+          {% set membership_action = can_manage ? path('admin_organizations_membership', {id: team.id}) : null %}
+          <article class="cs-team" aria-labelledby="team-title-{{ team.id }}">
+            <header class="cs-team-header">
+              <span class="cs-team-icon" aria-hidden="true"><i class="fa fa-users"></i></span>
+              <div>
+                <h4 id="team-title-{{ team.id }}">{{ team.name }}</h4>
+                <p>{{ ui.plural(team.members|length, 'membre') }} · {{ ui.plural(team_sources|length, 'collection') }}</p>
+              </div>
+            </header>
+
+            <div class="cs-team-block">
+              <h5>Membres</h5>
+              <ul class="cs-chips">
+                {% for member in team.members %}
+                  {{ ui.member_chip(member.userIdentifier, membership_action, 'team_membership', 'Retirer') }}
+                {% else %}
+                  <li class="cs-empty">Aucun membre ajouté.</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <div class="cs-team-block">
+              <h5>Collections</h5>
+              <ul class="cs-chips">
+                {% for source_group in team_sources %}
+                  {{ ui.collection_chip(source_group) }}
+                {% else %}
+                  <li class="cs-empty">Aucune collection rattachée.</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% if can_manage %}
+              <footer class="cs-team-actions">
+                <form method="post" action="{{ membership_action }}">
+                  <input type="hidden" name="_token" value="{{ csrf_token('team_membership') }}">
+                  <label for="member-email-{{ team.id }}" class="visually-hidden">Adresse e-mail d’un compte existant</label>
+                  <div class="input-group input-group-sm">
+                    <input id="member-email-{{ team.id }}" name="email" type="email" class="form-control" maxlength="180" required placeholder="E-mail d’un compte existant">
+                    <button class="btn btn-secondary" name="operation" value="add" type="submit">Ajouter le membre</button>
+                  </div>
+                </form>
+                {% if unassigned is not empty or organization_sources is not empty %}
+                  <form method="post" action="{{ path('admin_organizations_attach', {id: team.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('attach_source_group') }}">
+                    <label for="source-group-{{ team.id }}" class="visually-hidden">Collection de sources à partager</label>
+                    <div class="input-group input-group-sm">
+                      <select id="source-group-{{ team.id }}" name="source_group" class="form-select" required>
+                        <option value="">Choisir une collection…</option>
+                        {% for source_group in unassigned|merge(organization_sources) %}
+                          <option value="{{ source_group.id }}">{{ source_group.name }}</option>
+                        {% endfor %}
+                      </select>
+                      <button class="btn btn-secondary" type="submit">Rattacher au groupe</button>
+                    </div>
+                  </form>
+                {% endif %}
+              </footer>
+            {% endif %}
+          </article>
+        {% else %}
+          {% if not can_manage %}
+            <p class="cs-empty">Vous ne faites partie d’aucun groupe de cette organisation.</p>
+          {% endif %}
+        {% endfor %}
+
+        {% if can_manage %}
+          <form method="post" action="{{ path('admin_organizations_create_team', {id: organization.id}) }}" class="cs-team cs-team-new">
+            <input type="hidden" name="_token" value="{{ csrf_token('create_team') }}">
+            <span class="cs-team-icon" aria-hidden="true"><i class="fa fa-plus"></i></span>
+            <label for="team-name">Nouveau groupe</label>
+            <input id="team-name" name="name" class="form-control form-control-sm" maxlength="255" required placeholder="Nom du groupe">
+            <button class="btn btn-sm btn-primary" type="submit">Créer un groupe</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

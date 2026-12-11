@@ -350,3 +350,344 @@
     transform: none;
   }
 }
+
+/* Organizations: one card per organization, its groups as a mosaic */
+.cs-orgs {
+  --cs-org-accent: var(--ea-primary, var(--bs-primary));
+  display: grid;
+  gap: 1.5rem;
+}
+.cs-org {
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  background: var(--content-bg, var(--bs-body-bg));
+  box-shadow: var(--cs-card-shadow, 0 0.25rem 1rem rgb(15 23 42 / 8%));
+}
+.cs-org-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.1rem;
+}
+.cs-org-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.cs-org-heading h2 {
+  overflow-wrap: anywhere;
+}
+.cs-org-heading p {
+  margin: 0.2rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.cs-org-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  background: var(--cs-org-accent);
+  color: var(--ea-primary-foreground, #fff);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.cs-org-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.cs-org-stats li {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--secondary-bg, var(--bs-tertiary-bg));
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.cs-org-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.cs-org-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--cs-org-accent) 4%, transparent);
+}
+.cs-org-panel h3,
+.cs-team h5 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cs-org-panel form,
+.cs-team-actions form {
+  margin-top: auto;
+}
+.cs-org-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.cs-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.cs-team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--cs-org-accent);
+  border-radius: 0.75rem;
+  background: var(--content-bg, var(--bs-body-bg));
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.cs-team:hover {
+  box-shadow: var(--cs-card-shadow, 0 0.25rem 1rem rgb(15 23 42 / 8%));
+}
+.cs-team-header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.cs-team-header > div {
+  min-width: 0;
+}
+.cs-team-header h4 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-team-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.cs-team-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--cs-org-accent) 14%, transparent);
+  color: var(--cs-org-accent);
+}
+.cs-team-block {
+  display: grid;
+  gap: 0.45rem;
+}
+.cs-team-actions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--border-color);
+}
+.cs-team-new {
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  border: 2px dashed color-mix(in oklab, var(--cs-org-accent) 35%, var(--border-color));
+  background: color-mix(in oklab, var(--cs-org-accent) 3%, transparent);
+  text-align: center;
+}
+.cs-team-new:hover,
+.cs-team-new:focus-within {
+  border-color: var(--cs-org-accent);
+  box-shadow: none;
+}
+.cs-team-new label {
+  font-weight: 600;
+}
+.cs-team-new .form-control {
+  max-width: 16rem;
+}
+.cs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.2rem 0.25rem 0.2rem 0.2rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--content-bg, var(--bs-body-bg));
+  font-size: 0.82rem;
+}
+.cs-chip-collection {
+  padding: 0.25rem 0.7rem;
+  color: var(--cs-org-accent);
+}
+.cs-chip-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-chip form {
+  display: contents;
+}
+.cs-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--cs-org-accent) 18%, transparent);
+  color: var(--cs-org-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.cs-chip-remove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.cs-chip-remove:hover,
+.cs-chip-remove:focus-visible {
+  background: var(--bs-danger);
+  color: #fff;
+}
+.cs-chips .cs-empty {
+  font-size: 0.82rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-team {
+    transition: none;
+  }
+}
+.cs-orgs-logout {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+/* Detail pages: the organization card layout applied to every record.
+   Fields are grouped in one card per section to keep the page compact. */
+.cs-detail {
+  --cs-org-accent: var(--ea-primary, var(--bs-primary));
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.cs-detail > .cs-org-header {
+  margin-bottom: 0.25rem;
+}
+.cs-detail-id {
+  margin-left: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.cs-detail-section {
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--cs-org-accent) 4%, transparent);
+}
+.cs-detail-section .cs-org-section-title {
+  margin-bottom: 0.9rem;
+}
+.cs-detail-section .cs-org-section-title .fa {
+  color: var(--cs-org-accent);
+}
+.cs-detail-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem 1.5rem;
+}
+.cs-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.cs-detail-field-wide {
+  grid-column: 1 / -1;
+}
+.cs-detail-field > .field-label,
+.cs-detail-field > .field-value {
+  padding: 0;
+  background: none;
+}
+.cs-detail-field > .field-label h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cs-detail-field > .field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Comparison page: both projections side by side in their own panels. */
+.cs-detail-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.cs-detail-compare > .compare-main-data,
+.cs-detail-compare > .compare-revert-data {
+  display: block;
+  width: auto;
+  margin: 0;
+}
+.cs-detail-compare .field-label h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .cs-detail-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

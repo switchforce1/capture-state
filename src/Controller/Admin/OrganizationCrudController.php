@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Admin;
+
+use App\Builder\OrganizationOverviewBuilder;
+use App\Entity\Organization;
+use App\Entity\Team;
+use App\Entity\User;
+use App\Filter\OrganizationRoleFilter;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
+use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
+
+final class OrganizationCrudController extends AbstractCrudController
+{
+  public function __construct(private readonly OrganizationOverviewBuilder $overviewBuilder)
+  {
+  }
+
+  public static function getEntityFqcn(): string
+  {
+    return Organization::class;
+  }
+
+  public function configureCrud(Crud $crud): Crud
+  {
+    return $crud
+      ->setEntityLabelInSingular('Organisation')
+      ->setEntityLabelInPlural('Organisations')
+      ->setPageTitle(Crud::PAGE_DETAIL, static fn (Organization $organization): string => $organization->getName())
+      ->setPageTitle(Crud::PAGE_EDIT, static fn (Organization $organization): string => 'Renommer '.$organization->getName())
+      ->setPageTitle(Crud::PAGE_NEW, 'Nouvelle organisation')
+      ->setDefaultSort(['name' => 'ASC'])
+      ->setSearchFields(['name'])
+      ->setPaginatorPageSize(20)
+      ->overrideTemplate('crud/index', 'admin/organization/index.html.twig')
+      ->overrideTemplate('crud/detail', 'admin/organization/detail.html.twig');
+  }
+
+  public function configureActions(Actions $actions): Actions
+  {
+    $manages = fn (Organization $organization): bool => $organization->isManagedBy($this->currentUser());
+
+    return parent::configureActions($actions)
+      ->disable(Action::DELETE, Action::BATCH_DELETE)
+      ->update(Crud::PAGE_INDEX, Action::NEW, static fn (Action $action) => $action->setLabel('Créer une organisation')->setIcon('fa fa-plus'))
+      ->update(Crud::PAGE_INDEX, Action::DETAIL, static fn (Action $action) => $action->setLabel('Voir')->setIcon('fa fa-eye'))
+      ->update(Crud::PAGE_INDEX, Action::EDIT, static fn (Action $action) => $action->setLabel('Renommer')->displayIf($manages))
+      ->update(Crud::PAGE_DETAIL, Action::EDIT, static fn (Action $action) => $action->setLabel('Renommer')->setIcon('fa fa-pen')->displayIf($manages));
+  }
+
+  public function configureFilters(Filters $filters): Filters
+  {
+    return $filters
+      ->add(TextFilter::new('name', 'Nom'))
+      ->add(OrganizationRoleFilter::new('role', 'Mon rôle')->forUser($this->currentUser()));
+  }
+
+  public function configureFields(string $pageName): iterable
+  {
+    if ($pageName === Crud::PAGE_INDEX) {
+      return [
+        TextField::new('name', 'Nom'),
+        Field::new('id', 'Mon rôle')
+          ->setSortable(false)
+          ->setTemplatePath('admin/field/organization_role.html.twig'),
+        TextField::new('owner.userIdentifier', 'Propriétaire')->setSortable(false),
+        AssociationField::new('members', 'Membres directs')->setSortable(false),
+        AssociationField::new('teams', 'Groupes')->setSortable(false),
+        AssociationField::new('sourceGroups', 'Collections')->setSortable(false),
+      ];
+    }
+
+    return [
+      TextField::new('name', 'Nom de l’organisation')
+        ->setFormTypeOptions([
+          'empty_data' => '',
+          'constraints' => [new NotBlank(), new Length(max: 255)],
+          'attr' => ['maxlength' => 255],
+        ]),
+    ];
+  }
+
+  public function createEntity(string $entityFqcn): Organization
+  {
+    return new Organization('', $this->currentUser());
+  }
+
+  public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+  {
+    $queryBuilder = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+    $alias = $queryBuilder->getRootAliases()[0];
+
+    return $queryBuilder
+      ->andWhere(sprintf(
+        '(%1$s.owner = :participant OR :participant MEMBER OF %1$s.members OR EXISTS ('
+          .'SELECT participant_team.id FROM %2$s participant_team '
+          .'WHERE participant_team.organization = %1$s AND :participant MEMBER OF participant_team.members))',
+        $alias,
+        Team::class,
+      ))
+      ->setParameter('participant', $this->currentUser());
+  }
+
+  public function detail(AdminContext $context): KeyValueStore|Response
+  {
+    if (!$this->organization($context)->hasParticipant($this->currentUser())) {
+      throw $this->createNotFoundException();
+    }
+
+    return parent::detail($context);
+  }
+
+  public function edit(AdminContext $context): KeyValueStore|Response
+  {
+    $this->requireManager($this->organization($context));
+
+    return parent::edit($context);
+  }
+
+  public function updateEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+  {
+    $this->requireManager($entityInstance);
+    parent::updateEntity($entityManager, $entityInstance);
+  }
+
+  public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+  {
+    if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL) {
+      $overview = $this->overviewBuilder->build($responseParameters->get('entity')->getInstance(), $this->currentUser());
+      foreach ($overview as $key => $value) {
+        $responseParameters->set($key, $value);
+      }
+    }
+
+    return $responseParameters;
+  }
+
+  /** After creating or renaming, open the organization to manage its groups. */
+  protected function getRedirectResponseAfterSave(AdminContext $context, string $action): RedirectResponse
+  {
+    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $context->getEntity()->getPrimaryKeyValue()]);
+  }
+
+  private function organization(AdminContext $context): Organization
+  {
+    $organization = $context->getEntity()->getInstance();
+    if (!$organization instanceof Organization) {
+      throw $this->createNotFoundException();
+    }
+
+    return $organization;
+  }
+
+  private function requireManager(Organization $organization): void
+  {
+    if (!$organization->isManagedBy($this->currentUser())) {
+      throw $this->createNotFoundException();
+    }
+  }
+
+  private function currentUser(): User
+  {
+    $user = $this->getUser();
+    if (!$user instanceof User) {
+      throw $this->createAccessDeniedException();
+    }
+
+    return $user;
+  }
+}

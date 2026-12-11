@@ -25,78 +25,11 @@ final class OrganizationController extends AbstractController
   {
   }
 
-  #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
-  public function index(#[CurrentUser] User $user): Response
+  /** The organization list moved to the EasyAdmin CRUD; keep old links working. */
+  #[AdminRoute('', name: 'legacy_index', options: ['methods' => ['GET']])]
+  public function legacyIndex(): Response
   {
-    $organizations = $this->entityManager->getRepository(Organization::class)
-      ->findBy(['owner' => $user], ['name' => 'ASC']);
-    $teams = $this->entityManager->getRepository(Team::class)->createQueryBuilder('team')
-      ->addSelect('organization', 'participant')
-      ->join('team.organization', 'organization')
-      ->leftJoin('team.members', 'participant')
-      ->where('organization.owner = :user')
-      ->setParameter('user', $user)
-      ->orderBy('team.name', 'ASC')
-      ->getQuery()->getResult();
-    $teamsByOrganization = [];
-    foreach ($teams as $team) {
-      $teamsByOrganization[$team->getOrganization()->getId()][] = $team;
-    }
-
-    $memberships = $this->entityManager->getRepository(Team::class)->createQueryBuilder('team')
-      ->addSelect('organization')
-      ->join('team.organization', 'organization')
-      ->where(':user MEMBER OF team.members')
-      ->andWhere('organization.owner <> :user')
-      ->setParameter('user', $user)
-      ->orderBy('team.name', 'ASC')
-      ->getQuery()->getResult();
-    $memberOrganizations = $this->entityManager->getRepository(Organization::class)->createQueryBuilder('organization')
-      ->leftJoin(Team::class, 'team', 'WITH', 'team.organization = organization AND :user MEMBER OF team.members')
-      ->where('organization.owner <> :user')
-      ->andWhere(':user MEMBER OF organization.members OR team.id IS NOT NULL')
-      ->setParameter('user', $user)
-      ->orderBy('organization.name', 'ASC')
-      ->getQuery()->getResult();
-
-    $sourceGroups = $this->entityManager->getRepository(SourceGroup::class)
-      ->findBy(['owner' => $user], ['name' => 'ASC']);
-    $unassigned = [];
-    $assignedByOrganization = [];
-    $assignedByTeam = [];
-    foreach ($sourceGroups as $sourceGroup) {
-      if ($sourceGroup->getTeam() !== null) {
-        $assignedByTeam[$sourceGroup->getTeam()->getId()][] = $sourceGroup;
-      } elseif ($sourceGroup->getOrganization() !== null) {
-        $assignedByOrganization[$sourceGroup->getOrganization()->getId()][] = $sourceGroup;
-      } else {
-        $unassigned[] = $sourceGroup;
-      }
-    }
-
-    return $this->render('admin/security/organizations.html.twig', [
-      'organizations' => $organizations,
-      'teams_by_organization' => $teamsByOrganization,
-      'memberships' => $memberships,
-      'member_organizations' => $memberOrganizations,
-      'unassigned' => $unassigned,
-      'assigned_by_team' => $assignedByTeam,
-      'assigned_by_organization' => $assignedByOrganization,
-    ]);
-  }
-
-  #[AdminRoute('', name: 'create', options: ['methods' => ['POST']])]
-  #[IsCsrfTokenValid('create_organization')]
-  public function create(Request $request, #[CurrentUser] User $user): Response
-  {
-    $name = $this->readName($request);
-    if ($name !== null) {
-      $this->entityManager->persist(new Organization($name, $user));
-      $this->entityManager->flush();
-      $this->addFlash('success', 'Organisation créée.');
-    }
-
-    return $this->redirectToRoute('admin_organizations_index');
+    return $this->redirectToRoute('admin_organization_index', status: Response::HTTP_MOVED_PERMANENTLY);
   }
 
   #[AdminRoute('/{id}/teams', name: 'create_team', options: ['methods' => ['POST']])]
@@ -112,7 +45,7 @@ final class OrganizationController extends AbstractController
       $this->addFlash('success', 'Groupe créé.');
     }
 
-    return $this->redirectToRoute('admin_organizations_index');
+    return $this->redirectToOrganization($organization);
   }
 
   #[AdminRoute('/teams/{id}/membership', name: 'membership', options: ['methods' => ['POST']])]
@@ -159,7 +92,7 @@ final class OrganizationController extends AbstractController
       }
     });
 
-    return $this->redirectToRoute('admin_organizations_index');
+    return $this->redirectToOrganization($target instanceof Team ? $target->getOrganization() : $target);
   }
 
   #[AdminRoute('/teams/{id}/sources', name: 'attach', options: ['methods' => ['POST']])]
@@ -205,7 +138,12 @@ final class OrganizationController extends AbstractController
       $this->addFlash('success', 'Collection de sources rattachée.');
     });
 
-    return $this->redirectToRoute('admin_organizations_index');
+    return $this->redirectToOrganization($organization);
+  }
+
+  private function redirectToOrganization(Organization $organization): Response
+  {
+    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $organization->getId()]);
   }
 
   private function findManagedOrganization(int $id, User $user): Organization

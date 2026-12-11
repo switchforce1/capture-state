@@ -26,7 +26,7 @@ class Team
   public function __construct(
     #[ORM\Column(length: 255)]
     private string $name,
-    #[ORM\ManyToOne]
+    #[ORM\ManyToOne(inversedBy: 'teams')]
     #[ORM\JoinColumn(nullable: false)]
     private Organization $organization,
   ) {
