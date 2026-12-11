@@ -51,7 +51,7 @@
     <h2>Configurer une source</h2>
     <ol>
       <li>Créez une collection dans <strong>Collections de sources</strong> pour regrouper les API à suivre.</li>
-      <li>Dans <strong>Sources</strong>, créez une source avec son nom, sa méthode HTTP et son URL. Associez-la à la collection et renseignez les paramètres de requête nécessaires.</li>
+      <li>Dans <strong>Sources</strong>, créez une source avec son nom, sa méthode HTTP, son URL et son <strong>type de contenu</strong> : JSON, HTML ou XML. Le type détermine comment la réponse est lue et comparée. Associez-la à la collection et renseignez les paramètres de requête nécessaires.</li>
       <li>Enregistrez la source, puis ouvrez sa page de modification et cliquez sur <strong>Test endpoint</strong> pour vérifier la réponse sans enregistrer de capture.</li>
     </ol>
   </section>
@@ -69,8 +69,8 @@
     <h2>Utiliser l’IA sur une comparaison</h2>
     <ol>
       <li>Configurez un connecteur actif dans le menu, section <strong>Paramètres</strong>, sous <a href="{{ path('admin_ai_settings_index') }}">Connecteurs IA</a>.</li>
-      <li>Sur la fiche de la comparaison, utilisez <strong>Comparer avec une IA</strong> pour transmettre les deux captures JSON intégrales, ou <strong>Analyser les résultats de comparaison</strong> pour transmettre les différences calculées par Capture State. Dans ce second mode, les captures identiques sont signalées sans appel au fournisseur.</li>
-      <li>Choisissez le connecteur et cliquez sur <strong>Prévisualiser le prompt</strong>. Faites défiler les instructions et le JSON dans la modale. Le bouton <strong>Envoyer et analyser</strong> reste visible sous l’aperçu. Les données JSON sont limitées à 64 000 octets par analyse et l’appel peut être facturé par le fournisseur.</li>
+      <li>Sur la fiche de la comparaison, utilisez <strong>Comparer avec une IA</strong> pour transmettre les deux captures intégrales, ou <strong>Analyser les résultats de comparaison</strong> pour transmettre les différences calculées par Capture State. Dans ce second mode, les captures identiques sont signalées sans appel au fournisseur.</li>
+      <li>Choisissez le connecteur et cliquez sur <strong>Prévisualiser le prompt</strong>. Faites défiler les instructions et les données dans la modale. Le bouton <strong>Envoyer et analyser</strong> reste visible sous l’aperçu. Les données transmises sont limitées à 64 000 octets par analyse et l’appel peut être facturé par le fournisseur.</li>
       <li>Cliquez sur <strong>Enregistrer l’analyse</strong> pour retrouver le résultat Markdown sur la fiche. Vous pouvez conserver une analyse par comparaison, quel que soit le mode utilisé.</li>
     </ol>
   </section>

@@ -5,9 +5,18 @@ namespace App\Builder;
 
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
+use App\Entity\SourceType;
+use App\Formatter\SourceContentNormalizer;
 
 class ComparisonBuilder
 {
+    private SourceContentNormalizer $normalizer;
+
+    public function __construct(?SourceContentNormalizer $normalizer = null)
+    {
+        $this->normalizer = $normalizer ?? new SourceContentNormalizer();
+    }
+
     public function fullCapturePayload(Comparison $comparison): string
     {
         $first = $comparison->getSnapshot1();
@@ -16,8 +25,8 @@ class ComparisonBuilder
             throw new \InvalidArgumentException('Comparison needs two snapshots.');
         }
 
-        $firstJson = $this->captureJson($first);
-        $secondJson = $this->captureJson($second);
+        $firstJson = $this->fullCaptureJson($first);
+        $secondJson = $this->fullCaptureJson($second);
         if (!json_validate($firstJson) || !json_validate($secondJson)) {
             throw new \JsonException('Invalid capture JSON.');
         }
@@ -45,11 +54,26 @@ class ComparisonBuilder
 
     private function payload(Snapshot $snapshot): mixed
     {
-        // Raw JSON preserves object/list distinctions lost by associative decoding.
-        return json_decode($this->captureJson($snapshot), false, 512, JSON_THROW_ON_ERROR);
+        // Raw content preserves object/list distinctions lost by associative decoding.
+        return $this->normalizer->normalize($this->type($snapshot), $this->rawContent($snapshot));
     }
 
-    private function captureJson(Snapshot $snapshot): string
+    /** JSON captures are sent as is; HTML and XML captures as their raw text. */
+    private function fullCaptureJson(Snapshot $snapshot): string
+    {
+        $raw = $this->rawContent($snapshot);
+
+        return $this->type($snapshot) === SourceType::JSON_URL
+            ? $raw
+            : json_encode($raw, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    private function type(Snapshot $snapshot): SourceType
+    {
+        return $snapshot->getSource()?->getType() ?? SourceType::JSON_URL;
+    }
+
+    private function rawContent(Snapshot $snapshot): string
     {
         return $snapshot->getRawData() ?? json_encode($snapshot->getData(), JSON_THROW_ON_ERROR);
     }

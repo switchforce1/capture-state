@@ -31,7 +31,7 @@ class Snapshot
 
     #[ORM\ManyToOne(targetEntity: Source::class)]
     #[ORM\JoinColumn(nullable: false)]
-    private ?Source $source;
+    private ?Source $source = null;
 
     #[ORM\ManyToOne(targetEntity: SourceGroupSnapshot::class, inversedBy: 'snapshots')]
     #[ORM\JoinColumn(nullable: true)]

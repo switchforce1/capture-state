@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
+use App\Entity\SourceType;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
@@ -93,6 +94,7 @@ class SourceCrudController extends AbstractCrudController
             ->add(DateTimeFilter::new('createdAt', 'Date de création'))
             ->add(EntityFilter::new('sourceGroup', 'Groupe de sources'))
             ->add(EntityFilter::new('tags', 'Tags'))
+            ->add(ChoiceFilter::new('typeCode', 'Type de contenu')->setChoices(SourceType::choices()))
             ->add(ChoiceFilter::new('method', 'Méthode HTTP')->setChoices(array_combine(
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
@@ -128,10 +130,12 @@ class SourceCrudController extends AbstractCrudController
             ->setLabel('Name')
             ->setMaxLength(40)
             ->setFormTypeOption('attr.placeholder', 'My API source');
-        yield TextField::new('typeCode')
-            ->setValue('JSON_URL')
-            ->hideOnIndex()
-            ->hideOnForm();
+        // The code is stored, the label is displayed.
+        yield ChoiceField::new('typeCode', 'Type de contenu')
+            ->setChoices(SourceType::choices())
+            ->setFormTypeOption('placeholder', false)
+            ->renderAsBadges()
+            ->setHelp('Format de la réponse : il détermine comment la capture est lue et comparée.');
         yield ChoiceField::new('method')
             ->setLabel('HTTP method')
             ->setChoices([
@@ -146,7 +150,7 @@ class SourceCrudController extends AbstractCrudController
         yield TextField::new('url')
             ->setLabel('URL')
             ->setMaxLength(65)
-            ->setHelp('The endpoint that returns the JSON data to capture.')
+            ->setHelp('The endpoint that returns the JSON, HTML or XML content to capture.')
             ->setFormTypeOption('attr.placeholder', 'https://example.com/api/data')
             ->setColumns(8);
         yield IntegerField::new('snapshotCount', 'Captures')

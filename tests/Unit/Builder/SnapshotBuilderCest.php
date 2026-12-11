@@ -47,6 +47,48 @@ final class SnapshotBuilderCest
         $I->assertSame(['ok' => true], $snapshot->getData());
     }
 
+    public function capturesXmlWithDefaultAcceptHeader(UnitTester $I): void
+    {
+        $headers = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$headers): MockResponse {
+            $headers = $options['headers'];
+
+            return new MockResponse('<catalog><item id="1"/></catalog>');
+        });
+        $source = (new Source())
+            ->setLabel('Catalogue')
+            ->setUrl('https://example.test/catalog.xml')
+            ->setTypeCode('XML_URL');
+
+        $snapshot = (new SnapshotBuilder($client, new SnapshotFactory()))->buildSnapshot($source);
+
+        $I->assertContains('Accept: application/xml, text/xml;q=0.9', $headers);
+        $I->assertSame('<catalog><item id="1"/></catalog>', $snapshot->getRawData());
+        $I->assertSame(['catalog' => ['item[1]' => ['@id' => '1']]], $snapshot->getData());
+    }
+
+    public function keepsConfiguredAcceptHeaderLine(UnitTester $I): void
+    {
+        $headers = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$headers): MockResponse {
+            $headers = $options['headers'];
+
+            return new MockResponse('<p>ok</p>');
+        });
+        $source = (new Source())
+            ->setLabel('Page')
+            ->setUrl('https://example.test/')
+            ->setTypeCode('HTML_URL')
+            ->setOptions('{"headers":["accept: text/plain"]}');
+
+        (new SnapshotBuilder($client, new SnapshotFactory()))->buildSnapshot($source);
+
+        $I->assertSame(['accept: text/plain'], array_values(array_filter(
+            $headers,
+            static fn (string $header): bool => str_starts_with(strtolower($header), 'accept:'),
+        )));
+    }
+
     public function rejectsInvalidJsonRequestOptions(UnitTester $I): void
     {
         $source = (new Source())

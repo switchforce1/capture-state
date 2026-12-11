@@ -1,9 +1,9 @@
 name: Build Composer & Build npm
+# Runs only on pull requests targeting these branches, never on the push
+# created by a merge.
 on:
-  push:
-    branches: [ "main", "dev" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "dev", "develop", "release-candidate" ]
 
 permissions:
   contents: read
