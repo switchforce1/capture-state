@@ -73,4 +73,11 @@
       {% for step in 1..3 %}<li>{{ ('guide.group_' ~ step)|trans|raw }}</li>{% endfor %}
     </ol>
   </section>
+
+  <section class="guide-section guide-section--group">
+    <h2>{{ 'guide.schedule_title'|trans }}</h2>
+    <ol>
+      {% for step in 1..3 %}<li>{{ ('guide.schedule_' ~ step)|trans|raw }}</li>{% endfor %}
+    </ol>
+  </section>
 {% endblock %}

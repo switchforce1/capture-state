@@ -17,6 +17,9 @@ menu:
   comparisons: 'Comparaisons'
 
 entity:
+  capture_schedule:
+    singular: 'Planification'
+    plural: 'Planifications'
   source_group:
     singular: 'Collection de sources'
     plural: 'Collections de sources'
@@ -43,6 +46,16 @@ entity:
     plural: 'Organisations'
 
 field:
+  schedule_cron: 'Fréquence (cron)'
+  schedule_cron_help: 'Expression cron : minute heure jour mois jour-de-semaine. Exemples : « 0 * * * * » toutes les heures, « 30 8 * * * » chaque jour à 8 h 30, « 0 8 * * 1 » chaque lundi à 8 h, « 0 6 1 * * » le 1er de chaque mois à 6 h. Raccourcis : @hourly, @daily, @weekly, @monthly. Intervalle minimal : 5 minutes.'
+  schedule_timezone: 'Fuseau horaire'
+  schedule_enabled: 'Active'
+  schedule_compare: 'Comparer avec la capture précédente'
+  schedule_compare_help: 'Après chaque capture, crée une comparaison de collection avec la capture précédente de la même collection.'
+  schedule_next_run: 'Prochaine exécution'
+  schedule_last_run: 'Dernière exécution'
+  schedule_last_status: 'Dernier statut'
+  schedule_last_message: 'Compte rendu'
   reason: 'Motif'
   source: 'Source'
   sources: 'Sources'
@@ -71,6 +84,7 @@ field:
   collections: 'Collections'
 
 flash:
+  schedule_queued: 'L’exécution de « {name} » est en file d’attente. Le worker la traitera dans quelques instants.'
   group_created: 'Groupe créé.'
   member_added: 'Membre ajouté.'
   member_removed: 'Membre retiré.'
@@ -90,6 +104,8 @@ flash:
   analysis_deleted: 'Analyse supprimée de l’historique.'
 
 error:
+  schedule_invalid_cron: 'Cette expression cron n’est pas valide.'
+  schedule_too_frequent: 'Deux exécutions doivent être espacées d’au moins {minutes} minutes.'
   invalid_url: 'Source « {name} » : l’URL « {url} » n’est pas valide. Aucune capture n’est possible.'
   fetch_failed: 'Impossible d’interroger la source « {name} » : {details}'
   fetch_http: 'Impossible d’interroger la source « {name} » : HTTP {status} : {details}'
@@ -176,6 +192,10 @@ ai:
   view_source: 'Code Markdown'
 
 guide:
+  schedule_title: 'Planifier des captures'
+  schedule_1: 'Dans <strong>Planifications</strong>, créez une planification : choisissez la collection, la fréquence (expression cron, par exemple <code>0 8 * * *</code> pour chaque jour à 8 h) et le fuseau horaire.'
+  schedule_2: 'Cochez <strong>Comparer avec la capture précédente</strong> pour obtenir après chaque capture une comparaison de collection avec la capture précédente.'
+  schedule_3: '<strong>Exécuter maintenant</strong> lance la planification sans attendre. Le dernier statut et le compte rendu de chaque exécution s’affichent dans la liste et le détail.'
   title: 'Guide d’utilisation'
   sharing: 'Pour partager des données, ouvrez <a href="{url}">Organisations</a>, créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources pour donner aux membres accès à ses sources, captures et comparaisons.'
   setup_title: 'Configurer une source'
@@ -290,3 +310,12 @@ legal:
 
 detail:
   technical_comparison: 'Comparaison technique'
+
+schedule:
+  status:
+    success: 'Réussie'
+    partial: 'Partielle'
+    failed: 'Échec'
+  summary_captures: '{count, plural, =0 {Aucune capture} one {# capture} other {# captures}}'
+  summary_comparisons: '{count, plural, =0 {aucune comparaison} one {# comparaison} other {# comparaisons}}'
+  summary_comparisons_failed: '{count, plural, one {# comparaison a échoué} other {# comparaisons ont échoué}}'

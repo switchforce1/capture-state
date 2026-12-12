@@ -1,0 +1,26 @@
+# Capture State worker: runs the capture schedules (scheduler tick + queued runs).
+# Install:
+#   sudo cp deploy/systemd/capture-state-worker.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now capture-state-worker
+# Adjust User and WorkingDirectory to the deployment.
+[Unit]
+Description=Capture State worker (scheduled captures)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/capture-state
+Environment=APP_ENV=prod
+# The worker stops itself after an hour or 256 MB; systemd starts a fresh one.
+ExecStart=/usr/bin/php bin/console messenger:consume scheduler_default async --time-limit=3600 --memory-limit=256M --no-interaction
+Restart=always
+RestartSec=5
+# Lets the current run finish before stopping.
+KillSignal=SIGTERM
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

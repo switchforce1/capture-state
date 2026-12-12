@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Entity\CaptureSchedule;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -20,7 +21,7 @@ final class CaptureAccessFilter extends SQLFilter
   {
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
-      Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      Source::class, SourceGroupSnapshot::class, CaptureSchedule::class => $this->accessibleGroup("$alias.source_group_id"),
       Snapshot::class => $this->snapshotAccess($alias),
       Comparison::class => $this->accessibleSource("$alias.source_id")
         .' AND '.$this->accessibleSnapshot("$alias.snapshot1_id")
