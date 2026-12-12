@@ -112,6 +112,8 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(SnapshotCrudController::class, 'entity.snapshot.plural', 'fa fa-camera')->setAction('index');
         yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'entity.group_snapshot.plural', 'fa fa-layer-group')
             ->setAction('index');
+        yield MenuItem::linkTo(CaptureScheduleCrudController::class, 'entity.capture_schedule.plural', 'fa fa-clock')
+            ->setAction('index');
 
         yield MenuItem::section('menu.comparisons');
         yield MenuItem::linkTo(ComparisonCrudController::class, 'entity.comparison.plural', 'fa fa-binoculars')->setAction('index');

@@ -39,6 +39,23 @@ class SourceGroupSnapshotRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * The most recent capture of the same collection, before $current, that holds at least one source capture.
+     */
+    public function findPreviousWithSnapshots(SourceGroupSnapshot $current): ?SourceGroupSnapshot
+    {
+        return $this->createQueryBuilder('groupSnapshot')
+            ->andWhere('groupSnapshot.sourceGroup = :group')
+            ->andWhere('groupSnapshot.id < :current')
+            ->andWhere('EXISTS (SELECT snapshot.id FROM App\\Entity\\Snapshot snapshot WHERE snapshot.sourceGroupSnapshot = groupSnapshot)')
+            ->setParameter('group', $current->getSourceGroup())
+            ->setParameter('current', $current->getId())
+            ->orderBy('groupSnapshot.id', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
 //    /**
 //     * @return SourceGroupSnapshot[] Returns an array of SourceGroupSnapshot objects
 //     */

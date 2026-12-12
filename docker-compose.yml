@@ -16,6 +16,19 @@ services:
     volumes:
       - .:/var/www/app/
     restart: on-failure
+  # Runs the capture schedules: the scheduler tick every minute and the queued runs.
+  # Restarted every hour (--time-limit) so that it picks up code changes and frees memory.
+  worker:
+    build:
+      context: ./.docker/php
+    env_file:
+        - ./.docker/.env
+    volumes:
+      - .:/var/www/app/
+    depends_on:
+      - db
+    restart: unless-stopped
+    command: php bin/console messenger:consume scheduler_default async --time-limit=3600 --memory-limit=256M -vv
   nginx:
     build:
       context: ./.docker/nginx
