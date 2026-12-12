@@ -23,6 +23,7 @@ use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
 use App\Controller\Admin\TagCrudController;
 use App\Entity\Comparison;
+use App\Builder\DashboardStatsBuilder;
 use App\Translation\Locales;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -33,8 +34,10 @@ use App\Entity\SourceGroupSnapshot;
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
 {
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly DashboardStatsBuilder $statsBuilder,
+    ) {
     }
 
     public function index(): Response
@@ -53,6 +56,7 @@ class DashboardController extends AbstractDashboardController
             ],
             'recentSnapshots' => $doctrine->getRepository(Snapshot::class)->findBy([], ['createdAt' => 'DESC'], 5),
             'recentComparisons' => $doctrine->getRepository(Comparison::class)->findBy([], ['createdAt' => 'DESC'], 5),
+            'stats' => $this->statsBuilder->build(),
         ]);
     }
 

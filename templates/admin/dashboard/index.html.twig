@@ -4,10 +4,118 @@
 
 {% block main %}
   <div class="cs-home">
-    <p class="cs-home-intro">
-      {{ 'dashboard.intro'|trans }}
-      <a href="{{ path('admin_documentation_guide') }}">{{ 'dashboard.read_guide'|trans }}</a>
-    </p>
+    {# Greeting chosen by admin.js from the visitor's local hour. #}
+    {% set cs_name = app.user ? app.user.userIdentifier|split('@')|first : '' %}
+    <section class="cs-hello" aria-labelledby="cs-hello-title">
+      <div class="cs-hello-text">
+        <h2 id="cs-hello-title" data-cs-greeting
+          data-morning="{{ 'dashboard.greeting_morning'|trans({name: cs_name}) }}"
+          data-afternoon="{{ 'dashboard.greeting_afternoon'|trans({name: cs_name}) }}"
+          data-evening="{{ 'dashboard.greeting_evening'|trans({name: cs_name}) }}">{{ 'dashboard.greeting_morning'|trans({name: cs_name}) }}</h2>
+        <p>{{ 'dashboard.week_summary'|trans({snapshots: stats.week.snapshots, comparisons: stats.week.comparisons}) }}</p>
+        <p class="cs-home-intro">
+          {{ 'dashboard.intro'|trans }}
+          <a href="{{ path('admin_documentation_guide') }}">{{ 'dashboard.read_guide'|trans }}</a>
+        </p>
+      </div>
+      <div class="cs-hello-actions">
+        <a class="btn btn-light" href="{{ path('admin_source_group_snapshot_new') }}"><i class="fa fa-camera" aria-hidden="true"></i> {{ 'dashboard.capture_collection'|trans }}</a>
+        <a class="btn btn-outline-light" href="{{ path('admin_source_group_comparison_new') }}"><i class="fa fa-binoculars" aria-hidden="true"></i> {{ 'dashboard.compare_snapshots'|trans }}</a>
+      </div>
+    </section>
+
+    {# Totals, counted up by admin.js, with what changed over the last 7 days. #}
+    <ul class="cs-kpis" aria-label="{{ 'dashboard.kpis'|trans }}">
+      {% for kpi in [
+        {key: 'sources', icon: 'fa fa-dot-circle', url: path('admin_source_index'), label: 'entity.source.plural'},
+        {key: 'snapshots', icon: 'fa fa-camera', url: path('admin_snapshot_index'), label: 'entity.snapshot.plural'},
+        {key: 'comparisons', icon: 'fa fa-binoculars', url: path('admin_comparison_index'), label: 'entity.comparison.plural'},
+        {key: 'analyses', icon: 'fa fa-robot', url: path('admin_comparison_index'), label: 'dashboard.ai_analyses'},
+      ] %}
+        <li class="cs-kpi cs-kpi-{{ kpi.key }}">
+          <a href="{{ kpi.url }}">
+            <span class="cs-kpi-icon" aria-hidden="true"><i class="{{ kpi.icon }}"></i></span>
+            <span class="cs-kpi-value" data-cs-count="{{ stats.totals[kpi.key] }}">{{ stats.totals[kpi.key]|format_number }}</span>
+            <span class="cs-kpi-label">{{ kpi.label|trans }}</span>
+            <span class="cs-kpi-trend {{ stats.week[kpi.key] > 0 ? 'is-up' }}">
+              {% if stats.week[kpi.key] > 0 %}<i class="fa fa-arrow-trend-up" aria-hidden="true"></i>{% endif %}
+              {{ 'dashboard.this_week'|trans({count: stats.week[kpi.key]}) }}
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="cs-insights">
+      <section class="cs-recent cs-activity" aria-labelledby="cs-activity-title">
+        <header>
+          <h2 id="cs-activity-title">{{ 'dashboard.activity_title'|trans({days: constant('App\\Builder\\DashboardStatsBuilder::ACTIVITY_DAYS')}) }}</h2>
+          <ul class="cs-legend" aria-hidden="true">
+            <li><span class="cs-swatch cs-series-snapshots"></span>{{ 'entity.snapshot.plural'|trans }}</li>
+            <li><span class="cs-swatch cs-series-comparisons"></span>{{ 'entity.comparison.plural'|trans }}</li>
+          </ul>
+        </header>
+        {% if stats.activityMax == 0 %}
+          <p class="cs-empty">{{ 'dashboard.activity_empty'|trans }}</p>
+        {% else %}
+          {% set cs_scale = stats.activityMax %}
+          <div class="cs-chart" role="img" aria-label="{{ 'dashboard.activity_title'|trans({days: stats.activity|length}) }}">
+            <div class="cs-chart-grid" aria-hidden="true">
+              <span data-value="{{ cs_scale }}"></span>
+              <span data-value="{{ (cs_scale / 2)|round(0, 'ceil') }}"></span>
+              <span data-value="0"></span>
+            </div>
+            <ol class="cs-chart-days">
+              {% for day in stats.activity %}
+                {% set cs_label = day.date|format_date('medium') %}
+                <li class="cs-chart-day {{ loop.last ? 'is-today' }}" tabindex="0" style="--i: {{ loop.index0 }}"
+                  data-cs-tip-title="{{ cs_label }}" data-cs-tip-snapshots="{{ 'entity.snapshot.plural'|trans }} : {{ day.snapshots }}"
+                  data-cs-tip-comparisons="{{ 'entity.comparison.plural'|trans }} : {{ day.comparisons }}">
+                  <div class="cs-chart-bars">
+                    <span class="cs-chart-bar cs-series-snapshots" style="--h: {{ (day.snapshots / cs_scale * 100)|round(1) }}%"></span>
+                    <span class="cs-chart-bar cs-series-comparisons" style="--h: {{ (day.comparisons / cs_scale * 100)|round(1) }}%"></span>
+                  </div>
+                  <span class="cs-chart-label">{{ day.date|format_date(pattern: 'd') }}</span>
+                </li>
+              {% endfor %}
+            </ol>
+            <div class="cs-chart-tip" hidden></div>
+          </div>
+          {# The same figures for screen readers and as the chart's table view. #}
+          <table class="visually-hidden">
+            <caption>{{ 'dashboard.activity_title'|trans({days: stats.activity|length}) }}</caption>
+            <thead><tr><th scope="col">{{ 'dashboard.day'|trans }}</th><th scope="col">{{ 'entity.snapshot.plural'|trans }}</th><th scope="col">{{ 'entity.comparison.plural'|trans }}</th></tr></thead>
+            <tbody>
+              {% for day in stats.activity %}
+                <tr><th scope="row">{{ day.date|format_date('medium') }}</th><td>{{ day.snapshots }}</td><td>{{ day.comparisons }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      </section>
+
+      <section class="cs-recent cs-top-sources" aria-labelledby="cs-top-title">
+        <header>
+          <h2 id="cs-top-title">{{ 'dashboard.top_sources'|trans({days: constant('App\\Builder\\DashboardStatsBuilder::TOP_SOURCE_DAYS')}) }}</h2>
+        </header>
+        {% if stats.topSources is empty %}
+          <p class="cs-empty">{{ 'dashboard.top_sources_empty'|trans }}</p>
+        {% else %}
+          {% set cs_top = stats.topSources|first.count %}
+          <ol>
+            {% for source in stats.topSources %}
+              <li>
+                <div class="cs-top-line">
+                  <a href="{{ path('admin_source_detail', {entityId: source.id}) }}">{{ source.label }}</a>
+                  <span class="cs-count">{{ 'dashboard.captures_count'|trans({count: source.count}) }}</span>
+                </div>
+                <span class="cs-top-bar" style="--w: {{ (source.count / cs_top * 100)|round(1) }}%" aria-hidden="true"></span>
+              </li>
+            {% endfor %}
+          </ol>
+        {% endif %}
+      </section>
+    </div>
 
     <ol class="cs-steps" aria-label="{{ 'dashboard.steps'|trans }}">
       <li class="cs-step">
@@ -85,8 +193,9 @@
           <ul>
             {% for snapshot in recentSnapshots %}
               <li>
+                <span class="cs-recent-icon" aria-hidden="true"><i class="fa fa-camera"></i></span>
                 <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.id}) }}">{{ snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans }}</a>
-                <time datetime="{{ snapshot.createdAt|date('c') }}">{{ snapshot.createdAt|format_datetime('medium', 'short') }}</time>
+                <time datetime="{{ snapshot.createdAt|date('c') }}" data-cs-relative title="{{ snapshot.createdAt|format_datetime('medium', 'short') }}">{{ snapshot.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}
           </ul>
@@ -104,8 +213,9 @@
           <ul>
             {% for comparison in recentComparisons %}
               <li>
+                <span class="cs-recent-icon" aria-hidden="true"><i class="fa fa-binoculars"></i></span>
                 <a href="{{ path('admin_comparison_detail', {entityId: comparison.id}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'common.comparison_number'|trans({id: comparison.id})) }}</a>
-                <time datetime="{{ comparison.createdAt|date('c') }}">{{ comparison.createdAt|format_datetime('medium', 'short') }}</time>
+                <time datetime="{{ comparison.createdAt|date('c') }}" data-cs-relative title="{{ comparison.createdAt|format_datetime('medium', 'short') }}">{{ comparison.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}
           </ul>

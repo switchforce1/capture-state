@@ -153,6 +153,20 @@ class DashboardCest
       Assert::assertSame(self::BASE_URL.'/admin/source', $dashboard->selectLink('Sources')->attr('href'));
       Assert::assertSame(self::BASE_URL.'/admin/comparison', $dashboard->selectLink('Comparaisons de sources')->attr('href'));
       Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/snapshot/%d"]', $snapshot->getId())));
+      // Key figures, activity and top sources only count what the user can see.
+      foreach (['sources' => 1, 'snapshots' => 1, 'comparisons' => 1, 'analyses' => 0] as $kpi => $total) {
+        Assert::assertSame((string) $total, $dashboard->filter('.cs-kpi-'.$kpi.' [data-cs-count]')->attr('data-cs-count'), $kpi);
+      }
+      Assert::assertStringContainsString('+1', $dashboard->filter('.cs-kpi-snapshots .cs-kpi-trend')->text());
+      Assert::assertCount(14, $dashboard->filter('.cs-chart-day'));
+      Assert::assertSame('100%', preg_replace('/.*--h: ([0-9.]+%).*/', '$1', $dashboard->filter('.cs-chart-day.is-today .cs-series-snapshots')->attr('style')));
+      Assert::assertCount(14, $dashboard->filter('.cs-activity table tbody tr'));
+      Assert::assertCount(1, $dashboard->filter(sprintf('.cs-top-sources a[href$="/admin/source/%d"]', $source->getId())));
+      Assert::assertCount(2, $dashboard->filter('time[data-cs-relative]'));
+      $outsiderDashboard = $this->get($outsider, '/admin');
+      Assert::assertSame('0', $outsiderDashboard->filter('.cs-kpi-snapshots [data-cs-count]')->attr('data-cs-count'));
+      Assert::assertCount(0, $outsiderDashboard->filter('.cs-chart-day'));
+      Assert::assertCount(0, $outsiderDashboard->filter('.cs-top-sources a'));
       Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/comparison/%d"]', $comparison->getId())));
 
       foreach (['comparison', 'snapshot', 'source-group-snapshot', 'source-group-comparison', 'source-group', 'tag'] as $section) {
