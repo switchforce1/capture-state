@@ -62,6 +62,7 @@ field:
   options_help: 'Objeto JSON opcional con opciones de Symfony HttpClient, por ejemplo {example}'
 
 action:
+  run_schedule_now: 'Ejecutar ahora'
   view: 'Ver'
   rename: 'Renombrar'
   view_sources: 'Ver las fuentes'

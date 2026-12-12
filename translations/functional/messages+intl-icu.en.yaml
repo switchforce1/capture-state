@@ -17,6 +17,9 @@ menu:
   comparisons: 'Comparisons'
 
 entity:
+  capture_schedule:
+    singular: 'Schedule'
+    plural: 'Schedules'
   source_group:
     singular: 'Source collection'
     plural: 'Source collections'
@@ -43,6 +46,16 @@ entity:
     plural: 'Organizations'
 
 field:
+  schedule_cron: 'Frequency (cron)'
+  schedule_cron_help: 'Cron expression: minute hour day month weekday. Examples: “0 * * * *” every hour, “30 8 * * *” every day at 8:30, “0 8 * * 1” every Monday at 8:00, “0 6 1 * *” on the 1st of each month at 6:00. Shortcuts: @hourly, @daily, @weekly, @monthly. Minimum interval: 5 minutes.'
+  schedule_timezone: 'Time zone'
+  schedule_enabled: 'Enabled'
+  schedule_compare: 'Compare with the previous capture'
+  schedule_compare_help: 'After each capture, creates a collection comparison with the previous capture of the same collection.'
+  schedule_next_run: 'Next run'
+  schedule_last_run: 'Last run'
+  schedule_last_status: 'Last status'
+  schedule_last_message: 'Report'
   reason: 'Reason'
   source: 'Source'
   sources: 'Sources'
@@ -71,6 +84,7 @@ field:
   collections: 'Collections'
 
 flash:
+  schedule_queued: '“{name}” is queued. The worker will run it in a moment.'
   group_created: 'Group created.'
   member_added: 'Member added.'
   member_removed: 'Member removed.'
@@ -90,6 +104,8 @@ flash:
   analysis_deleted: 'Analysis removed from the history.'
 
 error:
+  schedule_invalid_cron: 'This cron expression is not valid.'
+  schedule_too_frequent: 'Two runs must be at least {minutes} minutes apart.'
   invalid_url: 'Source “{name}”: the URL “{url}” is not valid. No capture can be taken.'
   fetch_failed: 'Unable to fetch source “{name}”: {details}'
   fetch_http: 'Unable to fetch source “{name}”: HTTP {status}: {details}'
@@ -176,6 +192,10 @@ ai:
   view_source: 'Markdown source'
 
 guide:
+  schedule_title: 'Schedule captures'
+  schedule_1: 'In <strong>Schedules</strong>, create a schedule: pick the collection, the frequency (a cron expression, for example <code>0 8 * * *</code> for every day at 8:00) and the time zone.'
+  schedule_2: 'Tick <strong>Compare with the previous capture</strong> to get a collection comparison with the previous capture after each run.'
+  schedule_3: '<strong>Run now</strong> starts the schedule right away. The last status and the report of each run show in the list and the detail page.'
   title: 'User guide'
   sharing: 'To share data, open <a href="{url}">Organizations</a>, create an organization and then a group, and add its members by email address. Then attach your source collection to give the members access to its sources, captures and comparisons.'
   setup_title: 'Configure a source'
@@ -290,3 +310,12 @@ legal:
 
 detail:
   technical_comparison: 'Technical comparison'
+
+schedule:
+  status:
+    success: 'Succeeded'
+    partial: 'Partial'
+    failed: 'Failed'
+  summary_captures: '{count, plural, =0 {No captures} one {# capture} other {# captures}}'
+  summary_comparisons: '{count, plural, =0 {no comparisons} one {# comparison} other {# comparisons}}'
+  summary_comparisons_failed: '{count, plural, one {# comparison failed} other {# comparisons failed}}'

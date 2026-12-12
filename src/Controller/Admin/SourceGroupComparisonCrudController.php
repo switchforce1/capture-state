@@ -2,13 +2,9 @@
 
 namespace App\Controller\Admin;
 
-use App\Builder\ComparisonBuilder;
+use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\Comparison;
-use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
-use App\Factory\ComparisonFactory;
-use App\Formatter\DateTimeFormatter;
-use App\Formatter\SourceGroupSnapshotFormatter;
 use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -74,61 +70,20 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
     #[IsCsrfTokenValid('capture_action')]
     public function createComparisons(
         AdminContext                 $adminContext,
-        ComparisonBuilder            $comparisonBuilder,
-        SourceGroupSnapshotFormatter $sourceGroupSnapshotFormatter,
-        ComparisonFactory            $comparisonFactory
+        SourceGroupComparisonBuilder $sourceGroupComparisonBuilder,
     ) {
         $id = $adminContext->getRequest()->attributes->get('id');
         /** @var SourceGroupComparison $sourceGroupComparison */
         $sourceGroupComparison = $this->container->get('doctrine')
             ->getRepository(SourceGroupComparison::class)
             ->find($id) ?? throw $this->createNotFoundException();
-        $sourceGroupSnapshot1 = $sourceGroupComparison->getSourceGroupSnapshot1();
-        $formattedSourceSnapshots1 = $sourceGroupSnapshotFormatter->getFormattedSourceSnapshots($sourceGroupSnapshot1);
-        $sourceGroupSnapshot2 = $sourceGroupComparison->getSourceGroupSnapshot2();
-        $formattedSourceSnapshots2 = $sourceGroupSnapshotFormatter->getFormattedSourceSnapshots($sourceGroupSnapshot2);
 
-        $created = 0;
-        $failed = 0;
-        /**
-         * @var int $sourceId
-         * @var Snapshot $snapShot1
-         */
-        foreach ($formattedSourceSnapshots1 as $sourceId => $snapShot1) {
-            if (
-                !array_key_exists($sourceId, $formattedSourceSnapshots2) ||
-                ! $snapShot1 instanceof Snapshot ||
-                ! $formattedSourceSnapshots2[$sourceId] instanceof Snapshot
-            ) {
-                continue;
-            }
-            $source = $snapShot1->getSource();
-            $snapShot2 = $formattedSourceSnapshots2[$sourceId];
-
-            $reason = sprintf(
-                '%s : %s => {%s} VS {%s} at %s',
-                $sourceGroupComparison->getReason(),
-                $source->getLabel(),
-                DateTimeFormatter::format($snapShot1->getCreatedAt()),
-                DateTimeFormatter::format($snapShot2->getCreatedAt()),
-                DateTimeFormatter::format(new \DateTimeImmutable())
-            );
-            $comparison = $comparisonFactory->create($snapShot1, $snapShot2);
-            $comparison
-                ->setSource($source)
-                ->setReason($reason);
-
-            try {
-                $comparisonBuilder->refreshComparisonData($comparison);
-                $this->persistEntity(
-                    $this->container->get('doctrine')->getManagerForClass(Comparison::class),
-                    $comparison
-                );
-                ++$created;
-            } catch (\JsonException $exception) {
-                ++$failed;
-            }
+        ['comparisons' => $comparisons, 'failed' => $failed] = $sourceGroupComparisonBuilder->buildComparisons($sourceGroupComparison);
+        $entityManager = $this->container->get('doctrine')->getManagerForClass(Comparison::class);
+        foreach ($comparisons as $comparison) {
+            $this->persistEntity($entityManager, $comparison);
         }
+        $created = count($comparisons);
         $this->flash($failed ? 'warning' : 'success', 'flash.comparisons_created', ['created' => $created, 'failed' => $failed]);
 
         // The comparisons list is sorted newest first, so it shows the new ones.
