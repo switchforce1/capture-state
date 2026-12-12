@@ -8,12 +8,16 @@ use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class TagCrudController extends AbstractCrudController
 {
+  use InlineFilters;
+
   public static function getEntityFqcn(): string
   {
     return Tag::class;
@@ -34,6 +38,13 @@ class TagCrudController extends AbstractCrudController
     $tag->setOwner($user);
 
     return $tag;
+  }
+
+  public function configureFilters(Filters $filters): Filters
+  {
+    return $filters
+      ->add(TextFilter::new('label', 'field.label'))
+      ->add(TextFilter::new('description', 'field.description'));
   }
 
   public function configureFields(string $pageName): iterable

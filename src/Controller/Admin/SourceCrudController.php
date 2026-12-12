@@ -43,6 +43,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceCrudController extends AbstractCrudController
 {
+    use InlineFilters;
     use TranslatesMessages;
 
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
@@ -85,13 +86,9 @@ class SourceCrudController extends AbstractCrudController
                 $field?->setValue($count);
                 $field?->setFormattedValue($count);
             }
-
-            $filterParameters = $this->renderFilters($this->getContext());
-            $responseParameters->set('inline_filters_form', $filterParameters->get('filters_form')->createView());
-            $responseParameters->set('inline_filters_query', $filterParameters->get('form_action_query_string_as_array'));
         }
 
-        return $responseParameters;
+        return $this->addInlineFilters($responseParameters);
     }
 
     public function configureFilters(Filters $filters): Filters
