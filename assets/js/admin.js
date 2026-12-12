@@ -1,9 +1,11 @@
 import  '../styles/admin.css'
 import '../styles/admin/themes.css';
 import { initThemePicker } from './admin/theme';
+import { initDashboard } from './admin/dashboard';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
+initDashboard();
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');
