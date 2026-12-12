@@ -1234,3 +1234,129 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 @media (prefers-reduced-motion: reduce) {
   .cs-hello, .cs-hello::before, .cs-hello::after, .cs-kpi a, .cs-chart-bar, .cs-top-bar { animation: none; }
 }
+
+/* Dynamic lists (assets/js/admin/datatable.js) */
+.cs-filters {
+  margin-bottom: 1rem;
+}
+.cs-filters > summary {
+  padding: .75rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.cs-filters > summary .fa {
+  margin-inline: .25rem .35rem;
+  color: var(--text-muted);
+}
+.cs-filters-count {
+  margin-inline-start: .35rem;
+  background: var(--button-primary-bg, #257de0);
+  color: #fff;
+}
+.cs-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.cs-filter-chips[hidden] {
+  display: none;
+}
+.cs-filter-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  max-width: 100%;
+  padding: .2rem .35rem .2rem .75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-size: .8rem;
+}
+.cs-filter-chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-filter-chips button {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+}
+.cs-filter-chips button:hover {
+  background: var(--border-color);
+}
+.cs-grid {
+  position: relative;
+  scroll-margin-top: 1rem;
+}
+.cs-grid:focus {
+  outline: none;
+}
+.cs-grid > * {
+  transition: opacity .15s;
+}
+.cs-grid.is-loading > * {
+  opacity: .5;
+  pointer-events: none;
+}
+.cs-grid.is-loading::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--button-primary-bg, #257de0);
+  animation: cs-grid-loading 1s ease-in-out infinite alternate;
+}
+@keyframes cs-grid-loading {
+  to { left: 65%; }
+}
+.cs-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.5rem;
+  width: 100%;
+  padding-block: .75rem;
+  font-size: .85rem;
+}
+.cs-pager-range {
+  margin: 0;
+  color: var(--text-muted);
+}
+.cs-pager-form {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+}
+.cs-pager-form label {
+  margin: 0;
+  white-space: nowrap;
+}
+.cs-pager-form .form-select {
+  width: auto;
+}
+.cs-pager-form input[type="number"] {
+  width: 5rem;
+}
+.cs-pager .list-pagination {
+  flex: 1;
+  width: auto;
+  padding: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-grid > * { transition: none; }
+  .cs-grid.is-loading::before { width: 100%; animation: none; }
+}

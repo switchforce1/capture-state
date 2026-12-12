@@ -36,6 +36,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class ComparisonCrudController extends AbstractCrudController
 {
+    use InlineFilters;
     use TranslatesMessages;
 
     public static function getEntityFqcn(): string
@@ -63,7 +64,7 @@ class ComparisonCrudController extends AbstractCrudController
             $responseParameters->set('ai_history', $this->analyses->listFor($entity->getInstance()));
         }
 
-        return $responseParameters;
+        return $this->addInlineFilters($responseParameters);
     }
 
     public function configureFilters(Filters $filters): Filters

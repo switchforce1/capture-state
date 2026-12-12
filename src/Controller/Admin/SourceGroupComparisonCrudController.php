@@ -15,6 +15,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -24,6 +26,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceGroupComparisonCrudController extends AbstractCrudController
 {
+    use InlineFilters;
     use TranslatesMessages;
 
     public function configureCrud(Crud $crud): Crud
@@ -37,6 +40,13 @@ class SourceGroupComparisonCrudController extends AbstractCrudController
     public static function getEntityFqcn(): string
     {
         return SourceGroupComparison::class;
+    }
+
+    public function configureFilters(Filters $filters): Filters
+    {
+        return $filters
+            ->add(TextFilter::new('code', 'field.code'))
+            ->add(TextFilter::new('reason', 'field.reason'));
     }
 
     public function configureFields(string $pageName): iterable

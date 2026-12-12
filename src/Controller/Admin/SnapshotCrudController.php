@@ -16,6 +16,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SnapshotCrudController extends AbstractCrudController
 {
+    use InlineFilters;
+
     public static function getEntityFqcn(): string
     {
         return Snapshot::class;
