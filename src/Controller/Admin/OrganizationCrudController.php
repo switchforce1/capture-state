@@ -6,9 +6,9 @@ namespace App\Controller\Admin;
 
 use App\Builder\OrganizationOverviewBuilder;
 use App\Entity\Organization;
-use App\Entity\Team;
 use App\Entity\User;
 use App\Filter\OrganizationRoleFilter;
+use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -34,10 +34,13 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 
 final class OrganizationCrudController extends AbstractCrudController
 {
+  use InlineFilters;
   use TranslatesMessages;
 
-  public function __construct(private readonly OrganizationOverviewBuilder $overviewBuilder)
-  {
+  public function __construct(
+    private readonly OrganizationOverviewBuilder $overviewBuilder,
+    private readonly OrganizationRepository $organizations,
+  ) {
   }
 
   public static function getEntityFqcn(): string
@@ -111,18 +114,10 @@ final class OrganizationCrudController extends AbstractCrudController
 
   public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
   {
-    $queryBuilder = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
-    $alias = $queryBuilder->getRootAliases()[0];
-
-    return $queryBuilder
-      ->andWhere(sprintf(
-        '(%1$s.owner = :participant OR :participant MEMBER OF %1$s.members OR EXISTS ('
-          .'SELECT participant_team.id FROM %2$s participant_team '
-          .'WHERE participant_team.organization = %1$s AND :participant MEMBER OF participant_team.members))',
-        $alias,
-        Team::class,
-      ))
-      ->setParameter('participant', $this->currentUser());
+    return $this->organizations->restrictToParticipant(
+      parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters),
+      $this->currentUser(),
+    );
   }
 
   public function detail(AdminContext $context): KeyValueStore|Response
@@ -156,7 +151,7 @@ final class OrganizationCrudController extends AbstractCrudController
       }
     }
 
-    return $responseParameters;
+    return $this->addInlineFilters($responseParameters);
   }
 
   /** After creating or renaming, open the organization to manage its groups. */

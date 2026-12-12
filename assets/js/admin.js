@@ -2,10 +2,12 @@ import  '../styles/admin.css'
 import '../styles/admin/themes.css';
 import { initThemePicker } from './admin/theme';
 import { initDashboard } from './admin/dashboard';
+import { initDatatable } from './admin/datatable';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 initDashboard();
+initDatatable();
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');
@@ -110,18 +112,6 @@ if (searchForm) {
         }, 300);
     });
 }
-
-document.querySelector('[data-source-filters]')?.addEventListener('formdata', ({ target, formData }) => {
-    for (const field of target.querySelectorAll('[data-filter-name]')) {
-        const name = field.dataset.filterName;
-        const keys = [...formData.keys()].filter((key) => key.startsWith(name + '['));
-        const hasValue = keys.some((key) => !key.startsWith(name + '[comparison]')
-            && formData.getAll(key).some((value) => value.trim() !== ''));
-        if (!hasValue) {
-            keys.forEach((key) => formData.delete(key));
-        }
-    }
-});
 
 // AI analysis: the provider can take a while to answer the form, so the page
 // shows a waiting screen with the elapsed time and blocks a second submission.

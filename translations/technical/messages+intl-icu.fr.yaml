@@ -141,10 +141,14 @@ organization:
   team_name_placeholder: 'Nom du groupe'
   create_team: 'Créer un groupe'
 
-source_index:
-  toggle_filters: 'Afficher / masquer les filtres'
-  active_filters: 'Filtres actifs'
+datatable:
+  filters: 'Filtres'
   apply_filters: 'Appliquer les filtres'
+  reset_filters: 'Réinitialiser'
+  range: '{first} à {last} sur {total, plural, one {# résultat} other {# résultats}}'
+  page_size: 'Lignes par page'
+  go_to_page: 'Aller à la page'
+  go: 'Aller'
 
 ai:
   connector: 'Connecteur'
@@ -215,6 +219,10 @@ home:
   open_workspace: 'Accéder à mon espace'
 
 js:
+  results_found_one: '{count} résultat.'
+  results_found_other: '{count} résultats.'
+  remove_filter: 'Retirer le filtre {name}'
+  list_loading: 'Chargement de la liste…'
   ai_running_title: 'Analyse IA en cours'
   ai_running_text: 'Le fournisseur compare les captures. Cela peut prendre jusqu’à une minute : gardez cette page ouverte.'
   ai_running_button: 'Analyse en cours…'
