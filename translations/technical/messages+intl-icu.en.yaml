@@ -141,10 +141,14 @@ organization:
   team_name_placeholder: 'Group name'
   create_team: 'Create a group'
 
-source_index:
-  toggle_filters: 'Show / hide filters'
-  active_filters: 'Active filters'
+datatable:
+  filters: 'Filters'
   apply_filters: 'Apply filters'
+  reset_filters: 'Reset'
+  range: '{first} to {last} of {total, plural, one {# result} other {# results}}'
+  page_size: 'Rows per page'
+  go_to_page: 'Go to page'
+  go: 'Go'
 
 ai:
   connector: 'Connector'
@@ -215,6 +219,10 @@ home:
   open_workspace: 'Open my workspace'
 
 js:
+  results_found_one: '{count} result.'
+  results_found_other: '{count} results.'
+  remove_filter: 'Remove the {name} filter'
+  list_loading: 'Loading the list…'
   ai_running_title: 'AI analysis in progress'
   ai_running_text: 'The provider is comparing the captures. This can take up to a minute: keep this page open.'
   ai_running_button: 'Analysing…'

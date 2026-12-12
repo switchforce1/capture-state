@@ -1,0 +1,52 @@
+{# Every list: filters above the table, and the hooks assets/js/admin/datatable.js
+   needs to refresh the rows without reloading the page. Links and forms keep
+   working as plain GET requests without the script. #}
+{% extends '@!EasyAdmin/crud/index.html.twig' %}
+
+{% block filters %}
+  {% if inline_filters_form is not defined %}{{ parent() }}{% endif %}
+{% endblock filters %}
+
+{% block main %}
+  {% if inline_filters_form is defined and inline_filters_form|length > 0 %}
+    {% set has_active_filters = app.request.query.all['filters']|default([]) is not empty %}
+    <details class="card cs-filters" data-cs-filters{% if has_active_filters %} open{% endif %}>
+      <summary class="card-header">
+        <i class="fa fa-filter" aria-hidden="true"></i>
+        {{ 'datatable.filters'|trans }}
+        <span class="badge cs-filters-count" data-cs-filters-count{% if not has_active_filters %} hidden{% endif %}>{{ app.request.query.all['filters']|default([])|length }}</span>
+      </summary>
+      <div class="card-body">
+        {% form_theme inline_filters_form with ea().crud.formThemes only %}
+        {{ form_start(inline_filters_form, {attr: {'data-cs-filters-form': '', novalidate: 'novalidate'}}) }}
+          {% for name, value in inline_filters_query|ea_flatten_array %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+          {% endfor %}
+          <div class="source-filters-grid">
+            {% for field in inline_filters_form %}
+              <div class="source-filter-field" data-filter-name="{{ field.vars.full_name }}">
+                <label class="form-label" for="{{ field.value.vars.id }}">{{ field.vars.label|trans }}</label>
+                {{ form_widget(field) }}
+                {{ form_errors(field) }}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary" data-cs-filters-apply>{{ 'datatable.apply_filters'|trans }}</button>
+            <a class="btn btn-secondary" data-cs-filters-reset href="{{ ea_url().unset('filters').set('page', 1).setAction('index') }}">{{ 'datatable.reset_filters'|trans }}</a>
+          </div>
+        {{ form_end(inline_filters_form) }}
+      </div>
+    </details>
+    <ul class="cs-filter-chips" data-cs-filter-chips hidden></ul>
+  {% endif %}
+  <p class="visually-hidden" role="status" data-cs-grid-status></p>
+  {# EasyAdmin binds its confirmation dialog on page load only. Rows loaded later
+     hand their action over to this button, see datatable.js. #}
+  <button type="button" hidden data-action-confirmation="true" data-cs-action-proxy></button>
+  {{ parent() }}
+{% endblock main %}
+
+{% block datagrid %}
+  <div class="cs-grid" data-cs-grid tabindex="-1">{{ parent() }}</div>
+{% endblock datagrid %}

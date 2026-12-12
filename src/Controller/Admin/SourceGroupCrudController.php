@@ -4,9 +4,15 @@ namespace App\Controller\Admin;
 
 use App\Entity\SourceGroup;
 use App\Entity\User;
+use App\Repository\OrganizationRepository;
+use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -15,6 +21,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SourceGroupCrudController extends AbstractCrudController
 {
+    use InlineFilters;
+
   public function configureCrud(Crud $crud): Crud
   {
     return $crud
@@ -51,6 +59,23 @@ class SourceGroupCrudController extends AbstractCrudController
             ->add(Crud::PAGE_DETAIL, $captures)
             ->add(Crud::PAGE_INDEX, $sources)
             ->add(Crud::PAGE_INDEX, $captures);
+    }
+
+    public function configureFilters(Filters $filters): Filters
+    {
+        return $filters
+            ->add(TextFilter::new('name', 'field.name'))
+            ->add(EntityFilter::new('organization', 'field.organization')
+                ->setFormTypeOption('value_type_options.choice_label', 'name')
+                ->setFormTypeOption('value_type_options.query_builder', function (OrganizationRepository $organizations): QueryBuilder {
+                    /** @var User $user */
+                    $user = $this->getUser();
+
+                    return $organizations
+                        ->restrictToParticipant($organizations->createQueryBuilder('organization'), $user)
+                        ->orderBy('organization.name');
+                }))
+            ->add(DateTimeFilter::new('createdAt', 'field.created_at'));
     }
 
     public function configureFields(string $pageName): iterable

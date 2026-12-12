@@ -13,6 +13,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -23,6 +24,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceGroupSnapshotCrudController extends AbstractCrudController
 {
+    use InlineFilters;
     use TranslatesMessages;
 
     public function configureCrud(Crud $crud): Crud
@@ -35,7 +37,10 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
 
     public function configureFilters(Filters $filters): Filters
     {
-        return $filters->add(EntityFilter::new('sourceGroup', 'field.source_group'));
+        return $filters
+            ->add(TextFilter::new('name', 'field.name'))
+            ->add(TextFilter::new('code', 'field.code'))
+            ->add(EntityFilter::new('sourceGroup', 'field.source_group'));
     }
 
     public static function getEntityFqcn(): string

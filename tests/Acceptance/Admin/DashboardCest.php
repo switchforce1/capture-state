@@ -170,8 +170,27 @@ class DashboardCest
       Assert::assertCount(1, $dashboard->filter(sprintf('.cs-recent a[href$="/admin/comparison/%d"]', $comparison->getId())));
 
       foreach (['comparison', 'snapshot', 'source-group-snapshot', 'source-group-comparison', 'source-group', 'tag'] as $section) {
-        $this->get($owner, "/admin/$section");
+        $list = $this->get($owner, "/admin/$section");
+        Assert::assertCount(1, $list->filter('[data-cs-grid] table.datagrid'), $section);
+        Assert::assertGreaterThan(0, $list->filter('[data-cs-filters-form] [data-filter-name]')->count(), $section);
+        Assert::assertSame('1', $list->filter('[data-cs-pager]')->attr('data-cs-count'), $section);
+        Assert::assertSame('1 à 1 sur 1 résultat', $list->filter('.cs-pager-range')->text(), $section);
+        Assert::assertCount(0, $list->filter('.action-filters-button'), $section);
       }
+      // An unused filter selects nothing, so it is not applied along with the others.
+      $filters = $this->get($owner, '/admin/source')->filter('[data-cs-filters-form]');
+      foreach (['typeCode', 'method', 'sourceGroup'] as $filter) {
+        Assert::assertCount(1, $filters->filter('select[name="filters['.$filter.'][value]"] option[value=""]'), $filter);
+      }
+      // The rows per page follow the URL, limited to the offered sizes.
+      foreach (['10' => '10', '50' => '50', '5000' => '20', 'x' => '20'] as $asked => $applied) {
+        $list = $this->get($owner, '/admin/tag?pageSize='.$asked);
+        Assert::assertSame($applied, $list->filter('[data-cs-page-size] option[selected]')->attr('value'));
+      }
+      $list = $this->get($owner, '/admin/tag?pageSize=10&filters[label][comparison]=like&filters[label][value]=no-such-tag');
+      Assert::assertCount(0, $list->filter('[data-cs-grid] tr[data-id]'));
+      Assert::assertNotNull($list->filter('[data-cs-filters]')->attr('open'));
+      Assert::assertSame('10', $list->filter('[data-cs-filters-form] input[name="pageSize"]')->attr('value'));
       $sourceDetail = $this->get($owner, '/admin/source/'.$source->getId());
       foreach ([
         '/admin/source/'.$source->getId() => '/admin/source',
@@ -232,6 +251,12 @@ class DashboardCest
       Assert::assertStringContainsString($marker, $this->get($member, $roleFilter('member'))->filter('tbody')->text());
       Assert::assertStringNotContainsString($marker, $this->get($member, $roleFilter('owner'))->filter('tbody')->text());
       Assert::assertStringNotContainsString($marker, $this->get($outsider, '/admin/organization')->filter('tbody')->text());
+      // The organization filter only offers the user's own organizations.
+      $organizationChoices = fn (HttpBrowser $client): string => $this->get($client, '/admin/source-group')
+        ->filter('select[name="filters[organization][value]"]')->text();
+      Assert::assertStringContainsString($marker, $organizationChoices($owner));
+      Assert::assertStringContainsString($marker, $organizationChoices($member));
+      Assert::assertStringNotContainsString($marker, $organizationChoices($outsider));
       $memberView = $this->get($member, $organizationPath);
       Assert::assertStringContainsString('Équipe de capture', $memberView->text());
       Assert::assertCount(0, $memberView->filter('form[action*="/admin/organizations/"]'));
