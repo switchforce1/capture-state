@@ -66,6 +66,44 @@ echo "INSERT INTO doctrine_migration_versions (version, executed_at, execution_t
 PHP
 ```
 
+## Captures planifiées
+
+Les utilisateurs planifient la capture d’une collection de sources dans **Captures → Planifications** : fréquence en expression cron (par exemple `0 8 * * *` pour chaque jour à 8 h, ou `@hourly`), fuseau horaire et comparaison automatique avec la capture précédente. Deux exécutions doivent être espacées d’au moins 5 minutes. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance.
+
+Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
+
+### En local avec Docker
+
+Le service `worker` du `docker-compose.yml` démarre avec la stack (`make start`). Après la migration :
+
+```bash
+docker compose exec php php bin/console doctrine:migrations:migrate
+docker compose up -d worker
+make worker-logs                                         # suivre les exécutions
+docker compose exec php php bin/console debug:scheduler  # prochain tick
+docker compose exec php php bin/console messenger:stats  # messages en attente
+docker compose exec php php bin/console messenger:failed:show
+```
+
+Après une modification du code PHP, lancez `make worker-restart` : le worker s’arrête proprement et Docker le relance.
+
+### Sur Ubuntu
+
+Le worker tourne comme un service systemd. Adaptez `User` et `WorkingDirectory` dans [`deploy/systemd/capture-state-worker.service`](deploy/systemd/capture-state-worker.service), puis :
+
+```bash
+sudo cp deploy/systemd/capture-state-worker.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now capture-state-worker
+journalctl -u capture-state-worker -f
+```
+
+À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance le worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
+
+### Base PostgreSQL 9.6
+
+Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez la migration `Version20261212200000` avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par `Version20261212200000` aux trois endroits.
+
 ## Documentation pour les assistants IA
 
 Le contexte technique partagé pour les assistants de développement est documenté dans

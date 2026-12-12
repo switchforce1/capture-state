@@ -17,6 +17,9 @@ menu:
   comparisons: 'Comparações'
 
 entity:
+  capture_schedule:
+    singular: 'Agendamento'
+    plural: 'Agendamentos'
   source_group:
     singular: 'Coleção de fontes'
     plural: 'Coleções de fontes'
@@ -43,6 +46,16 @@ entity:
     plural: 'Organizações'
 
 field:
+  schedule_cron: 'Frequência (cron)'
+  schedule_cron_help: 'Expressão cron: minuto hora dia mês dia-da-semana. Exemplos: «0 * * * *» a cada hora, «30 8 * * *» todos os dias às 8:30, «0 8 * * 1» toda segunda-feira às 8:00, «0 6 1 * *» no dia 1 de cada mês às 6:00. Atalhos: @hourly, @daily, @weekly, @monthly. Intervalo mínimo: 5 minutos.'
+  schedule_timezone: 'Fuso horário'
+  schedule_enabled: 'Ativo'
+  schedule_compare: 'Comparar com a captura anterior'
+  schedule_compare_help: 'Após cada captura, cria uma comparação de coleção com a captura anterior da mesma coleção.'
+  schedule_next_run: 'Próxima execução'
+  schedule_last_run: 'Última execução'
+  schedule_last_status: 'Último estado'
+  schedule_last_message: 'Relatório'
   reason: 'Motivo'
   source: 'Fonte'
   sources: 'Fontes'
@@ -71,6 +84,7 @@ field:
   collections: 'Coleções'
 
 flash:
+  schedule_queued: 'A execução de «{name}» está na fila. O worker vai processá-la em instantes.'
   group_created: 'Grupo criado.'
   member_added: 'Membro adicionado.'
   member_removed: 'Membro removido.'
@@ -90,6 +104,8 @@ flash:
   analysis_deleted: 'Análise removida do histórico.'
 
 error:
+  schedule_invalid_cron: 'Esta expressão cron não é válida.'
+  schedule_too_frequent: 'Duas execuções devem estar separadas por pelo menos {minutes} minutos.'
   invalid_url: 'Fonte «{name}»: o URL «{url}» não é válido. Não é possível fazer nenhuma captura.'
   fetch_failed: 'Não é possível consultar a fonte «{name}»: {details}'
   fetch_http: 'Não é possível consultar a fonte «{name}»: HTTP {status}: {details}'
@@ -176,6 +192,10 @@ ai:
   view_source: 'Código Markdown'
 
 guide:
+  schedule_title: 'Agendar capturas'
+  schedule_1: 'Em <strong>Agendamentos</strong>, crie um agendamento: escolha a coleção, a frequência (uma expressão cron, por exemplo <code>0 8 * * *</code> para todos os dias às 8:00) e o fuso horário.'
+  schedule_2: 'Marque <strong>Comparar com a captura anterior</strong> para obter, após cada captura, uma comparação de coleção com a captura anterior.'
+  schedule_3: '<strong>Executar agora</strong> inicia o agendamento sem esperar. O último estado e o relatório de cada execução aparecem na lista e no detalhe.'
   title: 'Guia de utilização'
   sharing: 'Para partilhar dados, abra <a href="{url}">Organizações</a>, crie uma organização e depois um grupo, e adicione os membros pelo endereço de e-mail. Depois associe a sua coleção de fontes para dar aos membros acesso às respetivas fontes, capturas e comparações.'
   setup_title: 'Configurar uma fonte'
@@ -290,3 +310,12 @@ legal:
 
 detail:
   technical_comparison: 'Comparação técnica'
+
+schedule:
+  status:
+    success: 'Concluída'
+    partial: 'Parcial'
+    failed: 'Falhou'
+  summary_captures: '{count, plural, =0 {Nenhuma captura} one {# captura} other {# capturas}}'
+  summary_comparisons: '{count, plural, =0 {nenhuma comparação} one {# comparação} other {# comparações}}'
+  summary_comparisons_failed: '{count, plural, one {# comparação falhou} other {# comparações falharam}}'
