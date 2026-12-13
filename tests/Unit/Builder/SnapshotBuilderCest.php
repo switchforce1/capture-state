@@ -104,4 +104,20 @@ final class SnapshotBuilderCest
             ))->buildSnapshot($source),
         );
     }
+
+    public function recordsStatusAndHeadersOfEveryResponse(UnitTester $I): void
+    {
+        $client = new MockHttpClient(new MockResponse('{"error":"gone"}', [
+            'http_code' => 503,
+            'response_headers' => ['Content-Type: application/json', 'X-Version: 2', 'X-Version: 3'],
+        ]));
+        $source = (new Source())->setLabel('Example')->setUrl('https://example.test/data');
+
+        $snapshot = (new SnapshotBuilder($client, new SnapshotFactory()))->buildSnapshot($source);
+
+        $I->assertSame(503, $snapshot->getStatusCode());
+        $I->assertSame(['content-type' => ['application/json'], 'x-version' => ['2', '3']], $snapshot->getResponseHeaders());
+        $I->assertSame('{"error":"gone"}', $snapshot->getRawData());
+        $I->assertSame(['error' => 'gone'], $snapshot->getData());
+    }
 }

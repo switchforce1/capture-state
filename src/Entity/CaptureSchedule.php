@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Builder\CronExpressionBuilder;
 use App\Repository\CaptureScheduleRepository;
+use App\Check\CheckRule;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -27,11 +28,16 @@ class CaptureSchedule
   public const COMPARE_PREVIOUS = 'previous';
   public const COMPARE_REFERENCE = 'reference';
 
+  public const AI_DIFF = 'diff';
+  public const AI_CAPTURES = 'captures';
+
   public const STATUS_QUEUED = 'queued';
   public const STATUS_RUNNING = 'running';
   public const STATUS_SUCCESS = 'success';
   public const STATUS_PARTIAL = 'partial';
   public const STATUS_FAILED = 'failed';
+  /** Captured, but at least one verification failed. */
+  public const STATUS_CHECKS_FAILED = 'checks_failed';
   /** Switched off while its run was waiting. */
   public const STATUS_CANCELLED = 'cancelled';
 
@@ -109,6 +115,30 @@ class CaptureSchedule
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?Snapshot $lastSnapshot = null;
 
+  /** An AI analysis of each new comparison, recorded in the comparison's history. */
+  #[ORM\Column]
+  private bool $aiAnalysis = false;
+
+  #[ORM\Column(length: 16)]
+  #[Assert\Choice(choices: [self::AI_DIFF, self::AI_CAPTURES])]
+  private string $aiMode = self::AI_DIFF;
+
+  /** A connector of the owner, used by the analysis and the AI verifications (table ai_connector). */
+  #[ORM\Column(nullable: true)]
+  private ?int $aiConnectorId = null;
+
+  /** Language of the AI answers, the interface language of whoever saved the schedule. */
+  #[ORM\Column(length: 5)]
+  private string $aiLocale = 'fr';
+
+  /**
+   * Verifications run on each capture, see App\Check\CheckRule.
+   *
+   * @var list<array{kind: string, path: ?string, operator: ?string, value: ?string}>
+   */
+  #[ORM\Column(type: 'json')]
+  private array $checks = [];
+
   #[ORM\Column]
   private \DateTimeImmutable $createdAt;
 
@@ -141,6 +171,12 @@ class CaptureSchedule
       $this->referenceGroupSnapshot = null;
       $this->referenceSnapshot = null;
     }
+    if ($this->comparisonMode === self::COMPARE_NONE) {
+      $this->aiAnalysis = false;
+    }
+    if (!$this->usesAi()) {
+      $this->aiConnectorId = null;
+    }
 
     return $this;
   }
@@ -154,6 +190,52 @@ class CaptureSchedule
   public function getReference(): SourceGroupSnapshot|Snapshot|null
   {
     return $this->isSourceTarget() ? $this->referenceSnapshot : $this->referenceGroupSnapshot;
+  }
+
+  public function hasAiChecks(): bool
+  {
+    foreach ($this->checks as $rule) {
+      if ($rule['kind'] === CheckRule::KIND_AI) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  public function usesAi(): bool
+  {
+    return $this->aiAnalysis || $this->hasAiChecks();
+  }
+
+  #[Assert\Callback]
+  public function validateAiAndChecks(ExecutionContextInterface $context): void
+  {
+    $violation = static fn (string $message, string $path) => $context->buildViolation($message)
+      ->atPath($path)
+      ->setTranslationDomain('messages')
+      ->addViolation();
+
+    if ($this->aiAnalysis && $this->comparisonMode === self::COMPARE_NONE) {
+      $violation('error.schedule_ai_needs_comparison', 'aiAnalysis');
+    }
+    if ($this->usesAi() && $this->aiConnectorId === null) {
+      $violation('error.schedule_ai_connector_required', 'aiConnectorId');
+    }
+    if (count($this->checks) > CheckRule::MAX_RULES) {
+      $violation('error.check_too_many', 'checks');
+    }
+    foreach ($this->checks as $index => $rule) {
+      $problem = CheckRule::problem($rule);
+      if ($problem !== null) {
+        $field = match ($problem) {
+          'error.check_path_required' => 'path',
+          'error.check_operator_required' => 'operator',
+          default => $rule['kind'] === CheckRule::KIND_PATH && $problem === 'error.check_too_long' && mb_strlen((string) $rule['path']) > CheckRule::MAX_LENGTH ? 'path' : 'value',
+        };
+        $violation($problem, "checks[$index].$field");
+      }
+    }
   }
 
   #[Assert\Callback]
@@ -424,6 +506,75 @@ class CaptureSchedule
   public function getLastGroupSnapshot(): ?SourceGroupSnapshot
   {
     return $this->lastGroupSnapshot;
+  }
+
+  public function isAiAnalysis(): bool
+  {
+    return $this->aiAnalysis;
+  }
+
+  public function setAiAnalysis(bool $aiAnalysis): self
+  {
+    $this->aiAnalysis = $aiAnalysis;
+
+    return $this;
+  }
+
+  public function getAiMode(): string
+  {
+    return $this->aiMode;
+  }
+
+  public function setAiMode(string $aiMode): self
+  {
+    $this->aiMode = $aiMode;
+
+    return $this;
+  }
+
+  public function getAiConnectorId(): ?int
+  {
+    return $this->aiConnectorId;
+  }
+
+  public function setAiConnectorId(?int $aiConnectorId): self
+  {
+    $this->aiConnectorId = $aiConnectorId;
+
+    return $this;
+  }
+
+  public function getAiLocale(): string
+  {
+    return $this->aiLocale;
+  }
+
+  public function setAiLocale(string $aiLocale): self
+  {
+    $this->aiLocale = $aiLocale;
+
+    return $this;
+  }
+
+  /** @return list<array{kind: string, path: ?string, operator: ?string, value: ?string}> */
+  public function getChecks(): array
+  {
+    return $this->checks;
+  }
+
+  /** @param iterable<array<string, mixed>> $checks Empty rows from the form are dropped. */
+  public function setChecks(iterable $checks): self
+  {
+    $rules = [];
+    foreach ($checks as $rule) {
+      $rule = CheckRule::normalize((array) $rule);
+      if ($rule['path'] !== null || $rule['value'] !== null || $rule['kind'] === CheckRule::KIND_AI && $rule['value'] !== null) {
+        $rules[] = $rule;
+      }
+    }
+    $this->checks = $rules;
+
+    return $this;
   }
 
   public function getLastSnapshot(): ?Snapshot

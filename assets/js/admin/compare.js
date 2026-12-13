@@ -1,5 +1,6 @@
 import '../../styles/admin/compare.css'
 import { t } from './i18n';
+import { initComparisonForm, showComputePrompt } from './comparison-form';
 
 const escapeHtml = (value) => value
     .replaceAll('&', '&amp;')
@@ -51,11 +52,18 @@ const renderJson = (data) => {
     if (Object.keys(data)[0] === 'snapshot2') sides.reverse();
     return sides
         .map(([name, value, otherValue]) => {
+        // Indentation becomes a margin, capped in CSS: deep HTML trees stay
+        // readable and a wrapped line stays aligned with its own key.
         const rendered = renderValue(value, otherValue, 0)
             .split('\n')
-        .map((line) => `<span class="json-line">${escapeHtml(line)
-            .replaceAll('__DIFF__', '<mark class="json-difference">')
-            .replaceAll('__END_DIFF__', '</mark>')}</span>`)
+            .map((line) => {
+                const text = line.trimStart();
+                const depth = (line.length - text.length) / 2;
+
+                return `<span class="json-line" style="--depth: ${depth}">${escapeHtml(text)
+                    .replaceAll('__DIFF__', '<mark class="json-difference">')
+                    .replaceAll('__END_DIFF__', '</mark>')}</span>`;
+            })
             .join('');
 
         return `<section class="comparison-snapshot json-${name}">
@@ -149,3 +157,6 @@ document.querySelectorAll('[data-copy-snapshot]').forEach((button) => {
         status.textContent = '';
     });
 });
+
+initComparisonForm();
+showComputePrompt();

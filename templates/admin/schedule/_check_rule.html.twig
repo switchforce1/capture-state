@@ -1,0 +1,6 @@
+{# Text of one verification rule, see App\Check\CheckRule. #}
+{%- if rule.kind == 'ai' -%}
+  <span class="badge badge-secondary">{{ 'schedule.check.kind.ai'|trans }}</span> {{ rule.value }}
+{%- else -%}
+  <code>{{ rule.path }}</code> {{ ('schedule.check.operator.' ~ rule.operator)|trans }}{% if rule.value is not null %} <code>{{ rule.value }}</code>{% endif %}
+{%- endif -%}

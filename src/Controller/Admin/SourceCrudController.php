@@ -323,7 +323,11 @@ class SourceCrudController extends AbstractCrudController
         }
 
         $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $snapshot);
-        $this->flash('success', 'flash.snapshot_created');
+        if ($snapshot->getStatusCode() >= 400) {
+            $this->flash('warning', 'flash.snapshot_created_http_error', ['status' => $snapshot->getStatusCode()]);
+        } else {
+            $this->flash('success', 'flash.snapshot_created');
+        }
 
 
         $url = $this->container->get(AdminUrlGenerator::class)
@@ -345,8 +349,14 @@ class SourceCrudController extends AbstractCrudController
         }
 
         try {
-            if ($snapshotBuilder->buildSnapshot($source) === null) {
-                throw new UserRuntimeException('error.no_snapshot');
+            $snapshot = $snapshotBuilder->buildSnapshot($source)
+                ?? throw new UserRuntimeException('error.no_snapshot');
+            if ($snapshot->getStatusCode() >= 400) {
+                throw new UserRuntimeException('error.fetch_http', [
+                    'name' => (string) $source->getLabel(),
+                    'status' => $snapshot->getStatusCode(),
+                    'details' => mb_strimwidth((string) $snapshot->getRawData(), 0, 300, '…'),
+                ]);
             }
             $this->flash('success', 'flash.endpoint_ok', ['name' => (string) $source->getLabel()]);
         } catch (\Throwable $exception) {

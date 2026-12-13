@@ -19,11 +19,14 @@ final class SourceGroupCaptureBuilderCest
 {
   public function capturesEverySourceAndSkipsTheFailingOnes(UnitTester $I): void
   {
-    $client = new MockHttpClient(static fn (string $method, string $url): MockResponse => str_contains($url, 'down')
-      ? new MockResponse('unavailable', ['http_code' => 503])
-      : new MockResponse('{"ok":true}'));
+    $client = new MockHttpClient(static fn (string $method, string $url): MockResponse => match (true) {
+      str_contains($url, 'down') => new MockResponse('', ['error' => 'Connection refused']),
+      str_contains($url, 'broken') => new MockResponse('unavailable', ['http_code' => 503]),
+      default => new MockResponse('{"ok":true}'),
+    });
     $group = new SourceGroup();
-    foreach (['up' => 'https://example.test/up', 'down' => 'https://example.test/down', 'invalid' => 'not a url'] as $label => $url) {
+    $sources = ['up' => 'https://example.test/up', 'down' => 'https://example.test/down', 'broken' => 'https://example.test/broken', 'invalid' => 'not a url'];
+    foreach ($sources as $label => $url) {
       $group->addSource(new Source()->setLabel($label)->setUrl($url));
     }
     $groupSnapshot = new SourceGroupSnapshot()->setSourceGroup($group);
@@ -31,11 +34,15 @@ final class SourceGroupCaptureBuilderCest
     $builder = new SourceGroupCaptureBuilder(new SnapshotBuilder($client, new SnapshotFactory()), $this->keyTranslator());
     ['snapshots' => $snapshots, 'errors' => $errors] = $builder->capture($groupSnapshot);
 
-    $I->assertCount(1, $snapshots);
+    $I->assertCount(2, $snapshots);
     $I->assertSame('up', $snapshots[0]->getSource()->getLabel());
     $I->assertSame(['ok' => true], $snapshots[0]->getData());
+    $I->assertSame(200, $snapshots[0]->getStatusCode());
     $I->assertSame($groupSnapshot, $snapshots[0]->getSourceGroupSnapshot());
-    $I->assertCount(1, $groupSnapshot->getSnapshots());
+    // An error status is an answer: it is captured, to be compared.
+    $I->assertSame('broken', $snapshots[1]->getSource()->getLabel());
+    $I->assertSame(503, $snapshots[1]->getStatusCode());
+    $I->assertCount(2, $groupSnapshot->getSnapshots());
     $I->assertSame(['error.fetch_failed', 'error.invalid_url'], $errors);
   }
 

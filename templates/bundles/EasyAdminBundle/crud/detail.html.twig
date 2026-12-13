@@ -57,6 +57,9 @@
 
     {# The differences computed by the code, then the AI analyses: both fold. #}
     {% if cs_compare is not empty %}
+      {% if comparison_pending|default(false) %}
+        {{ include('admin/comparison/_compute.html.twig', {comparison: entity.instance}, with_context: false) }}
+      {% endif %}
       <details class="cs-collapsible cs-detail-section" id="technical-comparison" open>
         <summary class="cs-collapsible-summary">
           <h3 class="cs-org-section-title"><i class="fa fa-code-compare" aria-hidden="true"></i> {{ 'detail.technical_comparison'|trans }}</h3>

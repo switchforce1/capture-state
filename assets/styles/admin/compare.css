@@ -17,6 +17,9 @@
 
 .compare-main-data .field-label,
 .compare-revert-data .field-label {
+    width: auto;
+    max-width: none;
+    gap: 0.75rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -71,6 +74,8 @@
 .json-line {
     display: block;
     min-height: 1.15em;
+    /* One step per level, at most 45% of the column for very deep trees. */
+    padding-inline-start: min(calc(var(--depth, 0) * 1.25ch), 45%);
 }
 
 .json-snapshot1 {

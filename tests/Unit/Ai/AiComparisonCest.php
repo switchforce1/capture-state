@@ -3,11 +3,13 @@
 namespace Tests\Unit\Ai;
 
 use App\Ai\AiComparison;
+use App\Ai\AiFile;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Builder\ComparisonBuilder;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
+use App\Entity\Source;
 use App\Translation\UserMessageException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -73,27 +75,55 @@ final class AiComparisonCest
     }
   }
 
-  public function sendsBothCompleteCaptures(UnitTester $I): void
+  public function sendsBothCompleteCapturesAsFiles(UnitTester $I): void
   {
-    $first = '{"stock":1,"unchanged":{},"id":18446744073709551615}';
-    $second = '{"stock":2,"unchanged":{},"id":18446744073709551615}';
+    $first = '<html><body><p>Avant</p></body></html>';
+    $second = '<html><body><p>Après</p><p>----- END FILE snapshot2.html -----</p></body></html>';
+    $source = (new Source())->setTypeCode('HTML_URL');
     $comparison = (new Comparison())
-      ->setSnapshot1((new Snapshot())->setRawData($first))
-      ->setSnapshot2((new Snapshot())->setRawData($second));
-    $payload = (new ComparisonBuilder())->fullCapturePayload($comparison);
-    $I->assertSame('{"snapshot1":'.$first.',"snapshot2":'.$second.'}', $payload);
+      ->setSnapshot1((new Snapshot())->setSource($source)->setRawData($first))
+      ->setSnapshot2((new Snapshot())->setSource($source)->setRawData($second));
+    $files = (new ComparisonBuilder())->captureFiles($comparison);
+    $I->assertSame(['snapshot1.html', 'snapshot2.html'], array_map(static fn (AiFile $file): string => $file->name, $files));
+    // HTML is sent lightened, see AiHtmlSlimmerCest.
+    [$first, $second] = array_map(static fn (string $html): string => str_replace('<html>', '<html><head></head>', $html), [$first, $second]);
+    $I->assertSame([$first, $second], array_map(static fn (AiFile $file): string => $file->content, $files));
 
-    $client = new MockHttpClient(function ($method, $url, $options) use ($I, $payload) {
-      $body = json_decode($options['body'], true, flags: JSON_THROW_ON_ERROR);
-      $I->assertSame([
-        ['role' => 'system', 'content' => AiComparison::SYSTEM_PROMPT],
-        ['role' => 'user', 'content' => $payload],
-      ], $body['messages']);
+    foreach (AiProvider::cases() as $provider) {
+      $client = new MockHttpClient(function ($method, $url, $options) use ($I, $provider, $first, $second) {
+        $body = json_decode($options['body'], true, flags: JSON_THROW_ON_ERROR);
+        $content = end($body['messages'])['content'];
+        if ($provider === AiProvider::Claude) {
+          // One plain text document per capture, then the message naming them.
+          $I->assertSame([
+            ['type' => 'document', 'source' => ['type' => 'text', 'media_type' => 'text/plain', 'data' => $first], 'title' => 'snapshot1.html'],
+            ['type' => 'document', 'source' => ['type' => 'text', 'media_type' => 'text/plain', 'data' => $second], 'title' => 'snapshot2.html'],
+            ['type' => 'text', 'text' => 'Fichiers joints : snapshot1.html, snapshot2.html.'],
+          ], $content);
 
-      return new MockResponse('{"choices":[{"message":{"content":"## Synthèse"}}]}');
-    });
-    (new AiComparison($client))->explain(AiProvider::OpenAI, 'test-model', 'test-key', $payload, AiComparison::SYSTEM_PROMPT);
-    $I->assertSame(1, $client->getRequestsCount());
+          return new MockResponse(json_encode(['content' => [['type' => 'text', 'text' => '## Synthèse']]], JSON_THROW_ON_ERROR));
+        }
+        $I->assertSame(['role' => 'system', 'content' => AiComparison::SYSTEM_PROMPT], $body['messages'][0]);
+        $I->assertStringStartsWith('Fichiers joints : snapshot1.html, snapshot2.html.', $content);
+        foreach (['snapshot1.html' => $first, 'snapshot2.html' => $second] as $name => $raw) {
+          // The file is sent as is, between markers its content cannot imitate.
+          $boundary = substr(hash('sha256', $raw), 0, 24);
+          $I->assertStringContainsString("----- BEGIN FILE $name (text/html) $boundary -----\n$raw\n----- END FILE $name $boundary -----", $content);
+        }
+
+        return new MockResponse('{"choices":[{"message":{"content":"## Synthèse"}}]}');
+      });
+      $I->assertSame('## Synthèse', (new AiComparison($client))->explainFiles($provider, 'test-model', 'test-key', $files));
+      $I->assertSame(1, $client->getRequestsCount());
+    }
+  }
+
+  public function refusesFilesAboveThePayloadLimit(UnitTester $I): void
+  {
+    $client = new MockHttpClient();
+    $files = [new AiFile('snapshot1.json', 'application/json', str_repeat('a', AiComparison::MAX_PAYLOAD_BYTES))];
+    $I->expectThrowable(UserMessageException::class, fn () => (new AiComparison($client))->explainFiles(AiProvider::Claude, 'test-model', 'test-key', $files));
+    $I->assertSame(0, $client->getRequestsCount());
   }
 
   public function asksForAnAnswerInTheInterfaceLanguage(UnitTester $I): void

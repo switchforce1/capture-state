@@ -3,21 +3,40 @@ declare(strict_types=1);
 
 namespace App\Builder;
 
+use App\Ai\AiFile;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\SourceType;
+use App\Formatter\AiHtmlSlimmer;
+use App\Formatter\ResponseHeaders;
 use App\Formatter\SourceContentNormalizer;
+use App\Formatter\UnreadableContentException;
 
 class ComparisonBuilder
 {
     private SourceContentNormalizer $normalizer;
+    private AiHtmlSlimmer $slimmer;
+    private ResponseHeaders $responseHeaders;
 
-    public function __construct(?SourceContentNormalizer $normalizer = null)
-    {
+    public function __construct(
+        ?SourceContentNormalizer $normalizer = null,
+        ?AiHtmlSlimmer $slimmer = null,
+        ?ResponseHeaders $responseHeaders = null,
+    ) {
         $this->normalizer = $normalizer ?? new SourceContentNormalizer();
+        $this->slimmer = $slimmer ?? new AiHtmlSlimmer();
+        $this->responseHeaders = $responseHeaders ?? new ResponseHeaders();
     }
 
-    public function fullCapturePayload(Comparison $comparison): string
+    /**
+     * Both complete captures as files for an AI analysis, named after their
+     * role and type (snapshot1.html, snapshot2.json...), with their raw content;
+     * HTML is lightened first, see AiHtmlSlimmer. When both captures recorded
+     * their response, a third file, responses.json, gives their HTTP status and compared headers.
+     *
+     * @return list<AiFile>
+     */
+    public function captureFiles(Comparison $comparison): array
     {
         $first = $comparison->getSnapshot1();
         $second = $comparison->getSnapshot2();
@@ -25,13 +44,16 @@ class ComparisonBuilder
             throw new \InvalidArgumentException('Comparison needs two snapshots.');
         }
 
-        $firstJson = $this->fullCaptureJson($first);
-        $secondJson = $this->fullCaptureJson($second);
-        if (!json_validate($firstJson) || !json_validate($secondJson)) {
-            throw new \JsonException('Invalid capture JSON.');
+        $files = [$this->captureFile('snapshot1', $first), $this->captureFile('snapshot2', $second)];
+        // Like the technical comparison, only when both captures recorded their response.
+        if ($first->getStatusCode() !== null && $second->getStatusCode() !== null) {
+            $files[] = new AiFile('responses.json', 'application/json', json_encode(
+                ['snapshot1' => $this->response($first), 'snapshot2' => $this->response($second)],
+                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            ));
         }
 
-        return '{"snapshot1":'.$firstJson.',"snapshot2":'.$secondJson.'}';
+        return $files;
     }
 
     public function refreshComparisonData(Comparison $comparison): Comparison
@@ -42,7 +64,8 @@ class ComparisonBuilder
             throw new \InvalidArgumentException('Comparison needs two snapshots.');
         }
 
-        $diff = $this->difference($this->payload($first), $this->payload($second));
+        $withResponse = $first->getStatusCode() !== null && $second->getStatusCode() !== null;
+        $diff = $this->difference($this->payload($first, $withResponse), $this->payload($second, $withResponse));
         $forward = $diff === null ? [] : ['snapshot1' => $diff[0], 'snapshot2' => $diff[1]];
         $reverse = $diff === null ? [] : ['snapshot2' => $diff[1], 'snapshot1' => $diff[0]];
         $flags = JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION;
@@ -52,20 +75,62 @@ class ComparisonBuilder
         return $comparison->setMainData($main)->setRevertData($revert);
     }
 
-    private function payload(Snapshot $snapshot): mixed
+    /**
+     * What is compared: the content alone for captures taken before responses
+     * were recorded, otherwise the status, the compared headers and the content.
+     */
+    private function payload(Snapshot $snapshot, bool $withResponse): mixed
     {
-        // Raw content preserves object/list distinctions lost by associative decoding.
-        return $this->normalizer->normalize($this->type($snapshot), $this->rawContent($snapshot));
+        $content = $this->content($snapshot);
+        if (!$withResponse) {
+            return $content;
+        }
+
+        return (object) [...$this->response($snapshot), 'content' => $content];
     }
 
-    /** JSON captures are sent as is; HTML and XML captures as their raw text. */
-    private function fullCaptureJson(Snapshot $snapshot): string
+    private function content(Snapshot $snapshot): mixed
     {
-        $raw = $this->rawContent($snapshot);
+        try {
+            // Raw content preserves object/list distinctions lost by associative decoding.
+            return $this->normalizer->normalize($this->type($snapshot), $this->rawContent($snapshot));
+        } catch (UnreadableContentException $exception) {
+            // An error page rarely has the source's format: it is compared as text.
+            $status = $snapshot->getStatusCode();
+            if ($status !== null && ($status < 200 || $status >= 300)) {
+                return $this->rawContent($snapshot);
+            }
 
-        return $this->type($snapshot) === SourceType::JSON_URL
-            ? $raw
-            : json_encode($raw, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            throw $exception;
+        }
+    }
+
+    /**
+     * @return array{status: int, headers: object}|null
+     */
+    private function response(Snapshot $snapshot): ?array
+    {
+        if ($snapshot->getStatusCode() === null) {
+            return null;
+        }
+
+        return [
+            'status' => $snapshot->getStatusCode(),
+            'headers' => (object) $this->responseHeaders->comparable($snapshot->getResponseHeaders() ?? []),
+        ];
+    }
+
+    private function captureFile(string $name, Snapshot $snapshot): AiFile
+    {
+        [$extension, $mediaType] = match ($this->type($snapshot)) {
+            SourceType::JSON_URL => ['json', 'application/json'],
+            SourceType::HTML_URL => ['html', 'text/html'],
+            SourceType::XML_URL => ['xml', 'application/xml'],
+        };
+
+        $content = $this->rawContent($snapshot);
+
+        return new AiFile($name.'.'.$extension, $mediaType, $extension === 'html' ? $this->slimmer->slim($content) : $content);
     }
 
     private function type(Snapshot $snapshot): SourceType
