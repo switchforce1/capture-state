@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Repository\CaptureScheduleRunRepository;
+use Doctrine\ORM\Mapping as ORM;
+
+/** One run of a capture schedule, from the queue to its outcome. */
+#[ORM\Entity(repositoryClass: CaptureScheduleRunRepository::class)]
+#[ORM\Index(name: 'capture_schedule_run_history', columns: ['schedule_id', 'queued_at'])]
+class CaptureScheduleRun
+{
+  #[ORM\Id]
+  #[ORM\GeneratedValue]
+  #[ORM\Column]
+  private ?int $id = null;
+
+  #[ORM\Column(length: 16)]
+  private string $status = CaptureSchedule::STATUS_QUEUED;
+
+  #[ORM\Column(nullable: true)]
+  private ?\DateTimeImmutable $startedAt = null;
+
+  #[ORM\Column(nullable: true)]
+  private ?\DateTimeImmutable $finishedAt = null;
+
+  #[ORM\Column(type: 'text', nullable: true)]
+  private ?string $message = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?SourceGroupSnapshot $groupSnapshot = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?SourceGroupComparison $groupComparison = null;
+
+  public function __construct(
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private CaptureSchedule $schedule,
+    #[ORM\Column]
+    private bool $manual,
+    #[ORM\Column]
+    private \DateTimeImmutable $queuedAt,
+  ) {
+  }
+
+  public function start(\DateTimeImmutable $at): void
+  {
+    $this->status = CaptureSchedule::STATUS_RUNNING;
+    $this->startedAt = $at;
+  }
+
+  public function finish(string $status, ?string $message, \DateTimeImmutable $at, ?SourceGroupSnapshot $groupSnapshot = null, ?SourceGroupComparison $groupComparison = null): void
+  {
+    $this->status = $status;
+    $this->message = $message;
+    $this->finishedAt = $at;
+    $this->groupSnapshot = $groupSnapshot;
+    $this->groupComparison = $groupComparison;
+  }
+
+  public function getId(): ?int
+  {
+    return $this->id;
+  }
+
+  public function getSchedule(): CaptureSchedule
+  {
+    return $this->schedule;
+  }
+
+  public function isManual(): bool
+  {
+    return $this->manual;
+  }
+
+  public function getStatus(): string
+  {
+    return $this->status;
+  }
+
+  public function getQueuedAt(): \DateTimeImmutable
+  {
+    return $this->queuedAt;
+  }
+
+  public function getStartedAt(): ?\DateTimeImmutable
+  {
+    return $this->startedAt;
+  }
+
+  public function getFinishedAt(): ?\DateTimeImmutable
+  {
+    return $this->finishedAt;
+  }
+
+  /** Seconds between the start and the end, or null while it is not over. */
+  public function getDuration(): ?int
+  {
+    return $this->startedAt === null || $this->finishedAt === null
+      ? null
+      : max(0, $this->finishedAt->getTimestamp() - $this->startedAt->getTimestamp());
+  }
+
+  public function getMessage(): ?string
+  {
+    return $this->message;
+  }
+
+  public function getGroupSnapshot(): ?SourceGroupSnapshot
+  {
+    return $this->groupSnapshot;
+  }
+
+  public function getGroupComparison(): ?SourceGroupComparison
+  {
+    return $this->groupComparison;
+  }
+}

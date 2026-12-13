@@ -46,8 +46,8 @@ entity:
     plural: 'Organizations'
 
 field:
-  schedule_cron: 'Frequency (cron)'
-  schedule_cron_help: 'Cron expression: minute hour day month weekday. Examples: “0 * * * *” every hour, “30 8 * * *” every day at 8:30, “0 8 * * 1” every Monday at 8:00, “0 6 1 * *” on the 1st of each month at 6:00. Shortcuts: @hourly, @daily, @weekly, @monthly. Minimum interval: 5 minutes.'
+  schedule_cron: 'Frequency'
+  schedule_cron_help: 'Cron expression: minute hour day month weekday. Examples: “0 * * * *” every hour, “30 8 * * *” every day at 8:30, “0 8 * * 1” every Monday at 8:00, “0 6 1 * *” on the 1st of each month at 6:00. Shortcuts: @hourly, @daily, @weekly, @monthly. At most 4 runs per hour, at least 15 minutes apart.'
   schedule_timezone: 'Time zone'
   schedule_enabled: 'Enabled'
   schedule_compare: 'Compare with the previous capture'
@@ -85,6 +85,8 @@ field:
 
 flash:
   schedule_queued: '“{name}” is queued. The worker will run it in a moment.'
+  schedule_already_active: '“{name}” is already waiting or running.'
+  schedule_limit_reached: '“{name}” already reached the limit of {max} runs per hour. Try again a little later.'
   group_created: 'Group created.'
   member_added: 'Member added.'
   member_removed: 'Member removed.'
@@ -105,7 +107,7 @@ flash:
 
 error:
   schedule_invalid_cron: 'This cron expression is not valid.'
-  schedule_too_frequent: 'Two runs must be at least {minutes} minutes apart.'
+  schedule_too_frequent: 'Runs are limited to {max} per hour and must be at least {minutes} minutes apart.'
   invalid_url: 'Source “{name}”: the URL “{url}” is not valid. No capture can be taken.'
   fetch_failed: 'Unable to fetch source “{name}”: {details}'
   fetch_http: 'Unable to fetch source “{name}”: HTTP {status}: {details}'
@@ -193,9 +195,9 @@ ai:
 
 guide:
   schedule_title: 'Schedule captures'
-  schedule_1: 'In <strong>Schedules</strong>, create a schedule: pick the collection, the frequency (a cron expression, for example <code>0 8 * * *</code> for every day at 8:00) and the time zone.'
+  schedule_1: 'In <strong>Schedules</strong>, create a schedule: pick the collection, the frequency (for example every day at 8:00, with at most 4 runs per hour) and the time zone.'
   schedule_2: 'Tick <strong>Compare with the previous capture</strong> to get a collection comparison with the previous capture after each run.'
-  schedule_3: '<strong>Run now</strong> starts the schedule right away. The last status and the report of each run show in the list and the detail page.'
+  schedule_3: '<strong>Run now</strong> starts the schedule right away. The list shows the last status; the detail page keeps the run history.'
   title: 'User guide'
   sharing: 'To share data, open <a href="{url}">Organizations</a>, create an organization and then a group, and add its members by email address. Then attach your source collection to give the members access to its sources, captures and comparisons.'
   setup_title: 'Configure a source'
@@ -313,9 +315,55 @@ detail:
 
 schedule:
   status:
+    queued: 'Queued'
+    running: 'Running'
+    cancelled: 'Cancelled'
     success: 'Succeeded'
     partial: 'Partial'
     failed: 'Failed'
   summary_captures: '{count, plural, =0 {No captures} one {# capture} other {# captures}}'
   summary_comparisons: '{count, plural, =0 {no comparisons} one {# comparison} other {# comparisons}}'
   summary_comparisons_failed: '{count, plural, one {# comparison failed} other {# comparisons failed}}'
+  mode:
+    quarter_hour: 'Every 15 minutes'
+    half_hour: 'Every 30 minutes'
+    hourly: 'Every hour'
+    daily: 'Every day'
+    weekdays: 'Monday to Friday'
+    weekly: 'Every week'
+    monthly: 'Every month'
+    custom: 'Advanced (cron expression)'
+  describe:
+    quarter_hour: 'Every 15 minutes'
+    half_hour: 'Every 30 minutes'
+    hourly: 'Every hour, at minute {minute}'
+    daily: 'Every day at {time}'
+    weekdays: 'Monday to Friday at {time}'
+    weekly: 'Every {weekday} at {time}'
+    monthly: '{day, select, L {On the last day of the month at {time}} other {On day {day} of each month at {time}}}'
+  weekday:
+    0: 'Sunday'
+    1: 'Monday'
+    2: 'Tuesday'
+    3: 'Wednesday'
+    4: 'Thursday'
+    5: 'Friday'
+    6: 'Saturday'
+  form:
+    mode: 'Repeat'
+    minute: 'At minute'
+    weekday: 'Day of the week'
+    month_day: 'Day of the month'
+    time: 'Time'
+    expression: 'Cron expression'
+  last_day_of_month: 'Last day of the month'
+  preview_title: 'Next runs ({timezone})'
+  history_title: 'Run history'
+  history_empty: 'No run yet.'
+  history_limit: 'Only the last {count} runs are shown.'
+  trigger_manual: 'Started manually'
+  trigger_planned: 'Scheduled'
+  duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
+  view_capture: 'View the capture'
+  view_comparison: 'View the comparison'
+  interrupted: 'Run interrupted: the worker stopped before the end.'

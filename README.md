@@ -68,7 +68,7 @@ PHP
 
 ## Captures planifiées
 
-Les utilisateurs planifient la capture d’une collection de sources dans **Captures → Planifications** : fréquence en expression cron (par exemple `0 8 * * *` pour chaque jour à 8 h, ou `@hourly`), fuseau horaire et comparaison automatique avec la capture précédente. Deux exécutions doivent être espacées d’au moins 5 minutes. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance.
+Les utilisateurs planifient la capture d’une collection de sources dans **Captures → Planifications** : fréquence (par exemple chaque jour à 8 h, ou une expression cron en mode avancé), fuseau horaire et comparaison automatique avec la capture précédente. Une planification s’exécute au maximum 4 fois par heure, avec au moins 15 minutes entre deux échéances ; les lancements manuels comptent dans cette limite. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance, sauf si la précédente n’est pas terminée. La page de détail conserve l’historique des exécutions.
 
 Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
 
@@ -102,7 +102,7 @@ journalctl -u capture-state-worker -f
 
 ### Base PostgreSQL 9.6
 
-Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez la migration `Version20261212200000` avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par `Version20261212200000` aux trois endroits.
+Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000` puis `Version20261213100000`, une par une, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
 
 ## Documentation pour les assistants IA
 

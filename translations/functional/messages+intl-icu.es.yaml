@@ -46,8 +46,8 @@ entity:
     plural: 'Organizaciones'
 
 field:
-  schedule_cron: 'Frecuencia (cron)'
-  schedule_cron_help: 'Expresión cron: minuto hora día mes día-de-la-semana. Ejemplos: «0 * * * *» cada hora, «30 8 * * *» cada día a las 8:30, «0 8 * * 1» cada lunes a las 8:00, «0 6 1 * *» el día 1 de cada mes a las 6:00. Atajos: @hourly, @daily, @weekly, @monthly. Intervalo mínimo: 5 minutos.'
+  schedule_cron: 'Frecuencia'
+  schedule_cron_help: 'Expresión cron: minuto hora día mes día-de-la-semana. Ejemplos: «0 * * * *» cada hora, «30 8 * * *» cada día a las 8:30, «0 8 * * 1» cada lunes a las 8:00, «0 6 1 * *» el día 1 de cada mes a las 6:00. Atajos: @hourly, @daily, @weekly, @monthly. Como máximo 4 ejecuciones por hora, separadas por al menos 15 minutos.'
   schedule_timezone: 'Zona horaria'
   schedule_enabled: 'Activa'
   schedule_compare: 'Comparar con la captura anterior'
@@ -85,6 +85,8 @@ field:
 
 flash:
   schedule_queued: 'La ejecución de «{name}» está en cola. El worker la procesará en unos instantes.'
+  schedule_already_active: '«{name}» ya está en espera o en ejecución.'
+  schedule_limit_reached: '«{name}» ya alcanzó el límite de {max} ejecuciones por hora. Inténtelo de nuevo un poco más tarde.'
   group_created: 'Grupo creado.'
   member_added: 'Miembro añadido.'
   member_removed: 'Miembro retirado.'
@@ -105,7 +107,7 @@ flash:
 
 error:
   schedule_invalid_cron: 'Esta expresión cron no es válida.'
-  schedule_too_frequent: 'Dos ejecuciones deben estar separadas por al menos {minutes} minutos.'
+  schedule_too_frequent: 'Las ejecuciones están limitadas a {max} por hora y deben estar separadas por al menos {minutes} minutos.'
   invalid_url: 'Fuente «{name}»: la URL «{url}» no es válida. No se puede realizar ninguna captura.'
   fetch_failed: 'No se puede consultar la fuente «{name}»: {details}'
   fetch_http: 'No se puede consultar la fuente «{name}»: HTTP {status}: {details}'
@@ -193,9 +195,9 @@ ai:
 
 guide:
   schedule_title: 'Programar capturas'
-  schedule_1: 'En <strong>Programaciones</strong>, cree una programación: elija la colección, la frecuencia (una expresión cron, por ejemplo <code>0 8 * * *</code> para cada día a las 8:00) y la zona horaria.'
+  schedule_1: 'En <strong>Programaciones</strong>, cree una programación: elija la colección, la frecuencia (por ejemplo cada día a las 8:00, con un máximo de 4 ejecuciones por hora) y la zona horaria.'
   schedule_2: 'Marque <strong>Comparar con la captura anterior</strong> para obtener, tras cada captura, una comparación de colección con la captura anterior.'
-  schedule_3: '<strong>Ejecutar ahora</strong> lanza la programación sin esperar. El último estado y el informe de cada ejecución aparecen en la lista y en el detalle.'
+  schedule_3: '<strong>Ejecutar ahora</strong> lanza la programación sin esperar. La lista muestra el último estado; el detalle conserva el historial de ejecuciones.'
   title: 'Guía de uso'
   sharing: 'Para compartir datos, abra <a href="{url}">Organizaciones</a>, cree una organización y luego un grupo, y añada sus miembros por correo electrónico. Después vincule su colección de fuentes para dar a los miembros acceso a sus fuentes, capturas y comparaciones.'
   setup_title: 'Configurar una fuente'
@@ -313,9 +315,55 @@ detail:
 
 schedule:
   status:
+    queued: 'En espera'
+    running: 'En curso'
+    cancelled: 'Cancelada'
     success: 'Correcta'
     partial: 'Parcial'
     failed: 'Error'
   summary_captures: '{count, plural, =0 {Ninguna captura} one {# captura} other {# capturas}}'
   summary_comparisons: '{count, plural, =0 {ninguna comparación} one {# comparación} other {# comparaciones}}'
   summary_comparisons_failed: '{count, plural, one {# comparación falló} other {# comparaciones fallaron}}'
+  mode:
+    quarter_hour: 'Cada 15 minutos'
+    half_hour: 'Cada 30 minutos'
+    hourly: 'Cada hora'
+    daily: 'Cada día'
+    weekdays: 'De lunes a viernes'
+    weekly: 'Cada semana'
+    monthly: 'Cada mes'
+    custom: 'Avanzado (expresión cron)'
+  describe:
+    quarter_hour: 'Cada 15 minutos'
+    half_hour: 'Cada 30 minutos'
+    hourly: 'Cada hora, en el minuto {minute}'
+    daily: 'Cada día a las {time}'
+    weekdays: 'De lunes a viernes a las {time}'
+    weekly: 'Cada {weekday} a las {time}'
+    monthly: '{day, select, L {El último día del mes a las {time}} other {El día {day} de cada mes a las {time}}}'
+  weekday:
+    0: 'domingo'
+    1: 'lunes'
+    2: 'martes'
+    3: 'miércoles'
+    4: 'jueves'
+    5: 'viernes'
+    6: 'sábado'
+  form:
+    mode: 'Repetir'
+    minute: 'En el minuto'
+    weekday: 'Día de la semana'
+    month_day: 'Día del mes'
+    time: 'Hora'
+    expression: 'Expresión cron'
+  last_day_of_month: 'Último día del mes'
+  preview_title: 'Próximas ejecuciones ({timezone})'
+  history_title: 'Historial de ejecuciones'
+  history_empty: 'Todavía no hay ejecuciones.'
+  history_limit: 'Solo se muestran las últimas {count} ejecuciones.'
+  trigger_manual: 'Lanzamiento manual'
+  trigger_planned: 'Programada'
+  duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
+  view_capture: 'Ver la captura'
+  view_comparison: 'Ver la comparación'
+  interrupted: 'Ejecución interrumpida: el worker se detuvo antes de terminar.'

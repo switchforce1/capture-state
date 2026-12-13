@@ -1360,3 +1360,101 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   .cs-grid > * { transition: none; }
   .cs-grid.is-loading::before { width: 100%; animation: none; }
 }
+
+/* Capture schedules: frequency form, run status and history. */
+.cs-frequency {
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: .75rem;
+}
+.cs-frequency-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 1rem;
+}
+.cs-frequency-fields > [hidden] {
+  display: none;
+}
+.cs-frequency-fields > [data-frequency-field="expression"] {
+  grid-column: 1 / -1;
+}
+.cs-frequency-preview {
+  font-size: .85rem;
+}
+.cs-frequency-preview:not(:empty) {
+  margin-top: .75rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border-color);
+}
+.cs-frequency-preview p {
+  margin: 0;
+}
+.cs-frequency-title {
+  font-weight: 600;
+}
+.cs-frequency-preview ol {
+  margin: .4rem 0 0;
+  padding-inline-start: 1.5rem;
+}
+.cs-frequency-error {
+  color: var(--bs-danger, #b91c1c);
+}
+.cs-run-live::before {
+  content: '';
+  display: inline-block;
+  width: .5em;
+  height: .5em;
+  margin-inline-end: .4em;
+  border-radius: 50%;
+  background: currentColor;
+  animation: cs-run-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes cs-run-pulse {
+  to { opacity: .25; }
+}
+.cs-runs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-runs-list > li {
+  padding: .75rem 0;
+  border-top: 1px solid var(--border-color);
+}
+.cs-runs-list > li:first-child {
+  border-top: 0;
+}
+.cs-runs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .75rem;
+}
+.cs-runs-head time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cs-runs-meta {
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.cs-runs-links {
+  display: flex;
+  gap: .75rem;
+  margin-inline-start: auto;
+  font-size: .85rem;
+}
+.cs-runs-summary {
+  margin: .35rem 0 0;
+  font-size: .9rem;
+}
+.cs-runs-errors {
+  margin: .25rem 0 0;
+  padding-inline-start: 1.25rem;
+  color: var(--text-muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-run-live::before { animation: none; }
+}

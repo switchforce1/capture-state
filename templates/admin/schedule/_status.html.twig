@@ -1,0 +1,6 @@
+{# Status badge of a run. data-cs-live makes the page refresh until it is over. #}
+{% if status %}
+  {% set live = status in ['queued', 'running'] %}
+  {% set color = {queued: 'secondary', running: 'info', success: 'success', partial: 'warning', failed: 'danger', cancelled: 'secondary'}[status] ?? 'secondary' %}
+  <span class="badge badge-{{ color }}{% if live %} cs-run-live{% endif %}"{% if live %} data-cs-live{% endif %}>{{ ('schedule.status.' ~ status)|trans }}</span>
+{% endif %}
