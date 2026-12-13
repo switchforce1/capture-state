@@ -33,8 +33,8 @@ entity:
     singular: 'Captura de fuente'
     plural: 'Capturas de fuentes'
   group_snapshot:
-    singular: 'Captura de colección'
-    plural: 'Capturas de colecciones'
+    singular: 'Colección de capturas'
+    plural: 'Colecciones de capturas'
   comparison:
     singular: 'Comparación de fuente'
     plural: 'Comparaciones de fuentes'
@@ -50,8 +50,13 @@ field:
   schedule_cron_help: 'Expresión cron: minuto hora día mes día-de-la-semana. Ejemplos: «0 * * * *» cada hora, «30 8 * * *» cada día a las 8:30, «0 8 * * 1» cada lunes a las 8:00, «0 6 1 * *» el día 1 de cada mes a las 6:00. Atajos: @hourly, @daily, @weekly, @monthly. Como máximo 4 ejecuciones por hora, separadas por al menos 15 minutos.'
   schedule_timezone: 'Zona horaria'
   schedule_enabled: 'Activa'
-  schedule_compare: 'Comparar con la captura anterior'
-  schedule_compare_help: 'Después de cada captura, crea una comparación de colección con la captura anterior de la misma colección.'
+  schedule_enabled_help: 'Una programación inactiva se guarda pero no se ejecuta.'
+  schedule_target: 'Qué capturar'
+  schedule_compare: 'Comparación'
+  schedule_compare_help: 'Después de cada captura se crea automáticamente una comparación: con la captura anterior, o siempre con la misma captura de referencia.'
+  schedule_reference:
+    collection: 'Colección de capturas de referencia'
+    source: 'Captura de referencia'
   schedule_next_run: 'Próxima ejecución'
   schedule_last_run: 'Última ejecución'
   schedule_last_status: 'Último estado'
@@ -62,9 +67,9 @@ field:
   source_group: 'Colección de fuentes'
   team: 'Grupo'
   organization: 'Organización'
-  group_snapshot: 'Captura de colección'
-  group_snapshot1: 'Captura de colección 1'
-  group_snapshot2: 'Captura de colección 2'
+  group_snapshot: 'Colección de capturas'
+  group_snapshot1: 'Colección de capturas 1'
+  group_snapshot2: 'Colección de capturas 2'
   snapshots: 'Capturas'
   snapshot1: 'Captura 1'
   snapshot2: 'Captura 2'
@@ -97,7 +102,7 @@ flash:
   source_duplicated: 'Fuente «{name}» duplicada.'
   snapshot_created: 'Captura creada.'
   endpoint_ok: 'El endpoint «{name}» ha respondido correctamente.'
-  group_snapshot_not_empty: 'Esta captura de colección ya contiene capturas de fuentes. Cree una nueva captura de colección.'
+  group_snapshot_not_empty: 'Esta colección de capturas ya contiene capturas de fuentes. Cree una nueva colección de capturas.'
   group_snapshots_created: 'Capturas de la colección creadas.'
   comparisons_created: 'Comparaciones creadas: {created}. Capturas ilegibles: {failed}.'
   comparison_refreshed: 'Comparación recalculada.'
@@ -107,6 +112,10 @@ flash:
 
 error:
   schedule_invalid_cron: 'Esta expresión cron no es válida.'
+  schedule_collection_required: 'Elija la colección que desea capturar.'
+  schedule_source_required: 'Elija la fuente que desea capturar.'
+  schedule_reference_required: 'Elija la captura de referencia.'
+  schedule_reference_mismatch: 'Esta captura de referencia no corresponde a la colección o la fuente elegida.'
   schedule_too_frequent: 'Las ejecuciones están limitadas a {max} por hora y deben estar separadas por al menos {minutes} minutos.'
   invalid_url: 'Fuente «{name}»: la URL «{url}» no es válida. No se puede realizar ninguna captura.'
   fetch_failed: 'No se puede consultar la fuente «{name}»: {details}'
@@ -195,8 +204,8 @@ ai:
 
 guide:
   schedule_title: 'Programar capturas'
-  schedule_1: 'En <strong>Programaciones</strong>, cree una programación: elija la colección, la frecuencia (por ejemplo cada día a las 8:00, con un máximo de 4 ejecuciones por hora) y la zona horaria.'
-  schedule_2: 'Marque <strong>Comparar con la captura anterior</strong> para obtener, tras cada captura, una comparación de colección con la captura anterior.'
+  schedule_1: 'En <strong>Programaciones</strong>, cree una programación: elija una colección o una sola fuente, la frecuencia (por ejemplo cada día a las 8:00, con un máximo de 4 ejecuciones por hora) y la zona horaria.'
+  schedule_2: 'Elija la <strong>comparación</strong> que se creará después de cada captura: con la captura anterior, o con una captura de referencia que no cambia (una colección de capturas para una colección de fuentes, una captura simple para una fuente).'
   schedule_3: '<strong>Ejecutar ahora</strong> lanza la programación sin esperar. La lista muestra el último estado; el detalle conserva el historial de ejecuciones.'
   title: 'Guía de uso'
   sharing: 'Para compartir datos, abra <a href="{url}">Organizaciones</a>, cree una organización y luego un grupo, y añada sus miembros por correo electrónico. Después vincule su colección de fuentes para dar a los miembros acceso a sus fuentes, capturas y comparaciones.'
@@ -214,9 +223,9 @@ guide:
   ai_3: 'Elija el conector y haga clic en <strong>Iniciar el análisis</strong>. Desplácese por las instrucciones y los datos en la ventana. El botón <strong>Enviar y analizar</strong> permanece visible bajo la vista previa. Los datos enviados están limitados a 64 000 bytes por análisis y la llamada puede ser facturada por el proveedor. El análisis se redacta en el idioma de la interfaz.'
   ai_4: 'Cada análisis se añade automáticamente al historial de la comparación, con su fecha, autor, modo y modelo. Encuéntrelos bajo el formulario y en la ficha de la comparación; son visibles para todos los que tienen acceso a la comparación, y cada uno puede eliminar los suyos.'
   group_title: 'Capturar y comparar una colección'
-  group_1: 'En <strong>Capturas de colecciones</strong>, cree una entrada para la colección y use <strong>Capturar las fuentes</strong>. Si una petición falla, no se guarda ninguna captura para esa fuente.'
+  group_1: 'En <strong>Colecciones de capturas</strong>, cree una entrada para la colección y use <strong>Capturar las fuentes</strong>. Si una petición falla, no se guarda ninguna captura para esa fuente.'
   group_2: 'Cree una segunda captura de la misma colección en otro momento.'
-  group_3: 'En <strong>Comparaciones de colecciones</strong>, seleccione las dos capturas de colección, guarde la comparación y use <strong>Comparar las capturas</strong> para comparar los resultados fuente por fuente.'
+  group_3: 'En <strong>Comparaciones de colecciones</strong>, seleccione las dos colecciones de capturas, guarde la comparación y use <strong>Comparar las capturas</strong> para comparar los resultados fuente por fuente.'
 
 home:
   title: 'Capture State · Siga los cambios de sus API'
@@ -314,6 +323,38 @@ detail:
   technical_comparison: 'Comparación técnica'
 
 schedule:
+  step:
+    target: 'Qué capturar'
+    frequency: 'Cuándo'
+    comparison: 'Comparación'
+    summary: 'Resumen'
+  wizard:
+    previous: 'Anterior'
+    next: 'Continuar'
+    create: 'Crear la programación'
+    save: 'Guardar la programación'
+    change: 'Modificar'
+    change_field: 'Modificar: {field}'
+    name_required: 'Dé un nombre a la programación.'
+    frequency_required: 'Elija una frecuencia válida antes de continuar.'
+    summary_name: 'Nombre'
+    summary_target: 'A capturar'
+    summary_frequency: 'Frecuencia'
+    summary_timezone: 'Zona horaria'
+    summary_runs: 'Próximas ejecuciones'
+    summary_comparison: 'Comparación'
+  target:
+    collection: 'Una colección de fuentes'
+    source: 'Una sola fuente'
+  comparison:
+    none: 'Sin comparación'
+    previous: 'Con la captura anterior'
+    reference: 'Con una captura de referencia'
+  reference_placeholder: 'Elegir una captura'
+  reference_loading: 'Cargando las capturas…'
+  reference_empty: 'No hay capturas disponibles: realice primero una captura'
+  reference_missing: 'Referencia eliminada'
+  reference_deleted: 'Sin comparación: la captura de referencia fue eliminada. Elija otra.'
   status:
     queued: 'En espera'
     running: 'En curso'

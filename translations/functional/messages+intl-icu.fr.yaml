@@ -33,8 +33,8 @@ entity:
     singular: 'Capture de source'
     plural: 'Captures de sources'
   group_snapshot:
-    singular: 'Capture de collection'
-    plural: 'Captures de collections'
+    singular: 'Collection de captures'
+    plural: 'Collections de captures'
   comparison:
     singular: 'Comparaison de source'
     plural: 'Comparaisons de sources'
@@ -50,8 +50,13 @@ field:
   schedule_cron_help: 'Expression cron : minute heure jour mois jour-de-semaine. Exemples : « 0 * * * * » toutes les heures, « 30 8 * * * » chaque jour à 8 h 30, « 0 8 * * 1 » chaque lundi à 8 h, « 0 6 1 * * » le 1er de chaque mois à 6 h. Raccourcis : @hourly, @daily, @weekly, @monthly. Au maximum 4 exécutions par heure, espacées d’au moins 15 minutes.'
   schedule_timezone: 'Fuseau horaire'
   schedule_enabled: 'Active'
-  schedule_compare: 'Comparer avec la capture précédente'
-  schedule_compare_help: 'Après chaque capture, crée une comparaison de collection avec la capture précédente de la même collection.'
+  schedule_enabled_help: 'Une planification inactive est enregistrée mais ne s’exécute pas.'
+  schedule_target: 'Que capturer ?'
+  schedule_compare: 'Comparaison'
+  schedule_compare_help: 'Après chaque capture, une comparaison est créée automatiquement : avec la capture précédente, ou toujours avec la même capture de référence.'
+  schedule_reference:
+    collection: 'Collection de captures de référence'
+    source: 'Capture de référence'
   schedule_next_run: 'Prochaine exécution'
   schedule_last_run: 'Dernière exécution'
   schedule_last_status: 'Dernier statut'
@@ -62,9 +67,9 @@ field:
   source_group: 'Collection de sources'
   team: 'Groupe'
   organization: 'Organisation'
-  group_snapshot: 'Capture de collection'
-  group_snapshot1: 'Capture de collection 1'
-  group_snapshot2: 'Capture de collection 2'
+  group_snapshot: 'Collection de captures'
+  group_snapshot1: 'Collection de captures 1'
+  group_snapshot2: 'Collection de captures 2'
   snapshots: 'Captures'
   snapshot1: 'Capture 1'
   snapshot2: 'Capture 2'
@@ -97,7 +102,7 @@ flash:
   source_duplicated: 'Source « {name} » dupliquée.'
   snapshot_created: 'Capture créée.'
   endpoint_ok: 'L’endpoint « {name} » a répondu correctement.'
-  group_snapshot_not_empty: 'Cette capture de collection contient déjà des captures de sources. Créez une nouvelle capture de collection.'
+  group_snapshot_not_empty: 'Cette collection de captures contient déjà des captures de sources. Créez une nouvelle collection de captures.'
   group_snapshots_created: 'Captures de la collection créées.'
   comparisons_created: 'Comparaisons créées : {created}. Captures illisibles : {failed}.'
   comparison_refreshed: 'Comparaison recalculée.'
@@ -107,6 +112,10 @@ flash:
 
 error:
   schedule_invalid_cron: 'Cette expression cron n’est pas valide.'
+  schedule_collection_required: 'Choisissez la collection à capturer.'
+  schedule_source_required: 'Choisissez la source à capturer.'
+  schedule_reference_required: 'Choisissez la capture de référence.'
+  schedule_reference_mismatch: 'Cette capture de référence ne correspond pas à la collection ou à la source choisie.'
   schedule_too_frequent: 'Les exécutions sont limitées à {max} par heure et doivent être espacées d’au moins {minutes} minutes.'
   invalid_url: 'Source « {name} » : l’URL « {url} » n’est pas valide. Aucune capture n’est possible.'
   fetch_failed: 'Impossible d’interroger la source « {name} » : {details}'
@@ -195,8 +204,8 @@ ai:
 
 guide:
   schedule_title: 'Planifier des captures'
-  schedule_1: 'Dans <strong>Planifications</strong>, créez une planification : choisissez la collection, la fréquence (par exemple chaque jour à 8 h, avec 4 exécutions par heure au maximum) et le fuseau horaire.'
-  schedule_2: 'Cochez <strong>Comparer avec la capture précédente</strong> pour obtenir après chaque capture une comparaison de collection avec la capture précédente.'
+  schedule_1: 'Dans <strong>Planifications</strong>, créez une planification : choisissez une collection ou une seule source, la fréquence (par exemple chaque jour à 8 h, avec 4 exécutions par heure au maximum) et le fuseau horaire.'
+  schedule_2: 'Choisissez la <strong>comparaison</strong> à créer après chaque capture : avec la capture précédente, ou avec une capture de référence qui reste la même (une collection de captures pour une collection de sources, une capture simple pour une source).'
   schedule_3: '<strong>Exécuter maintenant</strong> lance la planification sans attendre. La liste affiche le dernier statut ; le détail conserve l’historique des exécutions.'
   title: 'Guide d’utilisation'
   sharing: 'Pour partager des données, ouvrez <a href="{url}">Organisations</a>, créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources pour donner aux membres accès à ses sources, captures et comparaisons.'
@@ -214,9 +223,9 @@ guide:
   ai_3: 'Choisissez le connecteur et cliquez sur <strong>Lancer l’analyse</strong>. Faites défiler les instructions et les données dans la modale. Le bouton <strong>Envoyer et analyser</strong> reste visible sous l’aperçu. Les données transmises sont limitées à 64 000 octets par analyse et l’appel peut être facturé par le fournisseur. L’analyse est rédigée dans la langue de l’interface.'
   ai_4: 'Chaque analyse est ajoutée automatiquement à l’historique de la comparaison, avec sa date, son auteur, son mode et le modèle utilisé. Retrouvez-les sous le formulaire et sur la fiche de la comparaison ; elles sont visibles par tous ceux qui ont accès à la comparaison, et chacun peut supprimer les siennes.'
   group_title: 'Capturer et comparer une collection'
-  group_1: 'Dans <strong>Captures de collections</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.'
+  group_1: 'Dans <strong>Collections de captures</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.'
   group_2: 'Créez une seconde capture de la même collection à un autre moment.'
-  group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux captures de collection, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
+  group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux collections de captures, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
 
 home:
   title: 'Capture State · Suivez les changements de vos API'
@@ -314,6 +323,38 @@ detail:
   technical_comparison: 'Comparaison technique'
 
 schedule:
+  step:
+    target: 'Quoi capturer'
+    frequency: 'Quand'
+    comparison: 'Comparaison'
+    summary: 'Récapitulatif'
+  wizard:
+    previous: 'Précédent'
+    next: 'Continuer'
+    create: 'Créer la planification'
+    save: 'Enregistrer la planification'
+    change: 'Modifier'
+    change_field: 'Modifier : {field}'
+    name_required: 'Donnez un nom à la planification.'
+    frequency_required: 'Choisissez une fréquence valide avant de continuer.'
+    summary_name: 'Nom'
+    summary_target: 'À capturer'
+    summary_frequency: 'Fréquence'
+    summary_timezone: 'Fuseau horaire'
+    summary_runs: 'Prochaines exécutions'
+    summary_comparison: 'Comparaison'
+  target:
+    collection: 'Une collection de sources'
+    source: 'Une seule source'
+  comparison:
+    none: 'Aucune comparaison'
+    previous: 'Avec la capture précédente'
+    reference: 'Avec une capture de référence'
+  reference_placeholder: 'Choisir une capture'
+  reference_loading: 'Chargement des captures…'
+  reference_empty: 'Aucune capture disponible : lancez d’abord une capture'
+  reference_missing: 'Référence supprimée'
+  reference_deleted: 'Aucune comparaison : la capture de référence a été supprimée. Choisissez-en une autre.'
   status:
     queued: 'En attente'
     running: 'En cours'
