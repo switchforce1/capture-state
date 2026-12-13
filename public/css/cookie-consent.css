@@ -81,7 +81,7 @@
 .cs-consent-button {
   padding: .55rem 1rem;
   border: 1px solid #c3ccdc;
-  border-radius: .55rem;
+  border-radius: 4px;
   color: #17233c;
   background: #fff;
   font: inherit;

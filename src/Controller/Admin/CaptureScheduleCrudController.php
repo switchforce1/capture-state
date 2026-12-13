@@ -249,20 +249,20 @@ class CaptureScheduleCrudController extends AbstractCrudController
    */
   private function formFields(): iterable
   {
-    yield FormField::addFieldset('schedule.step.target')->addCssClass('cs-step cs-step-target');
+    yield FormField::addFieldset('schedule.step.target')->addCssClass('cs-wizard-step cs-wizard-step-target');
     yield TextField::new('name', 'field.name')->setColumns(12);
     yield from $this->targetFields();
 
-    yield FormField::addFieldset('schedule.step.frequency')->addCssClass('cs-step cs-step-frequency');
+    yield FormField::addFieldset('schedule.step.frequency')->addCssClass('cs-wizard-step cs-wizard-step-frequency');
     yield TextField::new('cronExpression', 'field.schedule_cron')
       ->setFormType(CronFrequencyType::class)
       ->setColumns(12);
     yield TimezoneField::new('timezone', 'field.schedule_timezone')->setColumns(12);
 
-    yield FormField::addFieldset('schedule.step.comparison')->addCssClass('cs-step cs-step-comparison');
+    yield FormField::addFieldset('schedule.step.comparison')->addCssClass('cs-wizard-step cs-wizard-step-comparison');
     yield from $this->comparisonFields();
 
-    yield FormField::addFieldset('schedule.step.summary')->addCssClass('cs-step cs-step-summary');
+    yield FormField::addFieldset('schedule.step.summary')->addCssClass('cs-wizard-step cs-wizard-step-summary');
     yield BooleanField::new('enabled', 'field.schedule_enabled')
       ->setHelp('field.schedule_enabled_help')
       ->setColumns(12);

@@ -456,9 +456,9 @@ class DashboardCest
     $this->get($outsider, $references.'target=collection&id='.$group->getId(), 404);
 
     $single = ['CaptureSchedule[targetType]' => 'source', 'CaptureSchedule[source]' => $sourceId, 'CaptureSchedule[comparisonMode]' => 'reference'];
-    Assert::assertStringContainsString('Choisissez la source à capturer', $create($weekly, ['CaptureSchedule[source]' => ''] + $single)->filter('.cs-step-target')->text());
-    Assert::assertStringContainsString('Choisissez la capture de référence.', $create($weekly, $single)->filter('.cs-step-comparison')->text());
-    Assert::assertStringContainsString('ne correspond pas', $create($weekly, ['CaptureSchedule[referenceSnapshot]' => '0'] + $single)->filter('.cs-step-comparison')->text());
+    Assert::assertStringContainsString('Choisissez la source à capturer', $create($weekly, ['CaptureSchedule[source]' => ''] + $single)->filter('.cs-wizard-step-target')->text());
+    Assert::assertStringContainsString('Choisissez la capture de référence.', $create($weekly, $single)->filter('.cs-wizard-step-comparison')->text());
+    Assert::assertStringContainsString('ne correspond pas', $create($weekly, ['CaptureSchedule[referenceSnapshot]' => '0'] + $single)->filter('.cs-wizard-step-comparison')->text());
     $create($weekly, ['CaptureSchedule[referenceSnapshot]' => $snapshotId] + $single);
     $schedule = $connection->fetchAssociative('SELECT * FROM capture_schedule WHERE name = ?', [$marker]);
     Assert::assertSame([null, $sourceId, $snapshotId], array_map(

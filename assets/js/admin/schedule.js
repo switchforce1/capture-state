@@ -117,7 +117,7 @@ const initTarget = (form) => {
 // Step-by-step form: one fieldset at a time, each checked before the next one,
 // then a summary. The server validates everything again when saving.
 const initWizard = (wizard) => {
-    const steps = [...document.querySelectorAll('.cs-step')];
+    const steps = [...document.querySelectorAll('.cs-wizard-step')];
     const form = steps[0]?.closest('form');
     const save = document.querySelector('.page-actions .action-saveAndReturn');
     if (!form || !save) {

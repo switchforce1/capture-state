@@ -1,3 +1,14 @@
+/* Discreet corners for fields, lists, buttons and form blocks: EasyAdmin derives
+   every form radius from these tokens, which it computes again in dark scheme. */
+:root,
+.ea-dark-scheme {
+  --cs-form-radius: 4px;
+  --form-control-border-radius: var(--cs-form-radius);
+  --button-border-radius: var(--cs-form-radius);
+  --button-border-radius-sm: var(--cs-form-radius);
+  --dropdown-item-radius: 2px;
+}
+
 .snapshot-raw-data {
     overflow: hidden;
     border: 1px solid var(--bs-border-color);
@@ -127,7 +138,7 @@
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--ai-line);
-  border-radius: 8px;
+  border-radius: var(--cs-form-radius);
   padding: .65rem .8rem;
   background-color: var(--ai-surface);
   box-shadow: 0 1px 2px rgb(20 30 65 / 3%);
@@ -147,13 +158,13 @@
   flex-wrap: wrap;
   gap: 1rem 1.5rem;
   padding: 1rem;
-  border-radius: 10px;
+  border-radius: var(--cs-form-radius);
   background: color-mix(in srgb, var(--ai-accent) 4%, var(--ai-surface));
 }
 .ai-options label { display: flex; align-items: center; gap: .6rem; font-size: .85rem; cursor: pointer; }
 .ai-options input { width: 17px; height: 17px; accent-color: var(--ai-accent); cursor: pointer; }
 .ai-form-footer { display: flex; justify-content: flex-end; margin-top: 1.5rem; }
-.ai-form-footer .btn { border-radius: 8px; padding: .65rem 1.15rem; font-size: .85rem; font-weight: 600; }
+.ai-form-footer .btn { border-radius: var(--cs-form-radius); padding: .65rem 1.15rem; font-size: .85rem; font-weight: 600; }
 @media (max-width: 640px) {
   .ai-settings { margin-top: .5rem; }
   .ai-fields { grid-template-columns: 1fr; }
@@ -1472,7 +1483,7 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-wizard-active .page-actions {
   display: none;
 }
-.cs-step[hidden],
+.cs-wizard-step[hidden],
 .cs-wizard-footer [hidden] {
   display: none !important;
 }
