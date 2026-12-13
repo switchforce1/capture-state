@@ -83,6 +83,9 @@ page:
   organization_edit: 'Renommer {name}'
 
 flash:
+  entity_created: '{named, select, yes {Création effectuée : {entity} « {name} ».} other {Création effectuée : {entity}.}}'
+  entity_updated: '{named, select, yes {Modifications enregistrées : {entity} « {name} ».} other {Modifications enregistrées : {entity}.}}'
+  entity_deleted: '{named, select, yes {Suppression effectuée : {entity} « {name} ».} other {Suppression effectuée : {entity}.}}'
   no_such_account: 'Aucun compte ne correspond à cette adresse.'
   name_length: 'Saisissez un nom de 1 à 255 caractères.'
   connector_added: 'Connecteur ajouté.'

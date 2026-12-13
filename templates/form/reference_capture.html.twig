@@ -1,0 +1,9 @@
+{# A capture picked by id: schedule.js (reference of a schedule) or comparison-form.js
+   (captures of a comparison) loads the list of the chosen collection or source. #}
+{% block reference_capture_widget %}
+  <select id="{{ id }}" name="{{ full_name }}" class="form-select" data-cs-reference
+    data-loading="{{ 'schedule.reference_loading'|trans }}" data-empty="{{ 'schedule.reference_empty'|trans }}" data-placeholder="{{ 'schedule.reference_placeholder'|trans }}">
+    <option value="">{{ 'schedule.reference_placeholder'|trans }}</option>
+    {% if current_label %}<option value="{{ value }}" selected>{{ current_label }}</option>{% endif %}
+  </select>
+{% endblock %}

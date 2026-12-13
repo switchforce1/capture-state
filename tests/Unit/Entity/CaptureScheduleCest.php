@@ -124,6 +124,40 @@ final class CaptureScheduleCest
     $I->assertNull($schedule->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS)->normalize()->getReference());
   }
 
+  public function validatesAiAndVerifications(UnitTester $I): void
+  {
+    $messages = function (CaptureSchedule $schedule): array {
+      $found = [];
+      foreach ($this->validator()->validate($schedule->setName('Daily')->setSourceGroup(new SourceGroup())) as $violation) {
+        $found[$violation->getPropertyPath()] = $violation->getMessageTemplate();
+      }
+
+      return $found;
+    };
+
+    $I->assertSame([
+      'aiAnalysis' => 'error.schedule_ai_needs_comparison',
+      'aiConnectorId' => 'error.schedule_ai_connector_required',
+    ], $messages(new CaptureSchedule()->setComparisonMode(CaptureSchedule::COMPARE_NONE)->setAiAnalysis(true)));
+    $I->assertSame([
+      'aiConnectorId' => 'error.schedule_ai_connector_required',
+      'checks[1].value' => 'error.check_value_required',
+    ], $messages(new CaptureSchedule()->setChecks([
+      ['kind' => 'ai', 'value' => 'Prix positifs'],
+      ['kind' => 'path', 'path' => 'data.total', 'operator' => 'gte', 'value' => ''],
+      ['kind' => 'path', 'path' => '', 'value' => ''],
+    ])));
+    $I->assertCount(2, new CaptureSchedule()->setChecks([['path' => 'a', 'operator' => 'exists'], ['kind' => 'ai', 'value' => 'x'], []])->getChecks());
+
+    $schedule = new CaptureSchedule()
+      ->setComparisonMode(CaptureSchedule::COMPARE_NONE)
+      ->setAiAnalysis(true)
+      ->setAiConnectorId(3)
+      ->normalize();
+    $I->assertFalse($schedule->isAiAnalysis());
+    $I->assertNull($schedule->getAiConnectorId(), 'The connector goes when nothing uses the AI.');
+  }
+
   private function validator(): ValidatorInterface
   {
     return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();

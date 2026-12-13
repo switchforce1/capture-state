@@ -52,10 +52,8 @@ final class ComparisonBuilderCest
             'snapshot1' => ['catalog' => ['item[1]' => ['price[1]' => ['#text' => '12']]]],
             'snapshot2' => ['catalog' => ['item[1]' => ['price[1]' => ['#text' => '15']], 'item[2]' => ['@id' => '2']]],
         ], json_decode($comparison->getMainData(), true));
-        $I->assertSame(
-            '<catalog><item id="1"><price>12</price></item></catalog>',
-            json_decode($builder->fullCapturePayload($comparison), true)['snapshot1'],
-        );
+        $file = $builder->captureFiles($comparison)[0];
+        $I->assertSame(['snapshot1.xml', 'application/xml', '<catalog><item id="1"><price>12</price></item></catalog>'], [$file->name, $file->mediaType, $file->content]);
     }
 
     public function rejectsUnreadableHtmlOrXmlCaptures(UnitTester $I): void
@@ -133,5 +131,60 @@ final class ComparisonBuilderCest
             ->setSnapshot2((new Snapshot())->setRawData('[]'));
         (new ComparisonBuilder())->refreshComparisonData($comparison);
         $I->assertSame('{"snapshot1":{},"snapshot2":[]}', $comparison->getMainData());
+    }
+
+    public function comparesStatusAndStableHeaders(UnitTester $I): void
+    {
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setRawData('{"a":1}')->setStatusCode(200)->setResponseHeaders([
+                'cache-control' => ['max-age=60'],
+                'date' => ['Mon, 14 Dec 2026 10:00:00 GMT'],
+                'content-type' => ['application/json'],
+            ]))
+            ->setSnapshot2((new Snapshot())->setRawData('{"a":1}')->setStatusCode(404)->setResponseHeaders([
+                'cache-control' => ['no-store'],
+                'date' => ['Mon, 14 Dec 2026 11:00:00 GMT'],
+                'content-type' => ['application/json'],
+            ]));
+
+        $builder = new ComparisonBuilder();
+        $builder->refreshComparisonData($comparison);
+
+        $I->assertSame([
+            'snapshot1' => ['status' => 200, 'headers' => ['cache-control' => 'max-age=60']],
+            'snapshot2' => ['status' => 404, 'headers' => ['cache-control' => 'no-store']],
+        ], json_decode($comparison->getMainData(), true));
+
+        $files = $builder->captureFiles($comparison);
+        $I->assertSame('responses.json', $files[2]->name);
+        $I->assertSame([
+            'snapshot1' => ['status' => 200, 'headers' => ['cache-control' => 'max-age=60', 'content-type' => 'application/json']],
+            'snapshot2' => ['status' => 404, 'headers' => ['cache-control' => 'no-store', 'content-type' => 'application/json']],
+        ], json_decode($files[2]->content, true));
+    }
+
+    public function ignoresVolatileHeadersAndComparesErrorPagesAsText(UnitTester $I): void
+    {
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setRawData('{"a":1}')->setStatusCode(200)->setResponseHeaders(['date' => ['1']]))
+            ->setSnapshot2((new Snapshot())->setRawData('<h1>Error</h1>')->setStatusCode(500)->setResponseHeaders(['date' => ['2']]));
+
+        (new ComparisonBuilder())->refreshComparisonData($comparison);
+
+        $I->assertSame([
+            'snapshot1' => ['status' => 200, 'content' => ['a' => 1]],
+            'snapshot2' => ['status' => 500, 'content' => '<h1>Error</h1>'],
+        ], json_decode($comparison->getMainData(), true));
+    }
+
+    public function comparesContentAloneWhenAResponseWasNotRecorded(UnitTester $I): void
+    {
+        $comparison = (new Comparison())
+            ->setSnapshot1((new Snapshot())->setRawData('{"a":1}'))
+            ->setSnapshot2((new Snapshot())->setRawData('{"a":1}')->setStatusCode(500));
+
+        (new ComparisonBuilder())->refreshComparisonData($comparison);
+
+        $I->assertSame('[]', $comparison->getMainData());
     }
 }

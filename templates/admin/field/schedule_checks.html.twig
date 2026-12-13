@@ -1,0 +1,8 @@
+{% set rules = entity.instance.checks %}
+{% if rules is empty %}
+  <span class="text-body-secondary">{{ 'schedule.checks_none'|trans }}</span>
+{% else %}
+  <ol class="cs-check-list">
+    {% for rule in rules %}<li>{{ include('admin/schedule/_check_rule.html.twig', {rule: rule}, with_context: false) }}</li>{% endfor %}
+  </ol>
+{% endif %}

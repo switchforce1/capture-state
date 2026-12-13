@@ -19,11 +19,19 @@
   </div>
 {% endblock %}
 
-{# A capture to compare with; schedule.js loads the list of the chosen target. #}
-{% block reference_capture_widget %}
-  <select id="{{ id }}" name="{{ full_name }}" class="form-select" data-cs-reference
-    data-loading="{{ 'schedule.reference_loading'|trans }}" data-empty="{{ 'schedule.reference_empty'|trans }}" data-placeholder="{{ 'schedule.reference_placeholder'|trans }}">
-    <option value="">{{ 'schedule.reference_placeholder'|trans }}</option>
-    {% if current_label %}<option value="{{ value }}" selected>{{ current_label }}</option>{% endif %}
-  </select>
+{# One verification rule: always open, numbered, with EasyAdmin's delete button
+   (its collection script binds the classes used here). #}
+{% block _CaptureSchedule_checks_entry_row %}
+  <div class="field-collection-item cs-check-item{{ not form.vars.valid ? ' is-invalid' }}">
+    <div class="cs-check-head">
+      <span class="cs-check-title">{{ 'schedule.check.rule_number'|trans({number: (name matches '/^\\d+$/' ? name + 1 : '')}) }}</span>
+      {% if form_parent(form).vars.allow_delete|default(false) %}
+        <button type="button" class="btn btn-link btn-link-danger field-collection-delete-button" title="{{ 'action.remove_item'|trans({}, 'EasyAdminBundle') }}">
+          <twig:ea:Icon name="internal:delete" />
+        </button>
+      {% endif %}
+    </div>
+    {{ form_errors(form) }}
+    <div class="cs-check-fields">{{ form_widget(form) }}</div>
+  </div>
 {% endblock %}

@@ -26,6 +26,7 @@
       <h2 class="h5 mb-0" id="{{ outerScope.previewId }}-title">{{ outerScope.title }}</h2>
     </twig:block>
     <twig:block name="body">
+      {% include 'admin/snapshot/_http.html.twig' with {snapshot: outerScope.snapshot, id: outerScope.previewId ~ '-http', class: 'mb-3'} only %}
       {% if outerScope.content is not null %}
         <textarea class="form-control font-monospace" rows="16" readonly
           aria-label="{{ 'snapshot.content'|trans }}"

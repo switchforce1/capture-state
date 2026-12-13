@@ -1,0 +1,26 @@
+{# A comparison not computed yet: a notice with a button, and a modal opened on
+   page load by assets/js/admin/comparison-form.js that offers to compute it. #}
+<div class="cs-compute-pending alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <span><i class="fa fa-hourglass-half" aria-hidden="true"></i> {{ 'detail.comparison_compute_pending'|trans }}</span>
+  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#comparison-compute">
+    <i class="fa fa-calculator" aria-hidden="true"></i> {{ 'detail.comparison_compute_action'|trans }}
+  </button>
+</div>
+<div class="modal fade" id="comparison-compute" tabindex="-1" aria-labelledby="comparison-compute-title" aria-hidden="true" data-cs-autoshow>
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="{{ path('admin_comparison_refresh_data', {id: comparison.id}) }}">
+      <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="comparison-compute-title">{{ 'detail.comparison_compute_title'|trans }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">{{ 'detail.comparison_compute_text'|trans }}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'detail.comparison_compute_later'|trans }}</button>
+        <button type="submit" class="btn btn-primary"><i class="fa fa-calculator" aria-hidden="true"></i> {{ 'detail.comparison_compute_action'|trans }}</button>
+      </div>
+    </form>
+  </div>
+</div>

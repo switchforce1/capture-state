@@ -68,7 +68,7 @@ PHP
 
 ## Captures planifiées
 
-Les utilisateurs planifient la capture d’une collection de sources, ou d’une seule source, dans **Captures → Planifications**. Le formulaire avance par étapes et se termine par un récapitulatif : cible, fréquence (par exemple chaque jour à 8 h, ou une expression cron en mode avancé), fuseau horaire et comparaison automatique avec la capture précédente ou avec une capture de référence choisie (collection de captures ou capture simple, selon la cible). Une planification s’exécute au maximum 4 fois par heure, avec au moins 15 minutes entre deux échéances ; les lancements manuels comptent dans cette limite. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance, sauf si la précédente n’est pas terminée. La page de détail conserve l’historique des exécutions.
+Les utilisateurs planifient la capture d’une collection de sources, ou d’une seule source, dans **Captures → Planifications**. Le formulaire avance par étapes et se termine par un récapitulatif : cible, fréquence (par exemple chaque jour à 8 h, ou une expression cron en mode avancé), fuseau horaire et comparaison automatique avec la capture précédente ou avec une capture de référence choisie (collection de captures ou capture simple, selon la cible). Elle peut aussi analyser chaque comparaison avec un connecteur IA, et vérifier chaque capture par des règles : sur un chemin du contenu (existe, est égal à, contient, expression régulière, seuil numérique) ou en langage naturel, vérifiées par l’IA. Une règle non respectée donne le statut « Vérifications échouées », avec le détail dans l’historique. Une planification s’exécute au maximum 4 fois par heure, avec au moins 15 minutes entre deux échéances ; les lancements manuels comptent dans cette limite. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance, sauf si la précédente n’est pas terminée. La page de détail conserve l’historique des exécutions.
 
 Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
 
@@ -102,7 +102,7 @@ journalctl -u capture-state-worker -f
 
 ### Base PostgreSQL 9.6
 
-Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000` puis `Version20261213200000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
+Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000` puis `Version20261215100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
 
 ## Documentation pour les assistants IA
 
