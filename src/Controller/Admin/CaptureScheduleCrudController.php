@@ -6,12 +6,14 @@ namespace App\Controller\Admin;
 
 use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
+use App\Repository\AiConnectorRepository;
 use App\Entity\CaptureSchedule;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
+use App\Form\CheckRuleType;
 use App\Form\CronFrequencyType;
 use App\Form\ReferenceCaptureType;
 use App\Formatter\CronFormatter;
@@ -32,7 +34,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -56,6 +60,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   public function __construct(
     private readonly CaptureScheduleRunRepository $runs,
     private readonly CronFormatter $cronFormatter,
+    private readonly AiConnectorRepository $connectors,
   ) {
   }
 
@@ -70,7 +75,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setEntityLabelInSingular('entity.capture_schedule.singular')
       ->setEntityLabelInPlural('entity.capture_schedule.plural')
       ->setDefaultSort(['nextRunAt' => 'ASC'])
-      ->setFormThemes(['form/schedule.html.twig', '@EasyAdmin/crud/form_theme.html.twig'])
+      ->setFormThemes(['form/schedule.html.twig', 'form/reference_capture.html.twig', '@EasyAdmin/crud/form_theme.html.twig'])
       // Renders "Run now" as a POST form with its CSRF token in the row menu.
       ->overrideTemplate('crud/index', 'admin/source/index.html.twig')
       ->overrideTemplate('crud/new', 'admin/schedule/new.html.twig')
@@ -88,7 +93,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
   {
     if ($entityInstance instanceof CaptureSchedule) {
-      $entityInstance->normalize()->planNextRun();
+      $entityInstance->normalize()->planNextRun()->setAiLocale($this->getContext()->getRequest()->getLocale());
     }
     parent::persistEntity($entityManager, $entityInstance);
   }
@@ -97,7 +102,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   {
     // The expression, the time zone or the switch may have changed.
     if ($entityInstance instanceof CaptureSchedule) {
-      $entityInstance->normalize()->planNextRun();
+      $entityInstance->normalize()->planNextRun()->setAiLocale($this->getContext()->getRequest()->getLocale());
     }
     parent::updateEntity($entityManager, $entityInstance);
   }
@@ -226,6 +231,13 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield BooleanField::new('enabled', 'field.schedule_enabled');
     yield TextField::new('comparisonMode', 'field.schedule_compare')
       ->setTemplatePath('admin/field/schedule_comparison.html.twig');
+    // Field, not TextField: the rules are a list, rendered by the template.
+    yield Field::new('checks', 'field.schedule_checks')
+      ->setTemplatePath('admin/field/schedule_checks.html.twig')
+      ->onlyOnDetail();
+    yield Field::new('aiAnalysis', 'field.schedule_ai_analysis')
+      ->setTemplatePath('admin/field/schedule_ai.html.twig')
+      ->onlyOnDetail();
     // In the schedule's time zone, to match its frequency. The filters form prepares the fields without a schedule.
     $inTimezone = static fn (?\DateTimeImmutable $date, ?CaptureSchedule $schedule): ?string => $date === null
       ? null
@@ -262,9 +274,56 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield FormField::addFieldset('schedule.step.comparison')->addCssClass('cs-wizard-step cs-wizard-step-comparison');
     yield from $this->comparisonFields();
 
+    yield FormField::addFieldset('schedule.step.checks')->addCssClass('cs-wizard-step cs-wizard-step-checks');
+    yield CollectionField::new('checks', 'field.schedule_checks')
+      ->setEntryType(CheckRuleType::class)
+      ->setRequired(false)
+      ->allowAdd()
+      ->allowDelete()
+      ->setHelp('field.schedule_checks_help')
+      ->setFormTypeOptions(['by_reference' => false, 'error_bubbling' => false])
+      ->setColumns(12);
+
+    yield FormField::addFieldset('schedule.step.ai')->addCssClass('cs-wizard-step cs-wizard-step-ai');
+    yield from $this->aiFields();
+
     yield FormField::addFieldset('schedule.step.summary')->addCssClass('cs-wizard-step cs-wizard-step-summary');
     yield BooleanField::new('enabled', 'field.schedule_enabled')
       ->setHelp('field.schedule_enabled_help')
+      ->setColumns(12);
+  }
+
+  private function aiFields(): iterable
+  {
+    // The connectors of the schedule's owner, since the runs use their keys.
+    $schedule = $this->getContext()?->getEntity()->getInstance();
+    $owner = $schedule instanceof CaptureSchedule && $schedule->getOwner() !== null ? $schedule->getOwner() : $this->getUser();
+    $connectors = [];
+    foreach ($owner instanceof User ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
+      $connectors[sprintf('%s · %s', $connector['name'], $connector['model'])] = (int) $id;
+    }
+    // A connector disabled since it was chosen stays visible, so that saving does not drop it silently.
+    if ($schedule instanceof CaptureSchedule && $schedule->getAiConnectorId() !== null && !in_array($schedule->getAiConnectorId(), $connectors, true)) {
+      $connectors[$this->trans('schedule.ai_connector_disabled')] = $schedule->getAiConnectorId();
+    }
+
+    yield ChoiceField::new('aiConnectorId', 'field.schedule_ai_connector')
+      ->setChoices($connectors)
+      ->setFormTypeOptions([
+        'placeholder' => $connectors === [] ? 'schedule.ai_connector_none' : 'schedule.ai_connector_placeholder',
+        'attr' => ['data-ai-connectors' => (string) count($connectors)],
+      ])
+      ->setRequired(false)
+      ->setHelp($this->trans('field.schedule_ai_connector_help', ['url' => $this->generateUrl('admin_ai_settings_index')]))
+      ->setColumns(12);
+    yield BooleanField::new('aiAnalysis', 'field.schedule_ai_analysis')
+      ->setHelp('field.schedule_ai_analysis_help')
+      ->setColumns(12);
+    yield ChoiceField::new('aiMode', 'field.schedule_ai_mode')
+      ->setChoices(['schedule.ai_mode.diff' => CaptureSchedule::AI_DIFF, 'schedule.ai_mode.captures' => CaptureSchedule::AI_CAPTURES])
+      ->renderExpanded()
+      ->setRequired(true)
+      ->setFormTypeOption('row_attr', ['data-ai-mode' => ''])
       ->setColumns(12);
   }
 

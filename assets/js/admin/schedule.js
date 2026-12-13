@@ -124,6 +124,7 @@ const initWizard = (wizard) => {
         return;
     }
     const messages = JSON.parse(wizard.dataset.messages);
+    initChecks(form, messages);
     const nav = wizard.querySelector('[data-cs-wizard-steps]');
     const summary = wizard.querySelector('[data-cs-wizard-summary]');
     const footer = wizard.querySelector('[data-cs-wizard-footer]');
@@ -157,6 +158,29 @@ const initWizard = (wizard) => {
             return form.querySelector('[data-frequency-text]') ? '' : messages.frequency;
         },
         () => (checked('comparisonMode')?.value === 'reference' && referenceField().value === '' ? messages.reference : ''),
+        () => {
+            for (const rule of checkItems(form).map(ruleOf)) {
+                if (rule.kind === 'ai' && rule.value === '') {
+                    return messages.checkAi;
+                }
+                if (rule.kind === 'path' && rule.path === '') {
+                    return messages.checkPath;
+                }
+                if (rule.kind === 'path' && !unary(rule.operator) && rule.value === '') {
+                    return messages.checkValue;
+                }
+                if ((rule.operator === 'gte' || rule.operator === 'lte') && rule.kind === 'path' && Number.isNaN(Number(rule.value))) {
+                    return messages.checkNumber;
+                }
+            }
+
+            return '';
+        },
+        () => {
+            const usesAi = field('aiAnalysis')?.checked || checkItems(form).some((item) => ruleOf(item).kind === 'ai');
+
+            return usesAi && field('aiConnectorId')?.value === '' ? messages.connector : '';
+        },
     ];
 
     const fillSummary = () => {
@@ -172,9 +196,27 @@ const initWizard = (wizard) => {
                 ? `${choiceText(comparison)} : ${selectText(referenceField())}`
                 : choiceText(comparison),
         };
+        const analysis = field('aiAnalysis');
+        // The connector is kept only when the analysis or an AI rule uses it.
+        const usesAi = field('aiAnalysis')?.checked || checkItems(form).some((item) => ruleOf(item).kind === 'ai');
+        const connector = usesAi && field('aiConnectorId')?.value ? selectText(field('aiConnectorId')) : '';
+        values.ai = analysis?.checked
+            ? [choiceText(checked('aiMode')), connector].filter(Boolean).join(' · ')
+            : [messages.aiOff, connector].filter(Boolean).join(' · ');
         Object.entries(values).forEach(([name, value]) => {
             summary.querySelector(`[data-summary="${name}"]`).textContent = value;
         });
+        const rules = checkItems(form).map(ruleOf).filter((rule) => rule.path || rule.value);
+        const list = document.createElement('ol');
+        list.append(...rules.map((rule) => {
+            const item = document.createElement('li');
+            item.textContent = rule.kind === 'ai'
+                ? `${messages.aiRule} : ${rule.value}`
+                : [rule.path, rule.operatorText, unary(rule.operator) ? '' : `« ${rule.value} »`].filter(Boolean).join(' ');
+
+            return item;
+        }));
+        summary.querySelector('[data-summary="checks"]').replaceChildren(rules.length > 0 ? list : messages.checksNone);
         summary.querySelector('[data-summary="runs"]').replaceChildren(...(preview ? [preview.cloneNode(true)] : []));
     };
 
@@ -246,6 +288,70 @@ const initWizard = (wizard) => {
     // After a refused save, open the first step with an error.
     const invalid = steps.findIndex((step) => step.querySelector('.invalid-feedback, .has-error'));
     show(Math.max(invalid, 0), '', false);
+};
+
+// Verifications and AI step: shows the fields each rule and option uses.
+// Rules are added by EasyAdmin's collection script, so everything is delegated.
+const checkItems = (form) => [...form.querySelectorAll('.cs-wizard-step-checks .field-collection-item, [data-check-for]')]
+    .map((element) => element.closest('.field-collection-item') ?? element.parentElement)
+    .filter((item, index, items) => items.indexOf(item) === index && item.querySelector('[name$="[kind]"]'));
+
+const ruleOf = (item) => ({
+    kind: item.querySelector('[name$="[kind]"]:checked')?.value ?? 'path',
+    path: item.querySelector('[name$="[path]"]')?.value.trim() ?? '',
+    operator: item.querySelector('[name$="[operator]"]')?.value ?? '',
+    operatorText: item.querySelector('[name$="[operator]"]')?.selectedOptions[0]?.textContent.trim() ?? '',
+    value: item.querySelector('[name$="[value]"]')?.value.trim() ?? '',
+});
+const unary = (operator) => operator === 'exists' || operator === 'missing';
+
+const initChecks = (form, messages) => {
+    const update = () => {
+        checkItems(form).forEach((item) => {
+            const kind = item.querySelector('[name$="[kind]"]:checked') ?? item.querySelector('[name$="[kind]"][value="path"]');
+            if (kind && !kind.checked) {
+                kind.checked = true;
+            }
+            const rule = ruleOf(item);
+            item.querySelectorAll('[data-check-for]').forEach((row) => {
+                row.hidden = row.dataset.checkFor !== rule.kind;
+            });
+            const valueRow = item.querySelector('[data-check-value]');
+            if (valueRow) {
+                valueRow.hidden = rule.kind === 'path' && unary(rule.operator);
+                const label = valueRow.querySelector('label');
+                const text = rule.kind === 'ai' ? messages.ruleLabel : messages.valueLabel;
+                // Only when it changes: the observer below would otherwise call update forever.
+                if (label && label.textContent !== text) {
+                    label.textContent = text;
+                }
+                const input = valueRow.querySelector('textarea');
+                input.placeholder = rule.kind === 'ai' ? messages.rulePlaceholder : '';
+                input.rows = rule.kind === 'ai' ? 2 : 1;
+            }
+        });
+
+        const compare = form.querySelector('[name$="[comparisonMode]"]:checked')?.value;
+        const analysis = form.querySelector('[name$="[aiAnalysis]"]');
+        if (analysis) {
+            analysis.disabled = compare === 'none';
+            if (analysis.disabled) {
+                analysis.checked = false;
+            }
+            const mode = form.querySelector('[data-ai-mode]');
+            if (mode) {
+                mode.hidden = !analysis.checked;
+            }
+        }
+    };
+    form.addEventListener('change', update);
+    form.addEventListener('input', (event) => {
+        if (event.target.matches('[name$="[operator]"]')) {
+            update();
+        }
+    });
+    new MutationObserver(update).observe(form, { childList: true, subtree: true });
+    update();
 };
 
 const initRuns = (runs) => {

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Scheduler\Handler;
 
+use App\Ai\ScheduledAnalysis;
 use App\Builder\SourceGroupCaptureBuilder;
+use App\Check\ScheduleChecker;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
@@ -23,7 +25,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Runs one schedule: a new capture of its collection or source, then a
- * comparison with the previous capture or with the chosen reference. Failures are recorded on the
+ * comparison with the previous capture or with the chosen reference, the
+ * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
  * schedule instead of being retried, since a retry would capture again.
  */
 #[AsMessageHandler]
@@ -38,6 +41,8 @@ final class RunCaptureScheduleHandler
     private readonly ClockInterface $clock,
     private readonly LoggerInterface $logger,
     private readonly TranslatorInterface $translator,
+    private readonly ScheduleChecker $checker,
+    private readonly ScheduledAnalysis $analysis,
   ) {
   }
 
@@ -81,17 +86,29 @@ final class RunCaptureScheduleHandler
 
       $comparisonCount = null;
       $comparison = null;
+      $comparisons = [];
       if ($schedule->getComparisonMode() !== CaptureSchedule::COMPARE_NONE) {
-        [$comparisonCount, $comparison] = $this->compare($schedule, $capture, $errors);
+        [$comparisonCount, $comparison, $comparisons] = $this->compare($schedule, $capture, $errors);
       }
 
-      $this->finish(
-        $run,
-        $errors === [] ? CaptureSchedule::STATUS_SUCCESS : CaptureSchedule::STATUS_PARTIAL,
-        $this->summary($count, $errors, $comparisonCount),
-        $capture,
-        $comparison,
-      );
+      $checks = $this->checker->check($schedule, $capture instanceof Snapshot ? [$capture] : $capture->getSnapshots());
+      $run->setCheckResults($checks);
+
+      $analysed = null;
+      if ($schedule->isAiAnalysis() && $comparisons !== []) {
+        [$analysed, $aiErrors] = $this->analysis->analyze($schedule, $comparisons);
+        $run->setAiAnalyses($analysed);
+        array_push($errors, ...$aiErrors);
+      }
+
+      $failedChecks = $run->getFailedChecks();
+      $status = match (true) {
+        $failedChecks > 0 => CaptureSchedule::STATUS_CHECKS_FAILED,
+        $errors === [] => CaptureSchedule::STATUS_SUCCESS,
+        default => CaptureSchedule::STATUS_PARTIAL,
+      };
+      $summary = $this->summary($count, $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)]);
+      $this->finish($run, $status, $summary, $capture, $comparison);
     } catch (\Throwable $exception) {
       $this->logger->error('Capture schedule {id} failed: {message}', [
         'id' => $message->scheduleId,
@@ -165,7 +182,7 @@ final class RunCaptureScheduleHandler
    *
    * @param list<string> $errors
    *
-   * @return array{int, SourceGroupComparison|Comparison|null}
+   * @return array{int, SourceGroupComparison|Comparison|null, list<Comparison>}
    */
   private function compare(CaptureSchedule $schedule, SourceGroupSnapshot|Snapshot $current, array &$errors): array
   {
@@ -180,7 +197,7 @@ final class RunCaptureScheduleHandler
         : $this->groupSnapshots->findPreviousWithSnapshots($current);
     }
     if ($base === null) {
-      return [0, null];
+      return [0, null, []];
     }
 
     $reason = sprintf('%s (#%d)', $schedule->getName(), $schedule->getId());
@@ -205,15 +222,24 @@ final class RunCaptureScheduleHandler
     }
     $this->entityManager->flush();
 
-    return [count($comparisons), $result];
+    return [count($comparisons), $result, $comparisons];
   }
 
-  /** @param list<string> $errors */
-  private function summary(int $captured, array $errors, ?int $compared): string
+  /**
+   * @param list<string>   $errors
+   * @param array{int, int}|null $checks passed and total
+   */
+  private function summary(int $captured, array $errors, ?int $compared, ?int $analysed = null, ?array $checks = null): string
   {
     $summary = $this->translator->trans('schedule.summary_captures', ['count' => $captured]);
     if ($compared !== null) {
       $summary .= ', '.$this->translator->trans('schedule.summary_comparisons', ['count' => $compared]);
+    }
+    if ($analysed !== null) {
+      $summary .= ', '.$this->translator->trans('schedule.summary_analyses', ['count' => $analysed]);
+    }
+    if ($checks !== null) {
+      $summary .= ', '.$this->translator->trans('schedule.summary_checks', ['passed' => $checks[0], 'total' => $checks[1]]);
     }
 
     return implode("\n", [$summary, ...$errors]);

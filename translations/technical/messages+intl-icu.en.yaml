@@ -83,6 +83,9 @@ page:
   organization_edit: 'Rename {name}'
 
 flash:
+  entity_created: '{named, select, yes {Created: {entity} “{name}”.} other {Created: {entity}.}}'
+  entity_updated: '{named, select, yes {Changes saved: {entity} “{name}”.} other {Changes saved: {entity}.}}'
+  entity_deleted: '{named, select, yes {Deleted: {entity} “{name}”.} other {Deleted: {entity}.}}'
   no_such_account: 'No account matches this address.'
   name_length: 'Enter a name of 1 to 255 characters.'
   connector_added: 'Connector added.'

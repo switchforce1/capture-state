@@ -5,6 +5,8 @@ namespace App\Entity;
 
 use App\Repository\ComparisonRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: ComparisonRepository::class)]
 class Comparison
@@ -23,9 +25,13 @@ class Comparison
     #[ORM\Column(type: 'datetime_immutable')]
     private $updatedAt;
 
+    /** Source of the first capture; the second one may come from another source. */
     #[ORM\ManyToOne(targetEntity: Source::class, inversedBy: 'comparisons')]
     #[ORM\JoinColumn(nullable: false)]
     private $source;
+
+    /** Form only: source chosen for the second capture, null for the same as the first. */
+    private ?Source $snapshot2Source = null;
 
     #[ORM\ManyToOne(targetEntity: Snapshot::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -99,6 +105,37 @@ class Comparison
         $this->source = $source;
 
         return $this;
+    }
+
+    /** The source of the second capture: the one chosen, else the capture's own. */
+    public function getSnapshot2Source(): ?Source
+    {
+        return $this->snapshot2Source ?? $this->snapshot2?->getSource();
+    }
+
+    public function setSnapshot2Source(?Source $source): self
+    {
+        $this->snapshot2Source = $source;
+
+        return $this;
+    }
+
+    /** Each capture belongs to the source chosen for it; the second defaults to the first source. */
+    #[Assert\Callback]
+    public function validateSnapshotSources(ExecutionContextInterface $context): void
+    {
+        $expected = [
+            'snapshot1' => [$this->snapshot1, $this->source],
+            'snapshot2' => [$this->snapshot2, $this->snapshot2Source ?? $this->source],
+        ];
+        foreach ($expected as $path => [$snapshot, $source]) {
+            if ($snapshot instanceof Snapshot && $source !== null && $snapshot->getSource() !== $source) {
+                $context->buildViolation('error.comparison_snapshot_source_mismatch')
+                    ->atPath($path)
+                    ->setTranslationDomain('messages')
+                    ->addViolation();
+            }
+        }
     }
 
     public function getSnapshot1(): ?Snapshot

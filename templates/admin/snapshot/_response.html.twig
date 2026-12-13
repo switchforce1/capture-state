@@ -1,5 +1,7 @@
 {% set content = snapshot.rawData ?? (snapshot.data is not null ? snapshot.data|json_encode(constant('JSON_PRETTY_PRINT')) : null) %}
 
+{% include 'admin/snapshot/_http.html.twig' with {snapshot: snapshot, id: 'snapshot-http-title'} only %}
+
 <section class="snapshot-raw-data mt-4" aria-labelledby="snapshot-response-title">
   <h2 class="field-label h5 mb-0" id="snapshot-response-title">{{ 'snapshot.content'|trans }}</h2>
   {% if content is not null and content is not same as('') %}

@@ -6,6 +6,7 @@ namespace App\Builder;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Factory\SnapshotFactory;
+use App\Formatter\ResponseHeaders;
 use App\Formatter\SourceContentNormalizer;
 use App\Translation\UserRuntimeException;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,15 +18,18 @@ class SnapshotBuilder
     private HttpClientInterface $client;
     private SnapshotFactory $snapshotFactory;
     private SourceContentNormalizer $normalizer;
+    private ResponseHeaders $responseHeaders;
 
     public function __construct(
         HttpClientInterface $client,
         SnapshotFactory $snapshotFactory,
         ?SourceContentNormalizer $normalizer = null,
+        ?ResponseHeaders $responseHeaders = null,
     ) {
         $this->client = $client;
         $this->snapshotFactory = $snapshotFactory;
         $this->normalizer = $normalizer ?? new SourceContentNormalizer();
+        $this->responseHeaders = $responseHeaders ?? new ResponseHeaders();
     }
 
     public function buildSnapshot(Source $source): ?Snapshot
@@ -48,7 +52,11 @@ class SnapshotBuilder
                 $source->getUrl(),
                 $this->buildRequestOptions($source),
             );
-            $rawContent = $response->getContent();
+            // Every answer is kept, an error status included: comparing it with
+            // an earlier capture shows when an endpoint starts or stops failing.
+            $rawContent = $response->getContent(false);
+            $statusCode = $response->getStatusCode();
+            $headers = $response->getHeaders(false);
         } catch (ExceptionInterface $exception) {
             throw new UserRuntimeException('error.fetch_failed', [
                 'name' => (string) $source->getLabel(),
@@ -56,17 +64,12 @@ class SnapshotBuilder
             ], $exception);
         }
 
-        if ($response->getStatusCode() >= 400) {
-            throw new UserRuntimeException('error.fetch_http', [
-                'name' => (string) $source->getLabel(),
-                'status' => $response->getStatusCode(),
-                'details' => $response->getContent(false),
-            ]);
-        }
         // data holds the parsed content (null when unreadable), rawData the exact response.
         $snapshot
             ->setData($this->normalizer->toData($source->getType(), $rawContent))
             ->setRawData($rawContent)
+            ->setStatusCode($statusCode)
+            ->setResponseHeaders($this->responseHeaders->normalize($headers))
         ;
 
         return $snapshot;

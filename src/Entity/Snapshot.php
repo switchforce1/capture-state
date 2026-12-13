@@ -30,6 +30,18 @@ class Snapshot
     #[ORM\Column(type: 'text', nullable: true)]
     private $rawData;
 
+    /** HTTP status of the response; null for captures taken before it was recorded. */
+    #[ORM\Column(type: 'smallint', nullable: true)]
+    private ?int $statusCode = null;
+
+    /**
+     * Response headers, lowercase name => values, as received.
+     *
+     * @var array<string, list<string>>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $responseHeaders = null;
+
     #[ORM\ManyToOne(targetEntity: Source::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Source $source = null;
@@ -102,6 +114,36 @@ class Snapshot
     public function setRawData(string $rawData): self
     {
         $this->rawData = $rawData;
+
+        return $this;
+    }
+
+    public function getStatusCode(): ?int
+    {
+        return $this->statusCode;
+    }
+
+    public function setStatusCode(?int $statusCode): self
+    {
+        $this->statusCode = $statusCode;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, list<string>>|null
+     */
+    public function getResponseHeaders(): ?array
+    {
+        return $this->responseHeaders;
+    }
+
+    /**
+     * @param array<string, list<string>>|null $responseHeaders
+     */
+    public function setResponseHeaders(?array $responseHeaders): self
+    {
+        $this->responseHeaders = $responseHeaders;
 
         return $this;
     }

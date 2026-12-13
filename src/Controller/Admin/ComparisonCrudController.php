@@ -4,10 +4,19 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Builder\ComparisonBuilder;
+use App\Builder\ReferenceCaptureLister;
+use App\Entity\Snapshot;
+use App\Entity\Source;
+use App\Form\ReferenceCaptureType;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
 use App\Ai\AiProvider;
 use App\Repository\AiConnectorRepository;
 use App\Repository\AiComparisonAnalysisRepository;
 use App\Ai\AiComparison;
+use App\Ai\AiFile;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -28,6 +37,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
@@ -49,7 +59,8 @@ class ComparisonCrudController extends AbstractCrudController
         return $crud
             ->setEntityLabelInSingular('entity.comparison.singular')
             ->setEntityLabelInPlural('entity.comparison.plural')
-            ->setDefaultSort(['createdAt' => 'DESC']);
+            ->setDefaultSort(['createdAt' => 'DESC'])
+            ->setFormThemes(['form/reference_capture.html.twig', '@EasyAdmin/crud/form_theme.html.twig']);
     }
 
     public function __construct(private readonly AiComparisonAnalysisRepository $analyses)
@@ -62,9 +73,25 @@ class ComparisonCrudController extends AbstractCrudController
         $entity = $responseParameters->get('entity');
         if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL && $entity?->getInstance() instanceof Comparison) {
             $responseParameters->set('ai_history', $this->analyses->listFor($entity->getInstance()));
+            // Not computed yet (just created): the page offers to compute it, see comparison/_compute.html.twig.
+            $responseParameters->set('comparison_pending', $entity->getInstance()->getMainData() === null);
         }
 
         return $this->addInlineFilters($responseParameters);
+    }
+
+    /** A new comparison opens on its page, which offers to compute it. */
+    protected function getRedirectResponseAfterSave(AdminContext $context, string $action): RedirectResponse
+    {
+        if ($action !== Action::NEW) {
+            return parent::getRedirectResponseAfterSave($context, $action);
+        }
+
+        return $this->redirect($this->container->get(AdminUrlGenerator::class)
+            ->setController(self::class)
+            ->setAction(Action::DETAIL)
+            ->setEntityId($context->getEntity()->getPrimaryKeyValue())
+            ->generateUrl());
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -93,14 +120,68 @@ class ComparisonCrudController extends AbstractCrudController
             ];
         }
 
+        if (in_array($pageName, [Crud::PAGE_NEW, Crud::PAGE_EDIT], true)) {
+            return $this->formFields($pageName === Crud::PAGE_EDIT);
+        }
+
         return [
             TextField::new('reason', 'field.reason'),
-            AssociationField::new('source', 'field.source')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            AssociationField::new('snapshot1', 'field.snapshot1')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            AssociationField::new('snapshot2', 'field.snapshot2')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            AssociationField::new('source', 'field.source'),
+            AssociationField::new('snapshot1', 'field.snapshot1'),
+            AssociationField::new('snapshot2', 'field.snapshot2'),
             DateTimeField::new('createdAt', 'field.created_at'),
             DateTimeField::new('updatedAt', 'field.updated_at'),
         ];
+    }
+
+    /**
+     * One source per capture, the second one being optional: each capture list
+     * is loaded by assets/js/admin/comparison-form.js for the chosen source.
+     */
+    private function formFields(bool $locked): iterable
+    {
+        $optionsUrl = $this->generateUrl('admin_comparison_snapshot_options');
+        $capture = fn (string $property, string $label, string $side) => TextField::new($property, $label)
+            ->setFormType(ReferenceCaptureType::class)
+            ->setFormTypeOptions([
+                'capture_class' => Snapshot::class,
+                'required' => true,
+                'disabled' => $locked,
+                'invalid_message' => $this->trans('error.comparison_snapshot_source_mismatch'),
+                'row_attr' => ['data-compare-snapshot' => $side, 'data-options-url' => $optionsUrl],
+            ])
+            ->setRequired(true)
+            ->setColumns(6);
+
+        yield TextField::new('reason', 'field.reason')->setColumns(12);
+        yield AssociationField::new('source', 'field.comparison_source1')
+            ->setFormTypeOptions(['disabled' => $locked, 'row_attr' => ['data-compare-source' => '1']])
+            ->setColumns(6);
+        yield $capture('snapshot1', 'field.snapshot1', '1');
+        // Not a Doctrine association, so an entity list with the same widget as the first source.
+        yield Field::new('snapshot2Source', 'field.comparison_source2')
+            ->setFormType(EntityType::class)
+            ->setFormTypeOptions([
+                'class' => Source::class,
+                'required' => false,
+                'disabled' => $locked,
+                'placeholder' => 'field.comparison_source2_placeholder',
+                'attr' => ['data-ea-widget' => 'ea-autocomplete'],
+                'row_attr' => ['data-compare-source' => '2'],
+            ])
+            ->setColumns(6);
+        yield $capture('snapshot2', 'field.snapshot2', '2');
+    }
+
+    /** Captures of a source, newest first, loaded by comparison-form.js. */
+    #[AdminRoute('/snapshot-options', name: 'snapshot_options', options: ['methods' => ['GET']])]
+    public function snapshotOptions(Request $request, ReferenceCaptureLister $captures): JsonResponse
+    {
+        // A query, unlike find(), always goes through the capture_access filter.
+        $source = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $request->query->getInt('id')])
+            ?? throw $this->createNotFoundException();
+
+        return new JsonResponse($captures->options($source));
     }
 
     public function configureActions(Actions $actions): Actions
@@ -148,19 +229,24 @@ class ComparisonCrudController extends AbstractCrudController
         $promptPreview = $promptFingerprint = null;
         $canAnalyze = false;
         try {
+            // The differences go in the message; complete captures are joined as files.
+            $files = $analyzeDiff ? [] : $builder->captureFiles($comparison);
             $payload = $analyzeDiff
                 ? $builder->refreshComparisonData(clone $comparison)->getMainData()
-                : $builder->fullCapturePayload($comparison);
+                : AiComparison::filesMessage($files);
             $canAnalyze = $payload !== '[]';
             if ($canAnalyze) {
-                if (strlen($payload) > AiComparison::MAX_PAYLOAD_BYTES) {
+                if (AiComparison::payloadSize($payload, $files) > AiComparison::MAX_PAYLOAD_BYTES) {
                     $canAnalyze = false;
-                    throw new UserMessageException('error.payload_too_large');
+                    throw new UserMessageException('error.payload_too_large', ['limit' => AiComparison::MAX_PAYLOAD_BYTES]);
                 }
                 $choices = $repository->listFor($user, true);
                 $prompt = AiComparison::promptFor($analyzeDiff ? AiComparison::DIFF_PROMPT : AiComparison::SYSTEM_PROMPT, $request->getLocale());
-                $promptPreview = ['system' => $prompt, 'user' => $payload];
-                $promptFingerprint = hash('sha256', $prompt."\n".$payload);
+                $promptPreview = ['system' => $prompt, 'user' => $payload, 'files' => $files];
+                $promptFingerprint = hash('sha256', implode("\n", [$prompt, $payload, ...array_map(
+                    static fn (AiFile $file): string => $file->name."\n".hash('sha256', $file->content),
+                    $files,
+                )]));
                 if ($request->isMethod('POST')) {
                     $selected = $request->request->getInt('connector');
                     if (!hash_equals($promptFingerprint, $request->request->getString('prompt_fingerprint'))) {
@@ -170,7 +256,10 @@ class ComparisonCrudController extends AbstractCrudController
                     if ($item === null) {
                         throw $this->createAccessDeniedException('Connecteur indisponible.');
                     }
-                    $markdown = $ai->explain(AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']), $payload, $prompt);
+                    $provider = AiProvider::from($item['provider']);
+                    $markdown = $analyzeDiff
+                        ? $ai->explain($provider, $item['model'], $vault->open($item['sealed_key']), $payload, $prompt)
+                        : $ai->explainFiles($provider, $item['model'], $vault->open($item['sealed_key']), $files, $prompt);
                     // Every analysis goes to the history; the page then opens on it.
                     $id = $analyses->record(
                         $comparison, $user,
