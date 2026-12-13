@@ -21,6 +21,7 @@
               {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
               {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
               {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.comparison and run.aiAnalyses %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}#ai-history">{{ 'schedule.view_analysis'|trans }}</a>{% endif %}
             </span>
           </div>
           {% if run.message %}
@@ -28,6 +29,24 @@
             {% if lines|length > 1 %}
               <ul class="cs-runs-errors">{% for line in lines|slice(1) %}<li>{{ line }}</li>{% endfor %}</ul>
             {% endif %}
+          {% endif %}
+          {% if run.checkResults is not empty %}
+            {% set failed = run.checkResults|filter(result => not result.passed) %}
+            <details class="cs-check-results"{% if failed is not empty %} open{% endif %}>
+              <summary>{{ 'schedule.check_results'|trans({passed: run.checkResults|length - failed|length, total: run.checkResults|length}) }}</summary>
+              <ul>
+                {% for result in run.checkResults %}
+                  <li class="{{ result.passed ? 'is-passed' : 'is-failed' }}">
+                    <i class="fa {{ result.passed ? 'fa-check' : 'fa-xmark' }}" aria-hidden="true"></i>
+                    <span class="visually-hidden">{{ (result.passed ? 'schedule.check_passed' : 'schedule.check_failed')|trans }} :</span>
+                    {% if result.source %}<strong>{{ result.source }}</strong> · {% endif %}
+                    {{- include('admin/schedule/_check_rule.html.twig', {rule: result.rule}, with_context: false) }}
+                    {%- if not result.passed and result.rule.kind == 'path' %} · {{ result.actual is null ? 'schedule.check_actual_missing'|trans : 'schedule.check_actual'|trans({value: result.actual}) }}{% endif %}
+                    {%- if result.reason %} · <em>{{ result.reason }}</em>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </details>
           {% endif %}
         </li>
       {% endfor %}

@@ -83,6 +83,9 @@ page:
   organization_edit: 'Mudar o nome de {name}'
 
 flash:
+  entity_created: '{named, select, yes {Criação efetuada: {entity} «{name}».} other {Criação efetuada: {entity}.}}'
+  entity_updated: '{named, select, yes {Alterações guardadas: {entity} «{name}».} other {Alterações guardadas: {entity}.}}'
+  entity_deleted: '{named, select, yes {Eliminação efetuada: {entity} «{name}».} other {Eliminação efetuada: {entity}.}}'
   no_such_account: 'Nenhuma conta corresponde a este endereço.'
   name_length: 'Introduza um nome com 1 a 255 caracteres.'
   connector_added: 'Conector adicionado.'

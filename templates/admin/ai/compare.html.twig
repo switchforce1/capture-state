@@ -36,7 +36,11 @@
               <h3 class="h6">{{ 'ai.system_instructions'|trans }}</h3>
               <pre class="border rounded p-3 text-wrap" style="overflow-wrap: anywhere">{{ promptPreview.system }}</pre>
               <h3 class="h6">{{ (analyzeDiff ? 'ai.user_message_diff' : 'ai.user_message_full')|trans }}</h3>
-              <pre class="border rounded p-3 text-wrap mb-0" style="overflow-wrap: anywhere">{{ promptPreview.user }}</pre>
+              <pre class="border rounded p-3 text-wrap{{ promptPreview.files is empty ? ' mb-0' }}" style="overflow-wrap: anywhere">{{ promptPreview.user }}</pre>
+              {% for file in promptPreview.files %}
+                <h3 class="h6"><i class="fa fa-file-lines" aria-hidden="true"></i> {{ 'ai.attached_file'|trans({name: file.name, size: file.content|length}) }}</h3>
+                <pre class="border rounded p-3 text-wrap{{ loop.last ? ' mb-0' }}" style="overflow-wrap: anywhere; max-height: 20rem">{{ file.content }}</pre>
+              {% endfor %}
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>

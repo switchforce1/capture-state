@@ -44,6 +44,39 @@
     white-space: pre;
 }
 
+.snapshot-http {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+}
+
+.snapshot-http .field-label {
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+}
+
+.snapshot-http summary {
+    cursor: pointer;
+}
+
+/* Long values (cookies, policies) wrap instead of widening the page. */
+.snapshot-http-headers {
+    margin-top: 0.5rem;
+    table-layout: fixed;
+}
+
+.snapshot-http-headers th {
+    width: 16rem;
+    max-width: 40%;
+}
+
+.snapshot-http-headers code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
 .snapshot-copy-button {
     border: 1px solid var(--bs-border-color);
     border-radius: 0.35rem;
@@ -680,10 +713,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Comparison page: both projections side by side in their own panels. */
+/* Comparison page: one projection per row, each showing both captures side by
+   side: two projections next to each other left four columns too narrow for
+   deep HTML or XML trees. */
 .cs-detail-compare {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 .cs-detail-compare > .compare-main-data,
@@ -696,11 +731,6 @@
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
-}
-@media (max-width: 900px) {
-  .cs-detail-compare {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 /* compare.js inserts the legend before the first projection: span the row. */
 .cs-detail-compare > .comparison-legend {
@@ -1082,6 +1112,21 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-hello .cs-home-intro { margin: .5rem 0 0; font-size: .875rem; color: rgb(255 255 255 / .75); }
 .cs-hello .cs-home-intro a { color: #fff; }
 .cs-hello-actions { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Secondary action: a tinted fill keeps it readable over every point of the moving gradient. */
+.cs-hello-actions .btn-outline-light {
+  border: 1px solid rgb(255 255 255 / .85);
+  color: #fff;
+  background: rgb(11 16 32 / .35);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .2);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.cs-hello-actions .btn-outline-light:hover,
+.cs-hello-actions .btn-outline-light:focus-visible {
+  border-color: #fff;
+  color: var(--ea-primary);
+  background: #fff;
+}
 @keyframes cs-hello-shift { to { background-position: 100% 50%; } }
 @keyframes cs-hello-float { to { transform: translate(-18px, 14px) scale(1.08); } }
 
@@ -1489,7 +1534,7 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 }
 .cs-wizard-steps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: .5rem;
   margin: 0 0 1.5rem;
   padding: 0;
@@ -1577,4 +1622,74 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   .cs-wizard-steps button { flex-direction: column; font-size: .72rem; text-align: center; }
   .cs-wizard-summary > div { grid-template-columns: 1fr auto; }
   .cs-wizard-summary dt { grid-column: 1 / -1; }
+}
+
+/* Verifications of a schedule: rules in the form, results in the run history. */
+[data-check-for][hidden],
+[data-check-value][hidden],
+[data-ai-mode][hidden] {
+  display: none !important;
+}
+.cs-check-item {
+  margin-bottom: .75rem;
+  padding: .75rem 1rem .25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--cs-form-radius);
+}
+.cs-check-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: .5rem;
+}
+.cs-check-title {
+  font-weight: 600;
+}
+.cs-check-head .field-collection-delete-button {
+  position: static;
+  inset: auto;
+  margin: 0;
+}
+.cs-check-fields > div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) minmax(9rem, 1fr);
+  gap: 0 1rem;
+}
+.cs-wizard-step-checks .cs-check-kind,
+.cs-wizard-step-checks [data-check-value] {
+  grid-column: 1 / -1;
+}
+.cs-wizard-step-checks .cs-check-kind .form-check {
+  display: inline-block;
+  margin-inline-end: 1.25rem;
+}
+.cs-check-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.cs-check-results {
+  margin-top: .4rem;
+  font-size: .85rem;
+}
+.cs-check-results summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.cs-check-results ul {
+  margin: .4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-check-results li {
+  padding: .15rem 0;
+  overflow-wrap: anywhere;
+}
+.cs-check-results .is-passed .fa {
+  color: var(--bs-success, #15803d);
+}
+.cs-check-results .is-failed .fa {
+  color: var(--bs-danger, #b91c1c);
+}
+@media (max-width: 640px) {
+  .cs-check-fields > div { grid-template-columns: 1fr; }
 }

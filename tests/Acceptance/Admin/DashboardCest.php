@@ -14,6 +14,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Kernel;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Assert;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\BrowserKit\HttpBrowser;
@@ -121,7 +122,8 @@ class DashboardCest
     $tag->addSource($source);
     $groupSnapshot = (new SourceGroupSnapshot())->setName($group->getName());
     $group->addSourceGroupSnapshot($groupSnapshot);
-    $snapshot = (new Snapshot())->setSource($source)->setRawData('{"private": true}');
+    $snapshot = (new Snapshot())->setSource($source)->setRawData('{"private": true}')
+      ->setStatusCode(200)->setResponseHeaders(['content-type' => ['application/json']]);
     $groupSnapshot->addSnapshot($snapshot);
     $comparison = (new Comparison())->setReason($group->getName())->setSource($source)
       ->setSnapshot1($snapshot)->setSnapshot2($snapshot);
@@ -231,6 +233,8 @@ class DashboardCest
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
 
       $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker);
+      $this->comparesCapturesOfTwoSources($owner, $outsider, $manager, $source, $snapshot, $marker);
+      $this->savingIsConfirmed($owner, $connection, $marker);
 
       $this->get($owner, '/admin/organizations');
       Assert::assertSame(self::BASE_URL.'/admin/organization', $owner->getRequest()->getUri());
@@ -287,6 +291,8 @@ class DashboardCest
       Assert::assertCount(1, $response);
       Assert::assertSame($snapshot->getRawData(), json_decode($response->attr('data-raw-response'), flags: JSON_THROW_ON_ERROR));
       Assert::assertCount(0, $snapshotPage->filter('form pre[data-raw-response]'));
+      Assert::assertCount(1, $snapshotPage->filter('.snapshot-http [data-http-status="200"]'));
+      Assert::assertSame('application/json', $snapshotPage->filter('.snapshot-http-headers td')->text());
       $this->get($owner, $snapshotPath.'/edit', 403);
 
       $label = $group->getName();
@@ -361,6 +367,7 @@ class DashboardCest
         Assert::assertCount(1, $comparisonPage->filter('[data-bs-target="#'.$previewId.'"]'));
         $preview = $comparisonPage->filter('#'.$previewId);
         Assert::assertCount(1, $preview->filter('[data-copy-snapshot]'));
+        Assert::assertCount(1, $preview->filter('.snapshot-http [data-http-status="200"]'));
         Assert::assertSame($snapshot->getRawData(), json_decode(
           $preview->filter('textarea')->attr('data-snapshot-content'),
           flags: JSON_THROW_ON_ERROR,
@@ -471,6 +478,89 @@ class DashboardCest
     Assert::assertSame($snapshotId, $edit->filter('select[name="CaptureSchedule[referenceSnapshot]"] option[selected]')->attr('value'));
     $this->get($outsider, $path, 404);
     $connection->delete('capture_schedule', ['id' => $schedule['id']]);
+  }
+
+  /** A comparison can take its second capture from another source, each list showing the captures of its source. */
+  private function comparesCapturesOfTwoSources(HttpBrowser $owner, HttpBrowser $outsider, EntityManagerInterface $manager, Source $source, Snapshot $snapshot, string $marker): void
+  {
+    $connection = $manager->getConnection();
+    $otherSource = (new Source())->setLabel("$marker-other")->setUrl('https://example.test/other');
+    $source->getSourceGroup()->addSource($otherSource);
+    $otherSnapshot = (new Snapshot())->setSource($otherSource)->setRawData('{"private": false}');
+    $manager->persist($otherSource);
+    $manager->persist($otherSnapshot);
+    $manager->flush();
+    $otherSourceId = (string) $otherSource->getId();
+    $otherSnapshotId = (string) $otherSnapshot->getId();
+
+    try {
+      $options = '/admin/comparison/snapshot-options?id=';
+      $this->get($owner, $options.$otherSourceId);
+      Assert::assertSame([$otherSnapshotId], array_column(json_decode($owner->getInternalResponse()->getContent(), true), 'value'));
+      $this->get($outsider, $options.$otherSourceId, 404);
+
+      $create = function (array $values) use ($owner, $source, $snapshot, $marker): Crawler {
+        $page = $this->get($owner, '/admin/comparison/new');
+        Assert::assertCount(2, $page->filter('[data-compare-source] select'));
+        Assert::assertCount(2, $page->filter('[data-compare-snapshot] select[data-cs-reference]'));
+        // The capture lists are filled by the script, so any value is allowed here.
+        $form = $page->selectButton('Créer')->form()->disableValidation()->setValues($values + [
+          'Comparison[reason]' => $marker, 'Comparison[source]' => (string) $source->getId(), 'Comparison[snapshot1]' => (string) $snapshot->getId(),
+        ]);
+
+        return $owner->submit($form);
+      };
+      // Without a second source, the second capture must come from the first one.
+      Assert::assertStringContainsString('ne correspond pas à la source choisie', $create(['Comparison[snapshot2]' => $otherSnapshotId])->text());
+      $detail = $create(['Comparison[snapshot2Source]' => $otherSourceId, 'Comparison[snapshot2]' => $otherSnapshotId]);
+      $comparison = $connection->fetchAssociative('SELECT * FROM comparison WHERE reason = ?', [$marker]);
+      // The new comparison opens on its page, which offers to compute it.
+      Assert::assertSame(self::BASE_URL.'/admin/comparison/'.$comparison['id'], $owner->getRequest()->getUri());
+      Assert::assertCount(1, $detail->filter('#comparison-compute[data-cs-autoshow]'));
+      Assert::assertNull($comparison['main_data']);
+      $computed = $owner->submit($detail->filter('#comparison-compute form')->form());
+      Assert::assertCount(0, $computed->filter('#comparison-compute'));
+      Assert::assertNotNull($connection->fetchOne('SELECT main_data FROM comparison WHERE id = ?', [$comparison['id']]));
+      Assert::assertSame(
+        [(string) $source->getId(), (string) $snapshot->getId(), $otherSnapshotId],
+        [(string) $comparison['source_id'], (string) $comparison['snapshot1_id'], (string) $comparison['snapshot2_id']],
+      );
+      // The AI analysis of complete captures joins them as files, each shown before sending.
+      $connection->insert('ai_connector', [
+        'user_id' => $source->getSourceGroup()->getOwner()->getId(), 'name' => $marker, 'provider' => 'claude',
+        'model' => 'test-model', 'sealed_key' => 'not-used-here', 'enabled' => 'true',
+      ]);
+      $preview = $this->get($owner, '/admin/comparison/'.$comparison['id'].'/ai?mode=captures')->filter('#ai-prompt-confirmation');
+      Assert::assertStringContainsString('Fichiers joints : snapshot1.json, snapshot2.json.', $preview->text());
+      Assert::assertStringContainsString('Fichier joint · snapshot2.json', $preview->text());
+      Assert::assertStringContainsString('{"private": false}', $preview->text());
+      $edit = $this->get($owner, '/admin/comparison/'.$comparison['id'].'/edit');
+      Assert::assertSame($otherSourceId, $edit->filter('select[name="Comparison[snapshot2Source]"] option[selected]')->attr('value'));
+    } finally {
+      $connection->delete('ai_connector', ['name' => $marker]);
+      $connection->delete('comparison', ['reason' => $marker]);
+      $connection->delete('snapshot', ['id' => $otherSnapshotId]);
+      $connection->delete('source', ['id' => $otherSourceId]);
+    }
+  }
+
+  /** Admin forms confirm what they saved, here with a tag. */
+  private function savingIsConfirmed(HttpBrowser $owner, Connection $connection, string $marker): void
+  {
+    $label = "$marker-saved";
+    try {
+      $this->get($owner, '/admin/tag/new');
+      $list = $owner->submitForm('Créer', ['Tag[label]' => $label]);
+      Assert::assertStringContainsString("Création effectuée : Tag « $label ».", $list->filter('#flash-messages')->text());
+      $id = $connection->fetchOne('SELECT id FROM tag WHERE label = ?', [$label]);
+      $this->get($owner, "/admin/tag/$id/edit");
+      $page = $owner->submitForm('Sauvegarder les modifications', ['Tag[description]' => 'saved']);
+      Assert::assertStringContainsString("Modifications enregistrées : Tag « $label ».", $page->filter('#flash-messages')->text());
+      // The message is shown once.
+      Assert::assertCount(0, $this->get($owner, '/admin/tag')->filter('#flash-messages'));
+    } finally {
+      $connection->delete('tag', ['label' => $label]);
+    }
   }
 
   private function login(User $user): HttpBrowser

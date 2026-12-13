@@ -1,0 +1,32 @@
+{# HTTP status and response headers of a capture, as received. #}
+{% set status = snapshot.statusCode %}
+<section class="snapshot-http {{ class|default('mt-4') }}" aria-labelledby="{{ id }}">
+  <h2 class="field-label h5 mb-2" id="{{ id }}">
+    {{ 'snapshot.response'|trans }}
+    {% if status is not null %}
+      {% set tone = status < 300 ? 'success' : (status < 400 ? 'info' : (status < 500 ? 'warning' : 'danger')) %}
+      <span class="badge badge-{{ tone }} text-bg-{{ tone }} ms-2" data-http-status="{{ status }}">{{ 'field.http_status'|trans }} {{ status }}</span>
+    {% endif %}
+  </h2>
+  {% if status is null %}
+    <p class="mb-0 text-muted">{{ 'snapshot.no_response'|trans }}</p>
+  {% elseif snapshot.responseHeaders is empty %}
+    <p class="mb-0 text-muted">{{ 'snapshot.no_headers'|trans }}</p>
+  {% else %}
+    <details>
+      <summary>{{ 'snapshot.headers'|trans }} ({{ snapshot.responseHeaders|length }})</summary>
+      <table class="table table-sm mb-0 snapshot-http-headers">
+        <tbody>
+          {% for name, values in snapshot.responseHeaders %}
+            {% for value in values %}
+              <tr>
+                <th scope="row"><code>{{ name }}</code></th>
+                <td><code>{{ value }}</code></td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endif %}
+</section>

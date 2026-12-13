@@ -83,6 +83,9 @@ page:
   organization_edit: 'Renombrar {name}'
 
 flash:
+  entity_created: '{named, select, yes {Creación realizada: {entity} «{name}».} other {Creación realizada: {entity}.}}'
+  entity_updated: '{named, select, yes {Cambios guardados: {entity} «{name}».} other {Cambios guardados: {entity}.}}'
+  entity_deleted: '{named, select, yes {Eliminación realizada: {entity} «{name}».} other {Eliminación realizada: {entity}.}}'
   no_such_account: 'Ninguna cuenta corresponde a esta dirección.'
   name_length: 'Introduzca un nombre de 1 a 255 caracteres.'
   connector_added: 'Conector añadido.'

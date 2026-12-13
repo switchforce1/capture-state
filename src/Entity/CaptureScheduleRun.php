@@ -45,6 +45,18 @@ class CaptureScheduleRun
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?Comparison $comparison = null;
 
+  /**
+   * Outcome of each verification on each capture.
+   *
+   * @var list<array{source: string, rule: array<string, ?string>, passed: bool, actual: ?string, reason: ?string}>
+   */
+  #[ORM\Column(type: 'json', nullable: true)]
+  private ?array $checkResults = null;
+
+  /** Number of AI analyses recorded by this run. */
+  #[ORM\Column(nullable: true)]
+  private ?int $aiAnalyses = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -135,6 +147,37 @@ class CaptureScheduleRun
   public function getSnapshot(): ?Snapshot
   {
     return $this->snapshot;
+  }
+
+  /** @return list<array{source: string, rule: array<string, ?string>, passed: bool, actual: ?string, reason: ?string}> */
+  public function getCheckResults(): array
+  {
+    return $this->checkResults ?? [];
+  }
+
+  /** @param list<array{source: string, rule: array<string, ?string>, passed: bool, actual: ?string, reason: ?string}> $results */
+  public function setCheckResults(array $results): self
+  {
+    $this->checkResults = $results === [] ? null : $results;
+
+    return $this;
+  }
+
+  public function getFailedChecks(): int
+  {
+    return count(array_filter($this->getCheckResults(), static fn (array $result): bool => !$result['passed']));
+  }
+
+  public function getAiAnalyses(): ?int
+  {
+    return $this->aiAnalyses;
+  }
+
+  public function setAiAnalyses(?int $aiAnalyses): self
+  {
+    $this->aiAnalyses = $aiAnalyses;
+
+    return $this;
   }
 
   public function getComparison(): ?Comparison
