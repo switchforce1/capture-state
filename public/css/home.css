@@ -59,7 +59,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
   gap: .7rem;
   padding: .65rem 1rem;
   border: 1px solid transparent;
-  border-radius: .55rem;
+  border-radius: 4px;
   font-weight: 650;
   text-decoration: none;
 }
