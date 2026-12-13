@@ -10,6 +10,7 @@ final class RunCaptureSchedule
   public function __construct(
     public readonly int $scheduleId,
     public readonly bool $manual = false,
+    public readonly ?int $runId = null,
   ) {
   }
 }

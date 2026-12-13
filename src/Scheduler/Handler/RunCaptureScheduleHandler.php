@@ -7,6 +7,7 @@ namespace App\Scheduler\Handler;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\CaptureSchedule;
+use App\Entity\CaptureScheduleRun;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Repository\SourceGroupSnapshotRepository;
@@ -39,10 +40,29 @@ final class RunCaptureScheduleHandler
   public function __invoke(RunCaptureSchedule $message): void
   {
     $schedule = $this->entityManager->find(CaptureSchedule::class, $message->scheduleId);
-    if (!$schedule instanceof CaptureSchedule || (!$message->manual && !$schedule->isEnabled())) {
+    if (!$schedule instanceof CaptureSchedule) {
       return;
     }
     $now = $this->clock->now();
+    $run = $this->run($message, $schedule, $now);
+    if ($run->getStatus() !== CaptureSchedule::STATUS_QUEUED) {
+      // Delivered again: the worker stopped during this run. Capturing again would duplicate it.
+      if ($run->getStatus() === CaptureSchedule::STATUS_RUNNING) {
+        $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('schedule.interrupted'));
+      }
+
+      return;
+    }
+    if (!$message->manual && !$schedule->isEnabled()) {
+      $run->finish(CaptureSchedule::STATUS_CANCELLED, null, $now);
+      $schedule->markAs(CaptureSchedule::STATUS_CANCELLED);
+      $this->entityManager->flush();
+
+      return;
+    }
+    $run->start($now);
+    $schedule->markAs(CaptureSchedule::STATUS_RUNNING);
+    $this->entityManager->flush();
 
     try {
       $groupSnapshot = new SourceGroupSnapshot()
@@ -51,8 +71,7 @@ final class RunCaptureScheduleHandler
       ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture($groupSnapshot);
 
       if ($snapshots === []) {
-        $schedule->recordRun(CaptureSchedule::STATUS_FAILED, $this->summary(0, $errors, null), null, $now);
-        $this->entityManager->flush();
+        $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->summary(0, $errors, null));
 
         return;
       }
@@ -64,17 +83,18 @@ final class RunCaptureScheduleHandler
       $this->entityManager->flush();
 
       $comparisonCount = null;
+      $groupComparison = null;
       if ($schedule->isCompareWithPrevious()) {
-        $comparisonCount = $this->compareWithPrevious($schedule, $groupSnapshot, $errors);
+        [$comparisonCount, $groupComparison] = $this->compareWithPrevious($schedule, $groupSnapshot, $errors);
       }
 
-      $schedule->recordRun(
+      $this->finish(
+        $run,
         $errors === [] ? CaptureSchedule::STATUS_SUCCESS : CaptureSchedule::STATUS_PARTIAL,
         $this->summary(count($snapshots), $errors, $comparisonCount),
         $groupSnapshot,
-        $now,
+        $groupComparison,
       );
-      $this->entityManager->flush();
     } catch (\Throwable $exception) {
       $this->logger->error('Capture schedule {id} failed: {message}', [
         'id' => $message->scheduleId,
@@ -84,17 +104,40 @@ final class RunCaptureScheduleHandler
       if (!$this->entityManager->isOpen()) {
         throw $exception;
       }
-      $schedule->recordRun(CaptureSchedule::STATUS_FAILED, $exception->getMessage(), null, $now);
-      $this->entityManager->flush();
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $exception->getMessage());
     }
   }
 
-  /** @param list<string> $errors */
-  private function compareWithPrevious(CaptureSchedule $schedule, SourceGroupSnapshot $current, array &$errors): int
+  private function run(RunCaptureSchedule $message, CaptureSchedule $schedule, \DateTimeImmutable $now): CaptureScheduleRun
+  {
+    // "??": messages queued before the history existed have no run.
+    $run = ($message->runId ?? null) === null ? null : $this->entityManager->find(CaptureScheduleRun::class, $message->runId);
+    if ($run === null) {
+      $run = new CaptureScheduleRun($schedule, $message->manual, $now);
+      $this->entityManager->persist($run);
+    }
+
+    return $run;
+  }
+
+  /** Records the outcome in the history and as the schedule's last run. */
+  private function finish(CaptureScheduleRun $run, string $status, string $message, ?SourceGroupSnapshot $groupSnapshot = null, ?SourceGroupComparison $groupComparison = null): void
+  {
+    $run->finish($status, $message, $this->clock->now(), $groupSnapshot, $groupComparison);
+    $run->getSchedule()->recordRun($status, $message, $groupSnapshot, $run->getStartedAt() ?? $run->getQueuedAt());
+    $this->entityManager->flush();
+  }
+
+  /**
+   * @param list<string> $errors
+   *
+   * @return array{int, ?SourceGroupComparison}
+   */
+  private function compareWithPrevious(CaptureSchedule $schedule, SourceGroupSnapshot $current, array &$errors): array
   {
     $previous = $this->groupSnapshots->findPreviousWithSnapshots($current);
     if ($previous === null) {
-      return 0;
+      return [0, null];
     }
 
     $groupComparison = new SourceGroupComparison()
@@ -112,7 +155,7 @@ final class RunCaptureScheduleHandler
     }
     $this->entityManager->flush();
 
-    return count($comparisons);
+    return [count($comparisons), $groupComparison];
   }
 
   /** @param list<string> $errors */

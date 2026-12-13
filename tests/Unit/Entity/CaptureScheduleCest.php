@@ -68,7 +68,13 @@ final class CaptureScheduleCest
     $I->assertSame(['error.schedule_invalid_cron'], $this->violations($validator, 'every hour'));
     $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '* * * * *'));
     $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '*/2 * * * *'));
-    $I->assertSame([], $this->violations($validator, '*/5 * * * *'));
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '*/14 * * * *'));
+    // Four runs in the hour, but grouped.
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '0,1,2,3 * * * *'));
+    // The short gap is across midnight.
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '0,50 0,23 * * *'));
+    $I->assertSame(['error.schedule_invalid_cron'], $this->violations($validator, '0 0 31 2 *'));
+    $I->assertSame([], $this->violations($validator, '*/15 * * * *'));
     $I->assertSame([], $this->violations($validator, '0 8 1 * *'));
     $I->assertSame([], $this->violations($validator, '@weekly'));
   }

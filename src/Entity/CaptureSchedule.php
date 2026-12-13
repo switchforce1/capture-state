@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Builder\CronExpressionBuilder;
 use App\Repository\CaptureScheduleRepository;
-use Cron\CronExpression;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -19,12 +19,17 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\HasLifecycleCallbacks]
 class CaptureSchedule
 {
+  public const STATUS_QUEUED = 'queued';
+  public const STATUS_RUNNING = 'running';
   public const STATUS_SUCCESS = 'success';
   public const STATUS_PARTIAL = 'partial';
   public const STATUS_FAILED = 'failed';
+  /** Switched off while its run was waiting. */
+  public const STATUS_CANCELLED = 'cancelled';
 
-  /** Two runs closer than this would overload the captured APIs. */
-  public const MIN_INTERVAL_SECONDS = 300;
+  /** More runs would overload the captured APIs. They are also spread out: one every 15 minutes at most. */
+  public const MAX_RUNS_PER_HOUR = 4;
+  public const MIN_INTERVAL_SECONDS = 3600 / self::MAX_RUNS_PER_HOUR;
 
   #[ORM\Id]
   #[ORM\GeneratedValue]
@@ -95,7 +100,10 @@ class CaptureSchedule
   #[Assert\Callback]
   public function validateCronExpression(ExecutionContextInterface $context): void
   {
-    if (!CronExpression::isValidExpression($this->cronExpression)) {
+    if ($this->cronExpression === '') {
+      return; // Reported by NotBlank.
+    }
+    if (!CronExpressionBuilder::isUsable($this->cronExpression)) {
       $context->buildViolation('error.schedule_invalid_cron')
         ->atPath('cronExpression')
         ->setTranslationDomain('messages')
@@ -104,8 +112,9 @@ class CaptureSchedule
       return;
     }
 
-    if ($this->shortestInterval() < self::MIN_INTERVAL_SECONDS) {
+    if (CronExpressionBuilder::shortestInterval($this->cronExpression, self::MIN_INTERVAL_SECONDS) < self::MIN_INTERVAL_SECONDS) {
       $context->buildViolation('error.schedule_too_frequent')
+        ->setParameter('max', (string) self::MAX_RUNS_PER_HOUR)
         ->setParameter('minutes', (string) intdiv(self::MIN_INTERVAL_SECONDS, 60))
         ->atPath('cronExpression')
         ->setTranslationDomain('messages')
@@ -119,17 +128,15 @@ class CaptureSchedule
    */
   public function planNextRun(\DateTimeImmutable $now = new \DateTimeImmutable()): self
   {
-    if (!$this->enabled || !CronExpression::isValidExpression($this->cronExpression)) {
+    if (!$this->enabled || !CronExpressionBuilder::isUsable($this->cronExpression)) {
       $this->nextRunAt = null;
 
       return $this;
     }
 
-    $next = new CronExpression($this->cronExpression)
-      ->getNextRunDate($now->setTimezone($this->timeZoneObject()));
+    [$next] = CronExpressionBuilder::nextRuns($this->cronExpression, $this->timeZoneObject(), 1, $now);
     // Stored in the server time zone, like the other dates of the application.
-    $this->nextRunAt = \DateTimeImmutable::createFromInterface($next)
-      ->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+    $this->nextRunAt = $next->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
     return $this;
   }
@@ -137,6 +144,14 @@ class CaptureSchedule
   public function isDue(\DateTimeImmutable $now = new \DateTimeImmutable()): bool
   {
     return $this->enabled && $this->nextRunAt !== null && $this->nextRunAt <= $now;
+  }
+
+  /** Status of a run that is not over: queued, running or cancelled. */
+  public function markAs(string $status): self
+  {
+    $this->lastStatus = $status;
+
+    return $this;
   }
 
   public function recordRun(string $status, ?string $message, ?SourceGroupSnapshot $groupSnapshot, \DateTimeImmutable $at = new \DateTimeImmutable()): self
@@ -149,19 +164,6 @@ class CaptureSchedule
     }
 
     return $this;
-  }
-
-  /** Smallest gap, in seconds, between the next runs (checks a day's worth of hourly patterns). */
-  private function shortestInterval(): int
-  {
-    $cron = new CronExpression($this->cronExpression);
-    $runs = $cron->getMultipleRunDates(6, new \DateTimeImmutable('2026-01-05 00:00:00', $this->timeZoneObject()));
-    $shortest = PHP_INT_MAX;
-    for ($i = 1, $count = count($runs); $i < $count; ++$i) {
-      $shortest = min($shortest, $runs[$i]->getTimestamp() - $runs[$i - 1]->getTimestamp());
-    }
-
-    return $shortest;
   }
 
   private function timeZoneObject(): \DateTimeZone

@@ -69,6 +69,10 @@
       </details>
     {% endif %}
 
+    {% if schedule_runs is defined %}
+      {{ include('admin/schedule/_runs.html.twig', {runs: schedule_runs, limit: schedule_runs_limit}, with_context: false) }}
+    {% endif %}
+
     {% if ai_history is defined %}
       <div class="cs-detail-ai-history">
         {{ include('admin/ai/_history.html.twig', {comparison: entity.instance, history: ai_history, openAnalysis: 0, returnMode: 'detail'}) }}
