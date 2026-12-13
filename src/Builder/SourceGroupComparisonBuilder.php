@@ -12,7 +12,7 @@ use App\Formatter\DateTimeFormatter;
 use App\Formatter\SourceGroupSnapshotFormatter;
 
 /**
- * Matches the snapshots of two collection captures by source and builds one
+ * Matches the snapshots of two capture collections by source and builds one
  * comparison per source present on both sides. The caller persists them.
  */
 class SourceGroupComparisonBuilder
@@ -39,29 +39,39 @@ class SourceGroupComparisonBuilder
       if (!$snapshot1 instanceof Snapshot || !$snapshot2 instanceof Snapshot) {
         continue;
       }
-      $source = $snapshot1->getSource();
-
-      $reason = sprintf(
-        '%s : %s => {%s} VS {%s} at %s',
-        $sourceGroupComparison->getReason(),
-        $source->getLabel(),
-        DateTimeFormatter::format($snapshot1->getCreatedAt()),
-        DateTimeFormatter::format($snapshot2->getCreatedAt()),
-        DateTimeFormatter::format(new \DateTimeImmutable()),
-      );
-      $comparison = $this->comparisonFactory->create($snapshot1, $snapshot2);
-      $comparison
-        ->setSource($source)
-        ->setReason($reason);
-
-      try {
-        $this->comparisonBuilder->refreshComparisonData($comparison);
-        $comparisons[] = $comparison;
-      } catch (\JsonException) {
+      $comparison = $this->buildComparison($snapshot1, $snapshot2, (string) $sourceGroupComparison->getReason());
+      if ($comparison === null) {
         ++$failed;
+      } else {
+        $comparisons[] = $comparison;
       }
     }
 
     return ['comparisons' => $comparisons, 'failed' => $failed];
+  }
+
+  /** Compares two captures of one source; null when a capture is unreadable. */
+  public function buildComparison(Snapshot $snapshot1, Snapshot $snapshot2, string $reason): ?Comparison
+  {
+    $source = $snapshot1->getSource();
+    $comparison = $this->comparisonFactory->create($snapshot1, $snapshot2);
+    $comparison
+      ->setSource($source)
+      ->setReason(sprintf(
+        '%s : %s => {%s} VS {%s} at %s',
+        $reason,
+        $source->getLabel(),
+        DateTimeFormatter::format($snapshot1->getCreatedAt()),
+        DateTimeFormatter::format($snapshot2->getCreatedAt()),
+        DateTimeFormatter::format(new \DateTimeImmutable()),
+      ));
+
+    try {
+      $this->comparisonBuilder->refreshComparisonData($comparison);
+    } catch (\JsonException) {
+      return null;
+    }
+
+    return $comparison;
   }
 }

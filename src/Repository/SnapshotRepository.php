@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Snapshot;
+use App\Entity\Source;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -40,6 +41,41 @@ class SnapshotRepository extends ServiceEntityRepository
             ->getArrayResult();
 
         return array_map('intval', array_column($counts, 'total', 'sourceId'));
+    }
+
+    /** The capture of the same source just before $current, taken alone or with its collection. */
+    public function findPrevious(Snapshot $current): ?Snapshot
+    {
+        return $this->createQueryBuilder('snapshot')
+            ->andWhere('snapshot.source = :source')
+            ->andWhere('snapshot.id < :current')
+            ->setParameter('source', $current->getSource())
+            ->setParameter('current', $current->getId())
+            ->orderBy('snapshot.id', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * Captures of a source to choose a reference from, newest first, without their (large) contents.
+     *
+     * @return list<array{id: int, createdAt: \DateTimeInterface, groupName: ?string}>
+     */
+    public function listReferences(Source $source, int $limit, ?int $id = null): array
+    {
+        $query = $this->createQueryBuilder('snapshot')
+            ->select('snapshot.id', 'snapshot.createdAt', 'groupSnapshot.name AS groupName')
+            ->leftJoin('snapshot.sourceGroupSnapshot', 'groupSnapshot')
+            ->andWhere('snapshot.source = :source')
+            ->setParameter('source', $source)
+            ->orderBy('snapshot.id', 'DESC')
+            ->setMaxResults($limit);
+        if ($id !== null) {
+            $query->andWhere('snapshot.id = :id')->setParameter('id', $id);
+        }
+
+        return $query->getQuery()->getArrayResult();
     }
 
     public function add(Snapshot $entity, bool $flush = false): void

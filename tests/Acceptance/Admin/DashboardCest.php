@@ -394,18 +394,21 @@ class DashboardCest
   /** At most four runs per hour, one at a time, with their history on the detail page. */
   private function schedulesAreLimited(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, SourceGroup $group, string $marker): void
   {
-    $create = function (array $frequency) use ($owner, $group, $marker): Crawler {
+    $create = function (array $frequency, array $overrides = []) use ($owner, $group, $marker): Crawler {
       $this->get($owner, '/admin/capture-schedule/new');
       $fields = ['CaptureSchedule[name]' => $marker, 'CaptureSchedule[sourceGroup]' => (string) $group->getId(), 'CaptureSchedule[timezone]' => 'Europe/Paris'];
       foreach ($frequency as $name => $value) {
         $fields["CaptureSchedule[cronExpression][$name]"] = $value;
       }
+      // The reference lists are filled by the script, so any value is allowed here.
+      $form = $owner->getCrawler()->selectButton('Créer')->form()->disableValidation()->setValues($overrides + $fields);
 
-      return $owner->submitForm('Créer', $fields);
+      return $owner->submit($form);
     };
+    $weekly = ['mode' => 'weekly', 'weekday' => '1', 'time' => '08:30'];
     Assert::assertStringContainsString('Les exécutions sont limitées à 4 par heure', $create(['mode' => 'custom', 'expression' => '*/10 * * * *'])->text());
     Assert::assertStringContainsString('Cette expression cron n’est pas valide', $create(['mode' => 'custom', 'expression' => 'often'])->text());
-    $create(['mode' => 'weekly', 'weekday' => '1', 'time' => '08:30']);
+    $create($weekly);
     $schedule = $connection->fetchAssociative('SELECT id, cron_expression FROM capture_schedule WHERE name = ?', [$marker]);
     Assert::assertSame('30 8 * * 1', $schedule['cron_expression']);
     Assert::assertStringContainsString('Chaque lundi à 08:30', $this->get($owner, '/admin/capture-schedule')->filter('[data-cs-grid]')->text());
@@ -437,6 +440,35 @@ class DashboardCest
     Assert::assertStringContainsString('limite de 4 exécutions par heure', $runNow());
     Assert::assertSame(4, (int) $connection->fetchOne('SELECT COUNT(*) FROM capture_schedule_run WHERE schedule_id = ?', [$schedule['id']]));
     Assert::assertCount(4, $this->get($owner, $path)->filter('[data-cs-runs] li'));
+    $this->get($outsider, $path, 404);
+    $connection->delete('capture_schedule', ['id' => $schedule['id']]);
+
+    // A single source, compared with a chosen capture of that source.
+    $sourceId = (string) $connection->fetchOne('SELECT id FROM source WHERE source_group_id = ? ORDER BY id LIMIT 1', [$group->getId()]);
+    $snapshotId = (string) $connection->fetchOne('SELECT id FROM snapshot WHERE source_id = ? ORDER BY id LIMIT 1', [$sourceId]);
+    $groupSnapshotId = (string) $connection->fetchOne('SELECT id FROM source_group_snapshot WHERE source_group_id = ? ORDER BY id LIMIT 1', [$group->getId()]);
+    $references = '/admin/capture-schedule/reference/options?';
+    $this->get($owner, $references."target=source&id=$sourceId");
+    Assert::assertContains($snapshotId, array_column(json_decode($owner->getInternalResponse()->getContent(), true), 'value'));
+    $this->get($owner, $references.'target=collection&id='.$group->getId());
+    Assert::assertContains($groupSnapshotId, array_column(json_decode($owner->getInternalResponse()->getContent(), true), 'value'));
+    $this->get($outsider, $references."target=source&id=$sourceId", 404);
+    $this->get($outsider, $references.'target=collection&id='.$group->getId(), 404);
+
+    $single = ['CaptureSchedule[targetType]' => 'source', 'CaptureSchedule[source]' => $sourceId, 'CaptureSchedule[comparisonMode]' => 'reference'];
+    Assert::assertStringContainsString('Choisissez la source à capturer', $create($weekly, ['CaptureSchedule[source]' => ''] + $single)->filter('.cs-step-target')->text());
+    Assert::assertStringContainsString('Choisissez la capture de référence.', $create($weekly, $single)->filter('.cs-step-comparison')->text());
+    Assert::assertStringContainsString('ne correspond pas', $create($weekly, ['CaptureSchedule[referenceSnapshot]' => '0'] + $single)->filter('.cs-step-comparison')->text());
+    $create($weekly, ['CaptureSchedule[referenceSnapshot]' => $snapshotId] + $single);
+    $schedule = $connection->fetchAssociative('SELECT * FROM capture_schedule WHERE name = ?', [$marker]);
+    Assert::assertSame([null, $sourceId, $snapshotId], array_map(
+      static fn (string $column): ?string => $schedule[$column] === null ? null : (string) $schedule[$column],
+      ['source_group_id', 'source_id', 'reference_snapshot_id'],
+    ));
+    $path = '/admin/capture-schedule/'.$schedule['id'];
+    Assert::assertCount(1, $this->get($owner, $path)->filter(sprintf('.cs-detail-fields a[href$="/admin/snapshot/%s"]', $snapshotId)));
+    $edit = $this->get($owner, $path.'/edit');
+    Assert::assertSame($snapshotId, $edit->filter('select[name="CaptureSchedule[referenceSnapshot]"] option[selected]')->attr('value'));
     $this->get($outsider, $path, 404);
     $connection->delete('capture_schedule', ['id' => $schedule['id']]);
   }

@@ -37,6 +37,14 @@ class CaptureScheduleRun
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?SourceGroupComparison $groupComparison = null;
 
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Snapshot $snapshot = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Comparison $comparison = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -54,13 +62,21 @@ class CaptureScheduleRun
     $this->startedAt = $at;
   }
 
-  public function finish(string $status, ?string $message, \DateTimeImmutable $at, ?SourceGroupSnapshot $groupSnapshot = null, ?SourceGroupComparison $groupComparison = null): void
+  public function finish(
+    string $status,
+    ?string $message,
+    \DateTimeImmutable $at,
+    SourceGroupSnapshot|Snapshot|null $capture = null,
+    SourceGroupComparison|Comparison|null $comparison = null,
+  ): void
   {
     $this->status = $status;
     $this->message = $message;
     $this->finishedAt = $at;
-    $this->groupSnapshot = $groupSnapshot;
-    $this->groupComparison = $groupComparison;
+    $this->groupSnapshot = $capture instanceof SourceGroupSnapshot ? $capture : null;
+    $this->snapshot = $capture instanceof Snapshot ? $capture : null;
+    $this->groupComparison = $comparison instanceof SourceGroupComparison ? $comparison : null;
+    $this->comparison = $comparison instanceof Comparison ? $comparison : null;
   }
 
   public function getId(): ?int
@@ -114,6 +130,16 @@ class CaptureScheduleRun
   public function getGroupSnapshot(): ?SourceGroupSnapshot
   {
     return $this->groupSnapshot;
+  }
+
+  public function getSnapshot(): ?Snapshot
+  {
+    return $this->snapshot;
+  }
+
+  public function getComparison(): ?Comparison
+  {
+    return $this->comparison;
   }
 
   public function getGroupComparison(): ?SourceGroupComparison

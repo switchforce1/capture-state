@@ -1,0 +1,30 @@
+{# Parts of the step-by-step form, put in place by initWizard (assets/js/admin/schedule.js).
+   Without the script they stay hidden and the form shows on a single page. #}
+<div hidden data-cs-wizard data-messages="{{ {
+  name: 'schedule.wizard.name_required'|trans,
+  sourceGroup: 'error.schedule_collection_required'|trans,
+  source: 'error.schedule_source_required'|trans,
+  frequency: 'schedule.wizard.frequency_required'|trans,
+  reference: 'error.schedule_reference_required'|trans,
+}|json_encode }}">
+  <ol class="cs-wizard-steps" data-cs-wizard-steps>
+    {% for step in ['target', 'frequency', 'comparison', 'summary'] %}
+      <li><button type="button" data-step="{{ loop.index0 }}"><span class="cs-wizard-number" aria-hidden="true">{{ loop.index }}</span> {{ ('schedule.step.' ~ step)|trans }}</button></li>
+    {% endfor %}
+  </ol>
+  <dl class="cs-wizard-summary" data-cs-wizard-summary>
+    {% for row, step in {name: 0, target: 0, frequency: 1, timezone: 1, runs: 1, comparison: 2} %}
+      <div>
+        <dt>{{ ('schedule.wizard.summary_' ~ row)|trans }}</dt>
+        <dd data-summary="{{ row }}"></dd>
+        <dd class="cs-wizard-edit"><button type="button" class="btn btn-sm btn-link" data-step="{{ step }}" aria-label="{{ 'schedule.wizard.change_field'|trans({field: ('schedule.wizard.summary_' ~ row)|trans}) }}">{{ 'schedule.wizard.change'|trans }}</button></dd>
+      </div>
+    {% endfor %}
+  </dl>
+  <div class="cs-wizard-footer" data-cs-wizard-footer>
+    <p class="cs-wizard-error" role="alert" data-cs-wizard-error></p>
+    <button type="button" class="btn btn-secondary" data-cs-wizard-previous><i class="fa fa-arrow-left" aria-hidden="true"></i> {{ 'schedule.wizard.previous'|trans }}</button>
+    <button type="button" class="btn btn-primary" data-cs-wizard-next>{{ 'schedule.wizard.next'|trans }} <i class="fa fa-arrow-right" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-primary" data-cs-wizard-save><i class="fa fa-check" aria-hidden="true"></i> {{ save_label|trans }}</button>
+  </div>
+</div>

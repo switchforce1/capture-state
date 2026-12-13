@@ -18,3 +18,12 @@
     <div class="cs-frequency-preview" data-cs-frequency-preview aria-live="polite"></div>
   </div>
 {% endblock %}
+
+{# A capture to compare with; schedule.js loads the list of the chosen target. #}
+{% block reference_capture_widget %}
+  <select id="{{ id }}" name="{{ full_name }}" class="form-select" data-cs-reference
+    data-loading="{{ 'schedule.reference_loading'|trans }}" data-empty="{{ 'schedule.reference_empty'|trans }}" data-placeholder="{{ 'schedule.reference_placeholder'|trans }}">
+    <option value="">{{ 'schedule.reference_placeholder'|trans }}</option>
+    {% if current_label %}<option value="{{ value }}" selected>{{ current_label }}</option>{% endif %}
+  </select>
+{% endblock %}

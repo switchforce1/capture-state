@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Builder;
 
 use App\Entity\Snapshot;
+use App\Entity\Source;
 use App\Entity\SourceGroupSnapshot;
 use App\Translation\UserRuntimeException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Captures every source of a collection into a collection capture. A source
+ * Captures every source of a collection into a capture collection, or one source alone. A source
  * that fails is skipped and its error kept, so one broken endpoint does not
  * stop a scheduled run. The caller persists the snapshots.
  */
@@ -27,9 +28,24 @@ class SourceGroupCaptureBuilder
    */
   public function capture(SourceGroupSnapshot $groupSnapshot): array
   {
+    $result = $this->captureSources($groupSnapshot->getSourceGroup()->getSources());
+    foreach ($result['snapshots'] as $snapshot) {
+      $groupSnapshot->addSnapshot($snapshot);
+    }
+
+    return $result;
+  }
+
+  /**
+   * @param iterable<Source> $sources
+   *
+   * @return array{snapshots: list<Snapshot>, errors: list<string>}
+   */
+  public function captureSources(iterable $sources): array
+  {
     $snapshots = [];
     $errors = [];
-    foreach ($groupSnapshot->getSourceGroup()->getSources() as $source) {
+    foreach ($sources as $source) {
       try {
         $snapshot = $this->snapshotBuilder->buildSnapshot($source);
       } catch (UserRuntimeException $exception) {
@@ -40,7 +56,6 @@ class SourceGroupCaptureBuilder
         continue;
       }
       if ($snapshot !== null) {
-        $groupSnapshot->addSnapshot($snapshot);
         $snapshots[] = $snapshot;
       }
     }

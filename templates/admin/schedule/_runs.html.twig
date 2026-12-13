@@ -19,6 +19,8 @@
             <span class="cs-runs-links">
               {% if run.groupSnapshot %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: run.groupSnapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
               {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+              {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
             </span>
           </div>
           {% if run.message %}

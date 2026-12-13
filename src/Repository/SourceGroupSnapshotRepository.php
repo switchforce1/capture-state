@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\SourceGroup;
 use App\Entity\SourceGroupSnapshot;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -19,6 +20,32 @@ class SourceGroupSnapshotRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, SourceGroupSnapshot::class);
+    }
+
+    /**
+     * Captures of a collection to choose a reference from, newest first. Empty ones cannot be compared.
+     *
+     * @return list<array{id: int, name: ?string, createdAt: \DateTimeInterface, total: int}>
+     */
+    public function listReferences(SourceGroup $sourceGroup, int $limit, ?int $id = null): array
+    {
+        $query = $this->createQueryBuilder('groupSnapshot')
+            ->select('groupSnapshot.id', 'groupSnapshot.name', 'MIN(snapshot.createdAt) AS createdAt', 'COUNT(snapshot.id) AS total')
+            ->join('groupSnapshot.snapshots', 'snapshot')
+            ->andWhere('groupSnapshot.sourceGroup = :group')
+            ->setParameter('group', $sourceGroup)
+            ->groupBy('groupSnapshot.id', 'groupSnapshot.name')
+            ->orderBy('groupSnapshot.id', 'DESC')
+            ->setMaxResults($limit);
+        if ($id !== null) {
+            $query->andWhere('groupSnapshot.id = :id')->setParameter('id', $id);
+        }
+
+        // Doctrine does not convert the result of MIN().
+        return array_map(static fn (array $row): array => [
+            'createdAt' => $row['createdAt'] instanceof \DateTimeInterface ? $row['createdAt'] : new \DateTimeImmutable($row['createdAt']),
+            'total' => (int) $row['total'],
+        ] + $row, $query->getQuery()->getArrayResult());
     }
 
     public function add(SourceGroupSnapshot $entity, bool $flush = false): void
