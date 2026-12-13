@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Entity;
 
 use App\Entity\CaptureSchedule;
+use App\Entity\Snapshot;
+use App\Entity\Source;
 use App\Entity\SourceGroup;
+use App\Entity\SourceGroupSnapshot;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Tests\Support\UnitTester;
@@ -68,9 +71,57 @@ final class CaptureScheduleCest
     $I->assertSame(['error.schedule_invalid_cron'], $this->violations($validator, 'every hour'));
     $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '* * * * *'));
     $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '*/2 * * * *'));
-    $I->assertSame([], $this->violations($validator, '*/5 * * * *'));
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '*/14 * * * *'));
+    // Four runs in the hour, but grouped.
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '0,1,2,3 * * * *'));
+    // The short gap is across midnight.
+    $I->assertSame(['error.schedule_too_frequent'], $this->violations($validator, '0,50 0,23 * * *'));
+    $I->assertSame(['error.schedule_invalid_cron'], $this->violations($validator, '0 0 31 2 *'));
+    $I->assertSame([], $this->violations($validator, '*/15 * * * *'));
     $I->assertSame([], $this->violations($validator, '0 8 1 * *'));
     $I->assertSame([], $this->violations($validator, '@weekly'));
+  }
+
+  public function requiresATargetAndAMatchingReference(UnitTester $I): void
+  {
+    $source = new Source();
+    $capture = static fn (Source $source): Snapshot => new Snapshot()->setSource($source);
+    $check = function (CaptureSchedule $schedule): array {
+      $messages = [];
+      foreach ($this->validator()->validate($schedule->setName('Daily')) as $violation) {
+        $messages[$violation->getPropertyPath()] = $violation->getMessageTemplate();
+      }
+
+      return $messages;
+    };
+    $single = static fn (): CaptureSchedule => new CaptureSchedule()
+      ->setTargetType(CaptureSchedule::TARGET_SOURCE)
+      ->setSource($source)
+      ->setComparisonMode(CaptureSchedule::COMPARE_REFERENCE);
+
+    $I->assertSame(['sourceGroup' => 'error.schedule_collection_required'], $check(new CaptureSchedule()->setSource($source)));
+    $I->assertSame(['source' => 'error.schedule_source_required'], $check($single()->setSource(null)->setSourceGroup(new SourceGroup())));
+    $I->assertSame(['referenceSnapshot' => 'error.schedule_reference_required'], $check($single()));
+    $I->assertSame(['referenceSnapshot' => 'error.schedule_reference_mismatch'], $check($single()->setReferenceSnapshot($capture(new Source()))));
+    $I->assertSame([], $check($single()->setReferenceSnapshot($capture($source))));
+  }
+
+  public function dropsWhatTheTargetAndComparisonDoNotUse(UnitTester $I): void
+  {
+    $source = new Source();
+    $schedule = new CaptureSchedule()
+      ->setTargetType(CaptureSchedule::TARGET_SOURCE)
+      ->setSource($source)
+      ->setSourceGroup(new SourceGroup())
+      ->setReferenceGroupSnapshot(new SourceGroupSnapshot())
+      ->setReferenceSnapshot(new Snapshot()->setSource($source))
+      ->setComparisonMode(CaptureSchedule::COMPARE_REFERENCE)
+      ->normalize();
+
+    $I->assertNull($schedule->getSourceGroup());
+    $I->assertNull($schedule->getReferenceGroupSnapshot());
+    $I->assertNotNull($schedule->getReference());
+    $I->assertNull($schedule->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS)->normalize()->getReference());
   }
 
   private function validator(): ValidatorInterface

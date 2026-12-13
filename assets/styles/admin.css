@@ -1,3 +1,14 @@
+/* Discreet corners for fields, lists, buttons and form blocks: EasyAdmin derives
+   every form radius from these tokens, which it computes again in dark scheme. */
+:root,
+.ea-dark-scheme {
+  --cs-form-radius: 4px;
+  --form-control-border-radius: var(--cs-form-radius);
+  --button-border-radius: var(--cs-form-radius);
+  --button-border-radius-sm: var(--cs-form-radius);
+  --dropdown-item-radius: 2px;
+}
+
 .snapshot-raw-data {
     overflow: hidden;
     border: 1px solid var(--bs-border-color);
@@ -127,7 +138,7 @@
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--ai-line);
-  border-radius: 8px;
+  border-radius: var(--cs-form-radius);
   padding: .65rem .8rem;
   background-color: var(--ai-surface);
   box-shadow: 0 1px 2px rgb(20 30 65 / 3%);
@@ -147,13 +158,13 @@
   flex-wrap: wrap;
   gap: 1rem 1.5rem;
   padding: 1rem;
-  border-radius: 10px;
+  border-radius: var(--cs-form-radius);
   background: color-mix(in srgb, var(--ai-accent) 4%, var(--ai-surface));
 }
 .ai-options label { display: flex; align-items: center; gap: .6rem; font-size: .85rem; cursor: pointer; }
 .ai-options input { width: 17px; height: 17px; accent-color: var(--ai-accent); cursor: pointer; }
 .ai-form-footer { display: flex; justify-content: flex-end; margin-top: 1.5rem; }
-.ai-form-footer .btn { border-radius: 8px; padding: .65rem 1.15rem; font-size: .85rem; font-weight: 600; }
+.ai-form-footer .btn { border-radius: var(--cs-form-radius); padding: .65rem 1.15rem; font-size: .85rem; font-weight: 600; }
 @media (max-width: 640px) {
   .ai-settings { margin-top: .5rem; }
   .ai-fields { grid-template-columns: 1fr; }
@@ -1359,4 +1370,211 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 @media (prefers-reduced-motion: reduce) {
   .cs-grid > * { transition: none; }
   .cs-grid.is-loading::before { width: 100%; animation: none; }
+}
+
+/* Capture schedules: frequency form, run status and history. */
+[data-schedule-for][hidden] {
+  display: none;
+}
+[data-schedule-reference] .form-select {
+  max-width: 44rem;
+}
+.cs-schedule-target .fa {
+  color: var(--text-muted);
+}
+.cs-frequency {
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: .75rem;
+}
+.cs-frequency-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 1rem;
+}
+.cs-frequency-fields > [hidden] {
+  display: none;
+}
+.cs-frequency-fields > [data-frequency-field="expression"] {
+  grid-column: 1 / -1;
+}
+.cs-frequency-preview {
+  font-size: .85rem;
+}
+.cs-frequency-preview:not(:empty) {
+  margin-top: .75rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border-color);
+}
+.cs-frequency-preview p {
+  margin: 0;
+}
+.cs-frequency-title {
+  font-weight: 600;
+}
+.cs-frequency-preview ol {
+  margin: .4rem 0 0;
+  padding-inline-start: 1.5rem;
+}
+.cs-frequency-error {
+  color: var(--bs-danger, #b91c1c);
+}
+.cs-run-live::before {
+  content: '';
+  display: inline-block;
+  width: .5em;
+  height: .5em;
+  margin-inline-end: .4em;
+  border-radius: 50%;
+  background: currentColor;
+  animation: cs-run-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes cs-run-pulse {
+  to { opacity: .25; }
+}
+.cs-runs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-runs-list > li {
+  padding: .75rem 0;
+  border-top: 1px solid var(--border-color);
+}
+.cs-runs-list > li:first-child {
+  border-top: 0;
+}
+.cs-runs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .75rem;
+}
+.cs-runs-head time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cs-runs-meta {
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.cs-runs-links {
+  display: flex;
+  gap: .75rem;
+  margin-inline-start: auto;
+  font-size: .85rem;
+}
+.cs-runs-summary {
+  margin: .35rem 0 0;
+  font-size: .9rem;
+}
+.cs-runs-errors {
+  margin: .25rem 0 0;
+  padding-inline-start: 1.25rem;
+  color: var(--text-muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-run-live::before { animation: none; }
+}
+
+/* Step-by-step schedule form. The page's own save buttons give way to the last step's. */
+.cs-wizard-active .page-actions {
+  display: none;
+}
+.cs-wizard-step[hidden],
+.cs-wizard-footer [hidden] {
+  display: none !important;
+}
+.cs-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: .5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.cs-wizard-steps button {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .6rem .25rem;
+  border: 0;
+  border-top: 3px solid var(--border-color);
+  background: none;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: start;
+}
+.cs-wizard-steps button.is-done,
+.cs-wizard-steps button[aria-current] {
+  border-top-color: #257de0;
+}
+.cs-wizard-steps button[aria-current] {
+  color: var(--body-color, inherit);
+}
+.cs-wizard-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .8rem;
+}
+.cs-wizard-steps button.is-done .cs-wizard-number,
+.cs-wizard-steps button[aria-current] .cs-wizard-number {
+  border-color: #257de0;
+  background: #257de0;
+  color: #fff;
+}
+.cs-wizard-summary {
+  margin: 0 0 1.5rem;
+}
+.cs-wizard-summary > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr auto;
+  gap: .25rem 1rem;
+  align-items: baseline;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.cs-wizard-summary dt {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.cs-wizard-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cs-wizard-summary ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.cs-wizard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.cs-wizard-error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--bs-danger, #b91c1c);
+}
+.cs-wizard-footer [data-cs-wizard-previous] {
+  margin-inline-end: auto;
+}
+.cs-frequency-text {
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .cs-wizard-steps button { flex-direction: column; font-size: .72rem; text-align: center; }
+  .cs-wizard-summary > div { grid-template-columns: 1fr auto; }
+  .cs-wizard-summary dt { grid-column: 1 / -1; }
 }

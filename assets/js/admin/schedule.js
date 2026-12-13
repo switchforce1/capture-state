@@ -1,0 +1,287 @@
+// Capture schedules: the frequency form with its preview of the next runs, and
+// the detail page's history, refreshed while a run is waiting or in progress.
+// The list refreshes itself, see datatable.js.
+const PREVIEW_DELAY = 300;
+const REFRESH_DELAY = 4000;
+
+const initFrequency = (root) => {
+    const preview = root.querySelector('[data-cs-frequency-preview]');
+    const form = root.closest('form');
+    const timezone = form?.querySelector('[name$="[timezone]"]');
+    const inputs = {};
+    root.querySelectorAll('[data-frequency-field]').forEach((field) => {
+        inputs[field.dataset.frequencyField] = field.querySelector('select, input');
+    });
+    let timer;
+    let pending;
+
+    const showFields = () => {
+        root.querySelectorAll('[data-modes]').forEach((field) => {
+            field.hidden = field.dataset.modes.split(' ').indexOf(inputs.mode.value) === -1;
+        });
+    };
+    const loadPreview = async () => {
+        pending?.abort();
+        const controller = new AbortController();
+        pending = controller;
+        const url = new URL(root.dataset.previewUrl, window.location.href);
+        Object.entries(inputs).forEach(([name, input]) => url.searchParams.set(name, input.value));
+        url.searchParams.set('timezone', timezone?.value ?? '');
+        try {
+            const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin' });
+            const html = response.ok && !response.redirected ? await response.text() : '';
+            if (!controller.signal.aborted) {
+                preview.innerHTML = html;
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                preview.replaceChildren();
+            }
+        }
+    };
+    const update = () => {
+        showFields();
+        // Not known to be valid until the new preview comes.
+        preview.querySelector('[data-frequency-text], [data-frequency-error]')?.remove();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(loadPreview, PREVIEW_DELAY);
+    };
+
+    root.addEventListener('input', update);
+    root.addEventListener('change', update);
+    timezone?.addEventListener('change', update);
+    showFields();
+    loadPreview();
+};
+
+// Shows the fields of the chosen target and comparison, and loads the captures
+// that can serve as a reference.
+const initTarget = (form) => {
+    const rows = [...form.querySelectorAll('[data-schedule-for]')];
+    const checked = (name) => form.querySelector(`[name$="[${name}]"]:checked`)?.value;
+
+    const loadReferences = async (row, targetId) => {
+        const select = row.querySelector('[data-cs-reference]');
+        if (row.dataset.loadedFor === targetId) {
+            return;
+        }
+        row.dataset.loadedFor = targetId;
+        const current = select.selectedOptions[0];
+        const keep = row.dataset.ready === undefined && current?.value ? current : null;
+        row.dataset.ready = 'true';
+        const placeholder = new Option(targetId ? select.dataset.loading : select.dataset.placeholder, '');
+        select.replaceChildren(placeholder, ...(keep ? [keep] : []));
+        if (!targetId) {
+            return;
+        }
+        try {
+            const url = new URL(row.dataset.scheduleReference, window.location.href);
+            url.searchParams.set('id', targetId);
+            const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            if (!response.ok) {
+                throw new Error('References unavailable');
+            }
+            const options = await response.json();
+            if (row.dataset.loadedFor !== targetId) {
+                return;
+            }
+            select.append(...options
+                .filter(({ value }) => value !== keep?.value)
+                .map(({ value, label }) => new Option(label, value)));
+            placeholder.textContent = options.length > 0 || keep ? select.dataset.placeholder : select.dataset.empty;
+        } catch {
+            if (row.dataset.loadedFor === targetId) {
+                placeholder.textContent = select.dataset.placeholder;
+                // Asked again at the next change.
+                delete row.dataset.loadedFor;
+            }
+        }
+    };
+
+    const update = () => {
+        const target = checked('targetType');
+        const withReference = checked('comparisonMode') === 'reference';
+        rows.forEach((row) => {
+            const isReference = row.dataset.scheduleReference !== undefined;
+            row.hidden = row.dataset.scheduleFor !== target || (isReference && !withReference);
+            if (isReference && !row.hidden) {
+                const input = form.querySelector(`select[name$="[${target === 'source' ? 'source' : 'sourceGroup'}]"]`);
+                loadReferences(row, input?.value ?? '');
+            }
+        });
+    };
+    form.addEventListener('change', update);
+    update();
+};
+
+// Step-by-step form: one fieldset at a time, each checked before the next one,
+// then a summary. The server validates everything again when saving.
+const initWizard = (wizard) => {
+    const steps = [...document.querySelectorAll('.cs-wizard-step')];
+    const form = steps[0]?.closest('form');
+    const save = document.querySelector('.page-actions .action-saveAndReturn');
+    if (!form || !save) {
+        return;
+    }
+    const messages = JSON.parse(wizard.dataset.messages);
+    const nav = wizard.querySelector('[data-cs-wizard-steps]');
+    const summary = wizard.querySelector('[data-cs-wizard-summary]');
+    const footer = wizard.querySelector('[data-cs-wizard-footer]');
+    const error = footer.querySelector('[data-cs-wizard-error]');
+    const last = steps.length - 1;
+    let current = 0;
+    let moving = false;
+
+    const field = (name) => form.querySelector(`[name$="[${name}]"]`);
+    const checked = (name) => form.querySelector(`[name$="[${name}]"]:checked`);
+    const choiceText = (input) => input?.labels?.[0]?.textContent.trim() ?? '';
+    const selectText = (select) => select?.selectedOptions[0]?.textContent.trim() ?? '';
+    const targetField = () => (checked('targetType')?.value === 'source' ? 'source' : 'sourceGroup');
+    const referenceField = () => field(targetField() === 'source' ? 'referenceSnapshot' : 'referenceGroupSnapshot');
+
+    const checks = [
+        () => {
+            if (field('name').value.trim() === '') {
+                return messages.name;
+            }
+
+            return field(targetField()).value === '' ? messages[targetField()] : '';
+        },
+        // The text only comes with a valid and not too frequent expression. The
+        // preview may still be on its way: wait a little for its verdict.
+        async () => {
+            for (let wait = 0; wait < 30 && !form.querySelector('[data-frequency-text], [data-frequency-error]'); wait += 1) {
+                await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+            }
+
+            return form.querySelector('[data-frequency-text]') ? '' : messages.frequency;
+        },
+        () => (checked('comparisonMode')?.value === 'reference' && referenceField().value === '' ? messages.reference : ''),
+    ];
+
+    const fillSummary = () => {
+        const target = field(targetField());
+        const preview = form.querySelector('[data-cs-frequency-preview] ol');
+        const comparison = checked('comparisonMode');
+        const values = {
+            name: field('name').value.trim(),
+            target: `${choiceText(checked('targetType'))} : ${selectText(target)}`,
+            frequency: form.querySelector('[data-frequency-text]')?.textContent.trim() ?? '',
+            timezone: selectText(field('timezone')),
+            comparison: comparison?.value === 'reference'
+                ? `${choiceText(comparison)} : ${selectText(referenceField())}`
+                : choiceText(comparison),
+        };
+        Object.entries(values).forEach(([name, value]) => {
+            summary.querySelector(`[data-summary="${name}"]`).textContent = value;
+        });
+        summary.querySelector('[data-summary="runs"]').replaceChildren(...(preview ? [preview.cloneNode(true)] : []));
+    };
+
+    const show = (index, message = '', focus = true) => {
+        current = index;
+        steps.forEach((step, position) => {
+            step.hidden = position !== index;
+        });
+        nav.querySelectorAll('button').forEach((button, position) => {
+            button.classList.toggle('is-done', position < index);
+            if (position === index) {
+                button.setAttribute('aria-current', 'step');
+            } else {
+                button.removeAttribute('aria-current');
+            }
+        });
+        footer.querySelector('[data-cs-wizard-previous]').hidden = index === 0;
+        footer.querySelector('[data-cs-wizard-next]').hidden = index === last;
+        footer.querySelector('[data-cs-wizard-save]').hidden = index !== last;
+        error.textContent = message;
+        if (index === last) {
+            fillSummary();
+        }
+        if (focus) {
+            nav.querySelector('[aria-current]').focus();
+        }
+    };
+    // Goes back freely; going forward stops at the first incomplete step.
+    const goTo = async (index) => {
+        if (moving) {
+            return;
+        }
+        moving = true;
+        let target = index;
+        let message = '';
+        for (let step = current; step < index && !message; step += 1) {
+            message = await checks[step]();
+            target = message ? step : index;
+        }
+        moving = false;
+        show(target, message, target !== current);
+    };
+
+    form.prepend(nav);
+    (steps[last].querySelector('.form-fieldset-body') ?? steps[last]).prepend(summary);
+    form.append(footer);
+    document.body.classList.add('cs-wizard-active');
+
+    [nav, summary].forEach((element) => element.addEventListener('click', (event) => {
+        const step = event.target.closest('[data-step]')?.dataset.step;
+        if (step !== undefined) {
+            goTo(Number(step));
+        }
+    }));
+    footer.querySelector('[data-cs-wizard-previous]').addEventListener('click', () => show(current - 1));
+    footer.querySelector('[data-cs-wizard-next]').addEventListener('click', () => goTo(current + 1));
+    footer.querySelector('[data-cs-wizard-save]').addEventListener('click', () => save.click());
+    // Enter in a field moves on instead of saving an unfinished schedule.
+    form.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.matches('input') && current !== last) {
+            event.preventDefault();
+            goTo(current + 1);
+        }
+    });
+    form.addEventListener('input', () => {
+        error.textContent = '';
+    });
+
+    // After a refused save, open the first step with an error.
+    const invalid = steps.findIndex((step) => step.querySelector('.invalid-feedback, .has-error'));
+    show(Math.max(invalid, 0), '', false);
+};
+
+const initRuns = (runs) => {
+    const refresh = async () => {
+        if (!runs.querySelector('[data-cs-live]')) {
+            return;
+        }
+        if (!document.hidden) {
+            try {
+                const response = await fetch(window.location.href, { credentials: 'same-origin' });
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const updated = page.querySelector('[data-cs-runs]');
+                if (response.ok && updated) {
+                    if (!updated.querySelector('[data-cs-live]')) {
+                        // Over: the last run, status and report above changed too.
+                        window.location.reload();
+
+                        return;
+                    }
+                    runs.replaceChildren(...updated.childNodes);
+                }
+            } catch {
+                // The network may come back: try again later.
+            }
+        }
+        window.setTimeout(refresh, REFRESH_DELAY);
+    };
+    window.setTimeout(refresh, REFRESH_DELAY);
+};
+
+export const initSchedule = () => {
+    document.querySelectorAll('[data-cs-frequency]').forEach(initFrequency);
+    const target = document.querySelector('[data-schedule-for]');
+    if (target) {
+        initTarget(target.closest('form'));
+    }
+    document.querySelectorAll('[data-cs-wizard]').forEach(initWizard);
+    document.querySelectorAll('[data-cs-runs]').forEach(initRuns);
+};

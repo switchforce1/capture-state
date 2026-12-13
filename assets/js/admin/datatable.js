@@ -6,6 +6,7 @@
 import { t, tPlural } from './i18n';
 
 const TYPING_DELAY = 350;
+const LIVE_DELAY = 4000;
 const ROW_CONTROLS = 'a, button, input, select, textarea, .form-check, .dropdown, .actions, [data-bs-toggle], .btn, .modal';
 
 // --- Filters form -----------------------------------------------------------
@@ -89,6 +90,8 @@ class Datatable {
         this.bindSearch();
         this.bindFilters();
         this.bindRows();
+        this.bindSwitches();
+        window.setInterval(() => this.refreshLive(), LIVE_DELAY);
     }
 
     get footer() {
@@ -105,14 +108,17 @@ class Datatable {
         return url;
     }
 
-    async load(url, { history = 'push', focus = null, scroll = false } = {}) {
+    async load(url, { history = 'push', focus = null, scroll = false, silent = false } = {}) {
         window.clearTimeout(this.timer);
+        this.timer = null;
         this.pending?.abort();
         const controller = new AbortController();
         this.pending = controller;
         // Criteria changed while a request is running add up.
         this.targetUrl = String(url);
-        this.setBusy(true);
+        if (!silent) {
+            this.setBusy(true);
+        }
 
         try {
             const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
@@ -121,6 +127,9 @@ class Datatable {
                 return;
             }
             const grid = page.querySelector('[data-cs-grid]');
+            if (silent && (!response.ok || !grid || this.isInUse())) {
+                return;
+            }
             if (!response.ok || !grid || (!this.batchIsBound && grid.querySelector('.form-batch-checkbox-all'))) {
                 window.location.assign(url);
 
@@ -134,13 +143,13 @@ class Datatable {
                 window.history.replaceState(null, '', finalUrl);
             }
             this.loadedUrl = finalUrl;
-            this.render(page, grid);
+            this.render(page, grid, silent);
             this.restoreFocus(focus);
             if (scroll && this.grid.getBoundingClientRect().top < 0) {
                 this.grid.scrollIntoView({ block: 'start' });
             }
         } catch (error) {
-            if (error.name !== 'AbortError') {
+            if (error.name !== 'AbortError' && !silent) {
                 window.location.assign(url);
             }
         } finally {
@@ -155,10 +164,25 @@ class Datatable {
     loadLater(url, options) {
         window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
+            this.timer = null;
             if (String(url()) !== this.loadedUrl || this.pending) {
                 this.load(url(), options);
             }
         }, TYPING_DELAY);
+    }
+
+    // Rows with a run waiting or in progress are refreshed until it is over,
+    // unless that would disturb what the user is doing.
+    refreshLive() {
+        if (this.grid.querySelector('[data-cs-live]') && !document.hidden && !this.pending && !this.timer && !this.isInUse()) {
+            this.load(this.loadedUrl, { history: 'none', silent: true });
+        }
+    }
+
+    isInUse() {
+        return document.querySelector('.modal.show') !== null
+            || this.grid.querySelector('.dropdown-menu.show, .form-batch-checkbox:checked') !== null
+            || (document.activeElement !== this.grid && this.grid.contains(document.activeElement));
     }
 
     setBusy(busy) {
@@ -169,7 +193,7 @@ class Datatable {
         }
     }
 
-    render(page, grid) {
+    render(page, grid, silent = false) {
         this.refreshed = true;
         this.grid.replaceChildren(...grid.childNodes);
 
@@ -198,7 +222,7 @@ class Datatable {
         this.updateBatchActions();
         this.updateFilterSummary();
 
-        if (this.status) {
+        if (this.status && !silent) {
             this.status.textContent = tPlural('results_found', Number(this.footer?.querySelector('[data-cs-count]')?.dataset.csCount ?? 0));
         }
     }
@@ -478,6 +502,31 @@ class Datatable {
             }
             all.checked = boxes.every((box) => box.checked);
             this.updateBatchActions();
+        });
+    }
+
+    // On/off switches: EasyAdmin saves those of the first page only.
+    bindSwitches() {
+        this.grid.addEventListener('change', async ({ target }) => {
+            if (!this.refreshed || !target.matches('.field-boolean .ea-switch input[type="checkbox"]')) {
+                return;
+            }
+            target.disabled = true;
+            try {
+                const response = await fetch(`${target.dataset.toggleUrl}&newValue=${target.checked}`, {
+                    method: 'PATCH',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!response.ok || response.redirected) {
+                    throw new Error('Not saved');
+                }
+                target.disabled = false;
+            } catch {
+                // Same feedback as EasyAdmin: back to the saved value, and locked.
+                target.checked = !target.checked;
+                target.closest('.ea-switch').classList.add('ea-switch-disabled');
+            }
         });
     }
 

@@ -3,11 +3,13 @@ import '../styles/admin/themes.css';
 import { initThemePicker } from './admin/theme';
 import { initDashboard } from './admin/dashboard';
 import { initDatatable } from './admin/datatable';
+import { initSchedule } from './admin/schedule';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 initDashboard();
 initDatatable();
+initSchedule();
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');
