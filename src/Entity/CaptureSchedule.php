@@ -4,27 +4,40 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Builder\CronExpressionBuilder;
 use App\Repository\CaptureScheduleRepository;
-use Cron\CronExpression;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Captures a source collection on a cron schedule, then optionally compares
- * the new capture with the previous one. The worker runs it, see
+ * Captures a source collection, or a single source, on a cron schedule, then
+ * optionally compares the new capture with the previous one or with a chosen
+ * reference: a capture collection or a source capture, like the target. The worker runs it, see
  * App\Scheduler\CaptureScheduleProvider.
  */
 #[ORM\Entity(repositoryClass: CaptureScheduleRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 class CaptureSchedule
 {
+  public const TARGET_COLLECTION = 'collection';
+  public const TARGET_SOURCE = 'source';
+
+  public const COMPARE_NONE = 'none';
+  public const COMPARE_PREVIOUS = 'previous';
+  public const COMPARE_REFERENCE = 'reference';
+
+  public const STATUS_QUEUED = 'queued';
+  public const STATUS_RUNNING = 'running';
   public const STATUS_SUCCESS = 'success';
   public const STATUS_PARTIAL = 'partial';
   public const STATUS_FAILED = 'failed';
+  /** Switched off while its run was waiting. */
+  public const STATUS_CANCELLED = 'cancelled';
 
-  /** Two runs closer than this would overload the captured APIs. */
-  public const MIN_INTERVAL_SECONDS = 300;
+  /** More runs would overload the captured APIs. They are also spread out: one every 15 minutes at most. */
+  public const MAX_RUNS_PER_HOUR = 4;
+  public const MIN_INTERVAL_SECONDS = 3600 / self::MAX_RUNS_PER_HOUR;
 
   #[ORM\Id]
   #[ORM\GeneratedValue]
@@ -35,10 +48,19 @@ class CaptureSchedule
   #[Assert\NotBlank]
   private ?string $name = null;
 
+  #[ORM\Column(length: 16)]
+  #[Assert\Choice(choices: [self::TARGET_COLLECTION, self::TARGET_SOURCE])]
+  private string $targetType = self::TARGET_COLLECTION;
+
+  /** The captured collection; null when the target is a source. */
   #[ORM\ManyToOne]
-  #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-  #[Assert\NotNull]
+  #[ORM\JoinColumn(onDelete: 'CASCADE')]
   private ?SourceGroup $sourceGroup = null;
+
+  /** The captured source; null when the target is a collection. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'CASCADE')]
+  private ?Source $source = null;
 
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
@@ -55,8 +77,17 @@ class CaptureSchedule
   #[ORM\Column]
   private bool $enabled = true;
 
-  #[ORM\Column]
-  private bool $compareWithPrevious = true;
+  #[ORM\Column(length: 16)]
+  #[Assert\Choice(choices: [self::COMPARE_NONE, self::COMPARE_PREVIOUS, self::COMPARE_REFERENCE])]
+  private string $comparisonMode = self::COMPARE_PREVIOUS;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?SourceGroupSnapshot $referenceGroupSnapshot = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Snapshot $referenceSnapshot = null;
 
   #[ORM\Column(nullable: true)]
   private ?\DateTimeImmutable $nextRunAt = null;
@@ -73,6 +104,10 @@ class CaptureSchedule
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?SourceGroupSnapshot $lastGroupSnapshot = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Snapshot $lastSnapshot = null;
 
   #[ORM\Column]
   private \DateTimeImmutable $createdAt;
@@ -92,10 +127,71 @@ class CaptureSchedule
     $this->updatedAt = new \DateTimeImmutable();
   }
 
+  /** Drops what the target and the comparison do not use. Call it once the form is valid. */
+  public function normalize(): self
+  {
+    if ($this->isSourceTarget()) {
+      $this->sourceGroup = null;
+      $this->referenceGroupSnapshot = null;
+    } else {
+      $this->source = null;
+      $this->referenceSnapshot = null;
+    }
+    if ($this->comparisonMode !== self::COMPARE_REFERENCE) {
+      $this->referenceGroupSnapshot = null;
+      $this->referenceSnapshot = null;
+    }
+
+    return $this;
+  }
+
+  public function isSourceTarget(): bool
+  {
+    return $this->targetType === self::TARGET_SOURCE;
+  }
+
+  /** The capture to compare with, when the user chose one and it still exists. */
+  public function getReference(): SourceGroupSnapshot|Snapshot|null
+  {
+    return $this->isSourceTarget() ? $this->referenceSnapshot : $this->referenceGroupSnapshot;
+  }
+
+  #[Assert\Callback]
+  public function validateTargetAndReference(ExecutionContextInterface $context): void
+  {
+    $violation = static fn (string $message, string $path) => $context->buildViolation($message)
+      ->atPath($path)
+      ->setTranslationDomain('messages')
+      ->addViolation();
+
+    $target = $this->isSourceTarget() ? $this->source : $this->sourceGroup;
+    if ($target === null) {
+      $this->isSourceTarget()
+        ? $violation('error.schedule_source_required', 'source')
+        : $violation('error.schedule_collection_required', 'sourceGroup');
+
+      return;
+    }
+    if ($this->comparisonMode !== self::COMPARE_REFERENCE) {
+      return;
+    }
+
+    $path = $this->isSourceTarget() ? 'referenceSnapshot' : 'referenceGroupSnapshot';
+    $reference = $this->getReference();
+    if ($reference === null) {
+      $violation('error.schedule_reference_required', $path);
+    } elseif (($reference instanceof Snapshot ? $reference->getSource() : $reference->getSourceGroup()) !== $target) {
+      $violation('error.schedule_reference_mismatch', $path);
+    }
+  }
+
   #[Assert\Callback]
   public function validateCronExpression(ExecutionContextInterface $context): void
   {
-    if (!CronExpression::isValidExpression($this->cronExpression)) {
+    if ($this->cronExpression === '') {
+      return; // Reported by NotBlank.
+    }
+    if (!CronExpressionBuilder::isUsable($this->cronExpression)) {
       $context->buildViolation('error.schedule_invalid_cron')
         ->atPath('cronExpression')
         ->setTranslationDomain('messages')
@@ -104,8 +200,9 @@ class CaptureSchedule
       return;
     }
 
-    if ($this->shortestInterval() < self::MIN_INTERVAL_SECONDS) {
+    if (CronExpressionBuilder::shortestInterval($this->cronExpression, self::MIN_INTERVAL_SECONDS) < self::MIN_INTERVAL_SECONDS) {
       $context->buildViolation('error.schedule_too_frequent')
+        ->setParameter('max', (string) self::MAX_RUNS_PER_HOUR)
         ->setParameter('minutes', (string) intdiv(self::MIN_INTERVAL_SECONDS, 60))
         ->atPath('cronExpression')
         ->setTranslationDomain('messages')
@@ -119,17 +216,15 @@ class CaptureSchedule
    */
   public function planNextRun(\DateTimeImmutable $now = new \DateTimeImmutable()): self
   {
-    if (!$this->enabled || !CronExpression::isValidExpression($this->cronExpression)) {
+    if (!$this->enabled || !CronExpressionBuilder::isUsable($this->cronExpression)) {
       $this->nextRunAt = null;
 
       return $this;
     }
 
-    $next = new CronExpression($this->cronExpression)
-      ->getNextRunDate($now->setTimezone($this->timeZoneObject()));
+    [$next] = CronExpressionBuilder::nextRuns($this->cronExpression, $this->timeZoneObject(), 1, $now);
     // Stored in the server time zone, like the other dates of the application.
-    $this->nextRunAt = \DateTimeImmutable::createFromInterface($next)
-      ->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+    $this->nextRunAt = $next->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
     return $this;
   }
@@ -139,29 +234,25 @@ class CaptureSchedule
     return $this->enabled && $this->nextRunAt !== null && $this->nextRunAt <= $now;
   }
 
-  public function recordRun(string $status, ?string $message, ?SourceGroupSnapshot $groupSnapshot, \DateTimeImmutable $at = new \DateTimeImmutable()): self
+  /** Status of a run that is not over: queued, running or cancelled. */
+  public function markAs(string $status): self
   {
-    $this->lastRunAt = $at;
     $this->lastStatus = $status;
-    $this->lastMessage = $message;
-    if ($groupSnapshot !== null) {
-      $this->lastGroupSnapshot = $groupSnapshot;
-    }
 
     return $this;
   }
 
-  /** Smallest gap, in seconds, between the next runs (checks a day's worth of hourly patterns). */
-  private function shortestInterval(): int
+  public function recordRun(string $status, ?string $message, SourceGroupSnapshot|Snapshot|null $capture, \DateTimeImmutable $at = new \DateTimeImmutable()): self
   {
-    $cron = new CronExpression($this->cronExpression);
-    $runs = $cron->getMultipleRunDates(6, new \DateTimeImmutable('2026-01-05 00:00:00', $this->timeZoneObject()));
-    $shortest = PHP_INT_MAX;
-    for ($i = 1, $count = count($runs); $i < $count; ++$i) {
-      $shortest = min($shortest, $runs[$i]->getTimestamp() - $runs[$i - 1]->getTimestamp());
+    $this->lastRunAt = $at;
+    $this->lastStatus = $status;
+    $this->lastMessage = $message;
+    if ($capture !== null) {
+      $this->lastGroupSnapshot = $capture instanceof SourceGroupSnapshot ? $capture : null;
+      $this->lastSnapshot = $capture instanceof Snapshot ? $capture : null;
     }
 
-    return $shortest;
+    return $this;
   }
 
   private function timeZoneObject(): \DateTimeZone
@@ -186,6 +277,30 @@ class CaptureSchedule
   public function setName(?string $name): self
   {
     $this->name = $name;
+
+    return $this;
+  }
+
+  public function getTargetType(): string
+  {
+    return $this->targetType;
+  }
+
+  public function setTargetType(string $targetType): self
+  {
+    $this->targetType = $targetType;
+
+    return $this;
+  }
+
+  public function getSource(): ?Source
+  {
+    return $this->source;
+  }
+
+  public function setSource(?Source $source): self
+  {
+    $this->source = $source;
 
     return $this;
   }
@@ -250,14 +365,38 @@ class CaptureSchedule
     return $this;
   }
 
-  public function isCompareWithPrevious(): bool
+  public function getComparisonMode(): string
   {
-    return $this->compareWithPrevious;
+    return $this->comparisonMode;
   }
 
-  public function setCompareWithPrevious(bool $compareWithPrevious): self
+  public function setComparisonMode(string $comparisonMode): self
   {
-    $this->compareWithPrevious = $compareWithPrevious;
+    $this->comparisonMode = $comparisonMode;
+
+    return $this;
+  }
+
+  public function getReferenceGroupSnapshot(): ?SourceGroupSnapshot
+  {
+    return $this->referenceGroupSnapshot;
+  }
+
+  public function setReferenceGroupSnapshot(?SourceGroupSnapshot $referenceGroupSnapshot): self
+  {
+    $this->referenceGroupSnapshot = $referenceGroupSnapshot;
+
+    return $this;
+  }
+
+  public function getReferenceSnapshot(): ?Snapshot
+  {
+    return $this->referenceSnapshot;
+  }
+
+  public function setReferenceSnapshot(?Snapshot $referenceSnapshot): self
+  {
+    $this->referenceSnapshot = $referenceSnapshot;
 
     return $this;
   }
@@ -285,6 +424,11 @@ class CaptureSchedule
   public function getLastGroupSnapshot(): ?SourceGroupSnapshot
   {
     return $this->lastGroupSnapshot;
+  }
+
+  public function getLastSnapshot(): ?Snapshot
+  {
+    return $this->lastSnapshot;
   }
 
   public function getCreatedAt(): \DateTimeImmutable

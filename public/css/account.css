@@ -74,7 +74,7 @@ label {
 input, button {
   width: 100%;
   min-height: 2.85rem;
-  border-radius: .55rem;
+  border-radius: 4px;
   font: inherit;
 }
 
@@ -113,7 +113,7 @@ a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
 
 .account-error, .account-notice {
   padding: .7rem .85rem;
-  border-radius: .5rem;
+  border-radius: 4px;
 }
 
 .account-error { background: #fff0ef; color: #8c2424; }

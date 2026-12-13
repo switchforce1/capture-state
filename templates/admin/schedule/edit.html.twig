@@ -1,0 +1,6 @@
+{% extends '@EasyAdmin/crud/edit.html.twig' %}
+
+{% block main %}
+  {{ include('admin/schedule/_wizard.html.twig', {save_label: 'schedule.wizard.save'}, with_context: false) }}
+  {{ parent() }}
+{% endblock %}

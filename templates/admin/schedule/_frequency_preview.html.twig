@@ -1,0 +1,9 @@
+{% if error %}
+  <p class="cs-frequency-error" data-frequency-error><i class="fa fa-triangle-exclamation" aria-hidden="true"></i> {{ error }}</p>
+{% elseif runs is not empty %}
+  <p class="cs-frequency-text" data-frequency-text>{{ description }}</p>
+  <p class="cs-frequency-title"><i class="fa fa-calendar-check" aria-hidden="true"></i> {{ 'schedule.preview_title'|trans({timezone: timezone}) }}</p>
+  <ol>
+    {% for run in runs %}<li>{{ run|format_datetime('full', 'short', timezone: timezone) }}</li>{% endfor %}
+  </ol>
+{% endif %}

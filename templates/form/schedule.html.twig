@@ -1,0 +1,29 @@
+{# Frequency of a schedule: the fields of the other frequencies are hidden by
+   assets/js/admin/schedule.js, which also loads the preview of the next runs. #}
+{% block cron_frequency_widget %}
+  {% set shown_for = {
+    minute: 'hourly',
+    weekday: 'weekly',
+    monthDay: 'monthly',
+    time: 'daily weekdays weekly monthly',
+    expression: 'custom',
+  } %}
+  <div {{ block('widget_container_attributes') }} class="cs-frequency" data-cs-frequency data-preview-url="{{ path('admin_capture_schedule_frequency_preview') }}">
+    <div class="cs-frequency-fields">
+      <div data-frequency-field="mode">{{ form_row(form.mode) }}</div>
+      {% for name, modes in shown_for %}
+        <div data-frequency-field="{{ name }}" data-modes="{{ modes }}">{{ form_row(form[name]) }}</div>
+      {% endfor %}
+    </div>
+    <div class="cs-frequency-preview" data-cs-frequency-preview aria-live="polite"></div>
+  </div>
+{% endblock %}
+
+{# A capture to compare with; schedule.js loads the list of the chosen target. #}
+{% block reference_capture_widget %}
+  <select id="{{ id }}" name="{{ full_name }}" class="form-select" data-cs-reference
+    data-loading="{{ 'schedule.reference_loading'|trans }}" data-empty="{{ 'schedule.reference_empty'|trans }}" data-placeholder="{{ 'schedule.reference_placeholder'|trans }}">
+    <option value="">{{ 'schedule.reference_placeholder'|trans }}</option>
+    {% if current_label %}<option value="{{ value }}" selected>{{ current_label }}</option>{% endif %}
+  </select>
+{% endblock %}

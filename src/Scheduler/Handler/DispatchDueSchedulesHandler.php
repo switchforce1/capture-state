@@ -6,12 +6,13 @@ namespace App\Scheduler\Handler;
 
 use App\Entity\CaptureSchedule;
 use App\Repository\CaptureScheduleRepository;
+use App\Scheduler\CaptureScheduleLauncher;
+use App\Scheduler\LaunchOutcome;
 use App\Scheduler\Message\DispatchDueSchedules;
-use App\Scheduler\Message\RunCaptureSchedule;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsMessageHandler]
 final class DispatchDueSchedulesHandler
@@ -19,8 +20,9 @@ final class DispatchDueSchedulesHandler
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
     private readonly CaptureScheduleRepository $schedules,
-    private readonly MessageBusInterface $bus,
+    private readonly CaptureScheduleLauncher $launcher,
     private readonly ClockInterface $clock,
+    private readonly LoggerInterface $logger,
   ) {
   }
 
@@ -39,8 +41,12 @@ final class DispatchDueSchedulesHandler
         }
         // A missed run (worker stopped) is run once, then the next one is planned from now.
         $schedule->planNextRun($now);
-        $this->bus->dispatch(new RunCaptureSchedule($id));
-        ++$queued;
+        $outcome = $this->launcher->launch($schedule, manual: false);
+        if ($outcome === LaunchOutcome::Queued) {
+          ++$queued;
+        } else {
+          $this->logger->notice('Capture schedule {id} skipped: {reason}', ['id' => $id, 'reason' => $outcome->name]);
+        }
       }
       $this->entityManager->flush();
 

@@ -1,0 +1,11 @@
+{% set schedule = entity.instance %}
+{{ ('schedule.comparison.' ~ schedule.comparisonMode)|trans }}
+{%- if schedule.comparisonMode == 'reference' %} :
+  {% if schedule.reference is null %}
+    <span class="badge badge-warning">{{ 'schedule.reference_missing'|trans }}</span>
+  {% elseif schedule.sourceTarget %}
+    <a href="{{ path('admin_snapshot_detail', {entityId: schedule.reference.id}) }}">#{{ schedule.reference.id }}</a>
+  {% else %}
+    <a href="{{ path('admin_source_group_snapshot_detail', {entityId: schedule.reference.id}) }}">#{{ schedule.reference.id }}</a>
+  {% endif %}
+{%- endif %}

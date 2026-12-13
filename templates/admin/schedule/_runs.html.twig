@@ -1,0 +1,37 @@
+{# Latest runs of a schedule, newest first. assets/js/admin/schedule.js refreshes
+   this block while a run is waiting or in progress. #}
+<div class="cs-detail-section cs-runs" id="schedule-runs" data-cs-runs>
+  <h3 class="cs-org-section-title"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i> {{ 'schedule.history_title'|trans }}</h3>
+  {% if runs is empty %}
+    <p class="text-body-secondary">{{ 'schedule.history_empty'|trans }}</p>
+  {% else %}
+    <ol class="cs-runs-list">
+      {% for run in runs %}
+        {% set lines = (run.message ?? '')|split("\n") %}
+        <li>
+          <div class="cs-runs-head">
+            <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'short', timezone: run.schedule.timezone) }}</time>
+            {{ include('admin/schedule/_status.html.twig', {status: run.status}, with_context: false) }}
+            <span class="cs-runs-meta">
+              {{ (run.manual ? 'schedule.trigger_manual' : 'schedule.trigger_planned')|trans }}
+              {%- if run.duration is not null %} · {{ 'schedule.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
+            </span>
+            <span class="cs-runs-links">
+              {% if run.groupSnapshot %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: run.groupSnapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+              {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+              {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+            </span>
+          </div>
+          {% if run.message %}
+            <p class="cs-runs-summary">{{ lines|first }}</p>
+            {% if lines|length > 1 %}
+              <ul class="cs-runs-errors">{% for line in lines|slice(1) %}<li>{{ line }}</li>{% endfor %}</ul>
+            {% endif %}
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    {% if runs|length >= limit %}<p class="text-body-secondary mb-0">{{ 'schedule.history_limit'|trans({count: limit}) }}</p>{% endif %}
+  {% endif %}
+</div>
