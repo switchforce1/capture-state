@@ -163,8 +163,17 @@ const initWizard = (wizard) => {
                 if (rule.kind === 'ai' && rule.value === '') {
                     return messages.checkAi;
                 }
-                if (rule.kind === 'path' && rule.path === '') {
+                if (rule.kind === 'js' && rule.value === '') {
+                    return messages.checkJs;
+                }
+                if (rule.kind === 'js') {
+                    continue;
+                }
+                if (rule.kind === 'path' && rule.target === 'content' && rule.path === '') {
                     return messages.checkPath;
+                }
+                if (rule.kind === 'path' && rule.target === 'header' && rule.path === '') {
+                    return messages.checkHeader;
                 }
                 if (rule.kind === 'path' && !unary(rule.operator) && rule.value === '') {
                     return messages.checkValue;
@@ -176,11 +185,7 @@ const initWizard = (wizard) => {
 
             return '';
         },
-        () => {
-            const usesAi = field('aiAnalysis')?.checked || checkItems(form).some((item) => ruleOf(item).kind === 'ai');
-
-            return usesAi && field('aiConnectorId')?.value === '' ? messages.connector : '';
-        },
+        () => (needsScheduleConnector(form) && field('aiConnectorId')?.value === '' ? messages.connector : ''),
     ];
 
     const fillSummary = () => {
@@ -197,22 +202,31 @@ const initWizard = (wizard) => {
                 : choiceText(comparison),
         };
         const analysis = field('aiAnalysis');
-        // The connector is kept only when the analysis or an AI rule uses it.
-        const usesAi = field('aiAnalysis')?.checked || checkItems(form).some((item) => ruleOf(item).kind === 'ai');
-        const connector = usesAi && field('aiConnectorId')?.value ? selectText(field('aiConnectorId')) : '';
+        // The connector is kept only when the analysis or an AI rule without its own connector uses it.
+        const connector = needsScheduleConnector(form) && field('aiConnectorId')?.value ? selectText(field('aiConnectorId')) : '';
         values.ai = analysis?.checked
             ? [choiceText(checked('aiMode')), connector].filter(Boolean).join(' · ')
             : [messages.aiOff, connector].filter(Boolean).join(' · ');
         Object.entries(values).forEach(([name, value]) => {
             summary.querySelector(`[data-summary="${name}"]`).textContent = value;
         });
-        const rules = checkItems(form).map(ruleOf).filter((rule) => rule.path || rule.value);
+        const rules = checkItems(form).map(ruleOf).filter((rule) => rule.path || rule.value || (rule.kind === 'path' && rule.target !== 'content'));
         const list = document.createElement('ol');
         list.append(...rules.map((rule) => {
             const item = document.createElement('li');
-            item.textContent = rule.kind === 'ai'
-                ? `${messages.aiRule} : ${rule.value}`
-                : [rule.path, rule.operatorText, unary(rule.operator) ? '' : `« ${rule.value} »`].filter(Boolean).join(' ');
+            if (rule.kind === 'ai') {
+                item.textContent = `${messages.aiRule} : ${rule.value}${rule.connector ? ` (${rule.connectorText})` : ''}`;
+            } else if (rule.kind === 'js') {
+                const code = document.createElement('code');
+                code.textContent = rule.value.length > 100 ? `${rule.value.slice(0, 99)}…` : rule.value;
+                item.append(`${messages.jsRule} : `, code);
+            } else {
+                const subject = {
+                    status: messages.statusText,
+                    header: `${messages.headerText} ${rule.path}`,
+                }[rule.target] ?? rule.path;
+                item.textContent = [subject, rule.operatorText, unary(rule.operator) ? '' : `« ${rule.value} »`].filter(Boolean).join(' ');
+            }
 
             return item;
         }));
@@ -298,12 +312,24 @@ const checkItems = (form) => [...form.querySelectorAll('.cs-wizard-step-checks .
 
 const ruleOf = (item) => ({
     kind: item.querySelector('[name$="[kind]"]:checked')?.value ?? 'path',
+    target: item.querySelector('[name$="[target]"]')?.value || 'content',
     path: item.querySelector('[name$="[path]"]')?.value.trim() ?? '',
+    connector: item.querySelector('[name$="[connector]"]')?.value ?? '',
+    connectorText: item.querySelector('[name$="[connector]"]')?.selectedOptions[0]?.textContent.trim() ?? '',
     operator: item.querySelector('[name$="[operator]"]')?.value ?? '',
     operatorText: item.querySelector('[name$="[operator]"]')?.selectedOptions[0]?.textContent.trim() ?? '',
     value: item.querySelector('[name$="[value]"]')?.value.trim() ?? '',
 });
 const unary = (operator) => operator === 'exists' || operator === 'missing';
+// The analysis and the AI rules without a connector of their own use the schedule's.
+const needsScheduleConnector = (form) => form.querySelector('[name$="[aiAnalysis]"]')?.checked
+    || checkItems(form).map(ruleOf).some((rule) => rule.kind === 'ai' && rule.connector === '');
+// Only when it changes: the observer of initChecks would otherwise call update forever.
+const setText = (element, text) => {
+    if (element && element.textContent !== text) {
+        element.textContent = text;
+    }
+};
 
 const initChecks = (form, messages) => {
     const update = () => {
@@ -316,18 +342,46 @@ const initChecks = (form, messages) => {
             item.querySelectorAll('[data-check-for]').forEach((row) => {
                 row.hidden = row.dataset.checkFor !== rule.kind;
             });
+            // The status has no path; a header is named in the path field.
+            const pathRow = item.querySelector('[data-check-path]');
+            if (pathRow) {
+                pathRow.hidden = rule.kind !== 'path' || rule.target === 'status';
+                const header = rule.target === 'header';
+                setText(pathRow.querySelector('label'), header ? messages.headerLabel : messages.pathLabel);
+                const help = pathRow.querySelector('.form-help, .form-text');
+                if (help) {
+                    help.hidden = header;
+                }
+                const input = pathRow.querySelector('input');
+                const placeholder = header ? messages.headerPlaceholder : 'data.items[0].status';
+                if (input && input.placeholder !== placeholder) {
+                    input.placeholder = placeholder;
+                }
+            }
             const valueRow = item.querySelector('[data-check-value]');
             if (valueRow) {
                 valueRow.hidden = rule.kind === 'path' && unary(rule.operator);
-                const label = valueRow.querySelector('label');
-                const text = rule.kind === 'ai' ? messages.ruleLabel : messages.valueLabel;
-                // Only when it changes: the observer below would otherwise call update forever.
-                if (label && label.textContent !== text) {
-                    label.textContent = text;
-                }
+                const labels = { ai: messages.ruleLabel, js: messages.codeLabel };
+                setText(valueRow.querySelector('label'), labels[rule.kind] ?? messages.valueLabel);
                 const input = valueRow.querySelector('textarea');
-                input.placeholder = rule.kind === 'ai' ? messages.rulePlaceholder : '';
-                input.rows = rule.kind === 'ai' ? 2 : 1;
+                const placeholders = { ai: messages.rulePlaceholder, js: messages.codePlaceholder };
+                const placeholder = placeholders[rule.kind] ?? '';
+                if (input.placeholder !== placeholder) {
+                    input.placeholder = placeholder;
+                }
+                const rows = { ai: 2, js: 8 }[rule.kind] ?? 1;
+                if (input.rows !== rows) {
+                    input.rows = rows;
+                }
+                const maxLength = Number(rule.kind === 'js' ? input.dataset.codeMaxlength : input.dataset.maxlength);
+                if (maxLength > 0 && input.maxLength !== maxLength) {
+                    input.maxLength = maxLength;
+                }
+                input.classList.toggle('cs-check-code-input', rule.kind === 'js');
+                const help = valueRow.querySelector('.form-help, .form-text');
+                if (help) {
+                    help.hidden = rule.kind !== 'js';
+                }
             }
         });
 

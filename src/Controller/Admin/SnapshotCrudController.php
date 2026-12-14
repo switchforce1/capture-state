@@ -12,6 +12,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
@@ -55,6 +56,9 @@ class SnapshotCrudController extends AbstractCrudController
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
                 IntegerField::new('statusCode', 'field.http_status')->setNumberFormat('%d'),
+                Field::new('checkResults', 'field.snapshot_checks')
+                    ->setSortable(false)
+                    ->setTemplatePath('admin/field/snapshot_checks.html.twig'),
                 DateTimeField::new('createdAt', 'field.captured_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
             ];

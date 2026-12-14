@@ -1626,6 +1626,7 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 
 /* Verifications of a schedule: rules in the form, results in the run history. */
 [data-check-for][hidden],
+[data-check-path][hidden],
 [data-check-value][hidden],
 [data-ai-mode][hidden] {
   display: none !important;
@@ -1656,8 +1657,24 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   gap: 0 1rem;
 }
 .cs-wizard-step-checks .cs-check-kind,
-.cs-wizard-step-checks [data-check-value] {
+.cs-wizard-step-checks [data-check-value],
+.cs-wizard-step-checks [data-check-for="ai"],
+.cs-wizard-step-checks [data-check-for="path"]:not([data-check-path]):has([name$="[target]"]) {
   grid-column: 1 / -1;
+}
+.cs-wizard-step-checks [name$="[target]"],
+.cs-wizard-step-checks [name$="[connector]"] {
+  max-width: 24rem;
+}
+/* JavaScript rules: the code keeps its spaces and line breaks. */
+.cs-check-code-input {
+  font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: .85rem;
+  tab-size: 2;
+  white-space: pre;
+}
+.cs-check-code {
+  white-space: pre-wrap;
 }
 .cs-wizard-step-checks .cs-check-kind .form-check {
   display: inline-block;

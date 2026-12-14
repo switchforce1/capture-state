@@ -47,10 +47,11 @@ entity:
 
 field:
   http_status: 'Code HTTP'
+  snapshot_checks: 'Vérifications'
   schedule_checks: 'Vérifications'
-  schedule_checks_help: 'Chaque règle est vérifiée sur chaque nouvelle capture. Une règle non respectée donne le statut « Vérifications échouées ».'
+  schedule_checks_help: 'Chaque règle est vérifiée sur chaque nouvelle capture : son contenu, son code HTTP ou ses en-têtes. Une règle non respectée donne le statut « Vérifications échouées ».'
   schedule_ai_connector: 'Connecteur IA'
-  schedule_ai_connector_help: 'Utilisé pour l’analyse et pour les règles vérifiées par l’IA. Les connecteurs se gèrent dans <a href="{url}">Connecteurs IA</a>.'
+  schedule_ai_connector_help: 'Utilisé pour l’analyse et pour les règles vérifiées par l’IA sans connecteur propre. Les connecteurs se gèrent dans <a href="{url}">Connecteurs IA</a>.'
   schedule_ai_analysis: 'Analyser chaque comparaison avec l’IA'
   schedule_ai_analysis_help: 'Après chaque comparaison, une analyse IA est enregistrée dans l’historique de la comparaison. Nécessite une comparaison ; les comparaisons sans différence ne sont pas analysées.'
   schedule_ai_mode: 'Contenu envoyé à l’IA'
@@ -131,6 +132,15 @@ error:
   check_number_required: 'Indiquez un nombre pour cette condition.'
   check_invalid_pattern: 'Cette expression régulière n’est pas valide.'
   check_too_many: 'Une planification compte au plus 20 vérifications.'
+  check_js_code_required: 'Écrivez le code JavaScript de la règle.'
+  check_code_too_long: 'Ce code est trop long (5000 caractères au maximum).'
+  check_header_required: 'Indiquez le nom de l’en-tête à vérifier.'
+  check_header_invalid: 'Ce nom d’en-tête n’est pas valide.'
+  check_js_timeout: 'Le code a dépassé le temps autorisé.'
+  check_js_returned_false: 'Le code a renvoyé false.'
+  check_js_unavailable: 'Le bac à sable JavaScript n’a pas pu exécuter la règle.'
+  check_js_capture_too_large: 'La capture est trop volumineuse pour les règles JavaScript (2 Mo au maximum).'
+  check_js_capture_unreadable: 'La capture n’a pas pu être transmise au code JavaScript.'
   schedule_ai_needs_comparison: 'L’analyse IA nécessite une comparaison : choisissez une comparaison à l’étape précédente.'
   schedule_ai_connector_required: 'Choisissez le connecteur IA à utiliser.'
   schedule_ai_connector_unavailable: 'Le connecteur IA de la planification est désactivé ou supprimé.'
@@ -206,6 +216,7 @@ snapshot:
   headers: 'En-têtes de réponse'
   no_headers: 'Aucun en-tête reçu.'
   no_response: 'Code HTTP et en-têtes non enregistrés : la capture est antérieure à leur enregistrement.'
+  checks: 'Vérifications de la capture'
 
 ai:
   diff_title: 'Analyse IA des différences'
@@ -234,7 +245,7 @@ ai:
 guide:
   schedule_title: 'Planifier des captures'
   schedule_1: 'Dans <strong>Planifications</strong>, créez une planification : choisissez une collection ou une seule source, la fréquence (par exemple chaque jour à 8 h, avec 4 exécutions par heure au maximum) et le fuseau horaire.'
-  schedule_2: 'Choisissez la <strong>comparaison</strong> à créer après chaque capture : avec la capture précédente, ou avec une capture de référence qui reste la même (une collection de captures pour une collection de sources, une capture simple pour une source). Ajoutez des <strong>vérifications</strong> sur le contenu, par chemin ou en langage naturel pour l’IA, et, si besoin, une <strong>analyse IA</strong> de chaque comparaison.'
+  schedule_2: 'Choisissez la <strong>comparaison</strong> à créer après chaque capture : avec la capture précédente, ou avec une capture de référence qui reste la même (une collection de captures pour une collection de sources, une capture simple pour une source). Ajoutez des <strong>vérifications</strong> sur le contenu, le code HTTP ou les en-têtes, par chemin, en JavaScript (exécuté isolé) ou en langage naturel pour l’IA de votre choix, et, si besoin, une <strong>analyse IA</strong> de chaque comparaison.'
   schedule_3: '<strong>Exécuter maintenant</strong> lance la planification sans attendre. La liste affiche le dernier statut ; le détail conserve l’historique des exécutions.'
   title: 'Guide d’utilisation'
   sharing: 'Pour partager des données, ouvrez <a href="{url}">Organisations</a>, créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources pour donner aux membres accès à ses sources, captures et comparaisons.'
@@ -366,9 +377,23 @@ schedule:
     value: 'Valeur attendue'
     ai_rule: 'Règle en langage naturel'
     ai_placeholder: 'Par exemple : chaque produit a un prix positif'
+    target_label: 'Ce qui est vérifié'
+    target:
+      content: 'Contenu'
+      status: 'Code HTTP'
+      header: 'En-tête'
+    header_name: 'Nom de l’en-tête'
+    js_code: 'Code JavaScript'
+    js_placeholder: 'assert(status === 200, "Code HTTP inattendu"); return content.items.length > 0;'
+    js_help: 'Le code reçoit status, headers (nom en minuscules => valeurs), content et header(nom). La règle échoue s’il lève une erreur, si assert(condition, message) échoue ou s’il renvoie false. Il s’exécute isolé, sans réseau, fichiers ni minuteries, en 1 seconde et 32 Mo au plus.'
+    connector: 'Connecteur IA'
+    connector_schedule: 'Connecteur de la planification'
+    connector_help: 'La clé du connecteur reste sur le serveur. Sans choix, la règle utilise le connecteur de l’étape IA.'
+    connector_disabled: '{name} (désactivé)'
     kind:
       path: 'Règle sur un chemin'
       ai: 'Règle vérifiée par l’IA'
+      js: 'Règle en JavaScript'
     operator:
       exists: 'existe'
       missing: 'n’existe pas'
@@ -395,6 +420,7 @@ schedule:
   check_failed: 'échouée'
   check_actual: 'valeur : {value}'
   check_actual_missing: 'chemin introuvable'
+  check_actual_absent: 'absent de la réponse'
   view_analysis: 'Voir l’analyse IA'
   step:
     checks: 'Vérifications'

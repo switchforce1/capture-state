@@ -281,7 +281,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->allowAdd()
       ->allowDelete()
       ->setHelp('field.schedule_checks_help')
-      ->setFormTypeOptions(['by_reference' => false, 'error_bubbling' => false])
+      ->setFormTypeOptions(['by_reference' => false, 'error_bubbling' => false, 'entry_options' => ['connectors' => $this->ruleConnectors()]])
       ->setColumns(12);
 
     yield FormField::addFieldset('schedule.step.ai')->addCssClass('cs-wizard-step cs-wizard-step-ai');
@@ -293,13 +293,41 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setColumns(12);
   }
 
+  /** The schedule's owner, whose connectors the runs use. */
+  private function owner(): ?User
+  {
+    $schedule = $this->getContext()?->getEntity()->getInstance();
+    $owner = $schedule instanceof CaptureSchedule && $schedule->getOwner() !== null ? $schedule->getOwner() : $this->getUser();
+
+    return $owner instanceof User ? $owner : null;
+  }
+
+  /**
+   * The connectors an AI rule can choose, label => id: the owner's, a disabled
+   * one marked so, since a rule may have chosen it before. Only names and
+   * models leave the server, never keys.
+   *
+   * @return array<string, int>
+   */
+  private function ruleConnectors(): array
+  {
+    $owner = $this->owner();
+    $connectors = [];
+    foreach ($owner === null ? [] : $this->connectors->listFor($owner) as $id => $connector) {
+      $label = sprintf('%s · %s', $connector['name'], $connector['model']);
+      $connectors[(int) $connector['enabled'] === 1 ? $label : $this->trans('schedule.check.connector_disabled', ['name' => $label])] = (int) $id;
+    }
+
+    return $connectors;
+  }
+
   private function aiFields(): iterable
   {
     // The connectors of the schedule's owner, since the runs use their keys.
     $schedule = $this->getContext()?->getEntity()->getInstance();
-    $owner = $schedule instanceof CaptureSchedule && $schedule->getOwner() !== null ? $schedule->getOwner() : $this->getUser();
+    $owner = $this->owner();
     $connectors = [];
-    foreach ($owner instanceof User ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
+    foreach ($owner !== null ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
       $connectors[sprintf('%s · %s', $connector['name'], $connector['model'])] = (int) $id;
     }
     // A connector disabled since it was chosen stays visible, so that saving does not drop it silently.
