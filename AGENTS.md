@@ -1,6 +1,6 @@
 # Repository guide for coding assistants
 
-Read this guide before editing. Capture State uses Symfony 8.2, PHP 8.5, Doctrine ORM 3, PostgreSQL 9.6, EasyAdmin 5, and Encore 7. Use the Docker Compose `php` service for application commands unless equivalent dependencies are installed locally. The app is at http://localhost:8099. PostgreSQL uses `db:5432` inside Compose and host port `5498`. See [README.md](README.md) for local services and application workflows.
+Read this guide before editing. Capture State uses Symfony 8.2, PHP 8.5, Doctrine ORM 3, PostgreSQL 18, EasyAdmin 5, and Encore 7. Use the Docker Compose `php` service for application commands unless equivalent dependencies are installed locally. The app is at http://localhost:8099. PostgreSQL uses `db:5432` inside Compose and host port `5498`. See [README.md](README.md) for local services and application workflows.
 
 ## Capture and comparison
 
@@ -22,7 +22,7 @@ Read this guide before editing. Capture State uses Symfony 8.2, PHP 8.5, Doctrin
 
 ## Workflow and checks
 
-Before editing, inspect the related domain code, controller action, and tests. Include the mapping and `src/Migrations` for persistence changes, and the `admin_compare` asset for comparison UI changes. Preserve unrelated worktree changes.
+Before editing, inspect the related domain code, controller action, and tests. Include the mapping and `src/Migrations` for persistence changes (tables written by DBAL repositories, such as the AI and notification tables, are outside the mapping: never run `doctrine:schema:update`, validate with `--skip-sync`), and the `admin_compare` asset for comparison UI changes. Preserve unrelated worktree changes.
 
 Run the smallest applicable check, then `git diff --check`.
 

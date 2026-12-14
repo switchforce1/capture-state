@@ -15,6 +15,46 @@ Lancez le service avec `docker compose up -d pgadmin`, puis ouvrez [pgAdmin](htt
 
 Dans **Servers → Capture State**, saisissez le mot de passe PostgreSQL configuré dans `.docker/.env`. Le serveur préconfiguré accède à la base `snapshot` via `db:5432`. Le volume `pgadmin-data` conserve vos réglages pgAdmin.
 
+## Base PostgreSQL
+
+Le service `db` utilise PostgreSQL 18 (`postgres:18-alpine`), sur le volume `db-data-18` ; Doctrine est configuré en conséquence (`server_version: '18'`). Les migrations s’appliquent normalement :
+
+```bash
+docker compose exec php php bin/console doctrine:migrations:migrate
+```
+
+Plusieurs tables sont gérées en SQL par leurs dépôts (analyses et questions IA, notifications…) et non par le mapping Doctrine : `doctrine:schema:validate` signale donc des écarts, et `doctrine:schema:update` ne doit jamais être lancé, car il supprimerait ces tables. Vérifiez le mapping avec `doctrine:schema:validate --skip-sync`.
+
+### Passer une installation existante de PostgreSQL 9.6 à 18
+
+Le nouveau service démarre sur un volume vide : sauvegardez les données **avant** de récupérer cette version, puis restaurez-les. L’ancien volume (`<projet>_db-data`) n’est ni modifié ni supprimé, ce qui permet de revenir en arrière.
+
+1. Avec l’ancienne configuration encore en marche, arrêtez ce qui écrit en base, puis sauvegardez : une copie complète au format 9.6, et un export lu par `pg_dump` 18 pour la restauration.
+
+   ```bash
+   docker compose stop worker nginx
+   mkdir -p backups
+   docker compose exec -T db sh -c 'pg_dumpall -U "$POSTGRES_USER" --clean --if-exists' > backups/pg_dumpall-9.6.sql
+   docker run --rm --network container:$(docker compose ps -q db) --user "$(id -u):$(id -g)" -v "$PWD/backups:/backup" \
+     postgres:18-alpine pg_dump -h 127.0.0.1 -U snapshot -Fc -f /backup/snapshot-for-18.dump snapshot
+   ```
+
+2. Récupérez cette version du code, démarrez la nouvelle base et attendez la ligne `database system is ready to accept connections` qui suit `PostgreSQL init process complete` dans `docker compose logs db`.
+
+   ```bash
+   docker compose up -d db
+   ```
+
+3. Restaurez les données dans une seule transaction, relancez les services et appliquez les migrations éventuelles.
+
+   ```bash
+   docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --single-transaction --no-owner --role="$POSTGRES_USER"' < backups/snapshot-for-18.dump
+   docker compose up -d worker nginx
+   docker compose exec php php bin/console doctrine:migrations:migrate
+   ```
+
+Le dossier `backups/` est ignoré par git : il contient des données personnelles. Une fois les données vérifiées, l’ancien volume peut être supprimé (`docker volume rm <projet>_db-data`). Un serveur hors Docker doit lui aussi passer en PostgreSQL 18 (avec `pg_dump` et `pg_restore` de la version 18, ou `pg_upgrade`), puisque l’application cible cette version.
+
 ## Comptes et partage
 
 Après application des migrations, créez un compte pour chaque personne qui doit accéder à l’administration. La commande demande le mot de passe de façon interactive.
@@ -48,31 +88,11 @@ Les nouvelles collections de sources sont privées jusqu’à leur rattachement.
 docker compose exec php php bin/console app:captures:claim-legacy utilisateur@example.com
 ```
 
-### Migration sur PostgreSQL 9.6
-
-Sur une base où les migrations précédentes sont déjà appliquées, exécutez la migration de sécurité avec Doctrine. Si DBAL bloque sur la colonne système `a.attidentity` de PostgreSQL 9.6, cette commande applique le SQL de la même migration et consigne sa version dans une seule transaction. À exécuter une fois par base.
-
-```bash
-set -o pipefail
-docker compose exec -T php php <<'PHP' | docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-<?php
-require 'vendor/autoload.php';
-require 'src/Migrations/Version20261207120000.php';
-$connection = Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_pgsql', 'serverVersion' => '9.6']);
-$migration = new App\Migrations\Version20261207120000($connection, new Psr\Log\NullLogger());
-$migration->up(new Doctrine\DBAL\Schema\Schema());
-foreach ($migration->getSql() as $query) {
-  echo $query->getStatement(), ";\n";
-}
-echo "INSERT INTO doctrine_migration_versions (version, executed_at, execution_time) VALUES ('App\\Migrations\\Version20261207120000', CURRENT_TIMESTAMP, 0);\n";
-PHP
-```
-
 ## Captures planifiées
 
 Les utilisateurs planifient la capture d’une collection de sources, ou d’une seule source, dans **Captures → Planifications**. Le formulaire avance par étapes et se termine par un récapitulatif : cible, fréquence (par exemple chaque jour à 8 h, ou une expression cron en mode avancé), fuseau horaire et comparaison automatique avec la capture précédente ou avec une capture de référence choisie (collection de captures ou capture simple, selon la cible). Elle peut aussi analyser chaque comparaison avec un connecteur IA, et vérifier chaque capture par des règles : sur un chemin du contenu (existe, est égal à, contient, expression régulière, seuil numérique) ou en langage naturel, vérifiées par l’IA. Une règle non respectée donne le statut « Vérifications échouées », avec le détail dans l’historique. Une planification s’exécute au maximum 4 fois par heure, avec au moins 15 minutes entre deux échéances ; les lancements manuels comptent dans cette limite. **Exécuter maintenant** met une exécution en file d’attente sans attendre l’échéance, sauf si la précédente n’est pas terminée. La page de détail conserve l’historique des exécutions.
 
-Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, vérifications, erreurs) arrive dans les **notifications** du propriétaire de la planification : la cloche en haut de l’administration affiche le nombre de notifications non lues, mis à jour chaque minute, et les dernières reçues ; la page **Notifications** (aussi dans le menu du compte) les liste toutes. Ouvrir une notification la marque comme lue et mène à l’exécution concernée. Les notifications sont conservées jusqu’à leur suppression (500 au plus par utilisateur, les plus anciennes déjà lues partant d’abord). Chaque planification choisit, à sa dernière étape, d’envoyer le rapport à chaque exécution (par défaut), seulement en cas de problème, ou jamais. Après la mise à jour, redémarrez le worker (`docker compose restart worker`) pour qu’il envoie les rapports, et appliquez la migration `Version20261220100000` (procédure PostgreSQL 9.6 ci-dessus si Doctrine bloque).
+Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, vérifications, erreurs) arrive dans les **notifications** du propriétaire de la planification : la cloche en haut de l’administration affiche le nombre de notifications non lues, mis à jour chaque minute, et les dernières reçues ; la page **Notifications** (aussi dans le menu du compte) les liste toutes. Ouvrir une notification la marque comme lue et mène à l’exécution concernée. Les notifications sont conservées jusqu’à leur suppression (500 au plus par utilisateur, les plus anciennes déjà lues partant d’abord). Chaque planification choisit, à sa dernière étape, d’envoyer le rapport à chaque exécution (par défaut), seulement en cas de problème, ou jamais. Après la mise à jour, redémarrez le worker (`docker compose restart worker`) pour qu’il envoie les rapports, et appliquez la migration `Version20261220100000` (`doctrine:migrations:migrate`).
 
 Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
 
@@ -103,10 +123,6 @@ journalctl -u capture-state-worker -f
 ```
 
 À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance le worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
-
-### Base PostgreSQL 9.6
-
-Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000`, `Version20261215100000` puis `Version20261216100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
 
 ## Vérifications des captures
 
@@ -208,4 +224,4 @@ La fiche d’une capture propose une **discussion avec l’IA** sous forme de ch
 
 Sur la fiche d’une comparaison, la **discussion avec l’IA** prend la forme d’un chatbot : le bouton flottant **Interroger l’IA**, en bas à droite, l’ouvre dans un panneau latéral qui laisse la page utilisable, et chaque réponse de l’IA peut être agrandie. Elle est limitée à cette comparaison : chaque question part avec les deux captures intégrales (`snapshot1`, `snapshot2`), leurs réponses HTTP (`responses.json`), les différences calculées (`differences.json`) et les 6 derniers échanges acceptés. L’IA ne répond qu’aux questions sur ces deux captures et leurs différences ; toute autre demande (connaissances générales, autre sujet, questions sur ses instructions, tentative de lui faire changer de rôle) reçoit un refus fixe. Ce périmètre est vérifié par le serveur : l’IA doit commencer chaque réponse par un verdict, et une réponse sans verdict « dans le périmètre » est remplacée par le refus, qui est conservé avec la mention « Hors périmètre » et n’est jamais renvoyé à l’IA. Ces questions comptent dans la même limite que celles sur les captures.
 
-Sur PostgreSQL 9.6, appliquez les migrations `Version20261218100000` (table `ai_comparison_question`) et `Version20261219100000` (colonne `in_scope` de `ai_snapshot_question`) avec la procédure de la section « Migration sur PostgreSQL 9.6 » si Doctrine bloque.
+Ces fonctions ajoutent les migrations `Version20261218100000` (table `ai_comparison_question`) et `Version20261219100000` (colonne `in_scope` de `ai_snapshot_question`), appliquées par `doctrine:migrations:migrate`.
