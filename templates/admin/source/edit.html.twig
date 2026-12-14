@@ -1,0 +1,18 @@
+{% extends '@EasyAdmin/crud/edit.html.twig' %}
+
+{# The endpoint test opens its preview here; assets/js/admin/source-test.js fills the body. #}
+{% block main %}
+  {{ parent() }}
+  {% set title = 'source_test.title'|trans({name: entity.instance.label}) %}
+  <twig:ea:Modal id="cs-source-test-modal" size="xl" aria-labelledby="cs-source-test-modal-title">
+    <twig:block name="header">
+      <h2 class="h5 mb-0" id="cs-source-test-modal-title">{{ outerScope.title }}</h2>
+    </twig:block>
+    <twig:block name="body">
+      <div data-cs-source-test-body aria-live="polite"></div>
+    </twig:block>
+    <twig:block name="footer">
+      <twig:ea:Modal:Close>{{ 'common.close'|trans }}</twig:ea:Modal:Close>
+    </twig:block>
+  </twig:ea:Modal>
+{% endblock %}

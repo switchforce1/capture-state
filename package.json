@@ -25,6 +25,8 @@
         "build": "encore production --progress"
     },
     "dependencies": {
-        "jquery": "^4.1.0"
+        "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
+        "jquery": "^4.1.0",
+        "quickjs-emscripten-core": "^0.32.0"
     }
 }

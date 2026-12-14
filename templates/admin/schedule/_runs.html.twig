@@ -31,22 +31,7 @@
             {% endif %}
           {% endif %}
           {% if run.checkResults is not empty %}
-            {% set failed = run.checkResults|filter(result => not result.passed) %}
-            <details class="cs-check-results"{% if failed is not empty %} open{% endif %}>
-              <summary>{{ 'schedule.check_results'|trans({passed: run.checkResults|length - failed|length, total: run.checkResults|length}) }}</summary>
-              <ul>
-                {% for result in run.checkResults %}
-                  <li class="{{ result.passed ? 'is-passed' : 'is-failed' }}">
-                    <i class="fa {{ result.passed ? 'fa-check' : 'fa-xmark' }}" aria-hidden="true"></i>
-                    <span class="visually-hidden">{{ (result.passed ? 'schedule.check_passed' : 'schedule.check_failed')|trans }} :</span>
-                    {% if result.source %}<strong>{{ result.source }}</strong> · {% endif %}
-                    {{- include('admin/schedule/_check_rule.html.twig', {rule: result.rule}, with_context: false) }}
-                    {%- if not result.passed and result.rule.kind == 'path' %} · {{ result.actual is null ? 'schedule.check_actual_missing'|trans : 'schedule.check_actual'|trans({value: result.actual}) }}{% endif %}
-                    {%- if result.reason %} · <em>{{ result.reason }}</em>{% endif %}
-                  </li>
-                {% endfor %}
-              </ul>
-            </details>
+            {{ include('admin/schedule/_check_results.html.twig', {results: run.checkResults}, with_context: false) }}
           {% endif %}
         </li>
       {% endfor %}

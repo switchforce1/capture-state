@@ -33,3 +33,7 @@ services:
     App\Ai\AiComparison:
         arguments:
             $client: '@capture_state.ai_http_client'
+
+    # Tables in the Markdown of the AI answers (|markdown_to_html), as providers often write them.
+    League\CommonMark\Extension\Table\TableExtension:
+        tags: ['twig.markdown.league_extension']

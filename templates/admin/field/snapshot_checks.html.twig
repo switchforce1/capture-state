@@ -1,0 +1,8 @@
+{# Verifications of a capture, as passed / total, see App\Check\ScheduleChecker. #}
+{% set results = entity.instance.checkResults %}
+{% if results is empty %}
+  <span class="text-body-secondary">—</span>
+{% else %}
+  {% set failed = entity.instance.failedChecks %}
+  <span class="badge {{ failed > 0 ? 'badge-danger' : 'badge-success' }}" title="{{ 'schedule.check_results'|trans({passed: results|length - failed, total: results|length}) }}">{{ results|length - failed }} / {{ results|length }}</span>
+{% endif %}

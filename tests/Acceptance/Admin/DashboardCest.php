@@ -231,6 +231,30 @@ class DashboardCest
       Assert::assertStringContainsString('JSON', $sourceRow->text());
       Assert::assertStringNotContainsString('JSON_URL', $sourceRow->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
+      // The capture list offers to capture a source; the page lists only the user's sources.
+      // A capture with verification results shows passed / total in the list.
+      $connection->update('snapshot', ['check_results' => json_encode([
+        ['source' => 'a', 'rule' => ['kind' => 'ai', 'value' => 'x'], 'passed' => true, 'reason' => 'ok', 'actual' => null],
+        ['source' => 'a', 'rule' => ['kind' => 'path', 'path' => 'b'], 'passed' => false, 'reason' => null, 'actual' => ['nested' => 1]],
+      ])], ['id' => $snapshot->getId()]);
+      $snapshotList = $this->get($owner, '/admin/snapshot');
+      Assert::assertSame('1 / 2', $snapshotList->filter(sprintf('tr[data-id="%d"] .badge-danger', $snapshot->getId()))->text());
+      $connection->update('snapshot', ['check_results' => null], ['id' => $snapshot->getId()]);
+      Assert::assertCount(1, $snapshotList->filter('.global-actions a[href$="/admin/snapshot/capture"]'));
+      $capturePage = $owner->click($snapshotList->filter('.global-actions a[href$="/admin/snapshot/capture"]')->link());
+      Assert::assertCount(1, $capturePage->filter(sprintf('select[name="source"] option[value="%d"]', $source->getId())));
+      Assert::assertCount(0, $this->get($outsider, '/admin/snapshot/capture')->filter(sprintf('option[value="%d"]', $source->getId())));
+      $countSnapshots = static fn (): int => (int) $connection->fetchOne('SELECT count(*) FROM snapshot WHERE source_id = ?', [$source->getId()]);
+      $before = $countSnapshots();
+      // The test endpoint does not answer: the error is shown and nothing is saved.
+      $capturePage = $owner->submitForm('Capturer', ['source' => (string) $source->getId()]);
+      Assert::assertStringContainsString('Impossible d’interroger la source', $capturePage->filter('.alert-danger')->text());
+      Assert::assertSame($before, $countSnapshots());
+      $outsider->request('POST', self::BASE_URL.'/admin/snapshot/capture', [
+        'source' => (string) $source->getId(),
+        '_token' => $this->get($outsider, '/admin/snapshot/capture')->filter('input[name="_token"]')->attr('value'),
+      ]);
+      Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
 
       $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker);
       $this->comparesCapturesOfTwoSources($owner, $outsider, $manager, $source, $snapshot, $marker);
@@ -294,6 +318,24 @@ class DashboardCest
       Assert::assertCount(1, $snapshotPage->filter('.snapshot-http [data-http-status="200"]'));
       Assert::assertSame('application/json', $snapshotPage->filter('.snapshot-http-headers td')->text());
       $this->get($owner, $snapshotPath.'/edit', 403);
+      $this->asksAiAboutCapture($owner, $member, $outsider, $connection, $snapshot, $marker);
+
+      // Testing the endpoint opens a preview of the capture in a modal of the edit page and records nothing.
+      $snapshotCount = (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]);
+      $editPage = $this->get($owner, '/admin/source/'.$source->getId().'/edit');
+      Assert::assertCount(1, $editPage->filter('#cs-source-test-modal [data-cs-source-test-body]'));
+      $testButton = $editPage->filter(sprintf('form[action$="/admin/source/%d/test-endpoint"] button[data-cs-source-test]:not([form])', $source->getId()));
+      Assert::assertCount(1, $testButton);
+      $preview = $owner->submit($testButton->form(), [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+      Assert::assertSame(200, $owner->getResponse()->getStatusCode());
+      Assert::assertStringNotContainsString('<html', $owner->getResponse()->getContent());
+      Assert::assertStringContainsString('https://example.test/data', $preview->filter('.cs-source-test-request')->text());
+      Assert::assertCount(1, $preview->filter('form[data-cs-source-test][action$="/test-endpoint"]'));
+      Assert::assertSame(1, $preview->filter('.alert-danger')->count() + $preview->filter('.snapshot-http')->count());
+      // Without the script, the same preview is a page.
+      $page = $owner->submit($testButton->form());
+      Assert::assertCount(1, $page->filter('html .cs-source-test .cs-source-test-request'));
+      Assert::assertSame($snapshotCount, (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]));
 
       $label = $group->getName();
       $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');
@@ -560,6 +602,64 @@ class DashboardCest
       Assert::assertCount(0, $this->get($owner, '/admin/tag')->filter('#flash-messages'));
     } finally {
       $connection->delete('tag', ['label' => $label]);
+    }
+  }
+
+  /** The capture page holds a conversation with the AI: questions go to one of the user's connectors, the exchanges stay. */
+  private function asksAiAboutCapture(HttpBrowser $owner, HttpBrowser $member, HttpBrowser $outsider, Connection $connection, Snapshot $snapshot, string $marker): void
+  {
+    $detailPath = '/admin/snapshot/'.$snapshot->getId();
+    $askPath = $detailPath.'/ask';
+    $ownerId = $snapshot->getSource()->getSourceGroup()->getOwner()->getId();
+    try {
+      $page = $this->get($owner, $detailPath);
+      Assert::assertCount(1, $page->filter('.page-actions a[href="#ai-chat"]'));
+      Assert::assertStringContainsString('Activez un connecteur', $page->filter('#ai-chat')->text());
+      Assert::assertCount(0, $page->filter('#ai-chat textarea[name="question"]'));
+      $this->get($owner, $askPath);
+      Assert::assertSame(self::BASE_URL.$detailPath.'#ai-chat', $owner->getRequest()->getUri());
+      $this->get($outsider, $askPath, 404);
+
+      $connection->insert('ai_connector', [
+        'user_id' => $ownerId, 'name' => "$marker-ask", 'provider' => 'claude',
+        'model' => 'test-model', 'sealed_key' => 'not-used-here', 'enabled' => 'true',
+      ]);
+      $connectorId = (string) $connection->fetchOne('SELECT id FROM ai_connector WHERE name = ?', ["$marker-ask"]);
+      $chat = $this->get($owner, $detailPath)->filter('#ai-chat');
+      Assert::assertCount(1, $chat->filter(sprintf('form[data-ai-chat-form] select[name="connector"] option[value="%s"]', $connectorId)));
+      Assert::assertCount(0, $chat->filter('.modal'), 'The question is sent without a preview.');
+      Assert::assertStringContainsString('capture.json, response.json', $chat->filter('.cs-ai-chat-notice')->text());
+      // Checked before anything is sent: the question, then the connector. The question comes back in the composer.
+      $page = $owner->submitForm('Envoyer', ['question' => '   ', 'connector' => $connectorId]);
+      Assert::assertSame(self::BASE_URL.$detailPath.'#ai-chat', $owner->getRequest()->getUri());
+      Assert::assertStringContainsString('Écrivez votre question sur la capture.', $page->filter('#flash-messages')->text());
+      $form = $page->selectButton('Envoyer')->form()->disableValidation();
+      $form->setValues(['question' => 'Quel est le statut ?', 'connector' => '999999999']);
+      $page = $owner->submit($form);
+      Assert::assertStringContainsString('Ce connecteur IA est désactivé', $page->filter('#flash-messages')->text());
+      Assert::assertSame('Quel est le statut ?', $page->filter('#ai-chat textarea[name="question"]')->text());
+      Assert::assertSame('', $this->get($owner, $detailPath)->filter('#ai-chat textarea[name="question"]')->text(), 'The draft is shown once.');
+
+      foreach (["$marker question", "$marker suite"] as $question) {
+        $connection->executeStatement(
+          'INSERT INTO ai_snapshot_question (snapshot_id, user_id, question, provider, model, locale, markdown, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+          [$snapshot->getId(), $ownerId, $question, 'claude', 'test-model', 'fr', '## Réponse'],
+        );
+      }
+      // Oldest first, like a conversation, for every user who can see the capture.
+      $memberChat = $this->get($member, $detailPath)->filter('#ai-chat');
+      Assert::assertSame(["$marker question", "$marker suite"], $memberChat->filter('.cs-ai-chat-question')->each(static fn (Crawler $bubble): string => $bubble->text()));
+      Assert::assertCount(0, $memberChat->filter('form[action*="/delete"]'));
+      $chat = $this->get($owner, $detailPath)->filter('#ai-chat');
+      Assert::assertSame('Réponse', $chat->filter('.cs-ai-chat-msg-ai .cs-ai-markdown-rendered h2')->first()->text());
+      Assert::assertSame('Vous', trim(explode('·', $chat->filter('.cs-ai-chat-msg-user .cs-ai-chat-meta')->first()->text())[0]));
+      $page = $owner->submit($chat->filter('form[action*="/delete"]')->first()->form());
+      Assert::assertStringContainsString('Question supprimée de l’historique.', $page->filter('#flash-messages')->text());
+      Assert::assertSame(["$marker suite"], $page->filter('#ai-chat .cs-ai-chat-question')->each(static fn (Crawler $bubble): string => $bubble->text()));
+    } finally {
+      $connection->executeStatement('DELETE FROM ai_snapshot_question WHERE question LIKE ?', ["$marker %"]);
+      $connection->delete('ai_connector', ['name' => "$marker-ask"]);
     }
   }
 

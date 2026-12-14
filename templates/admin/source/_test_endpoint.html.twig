@@ -1,0 +1,31 @@
+{# Preview of what a capture of the source would hold, shown in the modal of the
+   edit page or on its own page without script. Nothing is recorded. #}
+<div class="cs-source-test" data-cs-source-test-result="{{ error ? 'error' : 'ok' }}">
+  <p class="cs-source-test-request"><code>{{ source.method ?: 'GET' }} {{ source.url }}</code></p>
+  <div class="alert alert-info" role="note">{{ 'source_test.intro'|trans }}</div>
+
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% else %}
+    {% include 'admin/snapshot/_response.html.twig' with {snapshot: preview} only %}
+    {% if source.typeCode != 'JSON_URL' and preview.data is not null %}
+      <details class="cs-source-test-tree mt-4">
+        <summary>{{ 'source_test.compared_tree'|trans }}</summary>
+        <pre class="snapshot-raw-data-content mt-2">{{ preview.data|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES')) }}</pre>
+      </details>
+    {% endif %}
+  {% endif %}
+
+  <div class="cs-source-test-actions d-flex flex-wrap gap-2 mt-4">
+    <form method="post" action="{{ test_url }}" data-cs-source-test>
+      <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
+      <button type="submit" class="btn btn-secondary"><i class="fa fa-rotate-right" aria-hidden="true"></i> {{ 'source_test.retry'|trans }}</button>
+    </form>
+    {% if not error %}
+      <form method="post" action="{{ capture_url }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
+        <button type="submit" class="btn btn-primary"><i class="fa fa-camera" aria-hidden="true"></i> {{ 'source_test.capture'|trans }}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>

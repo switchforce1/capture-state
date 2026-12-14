@@ -1,6 +1,17 @@
-{# Text of one verification rule, see App\Check\CheckRule. #}
+{# Text of one verification rule, see App\Check\CheckRule. Rules saved before
+   targets existed have no target: they check the content. #}
 {%- if rule.kind == 'ai' -%}
   <span class="badge badge-secondary">{{ 'schedule.check.kind.ai'|trans }}</span> {{ rule.value }}
+{%- elseif rule.kind == 'js' -%}
+  {%- set code = rule.value|default('')|replace({"\n": ' '}) -%}
+  <span class="badge badge-secondary">{{ 'schedule.check.kind.js'|trans }}</span> <code class="cs-check-code" title="{{ rule.value }}">{{ code|length > 100 ? code|slice(0, 99) ~ '…' : code }}</code>
 {%- else -%}
-  <code>{{ rule.path }}</code> {{ ('schedule.check.operator.' ~ rule.operator)|trans }}{% if rule.value is not null %} <code>{{ rule.value }}</code>{% endif %}
+  {%- set target = rule.target|default('content') -%}
+  {%- if target == 'status' -%}
+    {{ 'schedule.check.target.status'|trans }}
+  {%- elseif target == 'header' -%}
+    {{ 'schedule.check.target.header'|trans }} <code>{{ rule.path }}</code>
+  {%- else -%}
+    <code>{{ rule.path }}</code>
+  {%- endif %} {{ ('schedule.check.operator.' ~ rule.operator)|trans }}{% if rule.value is not null %} <code>{{ rule.value }}</code>{% endif %}
 {%- endif -%}

@@ -42,6 +42,14 @@ class Snapshot
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $responseHeaders = null;
 
+    /**
+     * Outcome of each verification run on this capture by a schedule, see App\Check\ScheduleChecker.
+     *
+     * @var list<array{rule: array<string, mixed>, passed: bool, actual: ?string, reason: ?string}>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $checkResults = null;
+
     #[ORM\ManyToOne(targetEntity: Source::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Source $source = null;
@@ -146,6 +154,29 @@ class Snapshot
         $this->responseHeaders = $responseHeaders;
 
         return $this;
+    }
+
+    /**
+     * @return list<array{rule: array<string, mixed>, passed: bool, actual: ?string, reason: ?string}>
+     */
+    public function getCheckResults(): array
+    {
+        return $this->checkResults ?? [];
+    }
+
+    /**
+     * @param list<array{rule: array<string, mixed>, passed: bool, actual: ?string, reason: ?string}> $checkResults
+     */
+    public function setCheckResults(array $checkResults): self
+    {
+        $this->checkResults = $checkResults === [] ? null : $checkResults;
+
+        return $this;
+    }
+
+    public function getFailedChecks(): int
+    {
+        return count(array_filter($this->getCheckResults(), static fn (array $result): bool => !$result['passed']));
     }
 
     public function __toString(): string

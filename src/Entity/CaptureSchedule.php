@@ -123,7 +123,7 @@ class CaptureSchedule
   #[Assert\Choice(choices: [self::AI_DIFF, self::AI_CAPTURES])]
   private string $aiMode = self::AI_DIFF;
 
-  /** A connector of the owner, used by the analysis and the AI verifications (table ai_connector). */
+  /** A connector of the owner, used by the analysis and the AI verifications without their own connector (table ai_connector). */
   #[ORM\Column(nullable: true)]
   private ?int $aiConnectorId = null;
 
@@ -134,7 +134,7 @@ class CaptureSchedule
   /**
    * Verifications run on each capture, see App\Check\CheckRule.
    *
-   * @var list<array{kind: string, path: ?string, operator: ?string, value: ?string}>
+   * @var list<array{kind: string, target: ?string, path: ?string, operator: ?string, value: ?string, connector: ?int}>
    */
   #[ORM\Column(type: 'json')]
   private array $checks = [];
@@ -174,7 +174,7 @@ class CaptureSchedule
     if ($this->comparisonMode === self::COMPARE_NONE) {
       $this->aiAnalysis = false;
     }
-    if (!$this->usesAi()) {
+    if (!$this->needsScheduleConnector()) {
       $this->aiConnectorId = null;
     }
 
@@ -208,6 +208,21 @@ class CaptureSchedule
     return $this->aiAnalysis || $this->hasAiChecks();
   }
 
+  /** The analysis and the AI rules without a connector of their own use the schedule's. */
+  public function needsScheduleConnector(): bool
+  {
+    if ($this->aiAnalysis) {
+      return true;
+    }
+    foreach ($this->checks as $rule) {
+      if ($rule['kind'] === CheckRule::KIND_AI && ($rule['connector'] ?? null) === null) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   #[Assert\Callback]
   public function validateAiAndChecks(ExecutionContextInterface $context): void
   {
@@ -219,17 +234,17 @@ class CaptureSchedule
     if ($this->aiAnalysis && $this->comparisonMode === self::COMPARE_NONE) {
       $violation('error.schedule_ai_needs_comparison', 'aiAnalysis');
     }
-    if ($this->usesAi() && $this->aiConnectorId === null) {
+    if ($this->needsScheduleConnector() && $this->aiConnectorId === null) {
       $violation('error.schedule_ai_connector_required', 'aiConnectorId');
     }
     if (count($this->checks) > CheckRule::MAX_RULES) {
       $violation('error.check_too_many', 'checks');
     }
-    foreach ($this->checks as $index => $rule) {
+    foreach ($this->getChecks() as $index => $rule) {
       $problem = CheckRule::problem($rule);
       if ($problem !== null) {
         $field = match ($problem) {
-          'error.check_path_required' => 'path',
+          'error.check_path_required', 'error.check_header_required', 'error.check_header_invalid' => 'path',
           'error.check_operator_required' => 'operator',
           default => $rule['kind'] === CheckRule::KIND_PATH && $problem === 'error.check_too_long' && mb_strlen((string) $rule['path']) > CheckRule::MAX_LENGTH ? 'path' : 'value',
         };
@@ -557,9 +572,10 @@ class CaptureSchedule
   }
 
   /** @return list<array{kind: string, path: ?string, operator: ?string, value: ?string}> */
+  /** Normalized again: rules saved before targets and connectors existed get them. */
   public function getChecks(): array
   {
-    return $this->checks;
+    return array_map(CheckRule::normalize(...), $this->checks);
   }
 
   /** @param iterable<array<string, mixed>> $checks Empty rows from the form are dropped. */
@@ -568,7 +584,7 @@ class CaptureSchedule
     $rules = [];
     foreach ($checks as $rule) {
       $rule = CheckRule::normalize((array) $rule);
-      if ($rule['path'] !== null || $rule['value'] !== null || $rule['kind'] === CheckRule::KIND_AI && $rule['value'] !== null) {
+      if (!CheckRule::isBlank($rule)) {
         $rules[] = $rule;
       }
     }

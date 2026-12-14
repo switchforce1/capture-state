@@ -4,44 +4,17 @@ import { initThemePicker } from './admin/theme';
 import { initDashboard } from './admin/dashboard';
 import { initDatatable } from './admin/datatable';
 import { initSchedule } from './admin/schedule';
+import { initAiChat } from './admin/ai-chat';
+import { initSourceTest } from './admin/source-test';
+import { formatRawData } from './admin/raw-data';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 initDashboard();
 initDatatable();
 initSchedule();
-
-const formatRawData = () => {
-    const field = document.querySelector('.snapshot-raw-data');
-    const code = field?.querySelector('.snapshot-raw-data-content');
-    if (!code) {
-        return;
-    }
-
-    const rawValue = JSON.parse(code.dataset.rawResponse);
-    try {
-        code.textContent = JSON.stringify(JSON.parse(rawValue), null, 2);
-    } catch {
-        code.textContent = rawValue;
-    }
-
-    const copyButton = document.createElement('button');
-    copyButton.type = 'button';
-    copyButton.className = 'snapshot-copy-button';
-    copyButton.textContent = t('copy_response');
-    copyButton.addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(rawValue);
-            copyButton.textContent = t('copied');
-            window.setTimeout(() => {
-                copyButton.textContent = t('copy_response');
-            }, 1500);
-        } catch {
-            copyButton.textContent = t('copy_failed');
-        }
-    });
-    field.querySelector('.field-label')?.append(copyButton);
-};
+initAiChat();
+initSourceTest();
 
 formatRawData();
 

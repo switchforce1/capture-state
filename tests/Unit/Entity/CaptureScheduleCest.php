@@ -156,6 +156,36 @@ final class CaptureScheduleCest
       ->normalize();
     $I->assertFalse($schedule->isAiAnalysis());
     $I->assertNull($schedule->getAiConnectorId(), 'The connector goes when nothing uses the AI.');
+    $I->assertSame([], $messages(new CaptureSchedule()->setChecks([['kind' => 'ai', 'value' => 'Prix positifs', 'connector' => 4]])), 'A rule with its own connector needs none on the schedule.');
+    $I->assertSame(
+      ['checks[0].value' => 'error.check_ai_rule_required'],
+      $messages(new CaptureSchedule()->setChecks([['kind' => 'ai', 'value' => ' ', 'connector' => 4], ['kind' => 'path', 'path' => '', 'value' => '']])),
+      'An AI rule without text is reported, an untouched new row is dropped.',
+    );
+    $I->assertSame(
+      ['checks[0].value' => 'error.check_js_code_required', 'checks[1].path' => 'error.check_header_required'],
+      $messages(new CaptureSchedule()->setChecks([['kind' => 'js', 'value' => ' '], ['kind' => 'path', 'target' => 'header', 'operator' => 'exists']])),
+    );
+    $own = new CaptureSchedule()
+      ->setChecks([['kind' => 'ai', 'value' => 'Prix positifs', 'connector' => 4], ['kind' => 'js', 'value' => 'return true;']])
+      ->setAiConnectorId(3)
+      ->normalize();
+    $I->assertTrue($own->usesAi());
+    $I->assertNull($own->getAiConnectorId(), 'The schedule connector goes when every AI rule has its own.');
+  }
+
+  public function readsRulesSavedBeforeTargets(UnitTester $I): void
+  {
+    $schedule = new CaptureSchedule();
+    new \ReflectionProperty(CaptureSchedule::class, 'checks')->setValue($schedule, [
+      ['kind' => 'path', 'path' => 'data.total', 'operator' => 'gte', 'value' => '1'],
+      ['kind' => 'ai', 'path' => null, 'operator' => null, 'value' => 'Prix positifs'],
+    ]);
+
+    $I->assertSame([
+      ['kind' => 'path', 'target' => 'content', 'path' => 'data.total', 'operator' => 'gte', 'value' => '1', 'connector' => null],
+      ['kind' => 'ai', 'target' => null, 'path' => null, 'operator' => null, 'value' => 'Prix positifs', 'connector' => null],
+    ], $schedule->getChecks());
   }
 
   private function validator(): ValidatorInterface
