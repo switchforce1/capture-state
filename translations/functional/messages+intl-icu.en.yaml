@@ -46,6 +46,8 @@ entity:
     plural: 'Organizations'
 
 field:
+  schedule_notify: "Notifications"
+  schedule_notify_help: "The report of each run arrives in your notifications (bell at the top of the page)."
   http_status: 'HTTP status'
   snapshot_checks: 'Verifications'
   schedule_checks: 'Verifications'
@@ -124,6 +126,8 @@ flash:
   analysis_deleted: 'Analysis removed from the history.'
 
 error:
+  ai_comparison_question_required: "Write your question about the comparison."
+  ai_question_rate_limited: "Too many questions sent to the AI in a short time. Try again in a few minutes."
   ai_question_required: 'Write your question about the capture.'
   ai_question_too_long: 'The question exceeds {limit, number} characters.'
   ai_connector_unavailable: 'This AI connector is disabled, deleted or not yours.'
@@ -373,6 +377,10 @@ detail:
   comparison_compute_later: 'Later'
 
 schedule:
+  notify:
+    always: "On every run"
+    problems: "Only when there is a problem"
+    never: "Never"
   check:
     rule_number: 'Rule {number}'
     kind_label: 'Rule type'
@@ -534,6 +542,12 @@ snapshot_capture:
   no_sources: 'No source to capture. <a href="{url}">Create a source</a> first.'
 
 ai_question:
+  scope: "The AI only answers questions about this capture and its source."
+  out_of_scope: "I can only answer questions about this capture and its source: the captured content, the HTTP response and what the source exposes. Please rephrase your question within this scope."
+  out_of_scope_badge: "Out of scope"
+  expand: "Enlarge the answer"
+  expanded_title: "AI answer"
+  exchange_count: "{count, plural, one {# exchange} other {# exchanges}}"
   title: 'Chat with the AI'
   subtitle: 'Ask questions about this capture in plain language. The AI receives the complete capture and {count, plural, one {the latest exchange} other {the # latest exchanges}} of the chat.'
   thread_label: 'Chat messages'
@@ -548,3 +562,15 @@ ai_question:
   history_empty: 'No messages yet. Ask a first question about this capture.'
   delete_title: 'Delete this exchange?'
   delete_text: 'The question of {date} and its answer will be permanently removed from the chat.'
+
+ai_comparison_chat:
+  subtitle: "Ask your questions about this comparison and its two captures. The AI receives both captures, their differences and {count, plural, one {the latest exchange} other {the latest # exchanges}} of the conversation."
+  placeholder: "Ask a question about the comparison, for example: which fields changed between the two captures?"
+  enable_connector: "Enable a connector in <a href=\"{url}\">your AI settings</a> to discuss this comparison with the AI."
+  history_empty: "No messages yet. Ask a first question about this comparison."
+  scope: "The AI only answers questions about this comparison, its two captures and their differences."
+  out_of_scope: "I can only answer questions about this comparison: the content of the two captures, their HTTP responses and their differences. Please rephrase your question within this scope."
+  out_of_scope_badge: "Out of scope"
+
+notification:
+  schedule_run: "Report of the schedule “{name}”"

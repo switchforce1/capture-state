@@ -208,4 +208,19 @@ final class CaptureScheduleCest
 
     return $messages;
   }
+
+  public function notifiesTheOwnerAsAsked(UnitTester $I): void
+  {
+    $schedule = new CaptureSchedule();
+    $I->assertSame(CaptureSchedule::NOTIFY_ALWAYS, $schedule->getNotify(), 'Every run is reported by default.');
+    $statuses = [CaptureSchedule::STATUS_SUCCESS, CaptureSchedule::STATUS_PARTIAL, CaptureSchedule::STATUS_FAILED, CaptureSchedule::STATUS_CHECKS_FAILED, CaptureSchedule::STATUS_CANCELLED];
+    foreach ([
+      CaptureSchedule::NOTIFY_ALWAYS => [true, true, true, true, true],
+      CaptureSchedule::NOTIFY_PROBLEMS => [false, true, true, true, true],
+      CaptureSchedule::NOTIFY_NEVER => [false, false, false, false, false],
+    ] as $notify => $expected) {
+      $schedule->setNotify($notify);
+      $I->assertSame($expected, array_map($schedule->notifiesOf(...), $statuses), $notify);
+    }
+  }
 }

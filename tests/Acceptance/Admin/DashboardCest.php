@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Tests\Acceptance\Admin;
 
 use App\Entity\Comparison;
+use App\Entity\CaptureSchedule;
+use App\Entity\CaptureScheduleRun;
+use App\Notification\ScheduleRunNotifier;
+use App\Repository\NotificationRepository;
+use Psr\Log\NullLogger;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -256,7 +261,7 @@ class DashboardCest
       ]);
       Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
 
-      $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker);
+      $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker, $accounts['owner']);
       $this->comparesCapturesOfTwoSources($owner, $outsider, $manager, $source, $snapshot, $marker);
       $this->savingIsConfirmed($owner, $connection, $marker);
 
@@ -319,6 +324,7 @@ class DashboardCest
       Assert::assertSame('application/json', $snapshotPage->filter('.snapshot-http-headers td')->text());
       $this->get($owner, $snapshotPath.'/edit', 403);
       $this->asksAiAboutCapture($owner, $member, $outsider, $connection, $snapshot, $marker);
+      $this->asksAiAboutComparison($owner, $member, $outsider, $connection, $comparison, $marker);
 
       // Testing the endpoint opens a preview of the capture in a modal of the edit page and records nothing.
       $snapshotCount = (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]);
@@ -441,7 +447,7 @@ class DashboardCest
   }
 
   /** At most four runs per hour, one at a time, with their history on the detail page. */
-  private function schedulesAreLimited(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, SourceGroup $group, string $marker): void
+  private function schedulesAreLimited(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, SourceGroup $group, string $marker, User $ownerAccount): void
   {
     $create = function (array $frequency, array $overrides = []) use ($owner, $group, $marker): Crawler {
       $this->get($owner, '/admin/capture-schedule/new');
@@ -490,6 +496,8 @@ class DashboardCest
     Assert::assertSame(4, (int) $connection->fetchOne('SELECT COUNT(*) FROM capture_schedule_run WHERE schedule_id = ?', [$schedule['id']]));
     Assert::assertCount(4, $this->get($owner, $path)->filter('[data-cs-runs] li'));
     $this->get($outsider, $path, 404);
+    Assert::assertSame('always', $connection->fetchOne('SELECT notify FROM capture_schedule WHERE id = ?', [$schedule['id']]));
+    $this->notifiesScheduleReports($owner, $outsider, $connection, (int) $schedule['id'], $marker, $ownerAccount);
     $connection->delete('capture_schedule', ['id' => $schedule['id']]);
 
     // A single source, compared with a chosen capture of that source.
@@ -616,6 +624,10 @@ class DashboardCest
       Assert::assertCount(1, $page->filter('.page-actions a[href="#ai-chat"]'));
       Assert::assertStringContainsString('Activez un connecteur', $page->filter('#ai-chat')->text());
       Assert::assertCount(0, $page->filter('#ai-chat textarea[name="question"]'));
+      // A chatbot in a side panel, held to the capture and its source.
+      Assert::assertCount(1, $page->filter('button[data-ai-chat-launcher][data-bs-target="#ai-chat"]'));
+      Assert::assertCount(1, $page->filter('section#ai-chat.offcanvas[data-ai-chat-panel]'));
+      Assert::assertStringContainsString('L’IA ne répond qu’aux questions sur cette capture et sa source.', $page->filter('#ai-chat [data-ai-chat-scope]')->text());
       $this->get($owner, $askPath);
       Assert::assertSame(self::BASE_URL.$detailPath.'#ai-chat', $owner->getRequest()->getUri());
       $this->get($outsider, $askPath, 404);
@@ -647,6 +659,16 @@ class DashboardCest
           [$snapshot->getId(), $ownerId, $question, 'claude', 'test-model', 'fr', '## Réponse'],
         );
       }
+      $connection->executeStatement(
+        'INSERT INTO ai_snapshot_question (snapshot_id, user_id, question, in_scope, provider, model, locale, markdown, created_at)
+         VALUES (?, ?, ?, false, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+        [$snapshot->getId(), $ownerId, "$marker hors sujet", 'claude', 'test-model', 'fr', 'Je ne peux répondre qu’aux questions sur cette capture et sa source'],
+      );
+      // A question refused as outside the capture and its source is marked.
+      $refused = $this->get($owner, $detailPath)->filter('#ai-chat .cs-ai-chat-turn.is-out-of-scope');
+      Assert::assertCount(1, $refused);
+      Assert::assertSame('Hors périmètre', $refused->filter('[data-ai-out-of-scope]')->text());
+      $connection->executeStatement('DELETE FROM ai_snapshot_question WHERE question = ?', ["$marker hors sujet"]);
       // Oldest first, like a conversation, for every user who can see the capture.
       $memberChat = $this->get($member, $detailPath)->filter('#ai-chat');
       Assert::assertSame(["$marker question", "$marker suite"], $memberChat->filter('.cs-ai-chat-question')->each(static fn (Crawler $bubble): string => $bubble->text()));
@@ -660,6 +682,144 @@ class DashboardCest
     } finally {
       $connection->executeStatement('DELETE FROM ai_snapshot_question WHERE question LIKE ?', ["$marker %"]);
       $connection->delete('ai_connector', ['name' => "$marker-ask"]);
+    }
+  }
+
+  private function asksAiAboutComparison(HttpBrowser $owner, HttpBrowser $member, HttpBrowser $outsider, Connection $connection, Comparison $comparison, string $marker): void
+  {
+    $detailPath = '/admin/comparison/'.$comparison->getId();
+    $askPath = $detailPath.'/ask';
+    $ownerId = $comparison->getSource()->getSourceGroup()->getOwner()->getId();
+    try {
+      $page = $this->get($owner, $detailPath);
+      Assert::assertCount(1, $page->filter('.page-actions a[href="#ai-chat"]'));
+      Assert::assertStringContainsString('Activez un connecteur', $page->filter('#ai-chat')->text());
+      // The scope is stated to the user.
+      Assert::assertStringContainsString('L’IA ne répond qu’aux questions sur cette comparaison', $page->filter('#ai-chat [data-ai-chat-scope]')->text());
+      // A chatbot: a floating button opens the conversation in a side panel.
+      Assert::assertCount(1, $page->filter('button[data-ai-chat-launcher][data-bs-toggle="offcanvas"][data-bs-target="#ai-chat"]'));
+      Assert::assertCount(1, $page->filter('section#ai-chat.offcanvas.offcanvas-end[data-ai-chat-panel] button[data-bs-dismiss="offcanvas"]'));
+      Assert::assertCount(1, $page->filter('[data-ai-chat-expanded] [data-ai-chat-expanded-body]'));
+      $this->get($owner, $askPath);
+      Assert::assertSame(self::BASE_URL.$detailPath.'#ai-chat', $owner->getRequest()->getUri());
+      $this->get($outsider, $askPath, 404);
+      $outsider->request('POST', self::BASE_URL.$askPath, ['question' => 'x', 'connector' => '1']);
+      Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
+
+      $connection->insert('ai_connector', [
+        'user_id' => $ownerId, 'name' => "$marker-compare", 'provider' => 'claude',
+        'model' => 'test-model', 'sealed_key' => 'not-used-here', 'enabled' => 'true',
+      ]);
+      $connectorId = (string) $connection->fetchOne('SELECT id FROM ai_connector WHERE name = ?', ["$marker-compare"]);
+      $chat = $this->get($owner, $detailPath)->filter('#ai-chat');
+      $form = $chat->filter('form[data-ai-chat-form]');
+      Assert::assertCount(1, $form->filter(sprintf('select[name="connector"] option[value="%s"]', $connectorId)));
+      Assert::assertStringEndsWith($askPath, $form->attr('action'));
+      Assert::assertStringContainsString('snapshot1', $chat->filter('.cs-ai-chat-notice')->text());
+      Assert::assertStringContainsString('snapshot2', $chat->filter('.cs-ai-chat-notice')->text());
+      // Checked before anything is sent, with the question kept in the composer.
+      $page = $owner->submit($form->form()->disableValidation(), ['question' => '   ', 'connector' => $connectorId]);
+      Assert::assertStringContainsString('Écrivez votre question sur la comparaison.', $page->filter('#flash-messages')->text());
+      $page = $owner->submit($page->filter('#ai-chat form[data-ai-chat-form]')->form()->disableValidation(), ['question' => 'Quels champs ont changé ?', 'connector' => '999999999']);
+      Assert::assertStringContainsString('Ce connecteur IA est désactivé', $page->filter('#flash-messages')->text());
+      Assert::assertSame('Quels champs ont changé ?', $page->filter('#ai-chat textarea[name="question"]')->text());
+      // Another user's connector cannot be used.
+      $member->request('POST', self::BASE_URL.$askPath, ['question' => 'x', 'connector' => $connectorId, '_token' => 'invalid']);
+      Assert::assertSame(403, $member->getResponse()->getStatusCode());
+
+      foreach ([["$marker dans le périmètre", true, '## Réponse'], ["$marker hors périmètre", false, 'Je ne peux répondre qu’aux questions sur cette comparaison']] as [$question, $inScope, $markdown]) {
+        $connection->executeStatement(
+          'INSERT INTO ai_comparison_question (comparison_id, user_id, question, in_scope, provider, model, locale, markdown, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
+          [$comparison->getId(), $ownerId, $question, $inScope ? 'true' : 'false', 'claude', 'test-model', 'fr', $markdown],
+        );
+      }
+      // Oldest first for everyone who can see the comparison; a refused question is marked.
+      $memberChat = $this->get($member, $detailPath)->filter('#ai-chat');
+      Assert::assertSame(["$marker dans le périmètre", "$marker hors périmètre"], $memberChat->filter('.cs-ai-chat-question')->each(static fn (Crawler $bubble): string => $bubble->text()));
+      Assert::assertCount(1, $memberChat->filter('.cs-ai-chat-turn.is-out-of-scope [data-ai-out-of-scope]'));
+      // Every answer can be enlarged; the launcher counts the exchanges.
+      Assert::assertCount(2, $memberChat->filter('.cs-ai-chat-turn [data-ai-chat-expand]'));
+      Assert::assertStringStartsWith('2', trim($this->get($member, $detailPath)->filter('[data-ai-chat-launcher] .cs-ai-chat-launcher-count')->text()));
+      Assert::assertCount(0, $memberChat->filter('form[action*="/delete"]'));
+      $chat = $this->get($owner, $detailPath)->filter('#ai-chat');
+      $page = $owner->submit($chat->filter('form[action*="/ask/"][action$="/delete"]')->last()->form());
+      Assert::assertStringContainsString('Question supprimée de l’historique.', $page->filter('#flash-messages')->text());
+      Assert::assertSame(["$marker dans le périmètre"], $page->filter('#ai-chat .cs-ai-chat-question')->each(static fn (Crawler $bubble): string => $bubble->text()));
+    } finally {
+      $connection->executeStatement('DELETE FROM ai_comparison_question WHERE question LIKE ?', ["$marker %"]);
+      $connection->delete('ai_connector', ['name' => "$marker-compare"]);
+    }
+  }
+
+  private function notifiesScheduleReports(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, int $scheduleId, string $marker, User $ownerAccount): void
+  {
+    $notifications = new NotificationRepository($connection);
+    $ownerId = (int) $ownerAccount->getId();
+    try {
+      // The report of a finished run reaches the owner as the schedule asks.
+      $schedule = (new CaptureSchedule())->setName("$marker-memory")->setOwner($ownerAccount);
+      $notifier = new ScheduleRunNotifier($notifications, new NullLogger());
+      $runWith = static function (string $status) use ($schedule): CaptureScheduleRun {
+        $run = new CaptureScheduleRun($schedule, false, new \DateTimeImmutable());
+        $run->finish($status, "1 capture\nUne source a échoué", new \DateTimeImmutable());
+
+        return $run;
+      };
+      Assert::assertTrue($notifier->notify($runWith(CaptureSchedule::STATUS_SUCCESS)));
+      $schedule->setNotify(CaptureSchedule::NOTIFY_PROBLEMS);
+      Assert::assertFalse($notifier->notify($runWith(CaptureSchedule::STATUS_SUCCESS)));
+      Assert::assertTrue($notifier->notify($runWith(CaptureSchedule::STATUS_PARTIAL)));
+      $schedule->setNotify(CaptureSchedule::NOTIFY_NEVER);
+      Assert::assertFalse($notifier->notify($runWith(CaptureSchedule::STATUS_FAILED)));
+      Assert::assertSame(2, (int) $connection->fetchOne('SELECT COUNT(*) FROM notification WHERE user_id = ? AND subject = ?', [$ownerId, "$marker-memory"]));
+      $connection->delete('notification', ['subject' => "$marker-memory"]);
+
+      $runId = (int) $connection->fetchOne('SELECT id FROM capture_schedule_run WHERE schedule_id = ? ORDER BY id LIMIT 1', [$scheduleId]);
+      $id = $notifications->add($ownerId, NotificationRepository::TYPE_SCHEDULE_RUN, $marker, 'partial', "3 captures\nUne source a échoué", $scheduleId, $runId);
+      $notifications->add($ownerId, NotificationRepository::TYPE_SCHEDULE_RUN, "$marker-old", 'success', '2 captures');
+
+      // The bell counts the unread notifications and shows the latest ones.
+      $bell = $this->get($owner, '/admin')->filter('[data-cs-notifications]')->first();
+      $unread = $notifications->countUnread($ownerId);
+      Assert::assertGreaterThanOrEqual(2, $unread);
+      Assert::assertSame((string) min($unread, 99), trim($bell->filter('[data-cs-notifications-count]')->text()));
+      Assert::assertStringContainsString("Rapport de la planification « $marker »", $bell->filter('.cs-notifications-list')->text());
+      $this->get($owner, '/admin/notifications/summary');
+      Assert::assertSame(['unread' => $unread], json_decode($owner->getInternalResponse()->getContent(), true));
+      // Nobody else sees them.
+      Assert::assertStringNotContainsString("planification « $marker", $this->get($outsider, '/admin/notifications')->text());
+      Assert::assertCount(0, $outsider->getCrawler()->filter('.cs-notification'));
+      $outsider->request('POST', self::BASE_URL."/admin/notifications/$id/delete");
+      Assert::assertSame(403, $outsider->getResponse()->getStatusCode());
+
+      // The page lists the report with its summary; opening it marks it read and leads to the run.
+      $page = $this->get($owner, '/admin/notifications');
+      $item = $page->filter("#notification-$id");
+      Assert::assertStringContainsString('is-unread', (string) $item->attr('class'));
+      Assert::assertSame('3 captures', $item->filter('.cs-notification-summary')->text());
+      Assert::assertSame(['Une source a échoué'], $item->filter('.cs-runs-errors li')->each(static fn (Crawler $line): string => $line->text()));
+      Assert::assertCount(1, $item->filter('.cs-notification-head .badge-warning'));
+      $owner->submit($item->filter('form[action$="/open"]')->form());
+      Assert::assertStringEndsWith("/admin/capture-schedule/$scheduleId#run-$runId", $owner->getRequest()->getUri());
+      Assert::assertNotNull($connection->fetchOne('SELECT read_at FROM notification WHERE id = ?', [$id]));
+      Assert::assertCount(1, $owner->getCrawler()->filter("#run-$runId"));
+
+      // Marked unread again, then all read; deletions go through a confirmation modal.
+      $page = $owner->submit($this->get($owner, '/admin/notifications')->filter("#notification-$id form[action$=\"/read\"]")->form());
+      Assert::assertCount(1, $page->filter("#notification-$id.is-unread"));
+      $page = $owner->submit($page->filter('form[action$="/read-all"]')->form());
+      Assert::assertSame(0, $notifications->countUnread($ownerId));
+      Assert::assertCount(0, $page->filter('.cs-notification.is-unread'));
+      Assert::assertCount(1, $page->filter("#cs-notification-delete-$id.modal form[action$=\"/$id/delete\"]"));
+      $page = $owner->submit($page->filter("#cs-notification-delete-$id form")->form());
+      Assert::assertStringContainsString('Notification supprimée.', $page->filter('#flash-messages')->text());
+      Assert::assertCount(0, $page->filter("#notification-$id"));
+      $page = $owner->submit($page->filter('#cs-notifications-delete-read form')->form());
+      Assert::assertSame(0, $notifications->count($ownerId));
+      Assert::assertStringContainsString('Aucune notification pour le moment.', $page->text());
+    } finally {
+      $connection->delete('notification', ['user_id' => $ownerId]);
     }
   }
 

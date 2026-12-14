@@ -15,6 +15,10 @@ use Symfony\Component\HttpFoundation\Request;
 use App\Ai\AiProvider;
 use App\Repository\AiConnectorRepository;
 use App\Repository\AiComparisonAnalysisRepository;
+use App\Repository\AiComparisonQuestionRepository;
+use App\Ai\AiComparisonQuestion;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use App\Ai\AiComparison;
 use App\Ai\AiFile;
 use App\Ai\ConnectorVault;
@@ -63,8 +67,15 @@ class ComparisonCrudController extends AbstractCrudController
             ->setFormThemes(['form/reference_capture.html.twig', '@EasyAdmin/crud/form_theme.html.twig']);
     }
 
-    public function __construct(private readonly AiComparisonAnalysisRepository $analyses)
-    {
+    /** Session key of a question that failed, per comparison. */
+    private const DRAFT = 'ai_comparison_chat_draft_';
+
+    public function __construct(
+        private readonly AiComparisonAnalysisRepository $analyses,
+        private readonly AiComparisonQuestionRepository $questions,
+        private readonly AiConnectorRepository $connectors,
+        private readonly AiComparisonQuestion $chatAi,
+    ) {
     }
 
     /** The detail page also shows the AI analysis history, see crud/detail.html.twig. */
@@ -75,6 +86,7 @@ class ComparisonCrudController extends AbstractCrudController
             $responseParameters->set('ai_history', $this->analyses->listFor($entity->getInstance()));
             // Not computed yet (just created): the page offers to compute it, see comparison/_compute.html.twig.
             $responseParameters->set('comparison_pending', $entity->getInstance()->getMainData() === null);
+            $responseParameters->set('comparison_chat', $this->chat($entity->getInstance()));
         }
 
         return $this->addInlineFilters($responseParameters);
@@ -198,6 +210,8 @@ class ComparisonCrudController extends AbstractCrudController
 
         return parent::configureActions($actions)
             ->add(Crud::PAGE_DETAIL, $refreshDataAction)
+            ->add(Crud::PAGE_DETAIL, Action::new('askAi', 'action.ask_ai')
+                ->setIcon('fa fa-comments')->linkToUrl('#ai-chat'))
             ->add(Crud::PAGE_DETAIL, Action::new('aiComparison', 'action.ai_compare')
                 ->setIcon('fa fa-robot')->linkToCrudAction('aiComparison'))
             ->add(Crud::PAGE_DETAIL, Action::new('aiComparisonDiff', 'action.ai_analyze')
@@ -286,6 +300,128 @@ class ComparisonCrudController extends AbstractCrudController
             'promptPreview' => $promptPreview, 'promptFingerprint' => $promptFingerprint, 'analyzeDiff' => $analyzeDiff,
             'history' => $analyses->listFor($comparison), 'openAnalysis' => $request->query->getInt('analysis'),
         ])->setPrivate()->setMaxAge(0);
+    }
+
+    /**
+     * The conversation with the AI on the comparison page: every exchange,
+     * oldest first, and what the next question would send.
+     *
+     * @return array<string, mixed>
+     */
+    private function chat(Comparison $comparison): array
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        $request = $this->getContext()?->getRequest() ?? throw new \LogicException('No request.');
+        $files = [];
+        try {
+            $files = $this->chatAi->files($comparison);
+        } catch (\JsonException|\InvalidArgumentException) {
+        }
+        // A question that failed comes back in the composer, with its connector.
+        $draft = $request->getSession()->remove(self::DRAFT.$comparison->getId());
+
+        return [
+            'texts' => 'ai_comparison_chat',
+            // A chatbot: a floating button opens the conversation in a side panel.
+            'panel' => true,
+            'ask_url' => $this->generateUrl('admin_comparison_ask', ['id' => $comparison->getId()]),
+            'delete_route' => 'admin_comparison_ask_delete',
+            'subject_id' => $comparison->getId(),
+            'csrf_id' => 'ai_comparison_ask_'.$comparison->getId(),
+            'scope' => $this->trans('ai_comparison_chat.scope'),
+            'history' => $this->questions->listFor($comparison),
+            'choices' => $this->connectors->listFor($user, true),
+            'files' => $files,
+            'context_size' => AiComparisonQuestion::CONTEXT_EXCHANGES,
+            'max_length' => AiComparisonQuestion::MAX_QUESTION_LENGTH,
+            'question' => is_array($draft) ? (string) ($draft['question'] ?? '') : '',
+            'selected' => is_array($draft) ? (int) ($draft['connector'] ?? 0) : 0,
+        ];
+    }
+
+    /**
+     * Sends a question about the comparison, its two captures and their
+     * differences to one of the user's AI connectors, then goes back to the
+     * conversation. A question outside this scope gets a fixed refusal, see
+     * AiComparisonQuestion.
+     */
+    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
+    public function askAi(
+        Request $request,
+        #[CurrentUser] User $user,
+        ConnectorVault $vault,
+        #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
+    ): Response {
+        $comparison = $this->findComparison($request);
+        if (!$request->isMethod('POST')) {
+            return $this->redirectToConversation($comparison);
+        }
+        if (!$this->isCsrfTokenValid('ai_comparison_ask_'.$comparison->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $selected = $request->request->getInt('connector');
+        try {
+            $question = AiComparisonQuestion::question($request->request->getString('question'));
+            // Only the user's own enabled connectors can be used; the key stays on the server.
+            $item = $selected === 0 ? null : $this->connectors->activeKey($user, $selected);
+            if ($item === null) {
+                throw new UserMessageException('error.ai_connector_unavailable');
+            }
+            if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
+                throw new UserMessageException('error.ai_question_rate_limited');
+            }
+            $answer = $this->chatAi->ask(
+                AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
+                AiComparisonQuestion::message($comparison, $question, $this->questions->listFor($comparison)),
+                $this->chatAi->files($comparison), $request->getLocale(),
+            );
+            // Out of scope: what the AI wrote is dropped, the refusal is recorded in its place.
+            $id = $this->questions->record(
+                $comparison, $user, $question, $answer !== null, $item['provider'], $item['model'], $request->getLocale(),
+                $answer ?? $this->trans('ai_comparison_chat.out_of_scope'),
+            );
+
+            return $this->redirectToConversation($comparison, 'question-'.$id);
+        } catch (\JsonException) {
+            $this->flash('warning', 'error.comparison_unreadable');
+        } catch (\DomainException|\RuntimeException $exception) {
+            $this->addFlash('warning', $this->errorMessage($exception));
+        }
+        $request->getSession()->set(self::DRAFT.$comparison->getId(), [
+            'question' => mb_substr($request->request->getString('question'), 0, AiComparisonQuestion::MAX_QUESTION_LENGTH),
+            'connector' => $selected,
+        ]);
+
+        return $this->redirectToConversation($comparison);
+    }
+
+    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'question' => '\d+']])]
+    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user): Response
+    {
+        $comparison = $this->findComparison($request);
+        $id = (int) $request->attributes->get('question');
+        if (!$this->isCsrfTokenValid('ai_question_delete_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$this->questions->delete($comparison, $user, $id)) {
+            throw $this->createNotFoundException();
+        }
+        $this->flash('success', 'flash.ai_question_deleted');
+
+        return $this->redirectToConversation($comparison);
+    }
+
+    private function redirectToConversation(Comparison $comparison, string $anchor = 'ai-chat'): Response
+    {
+        return $this->redirect($this->generateUrl('admin_comparison_detail', ['entityId' => $comparison->getId()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
+    }
+
+    /** A query, unlike find(), always goes through the capture_access filter. */
+    private function findComparison(Request $request): Comparison
+    {
+        return $this->container->get('doctrine')->getRepository(Comparison::class)
+            ->findOneBy(['id' => (int) $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
     }
 
     #[AdminRoute('/{id}/ai/history', name: 'ai_history', options: ['methods' => ['GET']])]

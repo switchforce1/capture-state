@@ -1,0 +1,47 @@
+{# Bell of the admin header: unread count and latest notifications, see
+   NotificationExtension. assets/js/admin/notifications.js refreshes the count. #}
+{% set cs_bell = cs_notifications() %}
+{% if cs_bell is not null %}
+  {% set cs_bell_label = 'notification.bell'|trans({count: cs_bell.unread}) %}
+  <div class="dropdown cs-notifications" data-cs-notifications data-summary-url="{{ path('admin_notifications_summary') }}">
+    <button type="button" class="cs-notifications-trigger" data-bs-toggle="dropdown" data-bs-offset="0,8" aria-expanded="false"
+      aria-label="{{ cs_bell_label }}" title="{{ cs_bell_label }}">
+      <i class="fa fa-bell" aria-hidden="true"></i>
+      <span class="cs-notifications-count" data-cs-notifications-count {{ cs_bell.unread == 0 ? 'hidden' }}>{{ cs_bell.unread > 99 ? '99+' : cs_bell.unread }}</span>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end cs-notifications-menu">
+      <div class="cs-notifications-head">
+        <strong>{{ 'notification.title'|trans }}</strong>
+        {% if cs_bell.unread > 0 %}
+          <form method="post" action="{{ path('admin_notifications_read_all') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('notifications') }}">
+            <button type="submit" class="btn btn-link btn-sm p-0">{{ 'notification.mark_all_read'|trans }}</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if cs_bell.latest is empty %}
+        <p class="cs-notifications-empty">{{ 'notification.empty'|trans }}</p>
+      {% else %}
+        <ul class="cs-notifications-list">
+          {% for notification in cs_bell.latest %}
+            <li>
+              <form method="post" action="{{ path('admin_notifications_open', {id: notification.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
+                <button type="submit" class="cs-notifications-item{{ notification.read_at is null ? ' is-unread' }}">
+                  <span class="cs-notifications-dot" aria-hidden="true"></span>
+                  <span class="cs-notifications-text">
+                    {{ include('admin/notification/_text.html.twig', {notification: notification}, with_context: false) }}
+                    {% if notification.body %}<span class="cs-notifications-summary">{{ notification.body|split("\n")|first }}</span>{% endif %}
+                    <time datetime="{{ notification.created_at|date('c') }}">{{ notification.created_at|format_datetime('medium', 'short') }}</time>
+                  </span>
+                  {% if notification.read_at is null %}<span class="visually-hidden">{{ 'notification.unread'|trans }}</span>{% endif %}
+                </button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <a class="cs-notifications-all" href="{{ path('admin_notifications_index') }}">{{ 'notification.see_all'|trans }}</a>
+    </div>
+  </div>
+{% endif %}

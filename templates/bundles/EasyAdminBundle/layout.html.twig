@@ -21,7 +21,10 @@
 
 {# One avatar menu replaces EasyAdmin's user menu and its separate settings (gear) menu. #}
 {% block header_custom_menu %}
-  {{ include('admin/layout/_user_menu.html.twig') }}
+  <div class="cs-header-actions">
+    {{ include('admin/layout/_notifications.html.twig') }}
+    {{ include('admin/layout/_user_menu.html.twig') }}
+  </div>
 {% endblock header_custom_menu %}
 
 {% block settings_dropdown_wrapper %}{% endblock settings_dropdown_wrapper %}
@@ -37,7 +40,8 @@
     {% endblock responsive_header_logo %}
   </div>
 
-  <div class="responsive-header-actions">
+  <div class="responsive-header-actions cs-header-actions">
+    {{ include('admin/layout/_notifications.html.twig') }}
     {{ include('admin/layout/_user_menu.html.twig') }}
   </div>
 {% endblock responsive_header %}
