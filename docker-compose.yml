@@ -1,13 +1,15 @@
 services:
   db:
-    image: postgres:9.6-alpine
+    image: postgres:18-alpine
     restart: always
     env_file:
       - ./.docker/.env
     ports:
       - "5498:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data/db-data
+      # From version 18, the image keeps its data under /var/lib/postgresql/<major>/docker:
+      # a later major upgrade gets its own directory next to the old one.
+      - db-data-18:/var/lib/postgresql
   php:
     build:
       context: ./.docker/php
@@ -59,4 +61,4 @@ volumes:
   pgadmin-data:
   app_sync:
   db_app:
-  db-data:
+  db-data-18:
