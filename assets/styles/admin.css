@@ -1093,7 +1093,8 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   overflow: hidden;
   border-radius: 1rem;
   color: #fff;
-  background: linear-gradient(120deg, var(--ea-primary), color-mix(in srgb, var(--ea-primary) 45%, #0b1020) 60%, color-mix(in srgb, var(--ea-primary) 70%, #7c3aed));
+  /* Darkened ends, so that white text keeps its contrast whatever the theme colour. */
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ea-primary) 82%, #0b1020), color-mix(in srgb, var(--ea-primary) 45%, #0b1020) 60%, color-mix(in srgb, var(--ea-primary) 62%, #4c1d95));
   background-size: 200% 200%;
   animation: cs-hello-shift 14s ease-in-out infinite alternate;
 }
@@ -1110,7 +1111,16 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-hello::before { top: -60px; right: 12%; width: 180px; height: 180px; }
 .cs-hello::after { bottom: -80px; right: -30px; width: 220px; height: 220px; animation-delay: -4s; }
 .cs-hello-text { position: relative; max-width: 40rem; }
-.cs-hello h2 { margin: 0 0 .35rem; font-size: 1.55rem; font-weight: 700; }
+/* White like the rest of the banner: EasyAdmin gives headings --bs-heading-color,
+   dark in the light scheme. A soft shadow keeps it readable on the light end of the gradient. */
+.cs-hello h2 {
+  margin: 0 0 .35rem;
+  color: #fff;
+  font-size: 1.55rem;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(11 16 32 / 35%);
+  overflow-wrap: anywhere;
+}
 .cs-hello p { margin: 0 0 .35rem; color: rgb(255 255 255 / .88); }
 .cs-hello .cs-home-intro { margin: .5rem 0 0; font-size: .875rem; color: rgb(255 255 255 / .75); }
 .cs-hello .cs-home-intro a { color: #fff; }
