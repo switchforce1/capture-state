@@ -3,4 +3,7 @@
 {% block main %}
   {{ parent() }}
   {% include 'admin/snapshot/_response.html.twig' with {snapshot: entity.instance} only %}
+  {% if ai_chat is defined %}
+    {% include 'admin/snapshot/_ai_chat.html.twig' with {snapshot: entity.instance, chat: ai_chat} only %}
+  {% endif %}
 {% endblock %}

@@ -4,12 +4,14 @@ import { initThemePicker } from './admin/theme';
 import { initDashboard } from './admin/dashboard';
 import { initDatatable } from './admin/datatable';
 import { initSchedule } from './admin/schedule';
+import { initAiChat } from './admin/ai-chat';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 initDashboard();
 initDatatable();
 initSchedule();
+initAiChat();
 
 const formatRawData = () => {
     const field = document.querySelector('.snapshot-raw-data');

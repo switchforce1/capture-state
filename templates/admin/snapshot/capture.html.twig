@@ -1,0 +1,38 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'snapshot_capture.title'|trans }}{% endblock %}
+{% block content_header %}
+  <div class="content-header-title">
+    {{ include('admin/_back_link.html.twig', {url: path('admin_snapshot_index'), label: 'entity.snapshot.plural'|trans}, with_context: false) }}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+{% endblock %}
+{% block main %}
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if groups is empty %}
+    <p class="cs-empty">{{ 'snapshot_capture.no_sources'|trans({url: path('admin_source_new')})|raw }}</p>
+  {% else %}
+    <p>{{ 'snapshot_capture.intro'|trans }}</p>
+  {% endif %}
+    <form method="post" class="cs-capture-source">
+      <input type="hidden" name="_token" value="{{ csrf_token('capture_source') }}">
+      <div class="mb-3">
+        <label class="form-label" for="capture-source">{{ 'field.source'|trans }}</label>
+        <select class="form-select" id="capture-source" name="source" required>
+          <option value="">{{ 'snapshot_capture.choose'|trans }}</option>
+          {% for group_name, sources in groups %}
+            <optgroup label="{{ group_name ?: 'snapshot_capture.no_collection'|trans }}">
+              {% for source in sources %}
+                <option value="{{ source.id }}" {{ source.id == chosen ? 'selected' }}>{{ source.label }} · {{ source.method }} {{ source.url }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" {{ groups is empty ? 'disabled' }}>
+        <i class="fa fa-camera" aria-hidden="true"></i> {{ 'action.capture'|trans }}
+      </button>
+    </form>
+{% endblock %}

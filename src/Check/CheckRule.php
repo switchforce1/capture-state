@@ -81,11 +81,15 @@ final class CheckRule
     ]);
   }
 
-  /** Whether a row of the form holds anything; empty rows are dropped. */
+  /**
+   * Whether a row of the form holds nothing; such rows are dropped. A new row
+   * is a content path rule, so only an untouched one is blank: a JavaScript or
+   * AI rule was chosen, and without its code or text it is reported instead.
+   */
   public static function isBlank(array $rule): bool
   {
-    return $rule['value'] === null && $rule['path'] === null
-      && ($rule['kind'] !== self::KIND_PATH || $rule['target'] === self::TARGET_CONTENT);
+    return $rule['kind'] === self::KIND_PATH && $rule['target'] === self::TARGET_CONTENT
+      && $rule['value'] === null && $rule['path'] === null;
   }
 
   /**
