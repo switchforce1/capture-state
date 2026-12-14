@@ -46,6 +46,8 @@ entity:
     plural: 'Organizações'
 
 field:
+  schedule_notify: "Notificações"
+  schedule_notify_help: "O relatório de cada execução chega às suas notificações (sino no topo da página)."
   http_status: 'Código HTTP'
   snapshot_checks: 'Verificações'
   schedule_checks: 'Verificações'
@@ -124,6 +126,8 @@ flash:
   analysis_deleted: 'Análise removida do histórico.'
 
 error:
+  ai_comparison_question_required: "Escreva a sua pergunta sobre a comparação."
+  ai_question_rate_limited: "Demasiadas perguntas enviadas à IA em pouco tempo. Tente novamente dentro de alguns minutos."
   ai_question_required: 'Escreva a sua pergunta sobre a captura.'
   ai_question_too_long: 'A pergunta excede {limit, number} caracteres.'
   ai_connector_unavailable: 'Este conector de IA está desativado, eliminado ou não lhe pertence.'
@@ -373,6 +377,10 @@ detail:
   comparison_compute_later: 'Mais tarde'
 
 schedule:
+  notify:
+    always: "Em cada execução"
+    problems: "Apenas em caso de problema"
+    never: "Nunca"
   check:
     rule_number: 'Regra {number}'
     kind_label: 'Tipo de regra'
@@ -534,6 +542,12 @@ snapshot_capture:
   no_sources: 'Nenhuma fonte para capturar. <a href="{url}">Crie uma fonte</a> primeiro.'
 
 ai_question:
+  scope: "A IA só responde a perguntas sobre esta captura e a sua fonte."
+  out_of_scope: "Só posso responder a perguntas sobre esta captura e a sua fonte: o conteúdo capturado, a resposta HTTP e o que a fonte expõe. Reformule a sua pergunta dentro deste âmbito."
+  out_of_scope_badge: "Fora do âmbito"
+  expand: "Ampliar a resposta"
+  expanded_title: "Resposta da IA"
+  exchange_count: "{count, plural, one {# troca} other {# trocas}}"
   title: 'Conversa com a IA'
   subtitle: 'Faça as suas perguntas sobre esta captura em linguagem natural. A IA recebe a captura completa e {count, plural, one {a última troca} other {as # últimas trocas}} da conversa.'
   thread_label: 'Mensagens da conversa'
@@ -548,3 +562,15 @@ ai_question:
   history_empty: 'Ainda não há mensagens. Faça uma primeira pergunta sobre esta captura.'
   delete_title: 'Eliminar esta troca?'
   delete_text: 'A pergunta de {date} e a sua resposta serão definitivamente removidas da conversa.'
+
+ai_comparison_chat:
+  subtitle: "Faça as suas perguntas sobre esta comparação e as suas duas capturas. A IA recebe as duas capturas, as suas diferenças e {count, plural, one {a última troca} other {as # últimas trocas}} da conversa."
+  placeholder: "Faça uma pergunta sobre a comparação, por exemplo: que campos mudaram entre as duas capturas?"
+  enable_connector: "Ative um conector nas <a href=\"{url}\">suas definições de IA</a> para conversar sobre esta comparação com a IA."
+  history_empty: "Ainda não há mensagens. Faça uma primeira pergunta sobre esta comparação."
+  scope: "A IA só responde a perguntas sobre esta comparação, as suas duas capturas e as suas diferenças."
+  out_of_scope: "Só posso responder a perguntas sobre esta comparação: o conteúdo das duas capturas, as suas respostas HTTP e as suas diferenças. Reformule a sua pergunta dentro deste âmbito."
+  out_of_scope_badge: "Fora do âmbito"
+
+notification:
+  schedule_run: "Relatório da planificação «{name}»"

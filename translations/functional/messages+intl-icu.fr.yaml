@@ -46,6 +46,8 @@ entity:
     plural: 'Organisations'
 
 field:
+  schedule_notify: "Notifications"
+  schedule_notify_help: "Le rapport de chaque exécution arrive dans vos notifications (cloche en haut de page)."
   http_status: 'Code HTTP'
   snapshot_checks: 'Vérifications'
   schedule_checks: 'Vérifications'
@@ -124,6 +126,8 @@ flash:
   analysis_deleted: 'Analyse supprimée de l’historique.'
 
 error:
+  ai_comparison_question_required: "Écrivez votre question sur la comparaison."
+  ai_question_rate_limited: "Trop de questions envoyées à l’IA en peu de temps. Réessayez dans quelques minutes."
   ai_question_required: 'Écrivez votre question sur la capture.'
   ai_question_too_long: 'La question dépasse {limit, number} caractères.'
   ai_connector_unavailable: 'Ce connecteur IA est désactivé, supprimé ou ne vous appartient pas.'
@@ -373,6 +377,10 @@ detail:
   comparison_compute_later: 'Plus tard'
 
 schedule:
+  notify:
+    always: "À chaque exécution"
+    problems: "Seulement en cas de problème"
+    never: "Jamais"
   check:
     rule_number: 'Règle {number}'
     kind_label: 'Type de règle'
@@ -534,6 +542,12 @@ snapshot_capture:
   no_sources: 'Aucune source à capturer. <a href="{url}">Créez une source</a> d’abord.'
 
 ai_question:
+  scope: "L’IA ne répond qu’aux questions sur cette capture et sa source."
+  out_of_scope: "Je ne peux répondre qu’aux questions sur cette capture et sa source : le contenu capturé, la réponse HTTP et ce que la source expose. Reformulez votre question dans ce cadre."
+  out_of_scope_badge: "Hors périmètre"
+  expand: "Agrandir la réponse"
+  expanded_title: "Réponse de l’IA"
+  exchange_count: "{count, plural, one {# échange} other {# échanges}}"
   title: 'Discussion avec l’IA'
   subtitle: 'Posez vos questions sur cette capture en langage naturel. L’IA reçoit la capture complète et {count, plural, one {le dernier échange} other {les # derniers échanges}} de la discussion.'
   thread_label: 'Messages de la discussion'
@@ -548,3 +562,15 @@ ai_question:
   history_empty: 'Aucun message pour le moment. Posez une première question sur cette capture.'
   delete_title: 'Supprimer cet échange ?'
   delete_text: 'La question du {date} et sa réponse seront définitivement retirées de la discussion.'
+
+ai_comparison_chat:
+  subtitle: "Posez vos questions sur cette comparaison et ses deux captures. L’IA reçoit les deux captures, leurs différences et {count, plural, one {le dernier échange} other {les # derniers échanges}} de la discussion."
+  placeholder: "Posez une question sur la comparaison, par exemple : quels champs ont changé entre les deux captures ?"
+  enable_connector: "Activez un connecteur dans <a href=\"{url}\">vos paramètres IA</a> pour discuter de cette comparaison avec l’IA."
+  history_empty: "Aucun message pour le moment. Posez une première question sur cette comparaison."
+  scope: "L’IA ne répond qu’aux questions sur cette comparaison, ses deux captures et leurs différences."
+  out_of_scope: "Je ne peux répondre qu’aux questions sur cette comparaison : le contenu des deux captures, leurs réponses HTTP et leurs différences. Reformulez votre question dans ce cadre."
+  out_of_scope_badge: "Hors périmètre"
+
+notification:
+  schedule_run: "Rapport de la planification « {name} »"
