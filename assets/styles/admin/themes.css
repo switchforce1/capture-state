@@ -171,10 +171,30 @@ html[data-cs-theme] .ea-sidebar-footer {
   background: transparent;
 }
 
-/* Active menu item: an accent bar on the start edge. */
+/* Active menu item: a short rounded accent bar, centred on the start edge of
+   its row. A drawn element rather than an inset shadow, which the rounded
+   corners of the item bent and which ran along a whole open submenu. */
 html[data-cs-theme] .ea-sidebar-item.is-active {
-  box-shadow: inset 3px 0 0 var(--ea-primary);
   font-weight: 600;
+}
+
+html[data-cs-theme] .ea-sidebar-item.is-active:not(.is-expanded)::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.55rem;
+  inset-inline-start: 0.3rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ea-primary);
+  animation: cs-menu-marker 0.2s ease-out;
+}
+
+@keyframes cs-menu-marker {
+  from { transform: scaleY(0.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-cs-theme] .ea-sidebar-item.is-active:not(.is-expanded)::before { animation: none; }
 }
 
 /* Page title with a gradient underline. */
