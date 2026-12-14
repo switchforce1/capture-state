@@ -1,0 +1,101 @@
+{# Conversation with the AI about a capture, on its page: every question and
+   its answer, oldest first, kept in ai_snapshot_question, then the composer.
+   Parameters: snapshot, chat (SnapshotCrudController::configureResponseParameters). #}
+<section class="cs-ai-chat mt-4" id="ai-chat" aria-labelledby="ai-chat-title">
+  <header class="cs-ai-chat-header">
+    <span class="cs-ai-chat-avatar cs-ai-chat-avatar-ai" aria-hidden="true"><i class="fa fa-robot"></i></span>
+    <div>
+      <h2 class="h5 mb-0" id="ai-chat-title">{{ 'ai_question.title'|trans }}</h2>
+      <p class="cs-ai-chat-subtitle">{{ 'ai_question.subtitle'|trans({count: chat.context_size}) }}</p>
+    </div>
+  </header>
+
+  <ol class="cs-ai-chat-thread" data-ai-chat-thread tabindex="0" aria-label="{{ 'ai_question.thread_label'|trans }}">
+    {% for entry in chat.history %}
+      {% set mine = entry.user_id is not null and entry.user_id == app.user.id %}
+      <li class="cs-ai-chat-turn" id="question-{{ entry.id }}" data-ai-question="{{ entry.id }}">
+        <div class="cs-ai-chat-msg cs-ai-chat-msg-user{{ mine ? ' is-mine' }}">
+          <div class="cs-ai-chat-bubble cs-ai-chat-question">{{ entry.question }}</div>
+          <div class="cs-ai-chat-meta">
+            {{ mine ? 'ai_question.you'|trans : (entry.author ?? 'ai.history_deleted_author'|trans) }}
+            · <time datetime="{{ entry.created_at|date('c') }}">{{ entry.created_at|format_datetime('medium', 'short') }}</time>
+          </div>
+        </div>
+        <div class="cs-ai-chat-msg cs-ai-chat-msg-ai">
+          <span class="cs-ai-chat-avatar cs-ai-chat-avatar-ai" aria-hidden="true"><i class="fa fa-robot"></i></span>
+          <div class="cs-ai-chat-answer">
+            {# Formatted view by default, Markdown source on demand (admin.js). The
+               provider's raw HTML is escaped, see config/packages/twig_extra.yaml. #}
+            <div class="cs-ai-chat-bubble cs-ai-history-body">
+              <div class="cs-ai-markdown-rendered" data-cs-ai-panel="rendered">{{ entry.markdown|markdown_to_html }}</div>
+              <pre class="cs-ai-history-markdown" data-cs-ai-panel="source" hidden>{{ entry.markdown }}</pre>
+              <div class="cs-ai-chat-meta">
+                {% if entry.provider %}<span>{{ entry.provider }}{% if entry.model %} · {{ entry.model }}{% endif %}</span>{% endif %}
+                <span class="cs-ai-chat-tools">
+                  <button type="button" class="btn btn-link btn-sm" aria-pressed="false" data-cs-ai-view="source" title="{{ 'ai.view_source'|trans }}">
+                    <i class="fa fa-code" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.view_source'|trans }}</span>
+                  </button>
+                  <button type="button" class="btn btn-link btn-sm active" aria-pressed="true" data-cs-ai-view="rendered" title="{{ 'ai.view_rendered'|trans }}">
+                    <i class="fa fa-eye" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.view_rendered'|trans }}</span>
+                  </button>
+                  {% if mine %}
+                    <button type="button" class="btn btn-link btn-sm text-danger" data-bs-toggle="modal" data-bs-target="#ai-question-delete-{{ entry.id }}" title="{{ 'ai.history_delete'|trans }}">
+                      <i class="fa fa-trash" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.history_delete'|trans }}</span>
+                    </button>
+                  {% endif %}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% if mine %}
+          <div class="modal fade" id="ai-question-delete-{{ entry.id }}" tabindex="-1" aria-labelledby="ai-question-delete-{{ entry.id }}-title" aria-hidden="true">
+            <div class="modal-dialog">
+              <form class="modal-content" method="post" action="{{ path('admin_snapshot_ask_delete', {id: snapshot.id, question: entry.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('ai_question_delete_' ~ entry.id) }}">
+                <div class="modal-header">
+                  <h2 class="modal-title fs-5" id="ai-question-delete-{{ entry.id }}-title">{{ 'ai_question.delete_title'|trans }}</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+                </div>
+                <div class="modal-body">
+                  <p class="mb-0">{{ 'ai_question.delete_text'|trans({date: entry.created_at|format_datetime('medium', 'short')}) }}</p>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+                  <button type="submit" class="btn btn-danger">{{ 'ai.history_delete'|trans }}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+      </li>
+    {% else %}
+      <li class="cs-ai-chat-empty" data-ai-chat-empty>{{ 'ai_question.history_empty'|trans }}</li>
+    {% endfor %}
+  </ol>
+
+  {% if chat.choices is empty %}
+    <p class="cs-ai-chat-disabled">{{ 'ai_question.enable_connector'|trans({url: path('admin_ai_settings_index')})|raw }}</p>
+  {% else %}
+    {# Sent as is, without preview; ai-chat.js shows the question and a typing indicator meanwhile. #}
+    <form method="post" action="{{ path('admin_snapshot_ask', {id: snapshot.id}) }}" class="cs-ai-chat-composer" data-ai-chat-form>
+      <input type="hidden" name="_token" value="{{ csrf_token('ai_ask_' ~ snapshot.id) }}">
+      <label class="visually-hidden" for="ai-question">{{ 'ai_question.question'|trans }}</label>
+      <textarea class="form-control" id="ai-question" name="question" rows="2" required maxlength="{{ chat.max_length }}"
+        placeholder="{{ 'ai_question.placeholder'|trans }}" data-ai-chat-input>{{ chat.question }}</textarea>
+      <div class="cs-ai-chat-composer-bar">
+        <label class="visually-hidden" for="ai-connector">{{ 'ai_question.connector'|trans }}</label>
+        <select class="form-select form-select-sm" id="ai-connector" name="connector" required title="{{ 'ai_question.connector'|trans }}">
+          {% for id, item in chat.choices %}
+            <option value="{{ id }}" {{ (chat.selected ? chat.selected == id : item.preferred) ? 'selected' }}>{{ item.name }} · {{ item.model }}</option>
+          {% endfor %}
+        </select>
+        <span class="cs-ai-chat-hint">{{ 'ai_question.hint'|trans }}</span>
+        <button type="submit" class="btn btn-primary btn-sm" data-ai-chat-submit>
+          <i class="fa fa-paper-plane" aria-hidden="true"></i> {{ 'ai_question.send'|trans }}
+        </button>
+      </div>
+      <p class="cs-ai-chat-notice">{{ 'ai_question.notice'|trans({files: chat.files|map(file => file.name)|join(', ')}) }}</p>
+    </form>
+  {% endif %}
+</section>

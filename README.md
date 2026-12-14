@@ -27,6 +27,8 @@ Sur la page de connexion, **Mot de passe oublié ?** permet de demander un lien 
 
 Sur une instance déployée, définissez `MAILER_DSN` avec le transport SMTP, `PASSWORD_RESET_FROM` avec l’adresse d’expédition et `PASSWORD_RESET_BASE_URL` avec l’URL publique HTTPS de l’application.
 
+Le formulaire de contact (`/contact`, lié depuis le pied des pages publiques) exige une adresse e-mail valide et envoie le message à `CONTACT_EMAIL`, avec l’adresse du visiteur en réponse (`Reply-To`) et `PASSWORD_RESET_FROM` comme expéditeur. Il est limité à 5 messages par adresse IP sur 15 minutes ; si `CONTACT_EMAIL` est vide, le formulaire est indisponible. En local, les messages arrivent dans MailDev.
+
 Pour inviter une personne à créer son compte, générez un lien temporaire et transmettez-le directement à son titulaire. L’option `--reset` permet aussi de générer un lien de réinitialisation manuellement.
 
 ```bash
@@ -102,7 +104,35 @@ journalctl -u capture-state-worker -f
 
 ### Base PostgreSQL 9.6
 
-Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000` puis `Version20261215100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
+Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000`, `Version20261215100000` puis `Version20261216100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
+
+## Vérifications des captures
+
+Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP** ou un **en-tête** de la réponse, de trois façons :
+
+- **Règle sur un chemin** : un chemin dans le contenu (`data.items[0].status`), le code HTTP ou le nom d’un en-tête, une condition (existe, est égal à, contient, correspond à l’expression, ≥, ≤…) et une valeur.
+- **Règle en JavaScript** : le corps d’une fonction qui reçoit `status`, `headers` (nom en minuscules ⇒ liste de valeurs), `content`, `capture` et `header(nom)`. La règle échoue si le code lève une erreur, si `assert(condition, message)` échoue ou s’il renvoie `false`. Exemple :
+
+  ```js
+  assert(status === 200, 'Code HTTP inattendu');
+  assert(header('content-type').includes('json'));
+  return content.items.every((item) => item.price > 0);
+  ```
+
+- **Règle vérifiée par l’IA** : une phrase en langage naturel. Chaque règle peut utiliser un connecteur IA de son propriétaire ; sans choix, elle utilise celui de la planification. Les clés restent chiffrées sur le serveur (`ConnectorVault`) et ne sont jamais envoyées au navigateur. Les en-têtes `set-cookie` et d’authentification ne sont pas transmis à l’IA.
+
+Les résultats sont enregistrés sur l’exécution de la planification et sur chaque capture (colonne **Vérifications** de la liste des captures, section dédiée de sa fiche).
+
+### Bac à sable JavaScript
+
+Le code des utilisateurs s’exécute dans [QuickJS](https://github.com/justjake/quickjs-emscripten) compilé en WebAssembly, lancé par [`sandbox/js-check-runner.mjs`](sandbox/js-check-runner.mjs) :
+
+- aucun accès au réseau (`fetch`, `XMLHttpRequest`), au système de fichiers, aux processus, aux minuteries ni au chargement de modules : seule la capture, gelée, est fournie ;
+- chaque règle a son propre runtime : 1 seconde, 32 Mo de mémoire et une pile limitée ;
+- Node tourne avec son modèle de permissions (lecture limitée au script et à QuickJS, aucune écriture, aucun sous-processus ni worker), sans génération de code depuis des chaînes et avec un tas de 128 Mo ;
+- le processus démarre avec un environnement vide : aucun secret de l’application (base, `AI_CONNECTOR_KEY`, clés IA) ne lui est accessible ; une capture de plus de 2 Mo n’est pas transmise.
+
+Le worker a donc besoin de Node.js 24 et des dépendances npm de production (`npm ci --omit=dev` suffit) dans le répertoire de l’application. L’image Docker `php` les fournit déjà. `JS_SANDBOX_NODE` permet d’indiquer le chemin de `node` s’il n’est pas dans le `PATH`.
 
 ## Documentation pour les assistants IA
 
@@ -167,3 +197,7 @@ Depuis la fiche d’une comparaison, choisissez l’action adaptée aux données
 Choisissez le connecteur, puis cliquez sur **Prévisualiser le prompt**. La modale affiche les instructions système et le message JSON exact qui seront transmis. Faites défiler le contenu si nécessaire. **Envoyer et analyser** reste visible sous l’aperçu et déclenche l’appel, qui peut être facturé par le fournisseur. Les données transmises sont limitées à 64 000 octets par analyse.
 
 Le résultat est fourni en Markdown. Cliquez sur **Enregistrer l’analyse** pour le retrouver dans la fiche. Chaque utilisateur peut conserver une seule analyse enregistrée par comparaison, quel que soit le mode utilisé.
+
+### Discussion avec l’IA sur une capture
+
+La fiche d’une capture se termine par une **discussion avec l’IA** (le bouton **Interroger l’IA** y mène). On y pose des questions en langage naturel (2 000 caractères au plus), par exemple « Quelles commandes sont en retard ? », puis des questions de suivi : chaque question part avec le contenu intégral de la capture en fichier, un fichier `response.json` pour le code HTTP et les en-têtes stables (sans cookies ni en-têtes qui changent à chaque réponse) et les 6 derniers échanges de la discussion. L’utilisateur choisit la clé API parmi ses propres connecteurs IA activés. La question est envoyée directement, sans aperçu (Entrée pour envoyer, Maj+Entrée pour aller à la ligne) ; l’appel peut être facturé par le fournisseur. Les échanges sont conservés et affichés comme une conversation, du plus ancien au plus récent, pour tous ceux qui voient la capture ; seul l’auteur d’un échange peut le supprimer.

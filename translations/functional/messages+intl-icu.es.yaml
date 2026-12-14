@@ -47,10 +47,11 @@ entity:
 
 field:
   http_status: 'Código HTTP'
+  snapshot_checks: 'Verificaciones'
   schedule_checks: 'Verificaciones'
-  schedule_checks_help: 'Cada regla se comprueba en cada nueva captura. Una regla no cumplida da el estado «Verificaciones fallidas».'
+  schedule_checks_help: 'Cada regla se comprueba en cada nueva captura: su contenido, su código HTTP o sus cabeceras. Una regla no cumplida da el estado «Verificaciones fallidas».'
   schedule_ai_connector: 'Conector de IA'
-  schedule_ai_connector_help: 'Se usa para el análisis y para las reglas comprobadas por la IA. Los conectores se gestionan en <a href="{url}">Conectores de IA</a>.'
+  schedule_ai_connector_help: 'Se usa para el análisis y para las reglas comprobadas por la IA sin conector propio. Los conectores se gestionan en <a href="{url}">Conectores de IA</a>.'
   schedule_ai_analysis: 'Analizar cada comparación con la IA'
   schedule_ai_analysis_help: 'Después de cada comparación se guarda un análisis de IA en el historial de la comparación. Requiere una comparación; las comparaciones sin diferencias no se analizan.'
   schedule_ai_mode: 'Contenido enviado a la IA'
@@ -100,6 +101,7 @@ field:
   collections: 'Colecciones'
 
 flash:
+  ai_question_deleted: 'Pregunta eliminada del historial.'
   schedule_queued: 'La ejecución de «{name}» está en cola. El worker la procesará en unos instantes.'
   schedule_already_active: '«{name}» ya está en espera o en ejecución.'
   schedule_limit_reached: '«{name}» ya alcanzó el límite de {max} ejecuciones por hora. Inténtelo de nuevo un poco más tarde.'
@@ -113,7 +115,6 @@ flash:
   source_duplicated: 'Fuente «{name}» duplicada.'
   snapshot_created: 'Captura creada.'
   snapshot_created_http_error: 'Captura creada, pero la fuente respondió con el código HTTP {status}.'
-  endpoint_ok: 'El endpoint «{name}» ha respondido correctamente.'
   group_snapshot_not_empty: 'Esta colección de capturas ya contiene capturas de fuentes. Cree una nueva colección de capturas.'
   group_snapshots_created: 'Capturas de la colección creadas.'
   comparisons_created: 'Comparaciones creadas: {created}. Capturas ilegibles: {failed}.'
@@ -123,6 +124,9 @@ flash:
   analysis_deleted: 'Análisis eliminado del historial.'
 
 error:
+  ai_question_required: 'Escriba su pregunta sobre la captura.'
+  ai_question_too_long: 'La pregunta supera los {limit, number} caracteres.'
+  ai_connector_unavailable: 'Este conector de IA está desactivado, eliminado o no le pertenece.'
   check_ai_rule_required: 'Escriba la regla que debe comprobar la IA.'
   check_too_long: 'Este texto es demasiado largo (500 caracteres como máximo).'
   check_path_required: 'Indique la ruta que se va a comprobar.'
@@ -131,6 +135,15 @@ error:
   check_number_required: 'Indique un número para esta condición.'
   check_invalid_pattern: 'Esta expresión regular no es válida.'
   check_too_many: 'Una programación tiene como máximo 20 verificaciones.'
+  check_js_code_required: 'Escriba el código JavaScript de la regla.'
+  check_code_too_long: 'Este código es demasiado largo (5000 caracteres como máximo).'
+  check_header_required: 'Indique el nombre de la cabecera que se comprueba.'
+  check_header_invalid: 'Este nombre de cabecera no es válido.'
+  check_js_timeout: 'El código superó el tiempo permitido.'
+  check_js_returned_false: 'El código devolvió false.'
+  check_js_unavailable: 'El entorno aislado de JavaScript no pudo ejecutar la regla.'
+  check_js_capture_too_large: 'La captura es demasiado grande para las reglas JavaScript (2 MB como máximo).'
+  check_js_capture_unreadable: 'No se pudo pasar la captura al código JavaScript.'
   schedule_ai_needs_comparison: 'El análisis de IA requiere una comparación: elija una en el paso anterior.'
   schedule_ai_connector_required: 'Elija el conector de IA que se usará.'
   schedule_ai_connector_unavailable: 'El conector de IA de la programación está desactivado o eliminado.'
@@ -143,7 +156,6 @@ error:
   schedule_too_frequent: 'Las ejecuciones están limitadas a {max} por hora y deben estar separadas por al menos {minutes} minutos.'
   invalid_url: 'Fuente «{name}»: la URL «{url}» no es válida. No se puede realizar ninguna captura.'
   fetch_failed: 'No se puede consultar la fuente «{name}»: {details}'
-  fetch_http: 'No se puede consultar la fuente «{name}»: HTTP {status}: {details}'
   no_snapshot: 'El endpoint no ha devuelto ninguna captura.'
   option_invalid_json: 'El campo {field} de la fuente debe contener JSON válido.'
   option_not_object: 'El campo {field} de la fuente debe contener un objeto JSON.'
@@ -206,6 +218,7 @@ snapshot:
   headers: 'Cabeceras de respuesta'
   no_headers: 'No se recibió ninguna cabecera.'
   no_response: 'Código HTTP y cabeceras no registrados: la captura es anterior a su registro.'
+  checks: 'Verificaciones de la captura'
 
 ai:
   diff_title: 'Análisis por IA de las diferencias'
@@ -234,7 +247,7 @@ ai:
 guide:
   schedule_title: 'Programar capturas'
   schedule_1: 'En <strong>Programaciones</strong>, cree una programación: elija una colección o una sola fuente, la frecuencia (por ejemplo cada día a las 8:00, con un máximo de 4 ejecuciones por hora) y la zona horaria.'
-  schedule_2: 'Elija la <strong>comparación</strong> que se creará después de cada captura: con la captura anterior, o con una captura de referencia que no cambia (una colección de capturas para una colección de fuentes, una captura simple para una fuente). Añada <strong>verificaciones</strong> sobre el contenido, por ruta o en lenguaje natural para la IA, y, si lo necesita, un <strong>análisis de IA</strong> de cada comparación.'
+  schedule_2: 'Elija la <strong>comparación</strong> que se creará después de cada captura: con la captura anterior, o con una captura de referencia que no cambia (una colección de capturas para una colección de fuentes, una captura simple para una fuente). Añada <strong>verificaciones</strong> sobre el contenido, el código HTTP o las cabeceras, por ruta, en JavaScript (ejecutado aislado) o en lenguaje natural para la IA que elija, y, si lo necesita, un <strong>análisis de IA</strong> de cada comparación.'
   schedule_3: '<strong>Ejecutar ahora</strong> lanza la programación sin esperar. La lista muestra el último estado; el detalle conserva el historial de ejecuciones.'
   title: 'Guía de uso'
   sharing: 'Para compartir datos, abra <a href="{url}">Organizaciones</a>, cree una organización y luego un grupo, y añada sus miembros por correo electrónico. Después vincule su colección de fuentes para dar a los miembros acceso a sus fuentes, capturas y comparaciones.'
@@ -272,6 +285,9 @@ home:
   compare_text: 'Elija dos capturas para ver las diferencias fuente por fuente.'
 
 js:
+  source_test_loading: 'Enviando la solicitud de la fuente…'
+  source_test_failed: 'No se ha podido ejecutar la prueba. Recargue la página e inténtelo de nuevo.'
+  ai_chat_typing: 'La IA está redactando su respuesta…'
   no_difference: 'Ninguna diferencia.'
   no_comparison_data: 'No hay datos de comparación. Recalcule la comparación para generarlos.'
   snapshot1: 'Captura 1'
@@ -366,9 +382,23 @@ schedule:
     value: 'Valor esperado'
     ai_rule: 'Regla en lenguaje natural'
     ai_placeholder: 'Por ejemplo: cada producto tiene un precio positivo'
+    target_label: 'Qué se comprueba'
+    target:
+      content: 'Contenido'
+      status: 'Código HTTP'
+      header: 'Cabecera'
+    header_name: 'Nombre de la cabecera'
+    js_code: 'Código JavaScript'
+    js_placeholder: 'assert(status === 200, "Código HTTP inesperado"); return content.items.length > 0;'
+    js_help: 'El código recibe status, headers (nombre en minúsculas => valores), content y header(nombre). La regla falla si lanza un error, si assert(condición, mensaje) falla o si devuelve false. Se ejecuta aislado, sin red, archivos ni temporizadores, en 1 segundo y 32 MB como máximo.'
+    connector: 'Conector de IA'
+    connector_schedule: 'Conector de la programación'
+    connector_help: 'La clave del conector se queda en el servidor. Sin elección, la regla usa el conector del paso IA.'
+    connector_disabled: '{name} (desactivado)'
     kind:
       path: 'Regla sobre una ruta'
       ai: 'Regla comprobada por la IA'
+      js: 'Regla en JavaScript'
     operator:
       exists: 'existe'
       missing: 'no existe'
@@ -395,6 +425,7 @@ schedule:
   check_failed: 'fallida'
   check_actual: 'valor: {value}'
   check_actual_missing: 'ruta no encontrada'
+  check_actual_absent: 'ausente de la respuesta'
   view_analysis: 'Ver el análisis de IA'
   step:
     checks: 'Verificaciones'
@@ -486,3 +517,34 @@ schedule:
   view_capture: 'Ver la captura'
   view_comparison: 'Ver la comparación'
   interrupted: 'Ejecución interrumpida: el worker se detuvo antes de terminar.'
+
+source_test:
+  title: 'Probar «{name}»'
+  intro: 'Vista previa de la captura: se acaba de enviar la solicitud guardada de la fuente, no se registra nada. Guarde primero el formulario para probar sus últimos cambios.'
+  compared_tree: 'Árbol comparado (contenido normalizado)'
+  retry: 'Repetir la prueba'
+  capture: 'Capturar ahora'
+  back_to_edit: 'Volver a la edición'
+
+snapshot_capture:
+  title: 'Capturar una fuente'
+  intro: 'Elija la fuente que desea capturar: su solicitud se envía ahora y la respuesta se guarda como una nueva captura.'
+  choose: 'Elegir una fuente'
+  no_collection: 'Sin colección'
+  no_sources: 'No hay ninguna fuente que capturar. <a href="{url}">Cree una fuente</a> primero.'
+
+ai_question:
+  title: 'Conversación con la IA'
+  subtitle: 'Haga sus preguntas sobre esta captura en lenguaje natural. La IA recibe la captura completa y {count, plural, one {el último intercambio} other {los # últimos intercambios}} de la conversación.'
+  thread_label: 'Mensajes de la conversación'
+  you: 'Usted'
+  question: 'Su pregunta'
+  placeholder: 'Haga una pregunta sobre la captura, por ejemplo: ¿qué pedidos van con retraso?'
+  connector: 'Clave API de IA'
+  hint: 'Intro para enviar, Mayús+Intro para cambiar de línea'
+  send: 'Enviar'
+  notice: 'Enviado con su clave API, sin vista previa, con los archivos {files}: el proveedor puede facturar la llamada.'
+  enable_connector: 'Active un conector en <a href="{url}">sus ajustes de IA</a> para conversar con la IA sobre esta captura.'
+  history_empty: 'Todavía no hay mensajes. Haga una primera pregunta sobre esta captura.'
+  delete_title: '¿Eliminar este intercambio?'
+  delete_text: 'La pregunta del {date} y su respuesta se eliminarán definitivamente de la conversación.'

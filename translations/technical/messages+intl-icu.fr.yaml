@@ -62,6 +62,8 @@ field:
   options_help: 'Objet JSON facultatif d’options Symfony HttpClient, par exemple {example}'
 
 action:
+  ask_ai: 'Interroger l’IA'
+  capture_source: 'Capturer une source'
   run_schedule_now: 'Exécuter maintenant'
   view: 'Voir'
   rename: 'Renommer'
@@ -262,3 +264,24 @@ consent:
   save: 'Enregistrer mes choix'
   learn_more: 'En savoir plus sur les cookies et vos données'
   manage: 'Gérer les cookies'
+
+contact:
+  title: "Nous contacter"
+  link: "Contact"
+  intro: "Une question, une remarque ? Écrivez-nous : nous répondrons à l’adresse e-mail indiquée."
+  name: "Nom"
+  optional: "(facultatif)"
+  email: "Adresse e-mail"
+  email_help: "Obligatoire : c’est à cette adresse que nous vous répondrons."
+  email_required: "Saisissez votre adresse e-mail pour que nous puissions vous répondre."
+  message: "Message"
+  send: "Envoyer le message"
+  sent: "Merci, votre message a été envoyé. Nous vous répondrons par e-mail."
+  privacy: "Votre nom, votre adresse e-mail et votre message servent uniquement à vous répondre. <a href=\"{url}\">En savoir plus sur vos données</a>."
+  unavailable: "Le formulaire de contact n’est pas disponible pour le moment."
+  too_many: "Trop de messages envoyés depuis votre connexion. Réessayez dans quelques minutes."
+  send_failed: "Le message n’a pas pu être envoyé. Réessayez plus tard."
+  name_too_long: "Le nom ne doit pas dépasser {max, number} caractères."
+  message_length: "Le message doit contenir entre {min, number} et {max, number} caractères."
+  mail_subject: "[Capture State] Message de {name}"
+  mail_body: "Nom : {name}\nAdresse e-mail : {email}\n\n{message}"

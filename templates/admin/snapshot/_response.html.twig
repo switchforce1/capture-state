@@ -2,6 +2,13 @@
 
 {% include 'admin/snapshot/_http.html.twig' with {snapshot: snapshot, id: 'snapshot-http-title'} only %}
 
+{% if snapshot.checkResults is defined and snapshot.checkResults is not empty %}
+  <section class="snapshot-checks mt-4" aria-labelledby="snapshot-checks-title">
+    <h2 class="field-label h5 mb-2" id="snapshot-checks-title">{{ 'snapshot.checks'|trans }}</h2>
+    {{ include('admin/schedule/_check_results.html.twig', {results: snapshot.checkResults}, with_context: false) }}
+  </section>
+{% endif %}
+
 <section class="snapshot-raw-data mt-4" aria-labelledby="snapshot-response-title">
   <h2 class="field-label h5 mb-0" id="snapshot-response-title">{{ 'snapshot.content'|trans }}</h2>
   {% if content is not null and content is not same as('') %}

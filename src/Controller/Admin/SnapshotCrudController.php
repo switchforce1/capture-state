@@ -2,22 +2,52 @@
 
 namespace App\Controller\Admin;
 
+use App\Ai\AiCaptureQuestion;
+use App\Ai\AiProvider;
+use App\Ai\ConnectorVault;
+use App\Builder\ComparisonBuilder;
+use App\Builder\SnapshotBuilder;
 use App\Entity\Snapshot;
+use App\Entity\Source;
+use App\Entity\User;
+use App\Repository\AiConnectorRepository;
+use App\Repository\AiSnapshotQuestionRepository;
+use App\Translation\TranslatesMessages;
+use App\Translation\UserMessageException;
+use App\Translation\UserRuntimeException;
+use Doctrine\ORM\EntityManagerInterface;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 class SnapshotCrudController extends AbstractCrudController
 {
     use InlineFilters;
+    use TranslatesMessages;
+
+    /** Session key of a question that failed, per capture. */
+    private const DRAFT = 'ai_chat_draft_';
+
+    public function __construct(
+        private readonly AiConnectorRepository $connectors,
+        private readonly AiSnapshotQuestionRepository $questions,
+        private readonly ComparisonBuilder $comparisonBuilder,
+    ) {
+    }
 
     public static function getEntityFqcn(): string
     {
@@ -26,7 +56,162 @@ class SnapshotCrudController extends AbstractCrudController
 
     public function configureActions(Actions $actions): Actions
     {
-        return $actions->disable(Action::NEW, Action::EDIT);
+        // A capture comes from a request, never from a form: the global action picks the source to capture.
+        $capture = Action::new('captureSource', 'action.capture_source')
+            ->setIcon('fa fa-camera')
+            ->linkToRoute('admin_snapshot_capture')
+            ->createAsGlobalAction()
+            ->addCssClass('btn btn-primary');
+
+        $ask = Action::new('askAi', 'action.ask_ai')
+            ->setIcon('fa fa-robot')
+            ->linkToUrl('#ai-chat');
+
+        return $actions
+            ->disable(Action::NEW, Action::EDIT)
+            ->add(Crud::PAGE_INDEX, $capture)
+            ->add(Crud::PAGE_DETAIL, $ask);
+    }
+
+    /**
+     * The conversation with the AI on the capture page: every question and its
+     * answer, oldest first, and what the next question would send.
+     */
+    public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+    {
+        $snapshot = $responseParameters->get('entity')?->getInstance();
+        if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL && $snapshot instanceof Snapshot) {
+            /** @var User $user */
+            $user = $this->getUser();
+            $request = $this->getContext()->getRequest();
+            try {
+                $files = $this->comparisonBuilder->snapshotFiles($snapshot);
+            } catch (\JsonException) {
+                $files = [];
+            }
+            // A question that failed comes back in the composer, with its connector.
+            $draft = $request->getSession()->remove(self::DRAFT.$snapshot->getId());
+            $responseParameters->set('ai_chat', [
+                'history' => $this->questions->listFor($snapshot),
+                'choices' => $this->connectors->listFor($user, true),
+                'prompt' => AiCaptureQuestion::promptFor($request->getLocale()),
+                'files' => $files,
+                'context_size' => AiCaptureQuestion::CONTEXT_EXCHANGES,
+                'max_length' => AiCaptureQuestion::MAX_QUESTION_LENGTH,
+                'question' => is_array($draft) ? (string) ($draft['question'] ?? '') : '',
+                'selected' => is_array($draft) ? (int) ($draft['connector'] ?? 0) : 0,
+            ]);
+        }
+
+        return $this->addInlineFilters($responseParameters);
+    }
+
+    /**
+     * Sends a question in plain language about a capture to one of the user's
+     * AI connectors, with the latest exchanges of its conversation, then goes
+     * back to the conversation on the capture page.
+     */
+    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
+    public function askAi(Request $request, #[CurrentUser] User $user, AiCaptureQuestion $ai, ConnectorVault $vault): Response
+    {
+        $snapshot = $this->findSnapshot($request);
+        if (!$request->isMethod('POST')) {
+            return $this->redirectToConversation($snapshot);
+        }
+        if (!$this->isCsrfTokenValid('ai_ask_'.$snapshot->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $question = $request->request->getString('question');
+        $selected = $request->request->getInt('connector');
+        try {
+            $question = AiCaptureQuestion::question($question);
+            // Only the user's own enabled connectors can be used; the key stays on the server.
+            $item = $selected === 0 ? null : $this->connectors->activeKey($user, $selected);
+            if ($item === null) {
+                throw new UserMessageException('error.ai_connector_unavailable');
+            }
+            $markdown = $ai->ask(
+                AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
+                AiCaptureQuestion::message($snapshot, $question, $this->questions->listFor($snapshot)),
+                $this->comparisonBuilder->snapshotFiles($snapshot), $request->getLocale(),
+            );
+            $id = $this->questions->record($snapshot, $user, $question, $item['provider'], $item['model'], $request->getLocale(), $markdown);
+
+            return $this->redirectToConversation($snapshot, 'question-'.$id);
+        } catch (\JsonException) {
+            $this->flash('warning', 'error.comparison_unreadable');
+        } catch (\DomainException|\RuntimeException $exception) {
+            $this->addFlash('warning', $this->errorMessage($exception));
+        }
+        $request->getSession()->set(self::DRAFT.$snapshot->getId(), ['question' => mb_substr($request->request->getString('question'), 0, AiCaptureQuestion::MAX_QUESTION_LENGTH), 'connector' => $selected]);
+
+        return $this->redirectToConversation($snapshot);
+    }
+
+    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'question' => '\d+']])]
+    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user): Response
+    {
+        $snapshot = $this->findSnapshot($request);
+        $id = (int) $request->attributes->get('question');
+        if (!$this->isCsrfTokenValid('ai_question_delete_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if (!$this->questions->delete($snapshot, $user, $id)) {
+            throw $this->createNotFoundException();
+        }
+        $this->flash('success', 'flash.ai_question_deleted');
+
+        return $this->redirectToConversation($snapshot);
+    }
+
+    private function redirectToConversation(Snapshot $snapshot, string $anchor = 'ai-chat'): Response
+    {
+        return $this->redirect($this->generateUrl('admin_snapshot_detail', ['entityId' => $snapshot->getId()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
+    }
+
+    /** A query, unlike find(), always goes through the capture_access filter. */
+    private function findSnapshot(Request $request): Snapshot
+    {
+        return $this->container->get('doctrine')->getRepository(Snapshot::class)
+            ->findOneBy(['id' => (int) $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
+    }
+
+    /** Captures the chosen source, then opens the new capture. */
+    #[AdminRoute('/capture', name: 'capture', options: ['methods' => ['GET', 'POST']])]
+    public function captureSource(Request $request, SnapshotBuilder $snapshotBuilder, EntityManagerInterface $manager): Response
+    {
+        $error = null;
+        // A query, unlike find(), always goes through the capture_access filter.
+        $sources = $manager->getRepository(Source::class)->findBy([], ['label' => 'ASC']);
+        $chosen = $request->request->getInt('source') ?: $request->query->getInt('source');
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('capture_source', $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException();
+            }
+            $source = $manager->getRepository(Source::class)->findOneBy(['id' => $chosen]) ?? throw $this->createNotFoundException();
+            try {
+                $snapshot = $snapshotBuilder->buildSnapshot($source) ?? throw new UserRuntimeException('error.no_snapshot');
+                $manager->persist($snapshot);
+                $manager->flush();
+                if ($snapshot->getStatusCode() >= 400) {
+                    $this->flash('warning', 'flash.snapshot_created_http_error', ['status' => $snapshot->getStatusCode()]);
+                } else {
+                    $this->flash('success', 'flash.snapshot_created');
+                }
+
+                return $this->redirectToRoute('admin_snapshot_detail', ['entityId' => $snapshot->getId()]);
+            } catch (\RuntimeException $exception) {
+                $error = $this->errorMessage($exception);
+            }
+        }
+
+        $groups = [];
+        foreach ($sources as $source) {
+            $groups[$source->getSourceGroup()?->getName() ?? ''][] = $source;
+        }
+        ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $this->render('admin/snapshot/capture.html.twig', ['groups' => $groups, 'chosen' => $chosen, 'error' => $error]);
     }
 
     public function configureCrud(Crud $crud): Crud
@@ -55,6 +240,10 @@ class SnapshotCrudController extends AbstractCrudController
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
                 IntegerField::new('statusCode', 'field.http_status')->setNumberFormat('%d'),
+                // A number, not the results: EasyAdmin cannot format a list of arrays. The template reads them.
+                Field::new('failedChecks', 'field.snapshot_checks')
+                    ->setSortable(false)
+                    ->setTemplatePath('admin/field/snapshot_checks.html.twig'),
                 DateTimeField::new('createdAt', 'field.captured_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
             ];

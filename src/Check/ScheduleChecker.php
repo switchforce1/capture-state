@@ -12,13 +12,18 @@ use App\Translation\UserMessageException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Runs the verifications of a schedule on each new capture. An AI rule that
- * cannot be answered (connector, quota, size) counts as failed, with the reason.
+ * Runs the verifications of a schedule on each new capture: path rules on its
+ * content, HTTP status or headers, JavaScript rules in the sandbox, and AI rules
+ * on the connector chosen for each rule. An AI rule that cannot be answered
+ * (connector, quota, size) or a JavaScript rule that cannot run counts as
+ * failed, with the reason. The results are kept on each capture and returned
+ * for the run.
  */
 final class ScheduleChecker
 {
   public function __construct(
     private readonly ContentChecker $checker,
+    private readonly JavaScriptSandbox $sandbox,
     private readonly AiContentVerifier $verifier,
     private readonly ScheduleConnectorResolver $connectors,
     private readonly TranslatorInterface $translator,
@@ -28,7 +33,7 @@ final class ScheduleChecker
   /**
    * @param iterable<Snapshot> $snapshots
    *
-   * @return list<array{source: string, rule: array<string, ?string>, passed: bool, actual: ?string, reason: ?string}>
+   * @return list<array{source: string, rule: array<string, mixed>, passed: bool, actual: ?string, reason: ?string}>
    */
   public function check(CaptureSchedule $schedule, iterable $snapshots): array
   {
@@ -36,60 +41,112 @@ final class ScheduleChecker
     if ($rules === []) {
       return [];
     }
+    $jsRules = array_filter($rules, static fn (array $rule): bool => $rule['kind'] === CheckRule::KIND_JS);
     $aiRules = array_filter($rules, static fn (array $rule): bool => $rule['kind'] === CheckRule::KIND_AI);
-    $connector = null;
-    $connectorError = null;
-    if ($aiRules !== []) {
-      try {
-        $connector = $this->connectors->resolve($schedule);
-      } catch (UserMessageException $exception) {
-        $connectorError = $exception->trans($this->translator);
-      }
-    }
+    $connectors = $this->connectors($schedule, $aiRules);
 
     $results = [];
     foreach ($snapshots as $snapshot) {
       $source = (string) $snapshot->getSource()?->getLabel();
-      $data = $snapshot->getData();
-      $answers = $aiRules === [] ? [] : $this->askAi($schedule, $connector, $connectorError, $aiRules, $data);
+      $capture = CheckedCapture::fromSnapshot($snapshot);
+      $answers = $this->runJavaScript($schedule, $jsRules, $capture) + $this->askAi($schedule, $connectors, $aiRules, $capture);
+      $own = [];
       foreach ($rules as $index => $rule) {
-        $outcome = $rule['kind'] === CheckRule::KIND_AI
-          ? $answers[$index]
-          : $this->checker->check($rule, $data) + ['reason' => null];
-        $results[] = ['source' => $source, 'rule' => $rule] + $outcome + ['actual' => null, 'reason' => null];
+        $outcome = $answers[$index] ?? $this->checker->checkCapture($rule, $capture) + ['reason' => null];
+        $own[] = ['source' => $source, 'rule' => $rule] + $outcome + ['actual' => null, 'reason' => null];
       }
+      $snapshot->setCheckResults(array_map(static fn (array $result): array => array_diff_key($result, ['source' => true]), $own));
+      array_push($results, ...$own);
     }
 
     return $results;
   }
 
   /**
-   * @param array<int, array<string, ?string>> $aiRules indexed like the schedule's rules
-   * @param array{provider: \App\Ai\AiProvider, model: string, key: string}|null $connector
+   * Opens each connector the AI rules use once: the rule's own, or the schedule's.
    *
-   * @return array<int, array{passed: bool, reason: ?string}>
+   * @param array<int, array<string, mixed>> $aiRules
+   *
+   * @return array<string, array{provider: \App\Ai\AiProvider, model: string, key: string}|string> by connector id, or the reason it is unavailable
    */
-  private function askAi(CaptureSchedule $schedule, ?array $connector, ?string $error, array $aiRules, mixed $data): array
+  private function connectors(CaptureSchedule $schedule, array $aiRules): array
   {
-    if ($connector !== null) {
+    $connectors = [];
+    foreach ($aiRules as $rule) {
+      $id = $rule['connector'] ?? null;
+      $key = (string) ($id ?? 'schedule');
+      if (array_key_exists($key, $connectors)) {
+        continue;
+      }
       try {
-        $answers = $this->verifier->verify(
-          $connector['provider'],
-          $connector['model'],
-          $connector['key'],
-          array_values(array_map(static fn (array $rule): string => (string) $rule['value'], $aiRules)),
-          $data,
-          $schedule->getAiLocale(),
-        );
-
-        return array_combine(array_keys($aiRules), $answers);
+        $connectors[$key] = $this->connectors->resolve($schedule, $id);
       } catch (UserMessageException $exception) {
-        $error = $exception->trans($this->translator);
-      } catch (\JsonException) {
-        $error = $this->translator->trans('error.comparison_unreadable');
+        $connectors[$key] = $exception->trans($this->translator);
       }
     }
 
-    return array_map(static fn (): array => ['passed' => false, 'reason' => $error], $aiRules);
+    return $connectors;
+  }
+
+  /**
+   * @param array<int, array<string, mixed>> $jsRules indexed like the schedule's rules
+   *
+   * @return array<int, array{passed: bool, reason: ?string}>
+   */
+  private function runJavaScript(CaptureSchedule $schedule, array $jsRules, CheckedCapture $capture): array
+  {
+    if ($jsRules === []) {
+      return [];
+    }
+    $results = $this->sandbox->run(array_values(array_map(static fn (array $rule): string => (string) $rule['value'], $jsRules)), $capture);
+
+    return array_combine(array_keys($jsRules), array_map(fn (array $result): array => [
+      'passed' => $result['passed'],
+      'reason' => $result['reason'] !== null && str_starts_with($result['reason'], 'error.check_js_')
+        ? $this->translator->trans($result['reason'], [], null, $schedule->getAiLocale())
+        : $result['reason'],
+    ], $results));
+  }
+
+  /**
+   * One request per connector, with all the rules that use it.
+   *
+   * @param array<string, array{provider: \App\Ai\AiProvider, model: string, key: string}|string> $connectors
+   * @param array<int, array<string, mixed>> $aiRules indexed like the schedule's rules
+   *
+   * @return array<int, array{passed: bool, reason: ?string}>
+   */
+  private function askAi(CaptureSchedule $schedule, array $connectors, array $aiRules, CheckedCapture $capture): array
+  {
+    $answers = [];
+    $groups = [];
+    foreach ($aiRules as $index => $rule) {
+      $groups[(string) ($rule['connector'] ?? 'schedule')][$index] = $rule;
+    }
+    foreach ($groups as $key => $group) {
+      $connector = $connectors[$key];
+      $error = is_string($connector) ? $connector : null;
+      if (is_array($connector)) {
+        try {
+          $verdicts = $this->verifier->verify(
+            $connector['provider'],
+            $connector['model'],
+            $connector['key'],
+            array_values(array_map(static fn (array $rule): string => (string) $rule['value'], $group)),
+            $capture->forAi(),
+            $schedule->getAiLocale(),
+          );
+          $answers += array_combine(array_keys($group), $verdicts);
+          continue;
+        } catch (UserMessageException $exception) {
+          $error = $exception->trans($this->translator);
+        } catch (\JsonException) {
+          $error = $this->translator->trans('error.comparison_unreadable');
+        }
+      }
+      $answers += array_map(static fn (): array => ['passed' => false, 'reason' => $error], $group);
+    }
+
+    return $answers;
   }
 }
