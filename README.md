@@ -27,6 +27,8 @@ Sur la page de connexion, **Mot de passe oublié ?** permet de demander un lien 
 
 Sur une instance déployée, définissez `MAILER_DSN` avec le transport SMTP, `PASSWORD_RESET_FROM` avec l’adresse d’expédition et `PASSWORD_RESET_BASE_URL` avec l’URL publique HTTPS de l’application.
 
+Le formulaire de contact (`/contact`, lié depuis le pied des pages publiques) exige une adresse e-mail valide et envoie le message à `CONTACT_EMAIL`, avec l’adresse du visiteur en réponse (`Reply-To`) et `PASSWORD_RESET_FROM` comme expéditeur. Il est limité à 5 messages par adresse IP sur 15 minutes ; si `CONTACT_EMAIL` est vide, le formulaire est indisponible. En local, les messages arrivent dans MailDev.
+
 Pour inviter une personne à créer son compte, générez un lien temporaire et transmettez-le directement à son titulaire. L’option `--reset` permet aussi de générer un lien de réinitialisation manuellement.
 
 ```bash

@@ -12,7 +12,11 @@
   <header class="site-header">
     <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
       <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>Capture State</a>
-      <a class="navigation-link" href="#fonctionnement">{{ 'home.how_it_works'|trans }}</a>
+      <div class="navigation-links">
+        <a class="navigation-link" href="#fonctionnement">{{ 'home.how_it_works'|trans }}</a>
+        <span class="navigation-separator" aria-hidden="true">|</span>
+        <a class="navigation-link" href="{{ path('contact') }}">{{ 'contact.link'|trans }}</a>
+      </div>
       <a class="button button-outline" href="{{ workspace }}">{{ (signed_in ? 'home.my_workspace' : 'home.sign_in')|trans }}</a>
       {{ include('_partials/locale_switcher.html.twig') }}
     </nav>

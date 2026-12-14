@@ -173,3 +173,31 @@ a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
   cursor: pointer;
 }
 .account-legal button:hover, .account-legal button:focus-visible { opacity: 1; }
+
+/* Contact form (templates/security/contact.html.twig) */
+textarea {
+  display: block;
+  width: 100%;
+  padding: .6rem .8rem;
+  border: 1px solid #aebbd2;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+  font: inherit;
+  resize: vertical;
+}
+
+.contact-form [aria-invalid="true"] { border-color: #b3261e; }
+.contact-optional { font-weight: 400; color: #5b6478; }
+.contact-required { color: #b3261e; }
+.contact-help, .contact-field-error { margin: -.6rem 0 1rem; font-size: .85rem; }
+.contact-help { color: #5b6478; }
+.contact-field-error { color: #8c2424; font-weight: 650; }
+.contact-privacy { font-size: .85rem; color: #5b6478; }
+
+.contact-trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
