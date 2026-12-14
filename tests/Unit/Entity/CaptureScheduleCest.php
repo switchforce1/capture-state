@@ -158,6 +158,11 @@ final class CaptureScheduleCest
     $I->assertNull($schedule->getAiConnectorId(), 'The connector goes when nothing uses the AI.');
     $I->assertSame([], $messages(new CaptureSchedule()->setChecks([['kind' => 'ai', 'value' => 'Prix positifs', 'connector' => 4]])), 'A rule with its own connector needs none on the schedule.');
     $I->assertSame(
+      ['checks[0].value' => 'error.check_ai_rule_required'],
+      $messages(new CaptureSchedule()->setChecks([['kind' => 'ai', 'value' => ' ', 'connector' => 4], ['kind' => 'path', 'path' => '', 'value' => '']])),
+      'An AI rule without text is reported, an untouched new row is dropped.',
+    );
+    $I->assertSame(
       ['checks[0].value' => 'error.check_js_code_required', 'checks[1].path' => 'error.check_header_required'],
       $messages(new CaptureSchedule()->setChecks([['kind' => 'js', 'value' => ' '], ['kind' => 'path', 'target' => 'header', 'operator' => 'exists']])),
     );

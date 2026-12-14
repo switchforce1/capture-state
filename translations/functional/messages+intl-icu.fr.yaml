@@ -101,6 +101,7 @@ field:
   collections: 'Collections'
 
 flash:
+  ai_question_deleted: 'Question supprimée de l’historique.'
   schedule_queued: 'L’exécution de « {name} » est en file d’attente. Le worker la traitera dans quelques instants.'
   schedule_already_active: '« {name} » est déjà en attente ou en cours d’exécution.'
   schedule_limit_reached: '« {name} » a déjà atteint la limite de {max} exécutions par heure. Réessayez un peu plus tard.'
@@ -124,6 +125,9 @@ flash:
   analysis_deleted: 'Analyse supprimée de l’historique.'
 
 error:
+  ai_question_required: 'Écrivez votre question sur la capture.'
+  ai_question_too_long: 'La question dépasse {limit, number} caractères.'
+  ai_connector_unavailable: 'Ce connecteur IA est désactivé, supprimé ou ne vous appartient pas.'
   check_ai_rule_required: 'Écrivez la règle à vérifier par l’IA.'
   check_too_long: 'Ce texte est trop long (500 caractères au maximum).'
   check_path_required: 'Indiquez le chemin à vérifier.'
@@ -283,6 +287,7 @@ home:
   compare_text: 'Choisissez deux captures pour voir les différences source par source.'
 
 js:
+  ai_chat_typing: 'L’IA rédige sa réponse…'
   no_difference: 'Aucune différence.'
   no_comparison_data: 'Aucune donnée de comparaison. Recalculez la comparaison pour la générer.'
   snapshot1: 'Capture 1'
@@ -512,3 +517,26 @@ schedule:
   view_capture: 'Voir la capture'
   view_comparison: 'Voir la comparaison'
   interrupted: 'Exécution interrompue : le worker s’est arrêté avant la fin.'
+
+snapshot_capture:
+  title: 'Capturer une source'
+  intro: 'Choisissez la source à capturer : sa requête est envoyée maintenant et la réponse est enregistrée comme une nouvelle capture.'
+  choose: 'Choisir une source'
+  no_collection: 'Sans collection'
+  no_sources: 'Aucune source à capturer. <a href="{url}">Créez une source</a> d’abord.'
+
+ai_question:
+  title: 'Discussion avec l’IA'
+  subtitle: 'Posez vos questions sur cette capture en langage naturel. L’IA reçoit la capture complète et {count, plural, one {le dernier échange} other {les # derniers échanges}} de la discussion.'
+  thread_label: 'Messages de la discussion'
+  you: 'Vous'
+  question: 'Votre question'
+  placeholder: 'Posez une question sur la capture, par exemple : quelles commandes sont en retard ?'
+  connector: 'Clé API IA'
+  hint: 'Entrée pour envoyer, Maj+Entrée pour aller à la ligne'
+  send: 'Envoyer'
+  notice: 'Envoyé avec votre clé API, sans aperçu, avec les fichiers {files} : l’appel peut être facturé par le fournisseur.'
+  enable_connector: 'Activez un connecteur dans <a href="{url}">vos paramètres IA</a> pour discuter de cette capture avec l’IA.'
+  history_empty: 'Aucun message pour le moment. Posez une première question sur cette capture.'
+  delete_title: 'Supprimer cet échange ?'
+  delete_text: 'La question du {date} et sa réponse seront définitivement retirées de la discussion.'

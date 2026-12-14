@@ -56,6 +56,26 @@ class ComparisonBuilder
         return $files;
     }
 
+    /**
+     * One capture as files for an AI question: its content, like in a comparison,
+     * and response.json with its HTTP status and stable headers when recorded.
+     *
+     * @return list<AiFile>
+     */
+    public function snapshotFiles(Snapshot $snapshot): array
+    {
+        $files = [$this->captureFile('capture', $snapshot)];
+        $response = $this->response($snapshot);
+        if ($response !== null) {
+            $files[] = new AiFile('response.json', 'application/json', json_encode(
+                $response,
+                JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            ));
+        }
+
+        return $files;
+    }
+
     public function refreshComparisonData(Comparison $comparison): Comparison
     {
         $first = $comparison->getSnapshot1();

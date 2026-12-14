@@ -101,6 +101,7 @@ field:
   collections: 'Collections'
 
 flash:
+  ai_question_deleted: 'Question removed from the history.'
   schedule_queued: '“{name}” is queued. The worker will run it in a moment.'
   schedule_already_active: '“{name}” is already waiting or running.'
   schedule_limit_reached: '“{name}” already reached the limit of {max} runs per hour. Try again a little later.'
@@ -124,6 +125,9 @@ flash:
   analysis_deleted: 'Analysis removed from the history.'
 
 error:
+  ai_question_required: 'Write your question about the capture.'
+  ai_question_too_long: 'The question exceeds {limit, number} characters.'
+  ai_connector_unavailable: 'This AI connector is disabled, deleted or not yours.'
   check_ai_rule_required: 'Write the rule for the AI to check.'
   check_too_long: 'This text is too long (500 characters at most).'
   check_path_required: 'Enter the path to check.'
@@ -283,6 +287,7 @@ home:
   compare_text: 'Choose two captures to see the differences source by source.'
 
 js:
+  ai_chat_typing: 'The AI is writing its answer…'
   no_difference: 'No difference.'
   no_comparison_data: 'No comparison data. Recompute the comparison to generate it.'
   snapshot1: 'Capture 1'
@@ -512,3 +517,26 @@ schedule:
   view_capture: 'View the capture'
   view_comparison: 'View the comparison'
   interrupted: 'Run interrupted: the worker stopped before the end.'
+
+snapshot_capture:
+  title: 'Capture a source'
+  intro: 'Choose the source to capture: its request is sent now and the response is saved as a new capture.'
+  choose: 'Choose a source'
+  no_collection: 'No collection'
+  no_sources: 'No source to capture. <a href="{url}">Create a source</a> first.'
+
+ai_question:
+  title: 'Chat with the AI'
+  subtitle: 'Ask questions about this capture in plain language. The AI receives the complete capture and {count, plural, one {the latest exchange} other {the # latest exchanges}} of the chat.'
+  thread_label: 'Chat messages'
+  you: 'You'
+  question: 'Your question'
+  placeholder: 'Ask a question about the capture, for example: which orders are late?'
+  connector: 'AI API key'
+  hint: 'Enter to send, Shift+Enter for a new line'
+  send: 'Send'
+  notice: 'Sent with your API key, without preview, with the files {files}: the provider may charge for the call.'
+  enable_connector: 'Enable a connector in <a href="{url}">your AI settings</a> to chat with the AI about this capture.'
+  history_empty: 'No messages yet. Ask a first question about this capture.'
+  delete_title: 'Delete this exchange?'
+  delete_text: 'The question of {date} and its answer will be permanently removed from the chat.'

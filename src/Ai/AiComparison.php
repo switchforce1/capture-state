@@ -99,6 +99,16 @@ final class AiComparison
     return strlen($content) + array_sum(array_map(static fn (AiFile $file): int => strlen($file->content), $files));
   }
 
+  /**
+   * Sends a message with files and returns the answer as Markdown.
+   *
+   * @param list<AiFile> $files
+   */
+  public function answer(AiProvider $provider, string $model, #[\SensitiveParameter] string $key, string $content, string $prompt, array $files = []): string
+  {
+    return $this->markdown($this->complete($provider, $model, $key, $content, $prompt, $files));
+  }
+
   private function markdown(string $markdown): string
   {
     if (preg_match('/\A```(?:markdown|md)?[ \t]*\R(.*)\R```\z/is', $markdown, $matches)) {

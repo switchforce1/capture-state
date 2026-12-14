@@ -101,6 +101,7 @@ field:
   collections: 'Coleções'
 
 flash:
+  ai_question_deleted: 'Pergunta removida do histórico.'
   schedule_queued: 'A execução de «{name}» está na fila. O worker vai processá-la em instantes.'
   schedule_already_active: '«{name}» já está em espera ou em execução.'
   schedule_limit_reached: '«{name}» já atingiu o limite de {max} execuções por hora. Tente novamente um pouco mais tarde.'
@@ -124,6 +125,9 @@ flash:
   analysis_deleted: 'Análise removida do histórico.'
 
 error:
+  ai_question_required: 'Escreva a sua pergunta sobre a captura.'
+  ai_question_too_long: 'A pergunta excede {limit, number} caracteres.'
+  ai_connector_unavailable: 'Este conector de IA está desativado, eliminado ou não lhe pertence.'
   check_ai_rule_required: 'Escreva a regra a verificar pela IA.'
   check_too_long: 'Este texto é demasiado longo (500 caracteres no máximo).'
   check_path_required: 'Indique o caminho a verificar.'
@@ -283,6 +287,7 @@ home:
   compare_text: 'Escolha duas capturas para ver as diferenças fonte a fonte.'
 
 js:
+  ai_chat_typing: 'A IA está a redigir a resposta…'
   no_difference: 'Nenhuma diferença.'
   no_comparison_data: 'Sem dados de comparação. Recalcule a comparação para os gerar.'
   snapshot1: 'Captura 1'
@@ -512,3 +517,26 @@ schedule:
   view_capture: 'Ver a captura'
   view_comparison: 'Ver a comparação'
   interrupted: 'Execução interrompida: o worker parou antes do fim.'
+
+snapshot_capture:
+  title: 'Capturar uma fonte'
+  intro: 'Escolha a fonte a capturar: o seu pedido é enviado agora e a resposta é guardada como uma nova captura.'
+  choose: 'Escolher uma fonte'
+  no_collection: 'Sem coleção'
+  no_sources: 'Nenhuma fonte para capturar. <a href="{url}">Crie uma fonte</a> primeiro.'
+
+ai_question:
+  title: 'Conversa com a IA'
+  subtitle: 'Faça as suas perguntas sobre esta captura em linguagem natural. A IA recebe a captura completa e {count, plural, one {a última troca} other {as # últimas trocas}} da conversa.'
+  thread_label: 'Mensagens da conversa'
+  you: 'Você'
+  question: 'A sua pergunta'
+  placeholder: 'Faça uma pergunta sobre a captura, por exemplo: que encomendas estão atrasadas?'
+  connector: 'Chave API de IA'
+  hint: 'Enter para enviar, Shift+Enter para mudar de linha'
+  send: 'Enviar'
+  notice: 'Enviado com a sua chave API, sem pré-visualização, com os ficheiros {files}: o fornecedor pode faturar a chamada.'
+  enable_connector: 'Ative um conector nas <a href="{url}">suas definições de IA</a> para conversar com a IA sobre esta captura.'
+  history_empty: 'Ainda não há mensagens. Faça uma primeira pergunta sobre esta captura.'
+  delete_title: 'Eliminar esta troca?'
+  delete_text: 'A pergunta de {date} e a sua resposta serão definitivamente removidas da conversa.'
