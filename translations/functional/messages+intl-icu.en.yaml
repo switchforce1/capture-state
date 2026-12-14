@@ -115,7 +115,6 @@ flash:
   source_duplicated: 'Source “{name}” duplicated.'
   snapshot_created: 'Capture created.'
   snapshot_created_http_error: 'Capture created, but the source answered with HTTP status {status}.'
-  endpoint_ok: 'The endpoint “{name}” responded successfully.'
   group_snapshot_not_empty: 'This capture collection already contains source captures. Create a new capture collection.'
   group_snapshots_created: 'Collection captures created.'
   comparisons_created: 'Comparisons created: {created}. Unreadable captures: {failed}.'
@@ -157,7 +156,6 @@ error:
   schedule_too_frequent: 'Runs are limited to {max} per hour and must be at least {minutes} minutes apart.'
   invalid_url: 'Source “{name}”: the URL “{url}” is not valid. No capture can be taken.'
   fetch_failed: 'Unable to fetch source “{name}”: {details}'
-  fetch_http: 'Unable to fetch source “{name}”: HTTP {status}: {details}'
   no_snapshot: 'The endpoint did not return a capture.'
   option_invalid_json: 'The source {field} field must contain valid JSON.'
   option_not_object: 'The source {field} field must contain a JSON object.'
@@ -287,6 +285,8 @@ home:
   compare_text: 'Choose two captures to see the differences source by source.'
 
 js:
+  source_test_loading: 'Sending the source’s request…'
+  source_test_failed: 'The test could not be run. Reload the page and try again.'
   ai_chat_typing: 'The AI is writing its answer…'
   no_difference: 'No difference.'
   no_comparison_data: 'No comparison data. Recompute the comparison to generate it.'
@@ -517,6 +517,14 @@ schedule:
   view_capture: 'View the capture'
   view_comparison: 'View the comparison'
   interrupted: 'Run interrupted: the worker stopped before the end.'
+
+source_test:
+  title: 'Test “{name}”'
+  intro: 'Capture preview: the source’s saved request has just been sent, nothing is recorded. Save the form first to test your latest changes.'
+  compared_tree: 'Compared tree (normalized content)'
+  retry: 'Run the test again'
+  capture: 'Capture now'
+  back_to_edit: 'Back to editing'
 
 snapshot_capture:
   title: 'Capture a source'

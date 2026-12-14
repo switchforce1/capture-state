@@ -320,6 +320,23 @@ class DashboardCest
       $this->get($owner, $snapshotPath.'/edit', 403);
       $this->asksAiAboutCapture($owner, $member, $outsider, $connection, $snapshot, $marker);
 
+      // Testing the endpoint opens a preview of the capture in a modal of the edit page and records nothing.
+      $snapshotCount = (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]);
+      $editPage = $this->get($owner, '/admin/source/'.$source->getId().'/edit');
+      Assert::assertCount(1, $editPage->filter('#cs-source-test-modal [data-cs-source-test-body]'));
+      $testButton = $editPage->filter(sprintf('form[action$="/admin/source/%d/test-endpoint"] button[data-cs-source-test]:not([form])', $source->getId()));
+      Assert::assertCount(1, $testButton);
+      $preview = $owner->submit($testButton->form(), [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+      Assert::assertSame(200, $owner->getResponse()->getStatusCode());
+      Assert::assertStringNotContainsString('<html', $owner->getResponse()->getContent());
+      Assert::assertStringContainsString('https://example.test/data', $preview->filter('.cs-source-test-request')->text());
+      Assert::assertCount(1, $preview->filter('form[data-cs-source-test][action$="/test-endpoint"]'));
+      Assert::assertSame(1, $preview->filter('.alert-danger')->count() + $preview->filter('.snapshot-http')->count());
+      // Without the script, the same preview is a page.
+      $page = $owner->submit($testButton->form());
+      Assert::assertCount(1, $page->filter('html .cs-source-test .cs-source-test-request'));
+      Assert::assertSame($snapshotCount, (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]));
+
       $label = $group->getName();
       $member->request('POST', self::BASE_URL.'/admin/source/'.$source->getId().'/duplicate');
       Assert::assertSame(403, $member->getResponse()->getStatusCode());
