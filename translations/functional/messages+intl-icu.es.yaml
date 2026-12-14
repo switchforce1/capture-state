@@ -115,7 +115,6 @@ flash:
   source_duplicated: 'Fuente «{name}» duplicada.'
   snapshot_created: 'Captura creada.'
   snapshot_created_http_error: 'Captura creada, pero la fuente respondió con el código HTTP {status}.'
-  endpoint_ok: 'El endpoint «{name}» ha respondido correctamente.'
   group_snapshot_not_empty: 'Esta colección de capturas ya contiene capturas de fuentes. Cree una nueva colección de capturas.'
   group_snapshots_created: 'Capturas de la colección creadas.'
   comparisons_created: 'Comparaciones creadas: {created}. Capturas ilegibles: {failed}.'
@@ -157,7 +156,6 @@ error:
   schedule_too_frequent: 'Las ejecuciones están limitadas a {max} por hora y deben estar separadas por al menos {minutes} minutos.'
   invalid_url: 'Fuente «{name}»: la URL «{url}» no es válida. No se puede realizar ninguna captura.'
   fetch_failed: 'No se puede consultar la fuente «{name}»: {details}'
-  fetch_http: 'No se puede consultar la fuente «{name}»: HTTP {status}: {details}'
   no_snapshot: 'El endpoint no ha devuelto ninguna captura.'
   option_invalid_json: 'El campo {field} de la fuente debe contener JSON válido.'
   option_not_object: 'El campo {field} de la fuente debe contener un objeto JSON.'
@@ -287,6 +285,8 @@ home:
   compare_text: 'Elija dos capturas para ver las diferencias fuente por fuente.'
 
 js:
+  source_test_loading: 'Enviando la solicitud de la fuente…'
+  source_test_failed: 'No se ha podido ejecutar la prueba. Recargue la página e inténtelo de nuevo.'
   ai_chat_typing: 'La IA está redactando su respuesta…'
   no_difference: 'Ninguna diferencia.'
   no_comparison_data: 'No hay datos de comparación. Recalcule la comparación para generarlos.'
@@ -517,6 +517,14 @@ schedule:
   view_capture: 'Ver la captura'
   view_comparison: 'Ver la comparación'
   interrupted: 'Ejecución interrumpida: el worker se detuvo antes de terminar.'
+
+source_test:
+  title: 'Probar «{name}»'
+  intro: 'Vista previa de la captura: se acaba de enviar la solicitud guardada de la fuente, no se registra nada. Guarde primero el formulario para probar sus últimos cambios.'
+  compared_tree: 'Árbol comparado (contenido normalizado)'
+  retry: 'Repetir la prueba'
+  capture: 'Capturar ahora'
+  back_to_edit: 'Volver a la edición'
 
 snapshot_capture:
   title: 'Capturar una fuente'

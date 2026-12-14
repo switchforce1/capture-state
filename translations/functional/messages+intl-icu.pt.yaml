@@ -115,7 +115,6 @@ flash:
   source_duplicated: 'Fonte «{name}» duplicada.'
   snapshot_created: 'Captura criada.'
   snapshot_created_http_error: 'Captura criada, mas a fonte respondeu com o código HTTP {status}.'
-  endpoint_ok: 'O endpoint «{name}» respondeu corretamente.'
   group_snapshot_not_empty: 'Esta coleção de capturas já contém capturas de fontes. Crie uma nova coleção de capturas.'
   group_snapshots_created: 'Capturas da coleção criadas.'
   comparisons_created: 'Comparações criadas: {created}. Capturas ilegíveis: {failed}.'
@@ -157,7 +156,6 @@ error:
   schedule_too_frequent: 'As execuções estão limitadas a {max} por hora e devem estar separadas por pelo menos {minutes} minutos.'
   invalid_url: 'Fonte «{name}»: o URL «{url}» não é válido. Não é possível fazer nenhuma captura.'
   fetch_failed: 'Não é possível consultar a fonte «{name}»: {details}'
-  fetch_http: 'Não é possível consultar a fonte «{name}»: HTTP {status}: {details}'
   no_snapshot: 'O endpoint não devolveu nenhuma captura.'
   option_invalid_json: 'O campo {field} da fonte deve conter JSON válido.'
   option_not_object: 'O campo {field} da fonte deve conter um objeto JSON.'
@@ -287,6 +285,8 @@ home:
   compare_text: 'Escolha duas capturas para ver as diferenças fonte a fonte.'
 
 js:
+  source_test_loading: 'A enviar o pedido da fonte…'
+  source_test_failed: 'Não foi possível executar o teste. Recarregue a página e tente novamente.'
   ai_chat_typing: 'A IA está a redigir a resposta…'
   no_difference: 'Nenhuma diferença.'
   no_comparison_data: 'Sem dados de comparação. Recalcule a comparação para os gerar.'
@@ -517,6 +517,14 @@ schedule:
   view_capture: 'Ver a captura'
   view_comparison: 'Ver a comparação'
   interrupted: 'Execução interrompida: o worker parou antes do fim.'
+
+source_test:
+  title: 'Testar «{name}»'
+  intro: 'Pré-visualização da captura: o pedido guardado da fonte acabou de ser enviado, nada é registado. Guarde primeiro o formulário para testar as suas últimas alterações.'
+  compared_tree: 'Árvore comparada (conteúdo normalizado)'
+  retry: 'Repetir o teste'
+  capture: 'Capturar agora'
+  back_to_edit: 'Voltar à edição'
 
 snapshot_capture:
   title: 'Capturar uma fonte'

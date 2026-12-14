@@ -39,6 +39,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class SourceCrudController extends AbstractCrudController
@@ -62,7 +63,8 @@ class SourceCrudController extends AbstractCrudController
         return $crud
             ->setEntityLabelInSingular('entity.source.singular')
             ->setEntityLabelInPlural('entity.source.plural')
-            ->overrideTemplate('crud/index', 'admin/source/index.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
+            ->overrideTemplate('crud/index', 'admin/source/index.html.twig')
+            ->overrideTemplate('crud/edit', 'admin/source/edit.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
             'form/source_header.html.twig',
             '@EasyAdmin/crud/form_theme.html.twig',
         ]);
@@ -247,6 +249,10 @@ class SourceCrudController extends AbstractCrudController
         $testEndpointAction = Action::new('testEndpoint', 'action.test_endpoint')
             ->setIcon('fa fa-plug')
             ->setTemplatePath('admin/security/capture_action.html.twig')
+            // Its own form: without this, EasyAdmin binds the button to the edit form, which it would save.
+            ->renderAsForm()
+            // The edit page shows the preview in a modal (assets/js/admin/source-test.js).
+            ->setHtmlAttributes(['data-cs-source-test' => ''])
             ->linkToCrudAction('testEndpointAction');
         $duplicateAction = Action::new('duplicate', 'action.duplicate')
             ->setIcon('fa fa-copy')
@@ -338,36 +344,45 @@ class SourceCrudController extends AbstractCrudController
         return $this->redirect($url);
     }
 
+    /**
+     * Sends the saved request of the source and shows what its capture would
+     * hold (status, headers, content), without recording anything: the preview
+     * alone for the modal of the edit page, a whole page otherwise.
+     */
     #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint', options: ['methods' => ['POST']])]
     #[IsCsrfTokenValid('capture_action')]
-    public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
+    public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder): Response
     {
-        /** @var Source $source */
         $source = $adminContext->getEntity()->getInstance();
         if (!$source instanceof Source) {
             throw $this->createNotFoundException();
         }
 
+        $preview = null;
+        $error = null;
         try {
-            $snapshot = $snapshotBuilder->buildSnapshot($source)
+            $preview = $snapshotBuilder->buildSnapshot($source)
                 ?? throw new UserRuntimeException('error.no_snapshot');
-            if ($snapshot->getStatusCode() >= 400) {
-                throw new UserRuntimeException('error.fetch_http', [
-                    'name' => (string) $source->getLabel(),
-                    'status' => $snapshot->getStatusCode(),
-                    'details' => mb_strimwidth((string) $snapshot->getRawData(), 0, 300, '…'),
-                ]);
-            }
-            $this->flash('success', 'flash.endpoint_ok', ['name' => (string) $source->getLabel()]);
         } catch (\Throwable $exception) {
-            $this->addFlash('danger', $this->errorMessage($exception));
+            $error = $this->errorMessage($exception);
         }
 
-        return $this->redirect($this->container->get(AdminUrlGenerator::class)
+        $urls = $this->container->get(AdminUrlGenerator::class)
             ->setController(SourceCrudController::class)
-            ->setAction(Action::EDIT)
-            ->setEntityId($source->getId())
-            ->generateUrl());
+            ->setEntityId($source->getId());
+
+        $template = $adminContext->getRequest()->isXmlHttpRequest()
+            ? 'admin/source/_test_endpoint.html.twig'
+            : 'admin/source/test_endpoint.html.twig';
+
+        return $this->render($template, [
+            'source' => $source,
+            'preview' => $preview,
+            'error' => $error,
+            'edit_url' => (clone $urls)->setAction(Action::EDIT)->generateUrl(),
+            'test_url' => (clone $urls)->setAction('testEndpointAction')->generateUrl(),
+            'capture_url' => (clone $urls)->setAction('createSnapshotAction')->generateUrl(),
+        ]);
     }
 
     /**
