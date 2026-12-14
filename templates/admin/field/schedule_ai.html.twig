@@ -4,6 +4,6 @@
 {% else %}
   <span class="text-body-secondary">{{ 'schedule.ai_analysis_off'|trans }}</span>
 {% endif %}
-{% if schedule.usesAi and schedule.aiConnectorId is null %}
+{% if schedule.needsScheduleConnector and schedule.aiConnectorId is null %}
   <span class="badge badge-warning">{{ 'error.schedule_ai_connector_unavailable'|trans }}</span>
 {% endif %}

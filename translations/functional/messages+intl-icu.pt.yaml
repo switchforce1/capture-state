@@ -47,10 +47,11 @@ entity:
 
 field:
   http_status: 'Código HTTP'
+  snapshot_checks: 'Verificações'
   schedule_checks: 'Verificações'
-  schedule_checks_help: 'Cada regra é verificada em cada nova captura. Uma regra não cumprida dá o estado «Verificações falhadas».'
+  schedule_checks_help: 'Cada regra é verificada em cada nova captura: o seu conteúdo, o seu código HTTP ou os seus cabeçalhos. Uma regra não cumprida dá o estado «Verificações falhadas».'
   schedule_ai_connector: 'Conector de IA'
-  schedule_ai_connector_help: 'Usado para a análise e para as regras verificadas pela IA. Os conectores gerem-se em <a href="{url}">Conectores de IA</a>.'
+  schedule_ai_connector_help: 'Usado para a análise e para as regras verificadas pela IA sem conector próprio. Os conectores gerem-se em <a href="{url}">Conectores de IA</a>.'
   schedule_ai_analysis: 'Analisar cada comparação com a IA'
   schedule_ai_analysis_help: 'Após cada comparação, é guardada uma análise de IA no histórico da comparação. Requer uma comparação; as comparações sem diferenças não são analisadas.'
   schedule_ai_mode: 'Conteúdo enviado à IA'
@@ -131,6 +132,15 @@ error:
   check_number_required: 'Indique um número para esta condição.'
   check_invalid_pattern: 'Esta expressão regular não é válida.'
   check_too_many: 'Um agendamento tem no máximo 20 verificações.'
+  check_js_code_required: 'Escreva o código JavaScript da regra.'
+  check_code_too_long: 'Este código é demasiado longo (5000 caracteres no máximo).'
+  check_header_required: 'Indique o nome do cabeçalho a verificar.'
+  check_header_invalid: 'Este nome de cabeçalho não é válido.'
+  check_js_timeout: 'O código excedeu o tempo permitido.'
+  check_js_returned_false: 'O código devolveu false.'
+  check_js_unavailable: 'O ambiente isolado de JavaScript não conseguiu executar a regra.'
+  check_js_capture_too_large: 'A captura é demasiado grande para as regras JavaScript (2 MB no máximo).'
+  check_js_capture_unreadable: 'Não foi possível passar a captura ao código JavaScript.'
   schedule_ai_needs_comparison: 'A análise de IA requer uma comparação: escolha uma no passo anterior.'
   schedule_ai_connector_required: 'Escolha o conector de IA a usar.'
   schedule_ai_connector_unavailable: 'O conector de IA do agendamento está desativado ou eliminado.'
@@ -206,6 +216,7 @@ snapshot:
   headers: 'Cabeçalhos de resposta'
   no_headers: 'Nenhum cabeçalho recebido.'
   no_response: 'Código HTTP e cabeçalhos não registados: a captura é anterior ao seu registo.'
+  checks: 'Verificações da captura'
 
 ai:
   diff_title: 'Análise por IA das diferenças'
@@ -234,7 +245,7 @@ ai:
 guide:
   schedule_title: 'Agendar capturas'
   schedule_1: 'Em <strong>Agendamentos</strong>, crie um agendamento: escolha uma coleção ou uma única fonte, a frequência (por exemplo todos os dias às 8:00, com no máximo 4 execuções por hora) e o fuso horário.'
-  schedule_2: 'Escolha a <strong>comparação</strong> a criar após cada captura: com a captura anterior, ou com uma captura de referência que se mantém (uma coleção de capturas para uma coleção de fontes, uma captura simples para uma fonte). Adicione <strong>verificações</strong> sobre o conteúdo, por caminho ou em linguagem natural para a IA, e, se necessário, uma <strong>análise de IA</strong> de cada comparação.'
+  schedule_2: 'Escolha a <strong>comparação</strong> a criar após cada captura: com a captura anterior, ou com uma captura de referência que se mantém (uma coleção de capturas para uma coleção de fontes, uma captura simples para uma fonte). Adicione <strong>verificações</strong> sobre o conteúdo, o código HTTP ou os cabeçalhos, por caminho, em JavaScript (executado isolado) ou em linguagem natural para a IA à sua escolha, e, se necessário, uma <strong>análise de IA</strong> de cada comparação.'
   schedule_3: '<strong>Executar agora</strong> inicia o agendamento sem esperar. A lista mostra o último estado; o detalhe conserva o histórico de execuções.'
   title: 'Guia de utilização'
   sharing: 'Para partilhar dados, abra <a href="{url}">Organizações</a>, crie uma organização e depois um grupo, e adicione os membros pelo endereço de e-mail. Depois associe a sua coleção de fontes para dar aos membros acesso às respetivas fontes, capturas e comparações.'
@@ -366,9 +377,23 @@ schedule:
     value: 'Valor esperado'
     ai_rule: 'Regra em linguagem natural'
     ai_placeholder: 'Por exemplo: cada produto tem um preço positivo'
+    target_label: 'O que é verificado'
+    target:
+      content: 'Conteúdo'
+      status: 'Código HTTP'
+      header: 'Cabeçalho'
+    header_name: 'Nome do cabeçalho'
+    js_code: 'Código JavaScript'
+    js_placeholder: 'assert(status === 200, "Código HTTP inesperado"); return content.items.length > 0;'
+    js_help: 'O código recebe status, headers (nome em minúsculas => valores), content e header(nome). A regra falha se lançar um erro, se assert(condição, mensagem) falhar ou se devolver false. É executado isolado, sem rede, ficheiros nem temporizadores, em 1 segundo e 32 MB no máximo.'
+    connector: 'Conector de IA'
+    connector_schedule: 'Conector do agendamento'
+    connector_help: 'A chave do conector fica no servidor. Sem escolha, a regra usa o conector do passo IA.'
+    connector_disabled: '{name} (desativado)'
     kind:
       path: 'Regra sobre um caminho'
       ai: 'Regra verificada pela IA'
+      js: 'Regra em JavaScript'
     operator:
       exists: 'existe'
       missing: 'não existe'
@@ -395,6 +420,7 @@ schedule:
   check_failed: 'falhada'
   check_actual: 'valor: {value}'
   check_actual_missing: 'caminho não encontrado'
+  check_actual_absent: 'ausente da resposta'
   view_analysis: 'Ver a análise de IA'
   step:
     checks: 'Verificações'

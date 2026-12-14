@@ -102,7 +102,35 @@ journalctl -u capture-state-worker -f
 
 ### Base PostgreSQL 9.6
 
-Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000` puis `Version20261215100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
+Si `doctrine:migrations:migrate` bloque sur `a.attidentity`, appliquez les migrations `Version20261212200000`, `Version20261213100000`, `Version20261213200000`, `Version20261214100000`, `Version20261215100000` puis `Version20261216100000`, une par une et dans cet ordre, avec la commande de la section [Migration sur PostgreSQL 9.6](#migration-sur-postgresql-96) ci-dessus, en remplaçant `Version20261207120000` par la version voulue à chaque endroit.
+
+## Vérifications des captures
+
+Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP** ou un **en-tête** de la réponse, de trois façons :
+
+- **Règle sur un chemin** : un chemin dans le contenu (`data.items[0].status`), le code HTTP ou le nom d’un en-tête, une condition (existe, est égal à, contient, correspond à l’expression, ≥, ≤…) et une valeur.
+- **Règle en JavaScript** : le corps d’une fonction qui reçoit `status`, `headers` (nom en minuscules ⇒ liste de valeurs), `content`, `capture` et `header(nom)`. La règle échoue si le code lève une erreur, si `assert(condition, message)` échoue ou s’il renvoie `false`. Exemple :
+
+  ```js
+  assert(status === 200, 'Code HTTP inattendu');
+  assert(header('content-type').includes('json'));
+  return content.items.every((item) => item.price > 0);
+  ```
+
+- **Règle vérifiée par l’IA** : une phrase en langage naturel. Chaque règle peut utiliser un connecteur IA de son propriétaire ; sans choix, elle utilise celui de la planification. Les clés restent chiffrées sur le serveur (`ConnectorVault`) et ne sont jamais envoyées au navigateur. Les en-têtes `set-cookie` et d’authentification ne sont pas transmis à l’IA.
+
+Les résultats sont enregistrés sur l’exécution de la planification et sur chaque capture (colonne **Vérifications** de la liste des captures, section dédiée de sa fiche).
+
+### Bac à sable JavaScript
+
+Le code des utilisateurs s’exécute dans [QuickJS](https://github.com/justjake/quickjs-emscripten) compilé en WebAssembly, lancé par [`sandbox/js-check-runner.mjs`](sandbox/js-check-runner.mjs) :
+
+- aucun accès au réseau (`fetch`, `XMLHttpRequest`), au système de fichiers, aux processus, aux minuteries ni au chargement de modules : seule la capture, gelée, est fournie ;
+- chaque règle a son propre runtime : 1 seconde, 32 Mo de mémoire et une pile limitée ;
+- Node tourne avec son modèle de permissions (lecture limitée au script et à QuickJS, aucune écriture, aucun sous-processus ni worker), sans génération de code depuis des chaînes et avec un tas de 128 Mo ;
+- le processus démarre avec un environnement vide : aucun secret de l’application (base, `AI_CONNECTOR_KEY`, clés IA) ne lui est accessible ; une capture de plus de 2 Mo n’est pas transmise.
+
+Le worker a donc besoin de Node.js 24 et des dépendances npm de production (`npm ci --omit=dev` suffit) dans le répertoire de l’application. L’image Docker `php` les fournit déjà. `JS_SANDBOX_NODE` permet d’indiquer le chemin de `node` s’il n’est pas dans le `PATH`.
 
 ## Documentation pour les assistants IA
 

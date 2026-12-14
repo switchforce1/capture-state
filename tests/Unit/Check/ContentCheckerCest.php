@@ -8,6 +8,7 @@ use App\Ai\AiComparison;
 use App\Ai\AiContentVerifier;
 use App\Ai\AiProvider;
 use App\Check\CheckRule;
+use App\Check\CheckedCapture;
 use App\Check\ContentChecker;
 use App\Translation\UserMessageException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -69,7 +70,55 @@ final class ContentCheckerCest
     $I->assertSame('error.check_number_required', $problem(['path' => 'a', 'operator' => 'gte', 'value' => 'ten']));
     $I->assertSame('error.check_invalid_pattern', $problem(['path' => 'a', 'operator' => 'matches', 'value' => '(']));
     $I->assertSame('error.check_ai_rule_required', $problem(['kind' => 'ai', 'path' => 'a']));
-    $I->assertSame(['kind' => 'ai', 'path' => null, 'operator' => null, 'value' => 'Prix positif'], CheckRule::normalize(['kind' => 'ai', 'path' => 'a', 'operator' => 'gte', 'value' => ' Prix positif ']));
+    $I->assertSame(
+      ['kind' => 'ai', 'target' => null, 'path' => null, 'operator' => null, 'value' => 'Prix positif', 'connector' => null],
+      CheckRule::normalize(['kind' => 'ai', 'path' => 'a', 'operator' => 'gte', 'value' => ' Prix positif ']),
+    );
+    $I->assertSame(7, CheckRule::normalize(['kind' => 'ai', 'value' => 'x', 'connector' => '7'])['connector']);
+    $I->assertNull(CheckRule::normalize(['kind' => 'ai', 'value' => 'x', 'connector' => 'other'])['connector']);
+
+    $I->assertSame('error.check_js_code_required', $problem(['kind' => 'js', 'value' => "  \n "]));
+    $I->assertSame('error.check_code_too_long', $problem(['kind' => 'js', 'value' => str_repeat('x', CheckRule::MAX_CODE_LENGTH + 1)]));
+    $I->assertNull($problem(['kind' => 'js', 'value' => str_repeat('x', CheckRule::MAX_LENGTH + 1)]), 'Code may be longer than a value.');
+    $I->assertSame("if (status) {\n  return true;\n}", CheckRule::normalize(['kind' => 'js', 'value' => "\r\nif (status) {\r\n  return true;\r\n}\n"])['value'], 'The code keeps its indentation.');
+
+    $I->assertNull($problem(['target' => 'status', 'operator' => 'equals', 'value' => '200']));
+    $I->assertNull(CheckRule::normalize(['target' => 'status', 'path' => 'ignored', 'operator' => 'exists'])['path']);
+    $I->assertSame('error.check_header_required', $problem(['target' => 'header', 'operator' => 'exists']));
+    $I->assertSame('error.check_header_invalid', $problem(['target' => 'header', 'path' => 'content type', 'operator' => 'exists']));
+    $I->assertSame('content', CheckRule::normalize(['path' => 'a', 'target' => 'body'])['target'], 'An unknown target reads as the content.');
+  }
+
+  public function checksTheHttpStatusAndHeaders(UnitTester $I): void
+  {
+    $checker = new ContentChecker();
+    $capture = new CheckedCapture(404, ['content-type' => ['application/json; charset=utf-8'], 'vary' => ['Accept', 'Origin']], self::DATA);
+    $passes = fn (array $rule): bool => $checker->checkCapture(CheckRule::normalize($rule), $capture)['passed'];
+
+    $I->assertTrue($passes(['target' => 'status', 'operator' => 'equals', 'value' => '404']));
+    $I->assertTrue($passes(['target' => 'status', 'operator' => 'gte', 'value' => '400']));
+    $I->assertFalse($passes(['target' => 'status', 'operator' => 'lte', 'value' => '299']));
+    $I->assertTrue($passes(['target' => 'status', 'operator' => 'matches', 'value' => '^4\d\d$']));
+    $I->assertTrue($passes(['target' => 'header', 'path' => 'Content-Type', 'operator' => 'contains', 'value' => 'json']));
+    $I->assertTrue($passes(['target' => 'header', 'path' => 'vary', 'operator' => 'equals', 'value' => 'Accept, Origin']));
+    $I->assertTrue($passes(['target' => 'header', 'path' => 'x-missing', 'operator' => 'missing']));
+    $I->assertFalse($passes(['target' => 'header', 'path' => 'x-missing', 'operator' => 'not_equals', 'value' => 'x']));
+    $I->assertTrue($passes(['path' => 'data.items[0].status', 'operator' => 'equals', 'value' => 'ok']), 'Rules saved without a target check the content.');
+    $I->assertSame(['passed' => false, 'actual' => '404'], $checker->checkCapture(CheckRule::normalize(['target' => 'status', 'operator' => 'equals', 'value' => '200']), $capture));
+
+    $unknown = new CheckedCapture(null, [], null);
+    $I->assertTrue($checker->checkCapture(CheckRule::normalize(['target' => 'status', 'operator' => 'missing']), $unknown)['passed'], 'Captures taken before statuses were recorded have none.');
+  }
+
+  public function keepsPrivateHeadersFromTheAi(UnitTester $I): void
+  {
+    $capture = new CheckedCapture(200, ['set-cookie' => ['session=secret'], 'content-type' => ['text/html']], ['a' => 1]);
+
+    $I->assertSame(
+      '{"status":200,"headers":{"content-type":["text/html"]},"content":{"a":1}}',
+      json_encode($capture->forAi(), JSON_UNESCAPED_SLASHES),
+    );
+    $I->assertSame('{"status":200,"headers":{},"content":null}', json_encode(new CheckedCapture(200, [], null)->toArray()));
   }
 
   public function readsTheAiVerdictOfEachRule(UnitTester $I): void

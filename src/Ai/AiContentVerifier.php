@@ -8,13 +8,15 @@ use App\Translation\UserMessageException;
 
 /**
  * Asks an AI connector whether one capture meets rules written in plain
- * language. All the rules of a capture go in one request.
+ * language. All the rules of a capture on one connector go in one request.
+ * The capture is App\Check\CheckedCapture::forAi(): status, headers and content.
  */
 final class AiContentVerifier
 {
   public const PROMPT = <<<'PROMPT'
     Tu vérifies une capture d’API ou de page web par rapport à des règles écrites par l’utilisateur.
-    Le message utilisateur contient un objet JSON : « rules » est la liste numérotée des règles, « capture » le contenu capturé.
+    Le message utilisateur contient un objet JSON : « rules » est la liste numérotée des règles, « capture » la réponse capturée.
+    « capture » a trois clés : « status » est le code HTTP de la réponse (null s’il n’a pas été enregistré), « headers » ses en-têtes (nom en minuscules => liste de valeurs) et « content » le contenu capturé.
     Pour une capture HTML ou XML, une clé « nom[n] » désigne le n-ième élément enfant de ce nom, « @nom » un attribut et « #text » le texte propre de l’élément.
     Pour chaque règle, décide si la capture la respecte. En cas de doute ou d’information absente, la règle n’est pas respectée.
     Réponds uniquement avec un objet JSON, sans texte autour ni bloc de code :

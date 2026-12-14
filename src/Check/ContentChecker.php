@@ -5,19 +5,47 @@ declare(strict_types=1);
 namespace App\Check;
 
 /**
- * Runs the path rules of a schedule on the data of one capture. The AI rules
- * are answered by AiContentVerifier.
+ * Runs the path rules of a schedule on one capture: on a value of its content,
+ * on its HTTP status or on a response header. The JavaScript rules run in
+ * JavaScriptSandbox, the AI rules are answered by AiContentVerifier.
  */
 final class ContentChecker
 {
   /**
-   * @param array{kind: string, path: ?string, operator: ?string, value: ?string} $rule
+   * @param array<string, mixed> $rule a normalized path rule
+   *
+   * @return array{passed: bool, actual: ?string}
+   */
+  public function checkCapture(array $rule, CheckedCapture $capture): array
+  {
+    return match ($rule['target'] ?? CheckRule::TARGET_CONTENT) {
+      CheckRule::TARGET_STATUS => $this->compare($rule, $capture->status !== null, $capture->status),
+      CheckRule::TARGET_HEADER => $this->compare($rule, $capture->header((string) $rule['path']) !== null, $capture->header((string) $rule['path'])),
+      default => $this->check($rule, $capture->content),
+    };
+  }
+
+  /**
+   * A rule on a value of the content.
+   *
+   * @param array<string, mixed> $rule
    *
    * @return array{passed: bool, actual: ?string}
    */
   public function check(array $rule, mixed $data): array
   {
     [$found, $value] = $this->resolve($data, (string) $rule['path']);
+
+    return $this->compare($rule, $found, $value);
+  }
+
+  /**
+   * @param array<string, mixed> $rule
+   *
+   * @return array{passed: bool, actual: ?string}
+   */
+  private function compare(array $rule, bool $found, mixed $value): array
+  {
     $actual = $found ? $this->display($value) : null;
     $expected = (string) $rule['value'];
 

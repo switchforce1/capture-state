@@ -13,8 +13,9 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * One verification of a schedule, see App\Check\CheckRule. The fields its kind
- * or operator does not use are hidden by assets/js/admin/schedule.js.
+ * One verification of a schedule, see App\Check\CheckRule. The fields its kind,
+ * target or operator does not use are hidden by assets/js/admin/schedule.js.
+ * The connectors option lists the AI connectors of the schedule's owner, label => id.
  */
 final class CheckRuleType extends AbstractType
 {
@@ -28,16 +29,31 @@ final class CheckRuleType extends AbstractType
     $builder
       ->add('kind', ChoiceType::class, [
         'label' => 'schedule.check.kind_label',
-        'choices' => ['schedule.check.kind.path' => CheckRule::KIND_PATH, 'schedule.check.kind.ai' => CheckRule::KIND_AI],
+        'choices' => [
+          'schedule.check.kind.path' => CheckRule::KIND_PATH,
+          'schedule.check.kind.js' => CheckRule::KIND_JS,
+          'schedule.check.kind.ai' => CheckRule::KIND_AI,
+        ],
         'expanded' => true,
         'row_attr' => ['class' => 'cs-check-kind'],
+      ])
+      ->add('target', ChoiceType::class, [
+        'label' => 'schedule.check.target_label',
+        'choices' => [
+          'schedule.check.target.content' => CheckRule::TARGET_CONTENT,
+          'schedule.check.target.status' => CheckRule::TARGET_STATUS,
+          'schedule.check.target.header' => CheckRule::TARGET_HEADER,
+        ],
+        'required' => false,
+        'placeholder' => false,
+        'row_attr' => ['data-check-for' => CheckRule::KIND_PATH],
       ])
       ->add('path', TextType::class, [
         'label' => 'schedule.check.path',
         'required' => false,
         'help' => 'schedule.check.path_help',
         'attr' => ['placeholder' => 'data.items[0].status', 'maxlength' => CheckRule::MAX_LENGTH, 'spellcheck' => 'false'],
-        'row_attr' => ['data-check-for' => CheckRule::KIND_PATH],
+        'row_attr' => ['data-check-for' => CheckRule::KIND_PATH, 'data-check-path' => ''],
       ])
       ->add('operator', ChoiceType::class, [
         'label' => 'schedule.check.operator_label',
@@ -49,8 +65,19 @@ final class CheckRuleType extends AbstractType
       ->add('value', TextareaType::class, [
         'label' => 'schedule.check.value',
         'required' => false,
-        'attr' => ['rows' => 1, 'maxlength' => CheckRule::MAX_LENGTH],
+        // Shown for JavaScript rules only.
+        'help' => 'schedule.check.js_help',
+        'attr' => ['rows' => 1, 'maxlength' => CheckRule::MAX_CODE_LENGTH, 'data-maxlength' => CheckRule::MAX_LENGTH, 'data-code-maxlength' => CheckRule::MAX_CODE_LENGTH, 'spellcheck' => 'false'],
         'row_attr' => ['data-check-value' => ''],
+      ])
+      ->add('connector', ChoiceType::class, [
+        'label' => 'schedule.check.connector',
+        'choices' => $options['connectors'],
+        'choice_translation_domain' => false,
+        'required' => false,
+        'placeholder' => 'schedule.check.connector_schedule',
+        'help' => 'schedule.check.connector_help',
+        'row_attr' => ['data-check-for' => CheckRule::KIND_AI],
       ]);
   }
 
@@ -58,9 +85,11 @@ final class CheckRuleType extends AbstractType
   {
     $resolver->setDefaults([
       'data_class' => null,
-      'empty_data' => ['kind' => CheckRule::KIND_PATH, 'operator' => 'exists'],
+      'empty_data' => ['kind' => CheckRule::KIND_PATH, 'target' => CheckRule::TARGET_CONTENT, 'operator' => 'exists'],
       'label' => false,
+      'connectors' => [],
     ]);
+    $resolver->setAllowedTypes('connectors', 'array');
   }
 
   public function getBlockPrefix(): string
