@@ -17,3 +17,13 @@ framework:
       policy: sliding_window
       limit: 20
       interval: '10 minutes'
+    # Requests of a personal access token to the API and the MCP server, per user.
+    api_request:
+      policy: sliding_window
+      limit: 300
+      interval: '5 minutes'
+    # Captures, comparisons and runs started through the API or the MCP server, per user: captures call the sources' URLs.
+    api_action:
+      policy: sliding_window
+      limit: 30
+      interval: '10 minutes'

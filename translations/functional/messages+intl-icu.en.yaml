@@ -272,6 +272,14 @@ guide:
   group_1: 'In <strong>Capture collections</strong>, create an entry for the collection, then use <strong>Capture the sources</strong>. If a request fails, no capture is saved for that source.'
   group_2: 'Create a second capture of the same collection at another time.'
   group_3: 'In <strong>Collection comparisons</strong>, select both capture collections, save the comparison, then use <strong>Compare the captures</strong> to compare the results source by source.'
+  mcp_title: 'Connect an AI assistant (MCP)'
+  mcp_intro: 'The MCP server lets an AI assistant, such as Claude Code or Claude Desktop, browse your collections, sources, captures, comparisons, schedules and notifications, and start captures or comparisons when you ask. It acts with your rights: it only sees what you see here.'
+  mcp_1: 'Create a token on the <a href="{url}">API access tokens</a> page and copy it: it is shown only once. In the examples below, replace <code>cs_…</code> with that token.'
+  mcp_2: '<strong>Claude Code</strong>: run this command in a terminal.'
+  mcp_3: '<strong>Other MCP clients</strong> (a project’s <code>.mcp.json</code> file, or your client’s settings): add this HTTP server.'
+  mcp_4: 'Restart or reload the client, then ask for instance: “List my source collections”, “Summarize the differences of the latest comparison” or “Capture the Catalog source”. Long captures are read in parts.'
+  mcp_5: '<strong>For a program</strong>, the JSON API accepts the same token, under <code>/api/v1</code>:'
+  mcp_security: 'Treat the token like a password and revoke it if it may have been exposed. The headers, cookies, parameters and bodies of your sources’ requests are never sent to the assistant. The captures, comparisons and runs it starts are limited to 30 per 10 minutes.'
 
 home:
   title: 'Capture State · Track changes in your APIs'

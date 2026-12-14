@@ -272,6 +272,14 @@ guide:
   group_1: 'Em <strong>Coleções de capturas</strong>, crie uma entrada para a coleção e utilize <strong>Capturar as fontes</strong>. Se um pedido falhar, não é guardada nenhuma captura para essa fonte.'
   group_2: 'Crie uma segunda captura da mesma coleção noutro momento.'
   group_3: 'Em <strong>Comparações de coleções</strong>, selecione as duas coleções de capturas, guarde a comparação e utilize <strong>Comparar as capturas</strong> para comparar os resultados fonte a fonte.'
+  mcp_title: 'Conectar um assistente de IA (MCP)'
+  mcp_intro: 'O servidor MCP permite que um assistente de IA, como o Claude Code ou o Claude Desktop, consulte as suas coleções, fontes, capturas, comparações, planejamentos e notificações, e inicie capturas ou comparações quando você pedir. Ele age com as suas permissões: só vê o que você vê aqui.'
+  mcp_1: 'Crie um token na página <a href="{url}">Tokens de acesso à API</a> e copie-o: ele só é exibido uma vez. Nos exemplos abaixo, substitua <code>cs_…</code> por esse token.'
+  mcp_2: '<strong>Claude Code</strong>: execute este comando num terminal.'
+  mcp_3: '<strong>Outros clientes MCP</strong> (arquivo <code>.mcp.json</code> de um projeto, ou configurações do seu cliente): adicione este servidor HTTP.'
+  mcp_4: 'Reinicie ou recarregue o cliente e peça, por exemplo: “Liste as minhas coleções de fontes”, “Resuma as diferenças da última comparação” ou “Capture a fonte Catálogo”. As capturas longas são lidas em partes.'
+  mcp_5: '<strong>Para um programa</strong>, a API JSON aceita o mesmo token, em <code>/api/v1</code>:'
+  mcp_security: 'Trate o token como uma senha e revogue-o se ele puder ter sido exposto. Os cabeçalhos, cookies, parâmetros e corpos das requisições das suas fontes nunca são enviados ao assistente. As capturas, comparações e execuções que ele inicia são limitadas a 30 a cada 10 minutos.'
 
 home:
   title: 'Capture State · Acompanhe as alterações das suas API'

@@ -10,6 +10,15 @@ security:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
+        # Programs: the API and the MCP server, with a personal access token (Authorization: Bearer).
+        api:
+            pattern: '^/(?:api|mcp)(?:/|$)'
+            stateless: true
+            provider: app_users
+            access_token:
+                token_handler: App\Security\ApiTokenHandler
+                failure_handler: App\Security\ApiAuthenticationResponder
+            entry_point: App\Security\ApiAuthenticationResponder
         main:
             lazy: true
             provider: app_users
@@ -24,6 +33,7 @@ security:
                 enable_csrf: true
     access_control:
         - { path: '^/admin(?:/|$)', roles: ROLE_USER }
+        - { path: '^/(?:api|mcp)(?:/|$)', roles: ROLE_USER }
 
 when@test:
     security:
