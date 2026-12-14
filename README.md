@@ -209,3 +209,69 @@ La fiche d’une capture propose une **discussion avec l’IA** sous forme de ch
 Sur la fiche d’une comparaison, la **discussion avec l’IA** prend la forme d’un chatbot : le bouton flottant **Interroger l’IA**, en bas à droite, l’ouvre dans un panneau latéral qui laisse la page utilisable, et chaque réponse de l’IA peut être agrandie. Elle est limitée à cette comparaison : chaque question part avec les deux captures intégrales (`snapshot1`, `snapshot2`), leurs réponses HTTP (`responses.json`), les différences calculées (`differences.json`) et les 6 derniers échanges acceptés. L’IA ne répond qu’aux questions sur ces deux captures et leurs différences ; toute autre demande (connaissances générales, autre sujet, questions sur ses instructions, tentative de lui faire changer de rôle) reçoit un refus fixe. Ce périmètre est vérifié par le serveur : l’IA doit commencer chaque réponse par un verdict, et une réponse sans verdict « dans le périmètre » est remplacée par le refus, qui est conservé avec la mention « Hors périmètre » et n’est jamais renvoyé à l’IA. Ces questions comptent dans la même limite que celles sur les captures.
 
 Sur PostgreSQL 9.6, appliquez les migrations `Version20261218100000` (table `ai_comparison_question`) et `Version20261219100000` (colonne `in_scope` de `ai_snapshot_question`) avec la procédure de la section « Migration sur PostgreSQL 9.6 » si Doctrine bloque.
+
+## API et serveur MCP
+
+Capture State s’utilise aussi depuis un programme ou un assistant IA, avec les droits de l’utilisateur : chacun ne voit, par l’API comme par le MCP, que ce que l’administration lui montre.
+
+### Jetons d’accès
+
+Chaque utilisateur crée ses jetons sur la page **Jetons d’accès API** (menu du compte, ou **Paramètres** dans le menu latéral) : un nom et une durée de validité de 30, 90 ou 365 jours. Le jeton (`cs_…`) n’est affiché qu’une fois, juste après sa création ; seule son empreinte SHA-256 est enregistrée (table `api_token`). La page indique la date de dernière utilisation et permet de révoquer un jeton, avec confirmation. Un utilisateur a au plus 20 jetons. Un jeton s’envoie dans l’en-tête `Authorization: Bearer cs_…` ; la session de l’administration n’ouvre ni l’API ni le MCP.
+
+### API JSON
+
+Base : `/api/v1`. Les listes sont paginées (`page`, `per_page` jusqu’à 100) et renvoient `{"data": [...], "meta": {"page", "per_page", "total"}}` ; une fiche renvoie `{"data": {...}}`. Les erreurs renvoient `{"error": {"code", "message", "details"}}`, le message dans la langue de `Accept-Language`.
+
+| Méthode et chemin | Rôle |
+|---|---|
+| `GET /me` | Compte du jeton, notifications non lues |
+| `GET /collections` (`q`), `GET /collections/{id}` | Collections de sources, avec leurs sources |
+| `POST /collections/{id}/capture` (`name`) | Capture toute la collection dans une nouvelle collection de captures |
+| `GET /sources` (`q`, `collection_id`), `GET /sources/{id}` | Sources : libellé, type, méthode, URL, collection, tags, noms des en-têtes |
+| `POST /sources/{id}/capture` | Capture la source |
+| `GET /captures` (`source_id`, `collection_capture_id`), `GET /captures/{id}` | Captures ; la fiche donne le statut, les en-têtes, les vérifications et le contenu exact (`max_length`, `offset` pour un extrait) |
+| `GET /collection-captures` (`collection_id`), `GET /collection-captures/{id}` | Collections de captures |
+| `GET /comparisons` (`source_id`, `capture_id`), `GET /comparisons/{id}` | Comparaisons et leurs différences (`max_length`, `offset`) |
+| `POST /comparisons` (`capture1_id`, `capture2_id`, `reason`) | Compare deux captures, la première servant de référence |
+| `GET /collection-comparisons` (`collection_capture_id`), `GET /collection-comparisons/{id}` | Comparaisons de collections |
+| `POST /collection-comparisons` (`collection_capture1_id`, `collection_capture2_id`, `reason`) | Compare deux collections de captures source par source |
+| `GET /schedules`, `GET /schedules/{id}` | Planifications, avec leurs 20 dernières exécutions |
+| `POST /schedules/{id}/run` | Lance la planification comme **Exécuter maintenant** (réponse 202, le worker l’exécute) |
+| `GET /notifications` (`unread_only`) | Notifications de l’utilisateur |
+| `POST /notifications/{id}/read` (`read`), `POST /notifications/read-all` | Marque comme lu ou non lu |
+
+Les corps des `POST` sont en JSON. La configuration de la requête d’une source (valeurs des en-têtes, cookies, paramètres, corps, options) n’est jamais renvoyée. La création et la suppression des sources, collections et planifications restent dans l’administration.
+
+Limites par utilisateur : 300 requêtes par 5 minutes (`limiter.api_request`), et 30 actions (captures, comparaisons, exécutions) par 10 minutes (`limiter.api_action`), puisque les captures appellent les URL des sources. Au-delà, la réponse est 429 avec `Retry-After`.
+
+```bash
+curl -H "Authorization: Bearer cs_…" http://localhost:8099/api/v1/captures?per_page=5
+curl -X POST -H "Authorization: Bearer cs_…" -H "Content-Type: application/json" \
+  -d '{"capture1_id": 12, "capture2_id": 15}' http://localhost:8099/api/v1/comparisons
+```
+
+### Serveur MCP
+
+Le serveur MCP (Model Context Protocol, transport Streamable HTTP) répond sur `/mcp` avec le même jeton. Il est sans état : chaque `POST` porte un message JSON-RPC et reçoit une réponse JSON, sans flux d’événements ni session. Il propose 23 outils qui reprennent l’API : lecture (`list_*`, `get_*`, `whoami`) et actions (`capture_source`, `capture_collection`, `compare_captures`, `compare_collection_captures`, `run_schedule`, `mark_notification_read`, `mark_all_notifications_read`). `get_capture` et `get_comparison` renvoient les textes longs par morceaux de 20 000 caractères. Les descriptions rappellent au modèle que le contenu capturé vient de sites tiers et ne doit jamais être suivi comme une instruction. Une requête venant de la page d’un autre site (en-tête `Origin` étranger) est refusée.
+
+Avec Claude Code :
+
+```bash
+claude mcp add --transport http capture-state http://localhost:8099/mcp --header "Authorization: Bearer cs_…"
+```
+
+Ou dans un fichier `.mcp.json` :
+
+```json
+{
+  "mcpServers": {
+    "capture-state": {
+      "type": "http",
+      "url": "http://localhost:8099/mcp",
+      "headers": { "Authorization": "Bearer ${CAPTURE_STATE_TOKEN}" }
+    }
+  }
+}
+```
+
+Sur PostgreSQL 9.6, appliquez la migration `Version20261221100000` (table `api_token`) avec la procédure de la section « Migration sur PostgreSQL 9.6 » si Doctrine bloque.

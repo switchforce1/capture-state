@@ -8,6 +8,7 @@ use App\Entity\Comparison;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
 use App\Notification\ScheduleRunNotifier;
+use App\Repository\ApiTokenRepository;
 use App\Repository\NotificationRepository;
 use Psr\Log\NullLogger;
 use App\Entity\Snapshot;
@@ -236,6 +237,12 @@ class DashboardCest
       Assert::assertStringContainsString('JSON', $sourceRow->text());
       Assert::assertStringNotContainsString('JSON_URL', $sourceRow->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
+      // The guide explains how to connect an AI assistant to the MCP server.
+      $mcpGuide = $owner->getCrawler()->filter('section#mcp');
+      Assert::assertStringContainsString('Connecter un assistant IA (MCP)', $mcpGuide->filter('h2')->text());
+      Assert::assertCount(1, $mcpGuide->filter('a[href$="/admin/api-tokens"]'));
+      Assert::assertSame('claude mcp add --transport http capture-state '.self::BASE_URL.'/mcp --header "Authorization: Bearer cs_…"', $mcpGuide->filter('pre code')->eq(0)->text());
+      Assert::assertSame(self::BASE_URL.'/mcp', json_decode($mcpGuide->filter('pre code')->eq(1)->text(), true)['mcpServers']['capture-state']['url']);
       // The capture list offers to capture a source; the page lists only the user's sources.
       // A capture with verification results shows passed / total in the list.
       $connection->update('snapshot', ['check_results' => json_encode([
@@ -262,6 +269,7 @@ class DashboardCest
       Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
 
       $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker, $accounts['owner']);
+      $this->apiAndMcpReachOnlyTheUsersData($owner, $outsider, $connection, $source, $snapshot, $accounts['outsider']);
       $this->comparesCapturesOfTwoSources($owner, $outsider, $manager, $source, $snapshot, $marker);
       $this->savingIsConfirmed($owner, $connection, $marker);
 
@@ -820,6 +828,105 @@ class DashboardCest
       Assert::assertStringContainsString('Aucune notification pour le moment.', $page->text());
     } finally {
       $connection->delete('notification', ['user_id' => $ownerId]);
+    }
+  }
+
+  /** The API and the MCP server see what the admin shows the token's user, and nothing of a source's secrets. */
+  private function apiAndMcpReachOnlyTheUsersData(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, Source $source, Snapshot $snapshot, User $outsiderAccount): void
+  {
+    $http = HttpClient::create();
+    $call = static function (string $method, string $path, ?string $token, mixed $json = null, array $headers = []) use ($http): array {
+      $options = ['headers' => $headers + ($token === null ? [] : ['Authorization' => "Bearer $token"])];
+      if ($json !== null) {
+        $options['body'] = is_string($json) ? $json : json_encode($json);
+        $options['headers']['Content-Type'] = 'application/json';
+      }
+      $response = $http->request($method, self::BASE_URL.$path, $options);
+      $content = $response->getContent(false);
+
+      return [$response->getStatusCode(), $content === '' ? null : json_decode($content, true), $response->getHeaders(false)];
+    };
+    $mcp = static function (?string $token, string $method, array $params = []) use ($call): array {
+      return $call('POST', '/mcp', $token, ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => (object) $params]);
+    };
+
+    try {
+      // A token is created in the admin and shown once.
+      $this->get($owner, '/admin/api-tokens');
+      $page = $owner->submitForm('Créer le jeton', ['name' => 'Acceptance', 'lifetime' => '30']);
+      $token = $page->filter('[data-cs-api-token-value]')->attr('value');
+      Assert::assertMatchesRegularExpression('/^cs_[0-9a-f]{48}$/', (string) $token);
+      Assert::assertCount(0, $this->get($owner, '/admin/api-tokens')->filter('[data-cs-api-token-value]'));
+      Assert::assertStringContainsString(substr($token, 0, 9).'…', $owner->getCrawler()->filter('.cs-api-token-table')->text());
+      Assert::assertSame(64, strlen((string) $connection->fetchOne('SELECT token_hash FROM api_token WHERE token_hint = ?', [substr($token, 0, 9)])));
+      Assert::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM api_token WHERE token_hash = ?', [$token]));
+      $outsiderToken = (new ApiTokenRepository($connection))->create((int) $outsiderAccount->getId(), 'Outsider', 30)['token'];
+
+      // Without a valid token, nothing.
+      [$status, $body, $headers] = $call('GET', '/api/v1/me', null);
+      Assert::assertSame([401, 'unauthorized'], [$status, $body['error']['code']]);
+      Assert::assertSame('Bearer realm="Capture State"', $headers['www-authenticate'][0]);
+      Assert::assertSame(401, $call('GET', '/api/v1/me', 'cs_'.str_repeat('0', 48))[0]);
+      Assert::assertSame(401, $call('GET', '/api/v1/me', null, null, ['Cookie' => implode('; ', array_map(
+        static fn ($cookie): string => $cookie->getName().'='.$cookie->getValue(),
+        $owner->getCookieJar()->all(),
+      ))])[0], 'The session of the admin does not open the API.');
+      Assert::assertSame(401, $mcp(null, 'tools/list')[0]);
+
+      [$status, $body] = $call('GET', '/api/v1/me', $token);
+      Assert::assertSame([200, $snapshot->getSource()->getSourceGroup()->getOwner()->getUserIdentifier()], [$status, $body['email']]);
+      [, $body] = $call('GET', '/api/v1/sources?collection_id='.$source->getSourceGroup()->getId(), $token);
+      Assert::assertSame(1, $body['meta']['total']);
+      Assert::assertSame($source->getLabel(), $body['data'][0]['label']);
+      Assert::assertSame([], array_intersect(['headers', 'cookies', 'query', 'body', 'options'], array_keys($body['data'][0])));
+      [, $body] = $call('GET', '/api/v1/captures/'.$snapshot->getId().'?max_length=5&offset=1', $token, null, ['Accept-Language' => 'en']);
+      Assert::assertSame(['"priv', true, 17], [$body['data']['content'], $body['data']['content_truncated'], $body['data']['content_length']]);
+      Assert::assertSame('invalid_parameter', $call('GET', '/api/v1/captures?per_page=101', $token)[1]['error']['code']);
+
+      // Another user reaches none of it.
+      Assert::assertSame(404, $call('GET', '/api/v1/sources/'.$source->getId(), $outsiderToken)[0]);
+      Assert::assertSame(404, $call('GET', '/api/v1/captures/'.$snapshot->getId(), $outsiderToken)[0]);
+      Assert::assertNotContains($source->getId(), array_column($call('GET', '/api/v1/sources?per_page=100', $outsiderToken)[1]['data'], 'id'));
+      Assert::assertSame(404, $call('POST', '/api/v1/sources/'.$source->getId().'/capture', $outsiderToken)[0]);
+      Assert::assertSame(404, $call('POST', '/api/v1/comparisons', $outsiderToken, ['capture1_id' => $snapshot->getId(), 'capture2_id' => $snapshot->getId()])[0]);
+
+      // Actions use the builders of the admin.
+      [$status, $body] = $call('POST', '/api/v1/sources/'.$source->getId().'/capture', $token);
+      Assert::assertSame('capture_failed', $body['error']['code'], (string) $status);
+      Assert::assertStringContainsString('Impossible d’interroger la source', implode(' ', $body['error']['details']));
+      [$status, $body] = $call('POST', '/api/v1/comparisons', $token, ['capture1_id' => $snapshot->getId(), 'capture2_id' => $snapshot->getId(), 'reason' => 'Acceptance']);
+      Assert::assertSame([201, false, $snapshot->getId()], [$status, $body['data']['changed'], $body['data']['capture1_id']]);
+      Assert::assertSame('invalid_json', $call('POST', '/api/v1/comparisons', $token, '{')[1]['error']['code']);
+      Assert::assertSame(['page' => 1, 'per_page' => 25, 'total' => 0, 'unread' => 0], $call('GET', '/api/v1/notifications', $token)[1]['meta']);
+
+      // The MCP server offers the same reads and actions as tools.
+      [$status, $body] = $mcp($token, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [], 'clientInfo' => ['name' => 'acceptance', 'version' => '1']]);
+      Assert::assertSame([200, '2025-06-18', 'capture-state'], [$status, $body['result']['protocolVersion'], $body['result']['serverInfo']['name']]);
+      Assert::assertSame(202, $call('POST', '/mcp', $token, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])[0]);
+      $tools = array_column($mcp($token, 'tools/list')[1]['result']['tools'], null, 'name');
+      Assert::assertCount(23, $tools);
+      Assert::assertTrue($tools['get_capture']['annotations']['readOnlyHint']);
+      Assert::assertFalse($tools['capture_source']['annotations']['readOnlyHint']);
+      $result = $mcp($token, 'tools/call', ['name' => 'get_capture', 'arguments' => ['capture_id' => $snapshot->getId()]])[1]['result'];
+      Assert::assertSame([false, '{"private": true}'], [$result['isError'], $result['structuredContent']['content']]);
+      Assert::assertSame($result['structuredContent'], json_decode($result['content'][0]['text'], true));
+      $result = $mcp($outsiderToken, 'tools/call', ['name' => 'get_capture', 'arguments' => ['capture_id' => $snapshot->getId()]])[1]['result'];
+      Assert::assertSame([true, 'not_found'], [$result['isError'], $result['structuredContent']['error']['code']]);
+      Assert::assertSame(-32602, $mcp($token, 'tools/call', ['name' => 'drop_database'])[1]['error']['code']);
+      Assert::assertSame(403, $call('POST', '/mcp', $token, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'], ['Origin' => 'https://elsewhere.example'])[0]);
+      Assert::assertSame(405, $call('GET', '/mcp', $token)[0]);
+
+      // An expired or revoked token no longer opens anything.
+      $connection->executeStatement("UPDATE api_token SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE user_id = ?", [$outsiderAccount->getId()]);
+      Assert::assertSame(401, $call('GET', '/api/v1/me', $outsiderToken)[0]);
+      $page = $this->get($owner, '/admin/api-tokens');
+      Assert::assertCount(1, $page->filter('.modal form[action$="/revoke"]'));
+      $page = $owner->submit($page->filter('.modal form[action$="/revoke"]')->form());
+      Assert::assertStringContainsString('Jeton révoqué.', $page->filter('#flash-messages')->text());
+      Assert::assertSame(401, $call('GET', '/api/v1/me', $token)[0]);
+    } finally {
+      $connection->executeStatement("DELETE FROM comparison WHERE source_id = ? AND reason LIKE 'Acceptance : %'", [$source->getId()]);
+      $connection->executeStatement('DELETE FROM api_token WHERE user_id IN (?, ?)', [$snapshot->getSource()->getSourceGroup()->getOwner()->getId(), $outsiderAccount->getId()]);
     }
   }
 
