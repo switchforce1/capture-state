@@ -232,7 +232,14 @@ class DashboardCest
       Assert::assertStringNotContainsString('JSON_URL', $sourceRow->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
       // The capture list offers to capture a source; the page lists only the user's sources.
+      // A capture with verification results shows passed / total in the list.
+      $connection->update('snapshot', ['check_results' => json_encode([
+        ['source' => 'a', 'rule' => ['kind' => 'ai', 'value' => 'x'], 'passed' => true, 'reason' => 'ok', 'actual' => null],
+        ['source' => 'a', 'rule' => ['kind' => 'path', 'path' => 'b'], 'passed' => false, 'reason' => null, 'actual' => ['nested' => 1]],
+      ])], ['id' => $snapshot->getId()]);
       $snapshotList = $this->get($owner, '/admin/snapshot');
+      Assert::assertSame('1 / 2', $snapshotList->filter(sprintf('tr[data-id="%d"] .badge-danger', $snapshot->getId()))->text());
+      $connection->update('snapshot', ['check_results' => null], ['id' => $snapshot->getId()]);
       Assert::assertCount(1, $snapshotList->filter('.global-actions a[href$="/admin/snapshot/capture"]'));
       $capturePage = $owner->click($snapshotList->filter('.global-actions a[href$="/admin/snapshot/capture"]')->link());
       Assert::assertCount(1, $capturePage->filter(sprintf('select[name="source"] option[value="%d"]', $source->getId())));
