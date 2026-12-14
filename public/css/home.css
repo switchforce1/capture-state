@@ -46,6 +46,19 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
   box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px var(--accent);
 }
 
+.navigation-links {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+}
+
+.navigation-separator {
+  color: #9aa8c0;
+  font-size: 1.1rem;
+  line-height: 1;
+  user-select: none;
+}
+
 .navigation-link {
   color: var(--muted);
   font-size: .92rem;
@@ -180,7 +193,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 
 @media (max-width: 38rem) {
   .navigation { flex-wrap: wrap; gap: .75rem 1rem; }
-  .navigation-link { order: 1; width: 100%; }
+  .navigation-links { order: 1; width: 100%; gap: .75rem; }
   .preview-grid, .workflow-grid { grid-template-columns: 1fr; }
 }
 

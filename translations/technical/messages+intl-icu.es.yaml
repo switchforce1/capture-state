@@ -264,3 +264,24 @@ consent:
   save: 'Guardar mis elecciones'
   learn_more: 'Más información sobre las cookies y sus datos'
   manage: 'Gestionar las cookies'
+
+contact:
+  title: "Contacto"
+  link: "Contacto"
+  intro: "¿Una pregunta o un comentario? Escríbanos: responderemos a la dirección de correo electrónico indicada."
+  name: "Nombre"
+  optional: "(opcional)"
+  email: "Correo electrónico"
+  email_help: "Obligatorio: le responderemos a esta dirección."
+  email_required: "Introduzca su dirección de correo electrónico para que podamos responderle."
+  message: "Mensaje"
+  send: "Enviar el mensaje"
+  sent: "Gracias, su mensaje se ha enviado. Le responderemos por correo electrónico."
+  privacy: "Su nombre, su correo electrónico y su mensaje solo se utilizan para responderle. <a href=\"{url}\">Más información sobre sus datos</a>."
+  unavailable: "El formulario de contacto no está disponible por el momento."
+  too_many: "Demasiados mensajes enviados desde su conexión. Inténtelo de nuevo en unos minutos."
+  send_failed: "No se ha podido enviar el mensaje. Inténtelo más tarde."
+  name_too_long: "El nombre no debe superar {max, number} caracteres."
+  message_length: "El mensaje debe tener entre {min, number} y {max, number} caracteres."
+  mail_subject: "[Capture State] Mensaje de {name}"
+  mail_body: "Nombre: {name}\nCorreo electrónico: {email}\n\n{message}"
