@@ -91,6 +91,7 @@ class DashboardController extends AbstractDashboardController
     public function configureUserMenu(UserInterface $user): UserMenu
     {
         return parent::configureUserMenu($user)->addMenuItems([
+            MenuItem::linkToRoute('notification.title', 'fa fa-bell', 'admin_notifications_index'),
             MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index'),
             // Opens the cookie dialog, see public/js/cookie-consent.js.
             MenuItem::linkToUrl('consent.manage', 'fa fa-cookie-bite', '#')->setCssClass('cs-cookie-settings'),

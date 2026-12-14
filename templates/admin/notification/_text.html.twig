@@ -1,0 +1,7 @@
+{# Title and summary of one notification. Parameter: notification (NotificationRepository::list()). #}
+{% if notification.type == 'schedule_run' %}
+  <span class="cs-notification-title">{{ 'notification.schedule_run'|trans({name: notification.subject}) }}</span>
+  {% if notification.status %}{{ include('admin/schedule/_status.html.twig', {status: notification.status}, with_context: false) }}{% endif %}
+{% else %}
+  <span class="cs-notification-title">{{ notification.subject }}</span>
+{% endif %}

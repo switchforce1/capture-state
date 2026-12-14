@@ -8,7 +8,7 @@
     <ol class="cs-runs-list">
       {% for run in runs %}
         {% set lines = (run.message ?? '')|split("\n") %}
-        <li>
+        <li id="run-{{ run.id }}">
           <div class="cs-runs-head">
             <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'short', timezone: run.schedule.timezone) }}</time>
             {{ include('admin/schedule/_status.html.twig', {status: run.status}, with_context: false) }}
