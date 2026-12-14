@@ -272,6 +272,14 @@ guide:
   group_1: 'Dans <strong>Collections de captures</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.'
   group_2: 'Créez une seconde capture de la même collection à un autre moment.'
   group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux collections de captures, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
+  mcp_title: 'Connecter un assistant IA (MCP)'
+  mcp_intro: 'Le serveur MCP permet à un assistant IA, comme Claude Code ou Claude Desktop, de consulter vos collections, sources, captures, comparaisons, planifications et notifications, et de lancer des captures ou des comparaisons à votre demande. Il agit avec vos droits : il ne voit que ce que vous voyez ici.'
+  mcp_1: 'Créez un jeton sur la page <a href="{url}">Jetons d’accès API</a> et copiez-le : il n’est affiché qu’une fois. Dans les exemples ci-dessous, remplacez <code>cs_…</code> par ce jeton.'
+  mcp_2: '<strong>Claude Code</strong> : exécutez cette commande dans un terminal.'
+  mcp_3: '<strong>Autres clients MCP</strong> (fichier <code>.mcp.json</code> d’un projet, ou configuration de votre client) : ajoutez ce serveur de type HTTP.'
+  mcp_4: 'Redémarrez ou rechargez le client, puis demandez par exemple : « Liste mes collections de sources », « Résume les différences de la dernière comparaison » ou « Capture la source Catalogue ». Les longues captures sont lues par morceaux.'
+  mcp_5: '<strong>Pour un programme</strong>, l’API JSON accepte le même jeton, sous <code>/api/v1</code> :'
+  mcp_security: 'Traitez le jeton comme un mot de passe et révoquez-le s’il a pu être exposé. Les en-têtes, cookies, paramètres et corps des requêtes de vos sources ne sont jamais transmis à l’assistant. Les captures, comparaisons et exécutions qu’il lance sont limitées à 30 par période de 10 minutes.'
 
 home:
   title: 'Capture State · Suivez les changements de vos API'

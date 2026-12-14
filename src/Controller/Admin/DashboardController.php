@@ -92,6 +92,7 @@ class DashboardController extends AbstractDashboardController
     {
         return parent::configureUserMenu($user)->addMenuItems([
             MenuItem::linkToRoute('notification.title', 'fa fa-bell', 'admin_notifications_index'),
+            MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index'),
             MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index'),
             // Opens the cookie dialog, see public/js/cookie-consent.js.
             MenuItem::linkToUrl('consent.manage', 'fa fa-cookie-bite', '#')->setCssClass('cs-cookie-settings'),
@@ -124,6 +125,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('menu.settings');
         yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
         yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
+        yield MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index');
 
         yield MenuItem::section('menu.help');
         yield MenuItem::linkToRoute('menu.guide', 'fa fa-book', 'admin_documentation_guide');

@@ -2030,3 +2030,17 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   .cs-notification { flex-wrap: wrap; }
   .cs-notification-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Personal access tokens to the API and the MCP server (admin/api_token/index.html.twig). */
+.cs-api-tokens { max-width: 960px; }
+.cs-api-token-section { margin-top: 1.75rem; }
+.cs-api-token-section > h2 { margin-bottom: .75rem; }
+.cs-api-token-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: .75rem 1rem; align-items: end; }
+.cs-api-token-created { margin-top: 1rem; }
+.cs-api-token-created .form-control { background: var(--bs-body-bg, #fff); }
+.cs-api-token-table tr.is-new td { background: rgba(25, 135, 84, .08); }
+.cs-api-token-table .badge { margin-left: .35rem; }
+.cs-api-token-code { padding: .75rem 1rem; border-radius: .5rem; background: rgba(127, 127, 127, .1); white-space: pre-wrap; word-break: break-all; }
+@media (max-width: 767.98px) {
+  .cs-api-token-form { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,111 @@
+{# Personal access tokens to the API and the MCP server. See ApiTokenController. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'api_token.title'|trans }}{% endblock %}
+{% block main %}
+  <div class="cs-api-tokens">
+    <p class="text-body-secondary">{{ 'api_token.intro'|trans }}</p>
+
+    {% if created %}
+      <div class="alert alert-success cs-api-token-created" role="status">
+        <h2 class="h5">{{ 'api_token.created_title'|trans({name: created.name}) }}</h2>
+        <p>{{ 'api_token.created_text'|trans }}</p>
+        <label class="form-label" for="cs-api-token-value">{{ 'api_token.value'|trans }}</label>
+        <input id="cs-api-token-value" class="form-control font-monospace" type="text" readonly value="{{ created.token }}" data-cs-api-token-value>
+      </div>
+    {% endif %}
+
+    <section class="cs-api-token-section" aria-labelledby="cs-api-token-new-title">
+      <h2 class="h5" id="cs-api-token-new-title">{{ 'api_token.new'|trans }}</h2>
+      {% if tokens|length >= max %}
+        <p class="cs-empty">{{ 'api_token.limit_reached'|trans({max: max}) }}</p>
+      {% else %}
+        <form method="post" action="{{ path('admin_api_tokens_create') }}" class="cs-api-token-form">
+          <input type="hidden" name="_token" value="{{ csrf_token('api_tokens') }}">
+          <div>
+            <label class="form-label" for="cs-api-token-name">{{ 'api_token.name'|trans }}</label>
+            <input id="cs-api-token-name" class="form-control" type="text" name="name" required maxlength="100" value="{{ name }}" placeholder="{{ 'api_token.name_placeholder'|trans }}">
+          </div>
+          <div>
+            <label class="form-label" for="cs-api-token-lifetime">{{ 'api_token.lifetime'|trans }}</label>
+            <select id="cs-api-token-lifetime" class="form-select" name="lifetime">
+              {% for days in lifetimes %}
+                <option value="{{ days }}"{{ days == 90 ? ' selected' }}>{{ 'api_token.days'|trans({days: days}) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="cs-api-token-submit">
+            <button type="submit" class="btn btn-primary"><i class="fa fa-key" aria-hidden="true"></i> {{ 'api_token.create'|trans }}</button>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+
+    <section class="cs-api-token-section" aria-labelledby="cs-api-token-list-title">
+      <h2 class="h5" id="cs-api-token-list-title">{{ 'api_token.list'|trans }}</h2>
+      {% if tokens is empty %}
+        <p class="cs-empty">{{ 'api_token.empty'|trans }}</p>
+      {% else %}
+        <div class="table-responsive">
+          <table class="table datagrid cs-api-token-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'api_token.name'|trans }}</th>
+                <th scope="col">{{ 'api_token.token'|trans }}</th>
+                <th scope="col">{{ 'api_token.created_at'|trans }}</th>
+                <th scope="col">{{ 'api_token.expires_at'|trans }}</th>
+                <th scope="col">{{ 'api_token.last_used_at'|trans }}</th>
+                <th scope="col"><span class="visually-hidden">{{ 'api_token.actions'|trans }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for token in tokens %}
+                <tr id="api-token-{{ token.id }}"{{ created and created.id == token.id ? ' class="is-new"' }}>
+                  <td>{{ token.name }}</td>
+                  <td><code>{{ token.token_hint }}…</code></td>
+                  <td><time datetime="{{ token.created_at|date('c') }}">{{ token.created_at|format_datetime('medium', 'short') }}</time></td>
+                  <td>
+                    <time datetime="{{ token.expires_at|date('c') }}">{{ token.expires_at|format_datetime('medium', 'short') }}</time>
+                    {% if token.expired %}<span class="badge badge-danger">{{ 'api_token.expired'|trans }}</span>{% endif %}
+                  </td>
+                  <td>
+                    {% if token.last_used_at %}<time datetime="{{ token.last_used_at|date('c') }}">{{ token.last_used_at|format_datetime('medium', 'short') }}</time>{% else %}{{ 'api_token.never_used'|trans }}{% endif %}
+                  </td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-api-token-revoke-{{ token.id }}">
+                      <i class="fa fa-ban" aria-hidden="true"></i> {{ 'api_token.revoke'|trans }}
+                    </button>
+                    <div class="modal fade text-start" id="cs-api-token-revoke-{{ token.id }}" tabindex="-1" aria-labelledby="cs-api-token-revoke-{{ token.id }}-title" aria-hidden="true">
+                      <div class="modal-dialog">
+                        <form class="modal-content" method="post" action="{{ path('admin_api_tokens_revoke', {id: token.id}) }}">
+                          <input type="hidden" name="_token" value="{{ csrf_token('api_tokens') }}">
+                          <div class="modal-header">
+                            <h2 class="modal-title fs-5" id="cs-api-token-revoke-{{ token.id }}-title">{{ 'api_token.revoke_title'|trans({name: token.name}) }}</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+                          </div>
+                          <div class="modal-body"><p class="mb-0">{{ 'api_token.revoke_text'|trans }}</p></div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+                            <button type="submit" class="btn btn-danger">{{ 'api_token.revoke'|trans }}</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="cs-api-token-section" aria-labelledby="cs-api-token-usage-title">
+      <h2 class="h5" id="cs-api-token-usage-title">{{ 'api_token.usage'|trans }}</h2>
+      <p>{{ 'api_token.usage_api'|trans }}</p>
+      <pre class="cs-api-token-code"><code>curl -H "Authorization: Bearer cs_…" {{ url('api_collections') }}</code></pre>
+      <p>{{ 'api_token.usage_mcp'|trans }}</p>
+      <pre class="cs-api-token-code"><code>claude mcp add --transport http capture-state {{ url('mcp') }} --header "Authorization: Bearer cs_…"</code></pre>
+      <p class="text-body-secondary mb-0">{{ 'api_token.usage_security'|trans }}</p>
+    </section>
+  </div>
+{% endblock %}
