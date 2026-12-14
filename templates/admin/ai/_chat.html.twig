@@ -1,19 +1,47 @@
-{# Conversation with the AI about a capture, on its page: every question and
-   its answer, oldest first, kept in ai_snapshot_question, then the composer.
-   Parameters: snapshot, chat (SnapshotCrudController::configureResponseParameters). #}
-<section class="cs-ai-chat mt-4" id="ai-chat" aria-labelledby="ai-chat-title">
+{# Conversation with the AI on a capture page (ai_snapshot_question) or a
+   comparison page (ai_comparison_question): every question and its answer,
+   oldest first, then the composer.
+   Parameter: chat, see SnapshotCrudController::configureResponseParameters()
+   and ComparisonCrudController::chat(). chat.texts is the catalog group of the
+   texts that differ (subtitle, placeholder, enable_connector, history_empty,
+   out_of_scope_badge).
+   With chat.panel, the conversation is a chatbot: a floating button opens it
+   in a side panel (Bootstrap offcanvas) that leaves the page usable.
+   Every answer can be enlarged in a modal, see assets/js/admin/ai-chat.js. #}
+{% set texts = chat.texts %}
+{% set panel = chat.panel|default(false) %}
+{% if panel %}
+  <button type="button" class="cs-ai-chat-launcher" data-bs-toggle="offcanvas" data-bs-target="#ai-chat" aria-controls="ai-chat" data-ai-chat-launcher>
+    <span class="cs-ai-chat-avatar cs-ai-chat-avatar-ai" aria-hidden="true"><i class="fa fa-robot"></i></span>
+    <span class="cs-ai-chat-launcher-label">{{ 'action.ask_ai'|trans }}</span>
+    {% if chat.history is not empty %}
+      <span class="cs-ai-chat-launcher-count" title="{{ 'ai_question.exchange_count'|trans({count: chat.history|length}) }}">
+        {{ chat.history|length }}<span class="visually-hidden"> {{ 'ai_question.exchange_count'|trans({count: chat.history|length}) }}</span>
+      </span>
+    {% endif %}
+  </button>
+{% endif %}
+<section class="cs-ai-chat{{ panel ? ' cs-ai-chat-panel offcanvas offcanvas-end' : ' mt-4' }}" id="ai-chat" aria-labelledby="ai-chat-title"
+  {% if panel %}tabindex="-1" data-bs-scroll="true" data-bs-backdrop="false" data-ai-chat-panel{% endif %}>
   <header class="cs-ai-chat-header">
     <span class="cs-ai-chat-avatar cs-ai-chat-avatar-ai" aria-hidden="true"><i class="fa fa-robot"></i></span>
     <div>
       <h2 class="h5 mb-0" id="ai-chat-title">{{ 'ai_question.title'|trans }}</h2>
-      <p class="cs-ai-chat-subtitle">{{ 'ai_question.subtitle'|trans({count: chat.context_size}) }}</p>
+      <p class="cs-ai-chat-subtitle">{{ (texts ~ '.subtitle')|trans({count: chat.context_size}) }}</p>
     </div>
+    {% if panel %}
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="offcanvas" aria-label="{{ 'common.close'|trans }}"></button>
+    {% endif %}
   </header>
+  {% if chat.scope is defined %}
+    <p class="cs-ai-chat-scope" data-ai-chat-scope><i class="fa fa-shield-halved" aria-hidden="true"></i> {{ chat.scope }}</p>
+  {% endif %}
 
   <ol class="cs-ai-chat-thread" data-ai-chat-thread tabindex="0" aria-label="{{ 'ai_question.thread_label'|trans }}">
     {% for entry in chat.history %}
       {% set mine = entry.user_id is not null and entry.user_id == app.user.id %}
-      <li class="cs-ai-chat-turn" id="question-{{ entry.id }}" data-ai-question="{{ entry.id }}">
+      {% set refused = entry.in_scope is defined and not entry.in_scope %}
+      <li class="cs-ai-chat-turn{{ refused ? ' is-out-of-scope' }}" id="question-{{ entry.id }}" data-ai-question="{{ entry.id }}">
         <div class="cs-ai-chat-msg cs-ai-chat-msg-user{{ mine ? ' is-mine' }}">
           <div class="cs-ai-chat-bubble cs-ai-chat-question">{{ entry.question }}</div>
           <div class="cs-ai-chat-meta">
@@ -30,8 +58,12 @@
               <div class="cs-ai-markdown-rendered" data-cs-ai-panel="rendered">{{ entry.markdown|markdown_to_html }}</div>
               <pre class="cs-ai-history-markdown" data-cs-ai-panel="source" hidden>{{ entry.markdown }}</pre>
               <div class="cs-ai-chat-meta">
+                {% if refused %}<span class="badge badge-warning text-bg-warning" data-ai-out-of-scope>{{ (texts ~ '.out_of_scope_badge')|trans }}</span>{% endif %}
                 {% if entry.provider %}<span>{{ entry.provider }}{% if entry.model %} · {{ entry.model }}{% endif %}</span>{% endif %}
                 <span class="cs-ai-chat-tools">
+                  <button type="button" class="btn btn-link btn-sm" data-ai-chat-expand title="{{ 'ai_question.expand'|trans }}">
+                    <i class="fa fa-up-right-and-down-left-from-center" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai_question.expand'|trans }}</span>
+                  </button>
                   <button type="button" class="btn btn-link btn-sm" aria-pressed="false" data-cs-ai-view="source" title="{{ 'ai.view_source'|trans }}">
                     <i class="fa fa-code" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.view_source'|trans }}</span>
                   </button>
@@ -51,7 +83,7 @@
         {% if mine %}
           <div class="modal fade" id="ai-question-delete-{{ entry.id }}" tabindex="-1" aria-labelledby="ai-question-delete-{{ entry.id }}-title" aria-hidden="true">
             <div class="modal-dialog">
-              <form class="modal-content" method="post" action="{{ path('admin_snapshot_ask_delete', {id: snapshot.id, question: entry.id}) }}">
+              <form class="modal-content" method="post" action="{{ path(chat.delete_route, {id: chat.subject_id, question: entry.id}) }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('ai_question_delete_' ~ entry.id) }}">
                 <div class="modal-header">
                   <h2 class="modal-title fs-5" id="ai-question-delete-{{ entry.id }}-title">{{ 'ai_question.delete_title'|trans }}</h2>
@@ -70,19 +102,19 @@
         {% endif %}
       </li>
     {% else %}
-      <li class="cs-ai-chat-empty" data-ai-chat-empty>{{ 'ai_question.history_empty'|trans }}</li>
+      <li class="cs-ai-chat-empty" data-ai-chat-empty>{{ (texts ~ '.history_empty')|trans }}</li>
     {% endfor %}
   </ol>
 
   {% if chat.choices is empty %}
-    <p class="cs-ai-chat-disabled">{{ 'ai_question.enable_connector'|trans({url: path('admin_ai_settings_index')})|raw }}</p>
+    <p class="cs-ai-chat-disabled">{{ (texts ~ '.enable_connector')|trans({url: path('admin_ai_settings_index')})|raw }}</p>
   {% else %}
     {# Sent as is, without preview; ai-chat.js shows the question and a typing indicator meanwhile. #}
-    <form method="post" action="{{ path('admin_snapshot_ask', {id: snapshot.id}) }}" class="cs-ai-chat-composer" data-ai-chat-form>
-      <input type="hidden" name="_token" value="{{ csrf_token('ai_ask_' ~ snapshot.id) }}">
+    <form method="post" action="{{ chat.ask_url }}" class="cs-ai-chat-composer" data-ai-chat-form>
+      <input type="hidden" name="_token" value="{{ csrf_token(chat.csrf_id) }}">
       <label class="visually-hidden" for="ai-question">{{ 'ai_question.question'|trans }}</label>
       <textarea class="form-control" id="ai-question" name="question" rows="2" required maxlength="{{ chat.max_length }}"
-        placeholder="{{ 'ai_question.placeholder'|trans }}" data-ai-chat-input>{{ chat.question }}</textarea>
+        placeholder="{{ (texts ~ '.placeholder')|trans }}" data-ai-chat-input>{{ chat.question }}</textarea>
       <div class="cs-ai-chat-composer-bar">
         <label class="visually-hidden" for="ai-connector">{{ 'ai_question.connector'|trans }}</label>
         <select class="form-select form-select-sm" id="ai-connector" name="connector" required title="{{ 'ai_question.connector'|trans }}">
@@ -99,3 +131,25 @@
     </form>
   {% endif %}
 </section>
+
+{# An answer enlarged: filled by ai-chat.js with a copy of the answer as shown. #}
+<div class="modal fade cs-ai-chat-expanded" id="ai-chat-answer" tabindex="-1" aria-labelledby="ai-chat-answer-title" aria-hidden="true" data-ai-chat-expanded>
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="cs-ai-chat-avatar cs-ai-chat-avatar-ai me-2" aria-hidden="true"><i class="fa fa-robot"></i></span>
+        <div class="min-w-0">
+          <h2 class="modal-title fs-5" id="ai-chat-answer-title">{{ 'ai_question.expanded_title'|trans }}</h2>
+          <p class="cs-ai-chat-expanded-question mb-0" data-ai-chat-expanded-question></p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="cs-ai-markdown-rendered" data-ai-chat-expanded-body></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.close'|trans }}</button>
+      </div>
+    </div>
+  </div>
+</div>

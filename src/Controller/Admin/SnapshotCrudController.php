@@ -32,6 +32,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 class SnapshotCrudController extends AbstractCrudController
@@ -92,6 +94,14 @@ class SnapshotCrudController extends AbstractCrudController
             // A question that failed comes back in the composer, with its connector.
             $draft = $request->getSession()->remove(self::DRAFT.$snapshot->getId());
             $responseParameters->set('ai_chat', [
+                'texts' => 'ai_question',
+                // A chatbot: a floating button opens the conversation in a side panel.
+                'panel' => true,
+                'scope' => $this->trans('ai_question.scope'),
+                'ask_url' => $this->generateUrl('admin_snapshot_ask', ['id' => $snapshot->getId()]),
+                'delete_route' => 'admin_snapshot_ask_delete',
+                'subject_id' => $snapshot->getId(),
+                'csrf_id' => 'ai_ask_'.$snapshot->getId(),
                 'history' => $this->questions->listFor($snapshot),
                 'choices' => $this->connectors->listFor($user, true),
                 'prompt' => AiCaptureQuestion::promptFor($request->getLocale()),
@@ -107,13 +117,19 @@ class SnapshotCrudController extends AbstractCrudController
     }
 
     /**
-     * Sends a question in plain language about a capture to one of the user's
-     * AI connectors, with the latest exchanges of its conversation, then goes
-     * back to the conversation on the capture page.
+     * Sends a question in plain language about a capture and its source to one
+     * of the user's AI connectors, with the latest in-scope exchanges of its
+     * conversation, then goes back to the conversation on the capture page. A
+     * question outside this scope gets a fixed refusal, see AiCaptureQuestion.
      */
     #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
-    public function askAi(Request $request, #[CurrentUser] User $user, AiCaptureQuestion $ai, ConnectorVault $vault): Response
-    {
+    public function askAi(
+        Request $request,
+        #[CurrentUser] User $user,
+        AiCaptureQuestion $ai,
+        ConnectorVault $vault,
+        #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
+    ): Response {
         $snapshot = $this->findSnapshot($request);
         if (!$request->isMethod('POST')) {
             return $this->redirectToConversation($snapshot);
@@ -130,12 +146,19 @@ class SnapshotCrudController extends AbstractCrudController
             if ($item === null) {
                 throw new UserMessageException('error.ai_connector_unavailable');
             }
-            $markdown = $ai->ask(
+            if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
+                throw new UserMessageException('error.ai_question_rate_limited');
+            }
+            $answer = $ai->ask(
                 AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
                 AiCaptureQuestion::message($snapshot, $question, $this->questions->listFor($snapshot)),
                 $this->comparisonBuilder->snapshotFiles($snapshot), $request->getLocale(),
             );
-            $id = $this->questions->record($snapshot, $user, $question, $item['provider'], $item['model'], $request->getLocale(), $markdown);
+            // Out of scope: what the AI wrote is dropped, the refusal is recorded in its place.
+            $id = $this->questions->record(
+                $snapshot, $user, $question, $answer !== null, $item['provider'], $item['model'], $request->getLocale(),
+                $answer ?? $this->trans('ai_question.out_of_scope'),
+            );
 
             return $this->redirectToConversation($snapshot, 'question-'.$id);
         } catch (\JsonException) {

@@ -1,28 +1,85 @@
 import { t } from './i18n';
 
-// Conversation with the AI on a capture page: the thread opens on its latest
-// message, Enter sends (Shift+Enter for a new line), and while the provider
-// answers the question shows in the thread with a typing indicator.
+// Conversation with the AI on a capture or comparison page: the thread opens
+// on its latest message, Enter sends (Shift+Enter for a new line), and while
+// the provider answers the question shows in the thread with a typing
+// indicator. On a comparison page the conversation is a chatbot: a floating
+// button opens it in a side panel, which also opens by itself when the page
+// comes back from a question (#ai-chat or #question-n). Any answer can be
+// enlarged in a modal.
+
+// Shows a copy of the answer as displayed, already escaped by the server.
+const initExpand = () => {
+    const modal = document.querySelector('[data-ai-chat-expanded]');
+    if (!modal || !window.bootstrap?.Modal) {
+        return;
+    }
+    const body = modal.querySelector('[data-ai-chat-expanded-body]');
+    const question = modal.querySelector('[data-ai-chat-expanded-question]');
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-ai-chat-expand]');
+        const turn = button?.closest('.cs-ai-chat-turn');
+        const answer = turn?.querySelector('[data-cs-ai-panel="rendered"]');
+        if (!answer) {
+            return;
+        }
+        body.replaceChildren(...Array.from(answer.cloneNode(true).childNodes));
+        const text = turn.querySelector('.cs-ai-chat-question')?.textContent.trim() ?? '';
+        question.textContent = text;
+        question.title = text;
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    });
+    // The copy goes when the modal closes, and focus returns to the panel.
+    modal.addEventListener('hidden.bs.modal', () => body.replaceChildren());
+};
+
 export const initAiChat = () => {
     const form = document.querySelector('[data-ai-chat-form]');
     const thread = document.querySelector('[data-ai-chat-thread]');
     if (!thread) {
         return;
     }
+    initExpand();
 
     const target = window.location.hash.startsWith('#question-') ? document.querySelector(window.location.hash) : null;
-    if (target && thread.contains(target)) {
-        thread.scrollTop = target.offsetTop - thread.offsetTop - 8;
-    } else {
-        thread.scrollTop = thread.scrollHeight;
+    const scrollThread = () => {
+        if (target && thread.contains(target)) {
+            thread.scrollTop = target.offsetTop - thread.offsetTop - 8;
+        } else {
+            thread.scrollTop = thread.scrollHeight;
+        }
+    };
+    scrollThread();
+
+    const input = form?.querySelector('[data-ai-chat-input]');
+    const panel = document.querySelector('[data-ai-chat-panel]');
+    if (panel && window.bootstrap?.Offcanvas) {
+        // Fixed to the window: out of the page cards, whose styles could hold them.
+        const launcher = document.querySelector('[data-ai-chat-launcher]');
+        document.body.append(...[launcher, panel, document.querySelector('[data-ai-chat-expanded]')].filter(Boolean));
+        const offcanvas = window.bootstrap.Offcanvas.getOrCreateInstance(panel);
+        panel.addEventListener('shown.bs.offcanvas', () => {
+            scrollThread();
+            input?.focus({ preventScroll: true });
+        });
+        // Links to the conversation, such as the "Ask the AI" page action, open the panel.
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest('a[href="#ai-chat"]');
+            if (link) {
+                event.preventDefault();
+                offcanvas.show();
+            }
+        });
+        if (window.location.hash === '#ai-chat' || (target && thread.contains(target))) {
+            offcanvas.show();
+        }
     }
     if (!form) {
         return;
     }
 
-    const input = form.querySelector('[data-ai-chat-input]');
     const submit = form.querySelector('[data-ai-chat-submit]');
-    if (window.location.hash === '#ai-chat') {
+    if (window.location.hash === '#ai-chat' && !panel) {
         input.focus({ preventScroll: true });
     }
 

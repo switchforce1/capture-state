@@ -31,6 +31,11 @@ class CaptureSchedule
   public const AI_DIFF = 'diff';
   public const AI_CAPTURES = 'captures';
 
+  /** When the owner gets a notification of a run, see App\Notification\ScheduleRunNotifier. */
+  public const NOTIFY_ALWAYS = 'always';
+  public const NOTIFY_PROBLEMS = 'problems';
+  public const NOTIFY_NEVER = 'never';
+
   public const STATUS_QUEUED = 'queued';
   public const STATUS_RUNNING = 'running';
   public const STATUS_SUCCESS = 'success';
@@ -130,6 +135,11 @@ class CaptureSchedule
   /** Language of the AI answers, the interface language of whoever saved the schedule. */
   #[ORM\Column(length: 5)]
   private string $aiLocale = 'fr';
+
+  /** Notifications of the runs for the owner: every run, only those with a problem, or none. */
+  #[ORM\Column(length: 16, options: ['default' => self::NOTIFY_ALWAYS])]
+  #[Assert\Choice(choices: [self::NOTIFY_ALWAYS, self::NOTIFY_PROBLEMS, self::NOTIFY_NEVER])]
+  private string $notify = self::NOTIFY_ALWAYS;
 
   /**
    * Verifications run on each capture, see App\Check\CheckRule.
@@ -557,6 +567,28 @@ class CaptureSchedule
     $this->aiConnectorId = $aiConnectorId;
 
     return $this;
+  }
+
+  public function getNotify(): string
+  {
+    return $this->notify;
+  }
+
+  public function setNotify(string $notify): self
+  {
+    $this->notify = $notify;
+
+    return $this;
+  }
+
+  /** Whether a run that ended with this status gives the owner a notification. */
+  public function notifiesOf(string $status): bool
+  {
+    return match ($this->notify) {
+      self::NOTIFY_NEVER => false,
+      self::NOTIFY_PROBLEMS => $status !== self::STATUS_SUCCESS,
+      default => true,
+    };
   }
 
   public function getAiLocale(): string

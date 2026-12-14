@@ -14,6 +14,7 @@ use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
+use App\Notification\ScheduleRunNotifier;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
 use App\Scheduler\Message\RunCaptureSchedule;
@@ -27,7 +28,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * Runs one schedule: a new capture of its collection or source, then a
  * comparison with the previous capture or with the chosen reference, the
  * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
- * schedule instead of being retried, since a retry would capture again.
+ * schedule instead of being retried, since a retry would capture again. The owner gets the report of each finished
+ * run as a notification, as the schedule asks.
  */
 #[AsMessageHandler]
 final class RunCaptureScheduleHandler
@@ -43,6 +45,7 @@ final class RunCaptureScheduleHandler
     private readonly TranslatorInterface $translator,
     private readonly ScheduleChecker $checker,
     private readonly ScheduledAnalysis $analysis,
+    private readonly ScheduleRunNotifier $notifier,
   ) {
   }
 
@@ -134,12 +137,13 @@ final class RunCaptureScheduleHandler
     return $run;
   }
 
-  /** Records the outcome in the history and as the schedule's last run. */
+  /** Records the outcome in the history and as the schedule's last run, then reports it to the owner. */
   private function finish(CaptureScheduleRun $run, string $status, string $message, SourceGroupSnapshot|Snapshot|null $capture = null, SourceGroupComparison|Comparison|null $comparison = null): void
   {
     $run->finish($status, $message, $this->clock->now(), $capture, $comparison);
     $run->getSchedule()->recordRun($status, $message, $capture, $run->getStartedAt() ?? $run->getQueuedAt());
     $this->entityManager->flush();
+    $this->notifier->notify($run);
   }
 
   /** @return array{?SourceGroupSnapshot, int, list<string>} */

@@ -1,0 +1,129 @@
+{# The user's notifications, newest first, kept until deleted. See NotificationController. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'notification.title'|trans }}{% endblock %}
+{% block page_actions %}
+  {% if unread > 0 %}
+    <form method="post" action="{{ path('admin_notifications_read_all') }}" class="d-inline">
+      <input type="hidden" name="_token" value="{{ csrf_token('notifications') }}">
+      <input type="hidden" name="filter" value="{{ unread_only ? 'unread' }}">
+      <button type="submit" class="btn btn-secondary"><i class="fa fa-check-double" aria-hidden="true"></i> {{ 'notification.mark_all_read'|trans }}</button>
+    </form>
+  {% endif %}
+  {% if total > 0 and not unread_only %}
+    <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#cs-notifications-delete-read">
+      <i class="fa fa-trash" aria-hidden="true"></i> {{ 'notification.delete_read'|trans }}
+    </button>
+  {% endif %}
+{% endblock %}
+{% block main %}
+  <div class="cs-notification-page">
+    <p class="text-body-secondary">{{ 'notification.intro'|trans }}</p>
+    <nav class="nav nav-pills cs-notification-filters mb-3" aria-label="{{ 'notification.filter'|trans }}">
+      <a class="nav-link{{ not unread_only ? ' active' }}" href="{{ path('admin_notifications_index') }}" {{ not unread_only ? 'aria-current="page"' }}>{{ 'notification.filter_all'|trans }}</a>
+      <a class="nav-link{{ unread_only ? ' active' }}" href="{{ path('admin_notifications_index', {filter: 'unread'}) }}" {{ unread_only ? 'aria-current="page"' }}>
+        {{ 'notification.filter_unread'|trans }} <span class="badge badge-secondary">{{ unread }}</span>
+      </a>
+    </nav>
+
+    {% if notifications is empty %}
+      <p class="cs-empty">{{ (unread_only ? 'notification.empty_unread' : 'notification.empty')|trans }}</p>
+    {% else %}
+      <ul class="cs-notification-list">
+        {% for notification in notifications %}
+          {% set unread_item = notification.read_at is null %}
+          <li class="cs-notification{{ unread_item ? ' is-unread' }}" id="notification-{{ notification.id }}">
+            <span class="cs-notifications-dot" aria-hidden="true"></span>
+            <div class="cs-notification-body">
+              <div class="cs-notification-head">
+                {{ include('admin/notification/_text.html.twig', {notification: notification}, with_context: false) }}
+                {% if unread_item %}<span class="visually-hidden">{{ 'notification.unread'|trans }}</span>{% endif %}
+              </div>
+              {% if notification.body %}
+                {% set lines = notification.body|split("\n") %}
+                <p class="cs-notification-summary">{{ lines|first }}</p>
+                {% if lines|length > 1 %}
+                  <ul class="cs-runs-errors">{% for line in lines|slice(1) %}<li>{{ line }}</li>{% endfor %}</ul>
+                {% endif %}
+              {% endif %}
+              <div class="cs-notification-meta">
+                <time datetime="{{ notification.created_at|date('c') }}">{{ notification.created_at|format_datetime('medium', 'short') }}</time>
+                {% if notification.snapshot_id %}<a href="{{ path('admin_snapshot_detail', {entityId: notification.snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+                {% if notification.group_snapshot_id %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: notification.group_snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+                {% if notification.comparison_id %}<a href="{{ path('admin_comparison_detail', {entityId: notification.comparison_id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+                {% if notification.group_comparison_id %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: notification.group_comparison_id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              </div>
+            </div>
+            <div class="cs-notification-actions">
+              {% if notification.schedule_id %}
+                <form method="post" action="{{ path('admin_notifications_open', {id: notification.id}) }}">
+                  <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
+                  <button type="submit" class="btn btn-sm btn-outline-primary">{{ 'notification.open_report'|trans }}</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ path('admin_notifications_read', {id: notification.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
+                <input type="hidden" name="read" value="{{ unread_item ? '1' : '0' }}">
+                <input type="hidden" name="filter" value="{{ unread_only ? 'unread' }}">
+                <input type="hidden" name="page" value="{{ page }}">
+                <button type="submit" class="btn btn-sm btn-link" title="{{ (unread_item ? 'notification.mark_read' : 'notification.mark_unread')|trans }}">
+                  <i class="fa {{ unread_item ? 'fa-envelope-open' : 'fa-envelope' }}" aria-hidden="true"></i>
+                  <span class="visually-hidden">{{ (unread_item ? 'notification.mark_read' : 'notification.mark_unread')|trans }}</span>
+                </button>
+              </form>
+              <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-notification-delete-{{ notification.id }}" title="{{ 'notification.delete'|trans }}">
+                <i class="fa fa-trash" aria-hidden="true"></i><span class="visually-hidden">{{ 'notification.delete'|trans }}</span>
+              </button>
+            </div>
+            <div class="modal fade" id="cs-notification-delete-{{ notification.id }}" tabindex="-1" aria-labelledby="cs-notification-delete-{{ notification.id }}-title" aria-hidden="true">
+              <div class="modal-dialog">
+                <form class="modal-content" method="post" action="{{ path('admin_notifications_delete', {id: notification.id}) }}">
+                  <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
+                  <input type="hidden" name="filter" value="{{ unread_only ? 'unread' }}">
+                  <input type="hidden" name="page" value="{{ page }}">
+                  <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="cs-notification-delete-{{ notification.id }}-title">{{ 'notification.delete_title'|trans }}</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+                  </div>
+                  <div class="modal-body"><p class="mb-0">{{ 'notification.delete_text'|trans }}</p></div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+                    <button type="submit" class="btn btn-danger">{{ 'notification.delete'|trans }}</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if pages > 1 %}
+        <nav class="cs-notification-pages mt-3" aria-label="{{ 'notification.pages'|trans }}">
+          <ul class="pagination">
+            {% for p in 1..pages %}
+              <li class="page-item{{ p == page ? ' active' }}">
+                <a class="page-link" href="{{ path('admin_notifications_index', {page: p}|merge(unread_only ? {filter: 'unread'} : {})) }}" {{ p == page ? 'aria-current="page"' }}>{{ p }}</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </nav>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  <div class="modal fade" id="cs-notifications-delete-read" tabindex="-1" aria-labelledby="cs-notifications-delete-read-title" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="{{ path('admin_notifications_delete_read') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('notifications') }}">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="cs-notifications-delete-read-title">{{ 'notification.delete_read_title'|trans }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+        </div>
+        <div class="modal-body"><p class="mb-0">{{ 'notification.delete_read_text'|trans }}</p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+          <button type="submit" class="btn btn-danger">{{ 'notification.delete_read'|trans }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

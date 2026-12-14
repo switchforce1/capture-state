@@ -251,6 +251,8 @@ class CaptureScheduleCrudController extends AbstractCrudController
     if ($pageName === Crud::PAGE_DETAIL) {
       yield TextareaField::new('lastMessage', 'field.schedule_last_message');
       yield TextField::new('owner.userIdentifier', 'field.owner');
+      yield TextField::new('notify', 'field.schedule_notify')
+        ->formatValue(fn (mixed $value): string => $this->trans('schedule.notify.'.$value));
       yield DateTimeField::new('createdAt', 'field.created_at');
     }
   }
@@ -290,6 +292,17 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield FormField::addFieldset('schedule.step.summary')->addCssClass('cs-wizard-step cs-wizard-step-summary');
     yield BooleanField::new('enabled', 'field.schedule_enabled')
       ->setHelp('field.schedule_enabled_help')
+      ->setColumns(12);
+    // The report of each run reaches the owner as a notification (bell of the header).
+    yield ChoiceField::new('notify', 'field.schedule_notify')
+      ->setChoices([
+        'schedule.notify.always' => CaptureSchedule::NOTIFY_ALWAYS,
+        'schedule.notify.problems' => CaptureSchedule::NOTIFY_PROBLEMS,
+        'schedule.notify.never' => CaptureSchedule::NOTIFY_NEVER,
+      ])
+      ->renderExpanded()
+      ->setRequired(true)
+      ->setHelp('field.schedule_notify_help')
       ->setColumns(12);
   }
 
