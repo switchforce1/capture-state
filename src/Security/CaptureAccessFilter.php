@@ -23,8 +23,10 @@ final class CaptureAccessFilter extends SQLFilter
       SourceGroup::class => $this->sourceGroupAccess($alias),
       Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
       // A schedule targets a collection or a single source, the other one is null.
+      // The source it is compared with must be accessible too, like both captures of a comparison.
       CaptureSchedule::class => '('.$this->accessibleGroup("$alias.source_group_id")
-        .' OR '.$this->accessibleSource("$alias.source_id").')',
+        .' OR '.$this->accessibleSource("$alias.source_id").')'
+        ." AND ($alias.compared_source_id IS NULL OR ".$this->accessibleSource("$alias.compared_source_id").')',
       Snapshot::class => $this->snapshotAccess($alias),
       Comparison::class => $this->accessibleSource("$alias.source_id")
         .' AND '.$this->accessibleSnapshot("$alias.snapshot1_id")

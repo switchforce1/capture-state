@@ -26,7 +26,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Runs one schedule: a new capture of its collection or source, then a
- * comparison with the previous capture or with the chosen reference, the
+ * comparison with the previous capture, the chosen reference or another source captured by the same run, the
  * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
  * schedule instead of being retried, since a retry would capture again. The owner gets the report of each finished
  * run as a notification, as the schedule asks.
@@ -77,7 +77,7 @@ final class RunCaptureScheduleHandler
     $this->entityManager->flush();
 
     try {
-      [$capture, $count, $errors] = $schedule->isSourceTarget()
+      [$capture, $snapshots, $errors] = $schedule->isSourceTarget()
         ? $this->captureSource($schedule)
         : $this->captureCollection($schedule, $now);
 
@@ -91,10 +91,10 @@ final class RunCaptureScheduleHandler
       $comparison = null;
       $comparisons = [];
       if ($schedule->getComparisonMode() !== CaptureSchedule::COMPARE_NONE) {
-        [$comparisonCount, $comparison, $comparisons] = $this->compare($schedule, $capture, $errors);
+        [$comparisonCount, $comparison, $comparisons] = $this->compare($schedule, $capture, $snapshots, $errors);
       }
 
-      $checks = $this->checker->check($schedule, $capture instanceof Snapshot ? [$capture] : $capture->getSnapshots());
+      $checks = $this->checker->check($schedule, $snapshots);
       $run->setCheckResults($checks);
 
       $analysed = null;
@@ -110,7 +110,7 @@ final class RunCaptureScheduleHandler
         $errors === [] => CaptureSchedule::STATUS_SUCCESS,
         default => CaptureSchedule::STATUS_PARTIAL,
       };
-      $summary = $this->summary($count, $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)]);
+      $summary = $this->summary(count($snapshots), $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)]);
       $this->finish($run, $status, $summary, $capture, $comparison);
     } catch (\Throwable $exception) {
       $this->logger->error('Capture schedule {id} failed: {message}', [
@@ -146,7 +146,7 @@ final class RunCaptureScheduleHandler
     $this->notifier->notify($run);
   }
 
-  /** @return array{?SourceGroupSnapshot, int, list<string>} */
+  /** @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>} */
   private function captureCollection(CaptureSchedule $schedule, \DateTimeImmutable $now): array
   {
     $groupSnapshot = new SourceGroupSnapshot()
@@ -154,7 +154,7 @@ final class RunCaptureScheduleHandler
       ->setName(sprintf('%s · %s', $schedule->getName(), $now->format('Y-m-d H:i')));
     ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture($groupSnapshot);
     if ($snapshots === []) {
-      return [null, 0, $errors];
+      return [null, [], $errors];
     }
 
     $this->entityManager->persist($groupSnapshot);
@@ -163,34 +163,46 @@ final class RunCaptureScheduleHandler
     }
     $this->entityManager->flush();
 
-    return [$groupSnapshot, count($snapshots), $errors];
-  }
-
-  /** @return array{?Snapshot, int, list<string>} */
-  private function captureSource(CaptureSchedule $schedule): array
-  {
-    ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->captureSources([$schedule->getSource()]);
-    $snapshot = $snapshots[0] ?? null;
-    if ($snapshot === null) {
-      return [null, 0, $errors];
-    }
-
-    $this->entityManager->persist($snapshot);
-    $this->entityManager->flush();
-
-    return [$snapshot, 1, $errors];
+    return [$groupSnapshot, $snapshots, $errors];
   }
 
   /**
-   * Compares the new capture with the chosen reference or with the previous capture.
+   * Captures the source and, to compare two sources, the other one right after.
+   * The run keeps the capture of its source or, when that one failed, the other's.
    *
-   * @param list<string> $errors
+   * @return array{?Snapshot, list<Snapshot>, list<string>}
+   */
+  private function captureSource(CaptureSchedule $schedule): array
+  {
+    ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->captureSources(array_filter([
+      $schedule->getSource(),
+      $schedule->comparesSources() ? $schedule->getComparedSource() : null,
+    ]));
+    foreach ($snapshots as $snapshot) {
+      $this->entityManager->persist($snapshot);
+    }
+    $this->entityManager->flush();
+
+    return [$snapshots[0] ?? null, $snapshots, $errors];
+  }
+
+  /**
+   * Compares the new capture with the chosen reference, with the previous capture
+   * or, as the first capture, with the one of the other source.
+   *
+   * @param list<Snapshot> $snapshots the captures of this run
+   * @param list<string>   $errors
    *
    * @return array{int, SourceGroupComparison|Comparison|null, list<Comparison>}
    */
-  private function compare(CaptureSchedule $schedule, SourceGroupSnapshot|Snapshot $current, array &$errors): array
+  private function compare(CaptureSchedule $schedule, SourceGroupSnapshot|Snapshot $current, array $snapshots, array &$errors): array
   {
-    if ($schedule->getComparisonMode() === CaptureSchedule::COMPARE_REFERENCE) {
+    if ($schedule->comparesSources()) {
+      [$base, $current] = count($snapshots) === 2 ? $snapshots : [null, $current];
+      if ($base === null) {
+        $errors[] = $this->translator->trans($schedule->getComparedSource() === null ? 'schedule.compared_source_deleted' : 'schedule.compared_source_not_captured');
+      }
+    } elseif ($schedule->getComparisonMode() === CaptureSchedule::COMPARE_REFERENCE) {
       $base = $schedule->getReference();
       if ($base === null) {
         $errors[] = $this->translator->trans('schedule.reference_deleted');
