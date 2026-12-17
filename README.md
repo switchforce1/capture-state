@@ -152,6 +152,33 @@ Le code des utilisateurs s’exécute dans [QuickJS](https://github.com/justjake
 
 Le worker a donc besoin de Node.js 24 et des dépendances npm de production (`npm ci --omit=dev` suffit) dans le répertoire de l’application. L’image Docker `php` les fournit déjà. `JS_SANDBOX_NODE` permet d’indiquer le chemin de `node` s’il n’est pas dans le `PATH`.
 
+## Parcours web
+
+Une source de type **Page web** (code `WEB_PAGE`, capturée comme du HTML) peut porter des **parcours** : **Configuration → Parcours**, ou **Nouveau parcours** sur la fiche de la source. Un parcours commence à l’adresse de la source, avec ses cookies, ses en-têtes et ses paramètres de requête, dans un vrai navigateur (Chromium). Il s’écrit de deux façons :
+
+- **Code JavaScript** : chaque appel attend le navigateur, par exemple
+
+  ```js
+  step("Connexion");
+  page.fill("#email", "demo@example.com");
+  page.click("button[type=submit]");
+  expectText("h1", "Bienvenue");
+  assert(page.count(".produit") > 0, "Au moins un produit");
+  ```
+
+  `page` propose `goto`, `click`, `fill`, `press`, `select`, `check`, `uncheck`, `hover`, `waitFor` et `wait(ms)` pour agir (sélecteurs CSS ou Playwright, comme `text=Connexion`), `text`, `value`, `attr`, `exists`, `count`, `url()` et `title()` pour lire ; `assert`, `expectText` et `step` vérifient et jalonnent. Le parcours échoue à la première erreur non rattrapée.
+- **Langage naturel** : une description des actions et des vérifications attendues. À chaque étape, l’IA reçoit l’objectif, les actions déjà faites et la page courante (adresse, titre, texte visible, éléments interactifs numérotés), puis choisit une action dans une liste fermée, jusqu’à sa conclusion. Le serveur refuse toute autre réponse et toute action sur un élément absent de la page ; après une seconde réponse invalide, le test s’arrête. Le parcours utilise un connecteur IA de son propriétaire : chaque étape est un appel facturé. Les cookies, en-têtes et options de la source ne sont jamais envoyés à l’IA.
+
+**Tester le parcours** met un test en file d’attente pour le worker ; la fiche du parcours affiche ses étapes au fur et à mesure, avec une copie d’écran de chaque action. Les 10 derniers tests de chaque parcours sont conservés. Un seul test à la fois par parcours, 20 au plus par utilisateur en 10 minutes ; un test dure au plus 2 minutes (5 en langage naturel) et 60 étapes (25 actions de l’IA).
+
+### Service navigateur
+
+Le service `browser` du `docker-compose.yml` fait tourner le serveur [Playwright](https://playwright.dev) (Chromium headless) construit depuis [`.docker/browser/Dockerfile`](.docker/browser/Dockerfile). Il est seul sur le réseau `browser`, partagé avec `php` et `worker` : les pages qu’il ouvre n’atteignent ni la base, ni nginx, ni pgAdmin, ni MailDev. Sa version doit rester celle de `playwright-core` dans `package.json`. `JOURNEY_BROWSER_URL` donne son adresse (`ws://browser:3000/` par défaut).
+
+Le code des parcours s’exécute comme les vérifications JavaScript, dans QuickJS compilé en WebAssembly (variante asyncify), lancé par [`sandbox/journey-runner.mjs`](sandbox/journey-runner.mjs) avec le modèle de permissions de Node (lecture limitée au script, à QuickJS et à `playwright-core`), un environnement vide et une limite de temps. Il n’a que l’objet `page` : ni réseau, ni fichiers, ni processus. Seules les adresses `http` et `https` peuvent être ouvertes, et les en-têtes de la source ne partent que vers son origine.
+
+Après la mise à jour : `docker compose up -d --build browser`, `docker compose up -d php worker` (pour les relier au réseau `browser`), `npm ci`, puis la migration `Version20261223100000` (`doctrine:migrations:migrate`) et `docker compose restart worker`.
+
 ## Documentation pour les assistants IA
 
 Le contexte technique partagé pour les assistants de développement est documenté dans

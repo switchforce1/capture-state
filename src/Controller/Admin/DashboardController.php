@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use App\Controller\Admin\ComparisonCrudController;
 use App\Controller\Admin\SnapshotCrudController;
 use App\Controller\Admin\SourceCrudController;
+use App\Controller\Admin\WebJourneyCrudController;
 use App\Controller\Admin\SourceGroupCrudController;
 use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
@@ -108,6 +109,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');
         yield MenuItem::linkTo(SourceCrudController::class, 'entity.source.plural', 'fa fa-dot-circle')->setAction('index');
+        yield MenuItem::linkTo(WebJourneyCrudController::class, 'journey.entity.plural', 'fa fa-route')->setAction('index');
         yield MenuItem::linkTo(TagCrudController::class, 'entity.tag.plural', 'fas fa-tag')->setAction('index');
 
         yield MenuItem::section('menu.captures');
