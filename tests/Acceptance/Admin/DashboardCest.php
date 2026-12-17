@@ -538,6 +538,44 @@ class DashboardCest
     $connection->delete('capture_schedule', ['id' => $schedule['id']]);
   }
 
+  /** Each run captures both sources: the schedule is only visible to who can access both. */
+  private function schedulesTheComparisonOfTwoSources(HttpBrowser $owner, HttpBrowser $outsider, EntityManagerInterface $manager, Source $source, Source $otherSource, string $marker): void
+  {
+    $connection = $manager->getConnection();
+    $create = function (string $comparedSource) use ($owner, $source, $marker): Crawler {
+      $form = $this->get($owner, '/admin/capture-schedule/new')->selectButton('Créer')->form()->disableValidation()->setValues([
+        'CaptureSchedule[name]' => "$marker-two", 'CaptureSchedule[timezone]' => 'Europe/Paris',
+        'CaptureSchedule[cronExpression][mode]' => 'daily', 'CaptureSchedule[cronExpression][time]' => '08:00',
+        'CaptureSchedule[targetType]' => 'source', 'CaptureSchedule[source]' => (string) $source->getId(),
+        'CaptureSchedule[comparisonMode]' => 'source', 'CaptureSchedule[comparedSource]' => $comparedSource,
+      ]);
+
+      return $owner->submit($form);
+    };
+    $privateGroup = (new SourceGroup())->setName("$marker-private");
+    $manager->persist($privateGroup);
+    $manager->flush();
+    try {
+      Assert::assertStringContainsString('Choisissez la source à comparer.', $create('')->filter('.cs-wizard-step-comparison')->text());
+      Assert::assertStringContainsString('Choisissez une source différente', $create((string) $source->getId())->filter('.cs-wizard-step-comparison')->text());
+      $create((string) $otherSource->getId());
+      $schedule = $connection->fetchAssociative('SELECT * FROM capture_schedule WHERE name = ?', ["$marker-two"]);
+      Assert::assertSame(['source', $otherSource->getId()], [$schedule['comparison_mode'], (int) $schedule['compared_source_id']]);
+      $path = '/admin/capture-schedule/'.$schedule['id'];
+      Assert::assertCount(1, $this->get($owner, $path)->filter(sprintf('.cs-detail-fields a[href$="/admin/source/%d"]', $otherSource->getId())));
+      $edit = $this->get($owner, $path.'/edit');
+      Assert::assertSame((string) $otherSource->getId(), $edit->filter('select[name="CaptureSchedule[comparedSource]"] option[selected]')->attr('value'));
+      $this->get($outsider, $path, 404);
+      // The compared source moves to a collection the owner cannot access.
+      $connection->update('source', ['source_group_id' => $privateGroup->getId()], ['id' => $otherSource->getId()]);
+      $this->get($owner, $path, 404);
+    } finally {
+      $connection->update('source', ['source_group_id' => $source->getSourceGroup()->getId()], ['id' => $otherSource->getId()]);
+      $connection->delete('capture_schedule', ['name' => "$marker-two"]);
+      $connection->delete('source_group', ['id' => $privateGroup->getId()]);
+    }
+  }
+
   /** A comparison can take its second capture from another source, each list showing the captures of its source. */
   private function comparesCapturesOfTwoSources(HttpBrowser $owner, HttpBrowser $outsider, EntityManagerInterface $manager, Source $source, Snapshot $snapshot, string $marker): void
   {
@@ -592,6 +630,7 @@ class DashboardCest
       Assert::assertStringContainsString('Fichiers joints : snapshot1.json, snapshot2.json.', $preview->text());
       Assert::assertStringContainsString('Fichier joint · snapshot2.json', $preview->text());
       Assert::assertStringContainsString('{"private": false}', $preview->text());
+      $this->schedulesTheComparisonOfTwoSources($owner, $outsider, $manager, $source, $otherSource, $marker);
       $edit = $this->get($owner, '/admin/comparison/'.$comparison['id'].'/edit');
       Assert::assertSame($otherSourceId, $edit->filter('select[name="Comparison[snapshot2Source]"] option[selected]')->attr('value'));
     } finally {

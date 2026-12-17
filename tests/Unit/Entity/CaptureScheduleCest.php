@@ -106,6 +106,30 @@ final class CaptureScheduleCest
     $I->assertSame([], $check($single()->setReferenceSnapshot($capture($source))));
   }
 
+  public function comparesTwoDifferentSources(UnitTester $I): void
+  {
+    $source = new Source();
+    $other = new Source();
+    $check = function (CaptureSchedule $schedule): array {
+      $messages = [];
+      foreach ($this->validator()->validate($schedule->setName('Daily')->setComparisonMode(CaptureSchedule::COMPARE_SOURCE)) as $violation) {
+        $messages[$violation->getPropertyPath()] = $violation->getMessageTemplate();
+      }
+
+      return $messages;
+    };
+    $single = static fn (): CaptureSchedule => new CaptureSchedule()->setTargetType(CaptureSchedule::TARGET_SOURCE)->setSource($source);
+
+    $I->assertSame(['comparisonMode' => 'error.schedule_compared_source_target'], $check(new CaptureSchedule()->setSourceGroup(new SourceGroup())->setComparedSource($other)));
+    $I->assertSame(['comparedSource' => 'error.schedule_compared_source_required'], $check($single()));
+    $I->assertSame(['comparedSource' => 'error.schedule_compared_source_same'], $check($single()->setComparedSource($source)));
+    $schedule = $single()->setComparedSource($other);
+    $I->assertSame([], $check($schedule));
+
+    $I->assertSame($other, $schedule->normalize()->getComparedSource());
+    $I->assertNull($schedule->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS)->normalize()->getComparedSource());
+  }
+
   public function dropsWhatTheTargetAndComparisonDoNotUse(UnitTester $I): void
   {
     $source = new Source();

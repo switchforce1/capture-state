@@ -100,10 +100,20 @@ const initTarget = (form) => {
 
     const update = () => {
         const target = checked('targetType');
-        const withReference = checked('comparisonMode') === 'reference';
+        // Only a source can be compared with another source.
+        const otherSource = form.querySelector('[name$="[comparisonMode]"][value="source"]');
+        if (otherSource) {
+            otherSource.closest('.form-check').hidden = target !== 'source';
+            if (otherSource.checked && target !== 'source') {
+                form.querySelector('[name$="[comparisonMode]"][value="previous"]').checked = true;
+            }
+        }
+        const mode = checked('comparisonMode');
+        const withReference = mode === 'reference';
         rows.forEach((row) => {
             const isReference = row.dataset.scheduleReference !== undefined;
-            row.hidden = row.dataset.scheduleFor !== target || (isReference && !withReference);
+            const isCompared = row.dataset.scheduleCompared !== undefined;
+            row.hidden = row.dataset.scheduleFor !== target || (isReference && !withReference) || (isCompared && mode !== 'source');
             if (isReference && !row.hidden) {
                 const input = form.querySelector(`select[name$="[${target === 'source' ? 'source' : 'sourceGroup'}]"]`);
                 loadReferences(row, input?.value ?? '');
@@ -157,7 +167,19 @@ const initWizard = (wizard) => {
 
             return form.querySelector('[data-frequency-text]') ? '' : messages.frequency;
         },
-        () => (checked('comparisonMode')?.value === 'reference' && referenceField().value === '' ? messages.reference : ''),
+        () => {
+            const mode = checked('comparisonMode')?.value;
+            if (mode === 'source') {
+                const compared = field('comparedSource').value;
+                if (compared === '') {
+                    return messages.comparedSource;
+                }
+
+                return compared === field('source').value ? messages.comparedSourceSame : '';
+            }
+
+            return mode === 'reference' && referenceField().value === '' ? messages.reference : '';
+        },
         () => {
             for (const rule of checkItems(form).map(ruleOf)) {
                 if (rule.kind === 'ai' && rule.value === '') {
@@ -192,13 +214,14 @@ const initWizard = (wizard) => {
         const target = field(targetField());
         const preview = form.querySelector('[data-cs-frequency-preview] ol');
         const comparison = checked('comparisonMode');
+        const comparedWith = { reference: referenceField(), source: field('comparedSource') }[comparison?.value];
         const values = {
             name: field('name').value.trim(),
             target: `${choiceText(checked('targetType'))} : ${selectText(target)}`,
             frequency: form.querySelector('[data-frequency-text]')?.textContent.trim() ?? '',
             timezone: selectText(field('timezone')),
-            comparison: comparison?.value === 'reference'
-                ? `${choiceText(comparison)} : ${selectText(referenceField())}`
+            comparison: comparedWith
+                ? `${choiceText(comparison)} : ${selectText(comparedWith)}`
                 : choiceText(comparison),
         };
         const analysis = field('aiAnalysis');

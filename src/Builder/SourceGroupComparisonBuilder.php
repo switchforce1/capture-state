@@ -50,21 +50,23 @@ class SourceGroupComparisonBuilder
     return ['comparisons' => $comparisons, 'failed' => $failed];
   }
 
-  /** Compares two captures of one source; null when a capture is unreadable. */
+  /** Compares two captures, of one source or of two; null when a capture is unreadable. */
   public function buildComparison(Snapshot $snapshot1, Snapshot $snapshot2, string $reason): ?Comparison
   {
     $source = $snapshot1->getSource();
+    $otherSource = $snapshot2->getSource();
+    $label = $otherSource === $source ? $source->getLabel() : $source->getLabel().' / '.$otherSource->getLabel();
     $comparison = $this->comparisonFactory->create($snapshot1, $snapshot2);
     $comparison
       ->setSource($source)
-      ->setReason(sprintf(
+      ->setReason(mb_substr(sprintf(
         '%s : %s => {%s} VS {%s} at %s',
         $reason,
-        $source->getLabel(),
+        $label,
         DateTimeFormatter::format($snapshot1->getCreatedAt()),
         DateTimeFormatter::format($snapshot2->getCreatedAt()),
         DateTimeFormatter::format(new \DateTimeImmutable()),
-      ));
+      ), 0, 255));
 
     try {
       $this->comparisonBuilder->refreshComparisonData($comparison);
