@@ -179,6 +179,7 @@ final class ApiNormalizer
       'cron_expression' => $schedule->getCronExpression(),
       'timezone' => $schedule->getTimezone(),
       'comparison_mode' => $schedule->getComparisonMode(),
+      'compared_source' => $schedule->getComparedSource() === null ? null : ['id' => $schedule->getComparedSource()->getId(), 'label' => $schedule->getComparedSource()->getLabel()],
       'ai_analysis' => $schedule->isAiAnalysis(),
       'check_count' => count($schedule->getChecks()),
       'notify' => $schedule->getNotify(),

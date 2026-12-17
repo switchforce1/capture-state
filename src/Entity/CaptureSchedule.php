@@ -13,8 +13,9 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Captures a source collection, or a single source, on a cron schedule, then
- * optionally compares the new capture with the previous one or with a chosen
- * reference: a capture collection or a source capture, like the target. The worker runs it, see
+ * optionally compares the new capture with the previous one, with a chosen
+ * reference (a capture collection or a source capture, like the target) or, for
+ * a source, with another source captured by the same run. The worker runs it, see
  * App\Scheduler\CaptureScheduleProvider.
  */
 #[ORM\Entity(repositoryClass: CaptureScheduleRepository::class)]
@@ -27,6 +28,8 @@ class CaptureSchedule
   public const COMPARE_NONE = 'none';
   public const COMPARE_PREVIOUS = 'previous';
   public const COMPARE_REFERENCE = 'reference';
+  /** With another source, captured by the same run. Only for a source. */
+  public const COMPARE_SOURCE = 'source';
 
   public const AI_DIFF = 'diff';
   public const AI_CAPTURES = 'captures';
@@ -89,7 +92,7 @@ class CaptureSchedule
   private bool $enabled = true;
 
   #[ORM\Column(length: 16)]
-  #[Assert\Choice(choices: [self::COMPARE_NONE, self::COMPARE_PREVIOUS, self::COMPARE_REFERENCE])]
+  #[Assert\Choice(choices: [self::COMPARE_NONE, self::COMPARE_PREVIOUS, self::COMPARE_REFERENCE, self::COMPARE_SOURCE])]
   private string $comparisonMode = self::COMPARE_PREVIOUS;
 
   #[ORM\ManyToOne]
@@ -99,6 +102,11 @@ class CaptureSchedule
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?Snapshot $referenceSnapshot = null;
+
+  /** The other source of COMPARE_SOURCE; null once deleted. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Source $comparedSource = null;
 
   #[ORM\Column(nullable: true)]
   private ?\DateTimeImmutable $nextRunAt = null;
@@ -181,6 +189,9 @@ class CaptureSchedule
       $this->referenceGroupSnapshot = null;
       $this->referenceSnapshot = null;
     }
+    if (!$this->comparesSources()) {
+      $this->comparedSource = null;
+    }
     if ($this->comparisonMode === self::COMPARE_NONE) {
       $this->aiAnalysis = false;
     }
@@ -194,6 +205,12 @@ class CaptureSchedule
   public function isSourceTarget(): bool
   {
     return $this->targetType === self::TARGET_SOURCE;
+  }
+
+  /** Whether each run captures two different sources and compares them. */
+  public function comparesSources(): bool
+  {
+    return $this->isSourceTarget() && $this->comparisonMode === self::COMPARE_SOURCE;
   }
 
   /** The capture to compare with, when the user chose one and it still exists. */
@@ -276,6 +293,17 @@ class CaptureSchedule
       $this->isSourceTarget()
         ? $violation('error.schedule_source_required', 'source')
         : $violation('error.schedule_collection_required', 'sourceGroup');
+
+      return;
+    }
+    if ($this->comparisonMode === self::COMPARE_SOURCE) {
+      if (!$this->isSourceTarget()) {
+        $violation('error.schedule_compared_source_target', 'comparisonMode');
+      } elseif ($this->comparedSource === null) {
+        $violation('error.schedule_compared_source_required', 'comparedSource');
+      } elseif ($this->comparedSource === $this->source) {
+        $violation('error.schedule_compared_source_same', 'comparedSource');
+      }
 
       return;
     }
@@ -504,6 +532,18 @@ class CaptureSchedule
   public function setReferenceSnapshot(?Snapshot $referenceSnapshot): self
   {
     $this->referenceSnapshot = $referenceSnapshot;
+
+    return $this;
+  }
+
+  public function getComparedSource(): ?Source
+  {
+    return $this->comparedSource;
+  }
+
+  public function setComparedSource(?Source $comparedSource): self
+  {
+    $this->comparedSource = $comparedSource;
 
     return $this;
   }
