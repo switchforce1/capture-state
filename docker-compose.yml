@@ -18,6 +18,9 @@ services:
     volumes:
       - .:/var/www/app/
     restart: on-failure
+    networks:
+      - default
+      - browser
   # Runs the capture schedules: the scheduler tick every minute and the queued runs.
   # Restarted every hour (--time-limit) so that it picks up code changes and frees memory.
   worker:
@@ -30,7 +33,20 @@ services:
     depends_on:
       - db
     restart: unless-stopped
+    networks:
+      - default
+      - browser
     command: php bin/console messenger:consume scheduler_default async --time-limit=3600 --memory-limit=256M -vv
+  # Headless Chromium of the web journeys. It sits alone on the browser network with php and the worker:
+  # the pages it opens cannot reach the database, nginx, pgAdmin or maildev.
+  browser:
+    build:
+      context: ./.docker/browser
+    init: true
+    shm_size: 1gb
+    restart: unless-stopped
+    networks:
+      - browser
   nginx:
     build:
       context: ./.docker/nginx
@@ -57,6 +73,9 @@ services:
     volumes:
       - pgadmin-data:/var/lib/pgadmin
       - ./.docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+networks:
+  default:
+  browser:
 volumes:
   pgadmin-data:
   app_sync:

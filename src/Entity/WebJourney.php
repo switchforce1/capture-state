@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Repository\WebJourneyRepository;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
+
+/**
+ * A journey on the website of a "web page" source (« parcours ») : JavaScript
+ * code run in the sandbox against a real browser, or a description in plain
+ * language that the AI follows step by step. Each test is a WebJourneyRun, see
+ * App\Journey\Handler\RunWebJourneyHandler.
+ */
+#[ORM\Entity(repositoryClass: WebJourneyRepository::class)]
+#[ORM\HasLifecycleCallbacks]
+class WebJourney
+{
+  public const MODE_SCRIPT = 'script';
+  public const MODE_AI = 'ai';
+
+  public const MAX_SCRIPT_LENGTH = 20000;
+
+  #[ORM\Id]
+  #[ORM\GeneratedValue]
+  #[ORM\Column]
+  private ?int $id = null;
+
+  #[ORM\Column(length: 100)]
+  #[Assert\NotBlank]
+  #[Assert\Length(max: 100)]
+  private ?string $name = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+  #[Assert\NotNull]
+  private ?Source $source = null;
+
+  #[ORM\Column(length: 16)]
+  #[Assert\Choice(choices: [self::MODE_SCRIPT, self::MODE_AI])]
+  private string $mode = self::MODE_SCRIPT;
+
+  /** The JavaScript code, or the description given to the AI. */
+  #[ORM\Column(type: 'text')]
+  #[Assert\NotBlank]
+  #[Assert\Length(max: self::MAX_SCRIPT_LENGTH)]
+  private ?string $script = null;
+
+  /** The owner's connector that follows a description (table ai_connector). */
+  #[ORM\Column(nullable: true)]
+  private ?int $aiConnectorId = null;
+
+  /** Whose connector the AI runs use. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?User $owner = null;
+
+  #[ORM\Column]
+  private \DateTimeImmutable $createdAt;
+
+  #[ORM\Column]
+  private \DateTimeImmutable $updatedAt;
+
+  public function __construct()
+  {
+    $this->createdAt = new \DateTimeImmutable();
+    $this->updatedAt = new \DateTimeImmutable();
+  }
+
+  #[ORM\PreUpdate]
+  public function touch(): void
+  {
+    $this->updatedAt = new \DateTimeImmutable();
+  }
+
+  /** Drops what the mode does not use. Call it once the form is valid. */
+  public function normalize(): self
+  {
+    if ($this->mode !== self::MODE_AI) {
+      $this->aiConnectorId = null;
+    }
+
+    return $this;
+  }
+
+  public function isAi(): bool
+  {
+    return $this->mode === self::MODE_AI;
+  }
+
+  #[Assert\Callback]
+  public function validateSourceAndMode(ExecutionContextInterface $context): void
+  {
+    if ($this->source !== null && $this->source->getType() !== SourceType::WEB_PAGE) {
+      $context->buildViolation('journey.error.source_not_web_page')
+        ->atPath('source')
+        ->setTranslationDomain('messages')
+        ->addViolation();
+    }
+    if ($this->mode === self::MODE_AI && $this->aiConnectorId === null) {
+      $context->buildViolation('journey.error.connector_required')
+        ->atPath('aiConnectorId')
+        ->setTranslationDomain('messages')
+        ->addViolation();
+    }
+  }
+
+  public function __toString(): string
+  {
+    return (string) $this->name;
+  }
+
+  public function getId(): ?int
+  {
+    return $this->id;
+  }
+
+  public function getName(): ?string
+  {
+    return $this->name;
+  }
+
+  public function setName(?string $name): self
+  {
+    $this->name = $name === null ? null : trim($name);
+
+    return $this;
+  }
+
+  public function getSource(): ?Source
+  {
+    return $this->source;
+  }
+
+  public function setSource(?Source $source): self
+  {
+    $this->source = $source;
+
+    return $this;
+  }
+
+  public function getMode(): string
+  {
+    return $this->mode;
+  }
+
+  public function setMode(string $mode): self
+  {
+    $this->mode = $mode;
+
+    return $this;
+  }
+
+  public function getScript(): ?string
+  {
+    return $this->script;
+  }
+
+  public function setScript(?string $script): self
+  {
+    $this->script = $script;
+
+    return $this;
+  }
+
+  public function getAiConnectorId(): ?int
+  {
+    return $this->aiConnectorId;
+  }
+
+  public function setAiConnectorId(?int $aiConnectorId): self
+  {
+    $this->aiConnectorId = $aiConnectorId;
+
+    return $this;
+  }
+
+  public function getOwner(): ?User
+  {
+    return $this->owner;
+  }
+
+  public function setOwner(?User $owner): self
+  {
+    $this->owner = $owner;
+
+    return $this;
+  }
+
+  public function getCreatedAt(): \DateTimeImmutable
+  {
+    return $this->createdAt;
+  }
+
+  public function getUpdatedAt(): \DateTimeImmutable
+  {
+    return $this->updatedAt;
+  }
+}

@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Journey;
+
+use App\Entity\Source;
+use App\Entity\WebJourney;
+use App\Translation\UserRuntimeException;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\InputStream;
+use Symfony\Component\Process\Process;
+
+/**
+ * Runs one web journey with sandbox/journey-runner.mjs, in the Chromium of the
+ * browser service, and relays its events as they come.
+ *
+ * Like App\Check\JavaScriptSandbox, the user's code runs in QuickJS compiled to
+ * WebAssembly, which gives it only the `page` object of the runner; the Node
+ * process runs with its permission model (reads limited to the runner, QuickJS
+ * and playwright-core, no writes, no child process, no worker, no native addon),
+ * without code generation from strings, with an empty environment and a time limit.
+ * The browser runs in its own container, on a network shared with php and the
+ * worker only. The source's cookies and headers go to the browser for the
+ * source's origin; they never reach the user's code nor the AI.
+ */
+final class JourneyRunner
+{
+  public const SCRIPT_TIMEOUT_MS = 120_000;
+  /** Longer: each step waits for the AI. */
+  public const AGENT_TIMEOUT_MS = 300_000;
+  public const ACTION_TIMEOUT_MS = 10_000;
+  public const MEMORY_BYTES = 32 * 1024 * 1024;
+  public const MAX_SCRIPT_STEPS = 60;
+  /** The AI's actions, the first visit aside. */
+  public const MAX_AGENT_STEPS = 25;
+
+  /** Codes of the runner, as translation keys. */
+  public const ERRORS = [
+    'timeout' => 'journey.error.timeout',
+    'browser_unavailable' => 'journey.error.browser_unavailable',
+    'too_many_steps' => 'journey.error.too_many_steps',
+    'navigation_refused' => 'journey.error.navigation_refused',
+  ];
+
+  private const RUNNER = 'sandbox/journey-runner.mjs';
+  /** Packages the runner loads, the only ones it may read. */
+  private const PACKAGES = ['node_modules/quickjs-emscripten-core', 'node_modules/@jitl', 'node_modules/playwright-core'];
+  /** Read by playwright-core when it loads, to detect WSL; absent from the container. */
+  private const SYSTEM_READS = ['/proc/sys/fs/binfmt_misc/WSLInterop', '/run/WSL'];
+
+  public function __construct(
+    #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
+    private readonly LoggerInterface $logger,
+    #[Autowire('%env(JOURNEY_BROWSER_URL)%')] private readonly string $browserUrl = 'ws://browser:3000/',
+    #[Autowire('%env(default::JS_SANDBOX_NODE)%')] private readonly ?string $node = null,
+  ) {
+  }
+
+  /**
+   * @param callable(array<string, mixed>): void $onStep called with each step, its screenshot base64-encoded
+   * @param (callable(array<string, mixed>): array<string, mixed>)|null $decide in AI mode, the next action for a page;
+   *                                                                     ['action' => 'end'] stops the journey
+   *
+   * @return array{status: string, error: ?string} passed, failed or error; the error is a translation key or the journey's error
+   *
+   * @throws UserRuntimeException when the source cannot be opened
+   */
+  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null): array
+  {
+    $source = $journey->getSource() ?? throw new UserRuntimeException('journey.error.source_required');
+    $agent = $journey->isAi();
+    $timeoutMs = $agent ? self::AGENT_TIMEOUT_MS : self::SCRIPT_TIMEOUT_MS;
+    $config = [
+      'mode' => $agent ? 'agent' : 'script',
+      'browserUrl' => $this->browserUrl,
+      'startUrl' => $this->startUrl($source),
+      'script' => $agent ? '' : (string) $journey->getScript(),
+      'cookies' => (object) $this->decodeObject($source->getCookies(), 'cookies'),
+      'headers' => (object) $this->headers($source),
+      'timeoutMs' => $timeoutMs,
+      'actionTimeoutMs' => self::ACTION_TIMEOUT_MS,
+      'memoryBytes' => self::MEMORY_BYTES,
+      // The first visit and the verdict count too.
+      'maxSteps' => $agent ? self::MAX_AGENT_STEPS + 2 : self::MAX_SCRIPT_STEPS,
+    ];
+
+    $input = new InputStream();
+    $process = new Process($this->command(), $this->projectDir.'/sandbox', $this->emptyEnvironment(), $input, $timeoutMs / 1000 + 20);
+    $end = null;
+    try {
+      $process->start();
+      $input->write(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n");
+      $buffer = '';
+      foreach ($process->getIterator(Process::ITER_SKIP_ERR) as $chunk) {
+        $buffer .= $chunk;
+        while (($position = strpos($buffer, "\n")) !== false) {
+          $line = substr($buffer, 0, $position);
+          $buffer = substr($buffer, $position + 1);
+          $event = json_decode($line, true);
+          if (!is_array($event)) {
+            continue;
+          }
+          match ($event['type'] ?? null) {
+            'step' => $onStep($event),
+            'observe' => $input->write(json_encode(
+              $decide === null ? ['action' => 'end'] : $decide($event),
+              JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR,
+            )."\n"),
+            'end' => $end = $event,
+            default => null,
+          };
+        }
+      }
+      $input->close();
+      $process->wait();
+    } catch (ProcessTimedOutException) {
+      return ['status' => 'error', 'error' => 'journey.error.timeout'];
+    } catch (\Throwable $exception) {
+      if ($process->isRunning()) {
+        $process->stop(1);
+      }
+      if ($exception instanceof UserRuntimeException) {
+        throw $exception;
+      }
+      $this->logger->error('Web journey runner failed: {message}', ['message' => $exception->getMessage(), 'exception' => $exception]);
+
+      return ['status' => 'error', 'error' => 'journey.error.runner_unavailable'];
+    }
+
+    if (!is_array($end)) {
+      $this->logger->error('Web journey runner ended without a result (exit {code}): {error}', [
+        'code' => $process->getExitCode(),
+        'error' => mb_substr($process->getErrorOutput(), 0, 500),
+      ]);
+
+      return ['status' => 'error', 'error' => 'journey.error.runner_unavailable'];
+    }
+
+    $status = in_array($end['status'] ?? null, ['passed', 'failed', 'error'], true) ? $end['status'] : 'error';
+
+    return ['status' => $status, 'error' => self::error(is_string($end['error'] ?? null) ? $end['error'] : null)];
+  }
+
+  /** A code of the runner as its translation key, any other error as it is. */
+  public static function error(?string $error): ?string
+  {
+    if ($error === null || $error === '') {
+      return null;
+    }
+
+    if (isset(self::ERRORS[$error])) {
+      return self::ERRORS[$error];
+    }
+
+    // Playwright's message when an element never shows up.
+    return preg_match('/^Timeout \d+ms exceeded\.?$/', $error) === 1 ? 'journey.error.action_timeout' : mb_substr($error, 0, 500);
+  }
+
+  /** @return list<string> */
+  public function command(): array
+  {
+    $command = [
+      $this->node ?: 'node',
+      '--permission',
+      '--allow-fs-read='.$this->projectDir.'/'.self::RUNNER,
+    ];
+    foreach (self::PACKAGES as $package) {
+      $command[] = '--allow-fs-read='.$this->projectDir.'/'.$package.'/';
+    }
+    foreach (self::SYSTEM_READS as $path) {
+      $command[] = '--allow-fs-read='.$path;
+    }
+    array_push($command, '--disallow-code-generation-from-strings', '--max-old-space-size=256', $this->projectDir.'/'.self::RUNNER);
+
+    return $command;
+  }
+
+  /** The source's URL with its query parameters. */
+  public function startUrl(Source $source): string
+  {
+    $url = (string) $source->getUrl();
+    $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+    if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+      throw new UserRuntimeException('error.invalid_url', ['name' => (string) $source->getLabel(), 'url' => $url]);
+    }
+    $query = $this->decodeObject($source->getQuery(), 'query');
+    if ($query === []) {
+      return $url;
+    }
+    [$base, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+
+    return $base.(str_contains($base, '?') ? '&' : '?').http_build_query($query).($fragment === null ? '' : '#'.$fragment);
+  }
+
+  /** @return array<string, string> */
+  private function headers(Source $source): array
+  {
+    $headers = [];
+    foreach ($this->decodeObject($source->getHeaders(), 'headers') as $name => $value) {
+      if (is_scalar($value)) {
+        $headers[(string) $name] = (string) $value;
+      }
+    }
+
+    return $headers;
+  }
+
+  /** @return array<string, mixed> */
+  private function decodeObject(?string $value, string $field): array
+  {
+    if ($value === null || trim($value) === '') {
+      return [];
+    }
+    try {
+      $decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+    } catch (\JsonException $exception) {
+      throw new UserRuntimeException('error.option_invalid_json', ['field' => $field], $exception);
+    }
+    if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
+      throw new UserRuntimeException('error.option_not_object', ['field' => $field]);
+    }
+
+    return $decoded;
+  }
+
+  /**
+   * Every variable of the application removed, PATH aside so that node is found.
+   *
+   * @return array<string, string|false>
+   */
+  private function emptyEnvironment(): array
+  {
+    $names = array_keys(getenv() + $_ENV);
+    foreach ($_SERVER as $name => $value) {
+      if (is_string($value)) {
+        $names[] = $name;
+      }
+    }
+    $environment = array_fill_keys(array_map('strval', array_unique($names)), false);
+    $environment['PATH'] = getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin';
+
+    return $environment;
+  }
+}

@@ -1,0 +1,6 @@
+{# The code or the description of a journey, as written. #}
+{% if field.value is not empty %}
+  <pre class="cs-journey-script-view">{{ field.value }}</pre>
+{% else %}
+  <span class="badge badge-secondary">{{ 'label.null'|trans(domain: 'EasyAdminBundle') }}</span>
+{% endif %}

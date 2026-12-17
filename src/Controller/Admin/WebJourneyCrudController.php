@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Admin;
+
+use App\Entity\Source;
+use App\Entity\SourceType;
+use App\Entity\User;
+use App\Entity\WebJourney;
+use App\Journey\Handler\RunWebJourneyHandler;
+use App\Journey\JourneyLauncher;
+use App\Journey\LaunchOutcome;
+use App\Repository\AiConnectorRepository;
+use App\Repository\WebJourneyRunRepository;
+use App\Repository\WebJourneyScreenshotRepository;
+use App\Translation\TranslatesMessages;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+
+/**
+ * The journeys of the "web page" sources (« parcours »). A journey is reached
+ * through the capture_access filter, so only those of accessible sources; its
+ * runs and their screenshots only through it. **Test the journey** queues a run
+ * for the worker, whose steps the detail page shows as they come
+ * (assets/js/admin/journey.js).
+ */
+class WebJourneyCrudController extends AbstractCrudController
+{
+  use InlineFilters;
+  use TranslatesMessages;
+
+  public function __construct(
+    private readonly WebJourneyRunRepository $runs,
+    private readonly AiConnectorRepository $connectors,
+  ) {
+  }
+
+  public static function getEntityFqcn(): string
+  {
+    return WebJourney::class;
+  }
+
+  public function configureCrud(Crud $crud): Crud
+  {
+    return $crud
+      ->setEntityLabelInSingular('journey.entity.singular')
+      ->setEntityLabelInPlural('journey.entity.plural')
+      ->setPageTitle(Crud::PAGE_DETAIL, static fn (WebJourney $journey): string => (string) $journey->getName())
+      ->setDefaultSort(['updatedAt' => 'DESC'])
+      ->setSearchFields(['name', 'source.label', 'source.url'])
+      // Renders "Test the journey" as a POST form with its CSRF token in the row menu.
+      ->overrideTemplate('crud/index', 'admin/source/index.html.twig');
+  }
+
+  public function createEntity(string $entityFqcn): WebJourney
+  {
+    /** @var User $user */
+    $user = $this->getUser();
+    $journey = new WebJourney()->setOwner($user);
+    // From the source's page: its id, read through the capture_access filter.
+    $sourceId = $this->getContext()?->getRequest()->query->getInt('source');
+    if ($sourceId > 0) {
+      $source = $this->container->get('doctrine')->getRepository(Source::class)->find($sourceId);
+      if ($source instanceof Source && $source->getType() === SourceType::WEB_PAGE) {
+        $journey->setSource($source);
+      }
+    }
+
+    return $journey;
+  }
+
+  public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
+  {
+    if ($entityInstance instanceof WebJourney) {
+      $entityInstance->normalize();
+    }
+    parent::persistEntity($entityManager, $entityInstance);
+  }
+
+  public function updateEntity(EntityManagerInterface $entityManager, $entityInstance): void
+  {
+    if ($entityInstance instanceof WebJourney) {
+      $entityInstance->normalize()->touch();
+    }
+    parent::updateEntity($entityManager, $entityInstance);
+  }
+
+  public function configureActions(Actions $actions): Actions
+  {
+    $run = Action::new('runJourney', 'journey.action.run')
+      ->setIcon('fa fa-play')
+      ->setTemplatePath('admin/security/capture_action.html.twig')
+      ->linkToCrudAction('runJourney');
+
+    return parent::configureActions($actions)
+      ->add(Crud::PAGE_INDEX, $run)
+      ->add(Crud::PAGE_DETAIL, $run);
+  }
+
+  /** The detail page also shows the latest tests, see crud/detail.html.twig. */
+  public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
+  {
+    if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL) {
+      $journey = $responseParameters->get('entity')->getInstance();
+      $responseParameters->set('journey_runs', $this->runs->latest($journey, RunWebJourneyHandler::HISTORY));
+      $responseParameters->set('journey_runs_limit', RunWebJourneyHandler::HISTORY);
+    }
+
+    return $this->addInlineFilters($responseParameters);
+  }
+
+  public function configureFilters(Filters $filters): Filters
+  {
+    return $filters
+      ->add(TextFilter::new('name', 'field.name'))
+      ->add(EntityFilter::new('source', 'field.source'))
+      ->add(ChoiceFilter::new('mode', 'journey.field.mode')->setChoices($this->modes()));
+  }
+
+  public function configureFields(string $pageName): iterable
+  {
+    yield TextField::new('name', 'field.name')
+      ->setFormTypeOption('attr.placeholder', 'journey.field.name_placeholder')
+      ->setColumns(6);
+    yield AssociationField::new('source', 'field.source')
+      // Only the "web page" sources; the capture_access filter keeps the accessible ones.
+      ->setQueryBuilder(static fn (QueryBuilder $query): QueryBuilder => $query
+        ->andWhere($query->getRootAliases()[0].'.typeCode = :webPage')
+        ->setParameter('webPage', SourceType::WEB_PAGE->value)
+        ->orderBy($query->getRootAliases()[0].'.label', 'ASC'))
+      ->setHelp('journey.field.source_help')
+      ->setColumns(6);
+    yield ChoiceField::new('mode', 'journey.field.mode')
+      ->setChoices($this->modes())
+      ->renderExpanded()
+      ->renderAsBadges([WebJourney::MODE_SCRIPT => 'secondary', WebJourney::MODE_AI => 'info'])
+      ->setFormTypeOption('attr', ['data-cs-journey-mode' => ''])
+      ->setColumns(12);
+    yield TextareaField::new('script', 'journey.field.script')
+      ->hideOnIndex()
+      ->setTemplatePath('admin/field/journey_script.html.twig')
+      ->setNumOfRows(14)
+      ->addCssClass('cs-journey-script')
+      ->setFormTypeOption('attr', [
+        'spellcheck' => 'false',
+        'data-cs-journey-script' => '',
+        'data-placeholder-script' => $this->trans('journey.field.script_placeholder'),
+        'data-placeholder-ai' => $this->trans('journey.field.description_placeholder'),
+      ])
+      ->setHelp('journey.field.script_help')
+      ->setColumns(12);
+    if ($pageName === Crud::PAGE_NEW || $pageName === Crud::PAGE_EDIT) {
+      yield from $this->connectorField();
+    }
+    if ($pageName === Crud::PAGE_DETAIL) {
+      $journey = $this->getContext()?->getEntity()->getInstance();
+      if ($journey instanceof WebJourney && $journey->isAi()) {
+        yield TextField::new('aiConnectorId', 'journey.field.connector')
+          ->formatValue(fn (): string => $this->connectorName($journey));
+      }
+      yield TextField::new('owner.userIdentifier', 'field.owner');
+      yield DateTimeField::new('createdAt', 'field.created_at');
+    }
+    yield DateTimeField::new('updatedAt', 'field.updated_at')->hideOnForm();
+  }
+
+  /** Queues a test of the journey; the detail page then shows its steps as they come. */
+  #[AdminRoute('/{id}/run', name: 'run', options: ['methods' => ['POST']])]
+  #[IsCsrfTokenValid('capture_action')]
+  public function runJourney(AdminContext $adminContext, JourneyLauncher $launcher): Response
+  {
+    $journey = $this->journey($adminContext);
+    /** @var User $user */
+    $user = $this->getUser();
+
+    [$outcome, $run] = $launcher->launch($journey, $user, $adminContext->getRequest()->getLocale());
+    match ($outcome) {
+      LaunchOutcome::Queued => $this->flash('success', 'journey.flash.queued', ['name' => (string) $journey->getName()]),
+      LaunchOutcome::AlreadyActive => $this->flash('warning', 'journey.flash.already_active', ['name' => (string) $journey->getName()]),
+      LaunchOutcome::LimitReached => $this->flash('warning', 'journey.flash.limit_reached'),
+    };
+
+    return $this->redirect(
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).($run === null ? '#journey-runs' : '#run-'.$run->getId()),
+      Response::HTTP_SEE_OTHER,
+    );
+  }
+
+  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/screenshot', name: 'screenshot', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+', 'step' => '\d+']])]
+  public function screenshot(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, int $runId, int $step): Response
+  {
+    $journey = $this->journey($adminContext);
+    // The run only through its journey, which the capture_access filter let through.
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+    $image = $screenshots->find((int) $run->getId(), $step) ?? throw $this->createNotFoundException();
+
+    $response = new Response($image, Response::HTTP_OK, [
+      'Content-Type' => 'image/jpeg',
+      'X-Content-Type-Options' => 'nosniff',
+      'Content-Security-Policy' => "default-src 'none'",
+    ]);
+
+    // A step's screenshot never changes.
+    return $response->setPrivate()->setMaxAge(3600);
+  }
+
+  /** Loaded through the capture_access filter: only the journeys of accessible sources. */
+  private function journey(AdminContext $adminContext): WebJourney
+  {
+    $id = $adminContext->getRequest()->attributes->get('id') ?? $adminContext->getRequest()->query->get('entityId');
+    $journey = $id === null ? null : $this->container->get('doctrine')->getRepository(WebJourney::class)->find($id);
+
+    return $journey instanceof WebJourney ? $journey : throw $this->createNotFoundException();
+  }
+
+  /** @return array<string, string> */
+  private function modes(): array
+  {
+    return [
+      'journey.mode.script' => WebJourney::MODE_SCRIPT,
+      'journey.mode.ai' => WebJourney::MODE_AI,
+    ];
+  }
+
+  /** The journey's owner, whose connectors the AI tests use. */
+  private function owner(): ?User
+  {
+    $journey = $this->getContext()?->getEntity()->getInstance();
+    $owner = $journey instanceof WebJourney && $journey->getOwner() !== null ? $journey->getOwner() : $this->getUser();
+
+    return $owner instanceof User ? $owner : null;
+  }
+
+  private function connectorField(): iterable
+  {
+    $journey = $this->getContext()?->getEntity()->getInstance();
+    $owner = $this->owner();
+    $connectors = [];
+    foreach ($owner !== null ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
+      $connectors[sprintf('%s · %s', $connector['name'], $connector['model'])] = (int) $id;
+    }
+    // A connector disabled since it was chosen stays visible, so that saving does not drop it silently.
+    if ($journey instanceof WebJourney && $journey->getAiConnectorId() !== null && !in_array($journey->getAiConnectorId(), $connectors, true)) {
+      $connectors[$this->trans('journey.connector_disabled')] = $journey->getAiConnectorId();
+    }
+
+    yield ChoiceField::new('aiConnectorId', 'journey.field.connector')
+      ->setChoices($connectors)
+      ->setFormTypeOptions([
+        'placeholder' => $connectors === [] ? 'journey.connector_none' : 'journey.connector_placeholder',
+        'row_attr' => ['data-cs-journey-ai' => ''],
+      ])
+      ->setHelp($this->trans('journey.field.connector_help', ['url' => $this->generateUrl('admin_ai_settings_index')]))
+      ->setColumns(6);
+  }
+
+  private function connectorName(WebJourney $journey): string
+  {
+    $owner = $journey->getOwner();
+    $connector = $owner === null ? null : ($this->connectors->listFor($owner)[$journey->getAiConnectorId()] ?? null);
+    if ($connector === null) {
+      return $this->trans('journey.connector_deleted');
+    }
+    $name = sprintf('%s · %s', $connector['name'], $connector['model']);
+
+    return (int) $connector['enabled'] === 1 ? $name : $this->trans('journey.connector_disabled_named', ['name' => $name]);
+  }
+}

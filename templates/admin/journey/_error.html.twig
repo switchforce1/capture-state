@@ -1,0 +1,6 @@
+{# An error of a journey: a translation key of the application, or the error of the page or of the code, as it is. #}
+{%- if error starts with 'journey.error.' or error starts with 'error.' -%}
+  {{ error|trans }}
+{%- else -%}
+  {{ error }}
+{%- endif -%}

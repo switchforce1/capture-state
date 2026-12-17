@@ -13,8 +13,9 @@ final class SourceContentNormalizerCest
 {
   public function typesHaveUppercaseCodesAndLabels(UnitTester $I): void
   {
-    $I->assertSame(['JSON_URL' => 'JSON', 'HTML_URL' => 'HTML', 'XML_URL' => 'XML'], SourceType::labels());
-    $I->assertSame(['JSON' => 'JSON_URL', 'HTML' => 'HTML_URL', 'XML' => 'XML_URL'], SourceType::choices());
+    $I->assertSame(['JSON_URL' => 'JSON', 'HTML_URL' => 'HTML', 'XML_URL' => 'XML', 'WEB_PAGE' => 'Web'], SourceType::labels());
+    // The label of a web page is a word: its choice label is translated.
+    $I->assertSame(['JSON' => 'JSON_URL', 'HTML' => 'HTML_URL', 'XML' => 'XML_URL', 'source_type.web_page' => 'WEB_PAGE'], SourceType::choices());
     foreach (SourceType::cases() as $type) {
       $I->assertSame(strtoupper($type->value), $type->value);
     }

@@ -265,6 +265,16 @@ class SourceCrudController extends AbstractCrudController
         $snapshotsAction = Action::new('sourceSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-camera')
             ->linkToRoute('admin_snapshot_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+        // Only a "web page" source holds journeys.
+        $isWebPage = static fn (Source $source): bool => $source->getType() === SourceType::WEB_PAGE;
+        $journeysAction = Action::new('sourceJourneys', 'journey.action.view')
+            ->setIcon('fa fa-route')
+            ->displayIf($isWebPage)
+            ->linkToRoute('admin_web_journey_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+        $newJourneyAction = Action::new('newJourney', 'journey.action.new')
+            ->setIcon('fa fa-plus')
+            ->displayIf($isWebPage)
+            ->linkToRoute('admin_web_journey_new', static fn (Source $source): array => ['source' => $source->getId()]);
         $comparisonsAction = Action::new('sourceComparisons', 'action.view_comparisons')
             ->setIcon('fa fa-binoculars')
             ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
@@ -275,6 +285,10 @@ class SourceCrudController extends AbstractCrudController
             ->add(Crud::PAGE_INDEX, $snapshotsAction)
             ->add(Crud::PAGE_DETAIL, $snapshotsAction)
             ->add(Crud::PAGE_DETAIL, $comparisonsAction)
+            ->add(Crud::PAGE_INDEX, $journeysAction)
+            ->add(Crud::PAGE_DETAIL, $journeysAction)
+            ->add(Crud::PAGE_DETAIL, $newJourneyAction)
+            ->add(Crud::PAGE_EDIT, $journeysAction)
             ->add(Crud::PAGE_EDIT, $testEndpointAction)
         ;
     }

@@ -12,6 +12,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\Tag;
+use App\Entity\WebJourney;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
@@ -22,6 +23,8 @@ final class CaptureAccessFilter extends SQLFilter
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
       Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      // Its runs and screenshots are outside the filter: they are reached through the journey.
+      WebJourney::class => $this->accessibleSource("$alias.source_id"),
       // A schedule targets a collection or a single source, the other one is null.
       // The source it is compared with must be accessible too, like both captures of a comparison.
       CaptureSchedule::class => '('.$this->accessibleGroup("$alias.source_group_id")

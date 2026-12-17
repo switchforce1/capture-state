@@ -76,6 +76,10 @@
       {{ include('admin/schedule/_runs.html.twig', {runs: schedule_runs, limit: schedule_runs_limit}, with_context: false) }}
     {% endif %}
 
+    {% if journey_runs is defined %}
+      {{ include('admin/journey/_runs.html.twig', {runs: journey_runs, limit: journey_runs_limit}, with_context: false) }}
+    {% endif %}
+
     {% if comparison_chat is defined %}
       {{ include('admin/ai/_chat.html.twig', {chat: comparison_chat}, with_context: false) }}
     {% endif %}

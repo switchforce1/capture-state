@@ -229,7 +229,7 @@ class DashboardCest
       Assert::assertCount(1, $groupSnapshotSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
       $newSource = $this->get($owner, '/admin/source/new');
       Assert::assertStringContainsString('Créer "Source"', $newSource->text());
-      Assert::assertSame(['JSON_URL', 'HTML_URL', 'XML_URL'], $newSource->filter('select[name="Source[typeCode]"] option')->each(
+      Assert::assertSame(['JSON_URL', 'HTML_URL', 'XML_URL', 'WEB_PAGE'], $newSource->filter('select[name="Source[typeCode]"] option')->each(
         static fn (Crawler $option): string => $option->attr('value'),
       ));
       Assert::assertSame('JSON_URL', $newSource->filter('select[name="Source[typeCode]"] option[selected]')->attr('value'));
@@ -269,6 +269,7 @@ class DashboardCest
       Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
 
       $this->schedulesAreLimited($owner, $outsider, $connection, $group, $marker, $accounts['owner']);
+      $this->testsWebJourneys($owner, $outsider, $manager, $group, $source, $marker);
       $this->apiAndMcpReachOnlyTheUsersData($owner, $outsider, $connection, $source, $snapshot, $accounts['outsider']);
       $this->comparesCapturesOfTwoSources($owner, $outsider, $manager, $source, $snapshot, $marker);
       $this->savingIsConfirmed($owner, $connection, $marker);
@@ -451,6 +452,78 @@ class DashboardCest
         $connection->delete('app_user', ['id' => $account->getId()]);
       }
       $kernel->shutdown();
+    }
+  }
+
+  /** A "web page" source holds journeys, whose tests show their steps and screenshots to those who can see the source. */
+  private function testsWebJourneys(HttpBrowser $owner, HttpBrowser $outsider, EntityManagerInterface $manager, SourceGroup $group, Source $jsonSource, string $marker): void
+  {
+    $connection = $manager->getConnection();
+    $webPage = (new Source())->setLabel("$marker-web")->setUrl('https://example.test/shop')->setTypeCode('WEB_PAGE');
+    $group->addSource($webPage);
+    $manager->persist($webPage);
+    $manager->flush();
+    try {
+      // The source's pages lead to its journeys, a JSON source's do not.
+      $sourcePage = $this->get($owner, '/admin/source/'.$webPage->getId());
+      Assert::assertStringContainsString('Page web', $sourcePage->filter('.cs-detail-fields')->text());
+      Assert::assertCount(1, $sourcePage->selectLink('Nouveau parcours'));
+      Assert::assertCount(0, $this->get($owner, '/admin/source/'.$jsonSource->getId())->selectLink('Nouveau parcours'));
+
+      $new = $this->get($owner, '/admin/web-journey/new?source='.$webPage->getId());
+      $options = $new->filter('select[name="WebJourney[source]"] option')->each(static fn (Crawler $option): string => (string) $option->attr('value'));
+      Assert::assertContains((string) $webPage->getId(), $options);
+      Assert::assertNotContains((string) $jsonSource->getId(), $options);
+      Assert::assertSame((string) $webPage->getId(), $new->filter('select[name="WebJourney[source]"] option[selected]')->attr('value'));
+      $create = fn (string $mode): Crawler => $owner->submit($this->get($owner, '/admin/web-journey/new?source='.$webPage->getId())
+        ->selectButton('Créer')->form()->disableValidation()->setValues([
+          'WebJourney[name]' => "$marker-journey", 'WebJourney[mode]' => $mode,
+          'WebJourney[script]' => 'page.click("text=Panier"); expectText("h1", "Panier");',
+        ]));
+      Assert::assertStringContainsString('Choisissez le connecteur IA qui suivra la description.', $create('ai')->text());
+      $create('script');
+      $journey = $connection->fetchAssociative('SELECT * FROM web_journey WHERE name = ?', ["$marker-journey"]);
+      Assert::assertSame(['script', null], [$journey['mode'], $journey['ai_connector_id']]);
+      $path = '/admin/web-journey/'.$journey['id'];
+      $detail = $this->get($owner, $path);
+      Assert::assertStringContainsString('expectText("h1", "Panier");', $detail->filter('.cs-journey-script-view')->text());
+      Assert::assertStringContainsString('Aucun test pour le moment', $detail->filter('[data-cs-journey-runs]')->text());
+
+      // A test in progress: its steps and screenshots, live until it ends.
+      $connection->insert('web_journey_run', [
+        'journey_id' => $journey['id'], 'status' => 'running', 'mode' => 'script', 'locale' => 'fr',
+        'queued_at' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'),
+        'steps' => json_encode([
+          ['index' => 1, 'action' => 'goto', 'target' => 'https://example.test/shop', 'value' => null, 'note' => null, 'passed' => true, 'error' => null, 'url' => 'https://example.test/shop', 'title' => 'Boutique', 'screenshot' => true],
+          ['index' => 2, 'action' => 'click', 'target' => 'text=Panier', 'value' => null, 'note' => null, 'passed' => false, 'error' => 'journey.error.navigation_refused', 'url' => 'https://example.test/shop', 'title' => 'Boutique', 'screenshot' => false],
+        ]),
+      ]);
+      $runId = (int) $connection->lastInsertId();
+      $connection->executeStatement('INSERT INTO web_journey_screenshot (run_id, step, image) VALUES (?, 1, ?)', [$runId, "\xFF\xD8\xFF\xE0jpeg"], [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::LARGE_OBJECT]);
+      $run = $this->get($owner, $path)->filter('#run-'.$runId);
+      Assert::assertCount(1, $run->filter('[data-cs-live]'));
+      Assert::assertCount(2, $run->filter('.cs-journey-step'));
+      Assert::assertCount(1, $run->filter('.cs-journey-step.is-failed'));
+      Assert::assertStringContainsString('Seules les adresses http et https peuvent être ouvertes.', $run->text());
+      $image = $run->filter('.cs-journey-step-shot img')->attr('src');
+      $this->get($owner, $image);
+      Assert::assertSame('image/jpeg', $owner->getResponse()->getHeader('Content-Type'));
+      $this->get($owner, str_replace('/steps/1/', '/steps/2/', $image), 404);
+      $this->get($outsider, $path, 404);
+      $this->get($outsider, $image, 404);
+      $this->get($outsider, '/admin/web-journey/new?source='.$webPage->getId());
+      Assert::assertCount(0, $outsider->getCrawler()->filter('select[name="WebJourney[source]"] option[value="'.$webPage->getId().'"]'));
+
+      // One test at a time.
+      $this->get($owner, $path);
+      Assert::assertStringContainsString('est déjà en attente ou en cours', $owner->submitForm('Tester le parcours')->text());
+      $connection->delete('web_journey_run', ['journey_id' => $journey['id']]);
+      $this->get($owner, $path);
+      Assert::assertStringContainsString('est lancé', $owner->submitForm('Tester le parcours')->text());
+      Assert::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM web_journey_run WHERE journey_id = ?', [$journey['id']]));
+    } finally {
+      // The journeys, their runs and screenshots go with the source.
+      $connection->delete('source', ['id' => $webPage->getId()]);
     }
   }
 
