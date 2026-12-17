@@ -13,6 +13,7 @@ use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
+use App\Entity\WebJourney;
 use App\Form\CheckRuleType;
 use App\Form\CronFrequencyType;
 use App\Form\ReferenceCaptureType;
@@ -86,8 +87,15 @@ class CaptureScheduleCrudController extends AbstractCrudController
   {
     /** @var User $user */
     $user = $this->getUser();
+    $schedule = new CaptureSchedule()->setOwner($user);
+    // From a journey's page: its id, read through the capture_access filter.
+    $journeyId = $this->getContext()?->getRequest()->query->getInt('journey');
+    $journey = $journeyId > 0 ? $this->container->get('doctrine')->getRepository(WebJourney::class)->findOneBy(['id' => $journeyId]) : null;
+    if ($journey instanceof WebJourney) {
+      $schedule->setTargetType(CaptureSchedule::TARGET_JOURNEY)->setWebJourney($journey)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
+    }
 
-    return new CaptureSchedule()->setOwner($user);
+    return $schedule;
   }
 
   public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
@@ -115,14 +123,25 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->linkToCrudAction('runNow');
     $captures = Action::new('scheduleCaptures', 'action.view_snapshots')
       ->setIcon('fa fa-layer-group')
-      ->linkToUrl(fn (CaptureSchedule $schedule): string => $schedule->isSourceTarget()
-        ? $this->generateUrl('admin_snapshot_index', RelatedListLink::filter('source', $schedule->getSource()->getId()))
-        : $this->generateUrl('admin_source_group_snapshot_index', RelatedListLink::filter('sourceGroup', $schedule->getSourceGroup()->getId())));
+      ->displayIf(static fn (CaptureSchedule $schedule): bool => !$schedule->isJourneyTarget())
+      ->linkToUrl(fn (CaptureSchedule $schedule): string => match (true) {
+        $schedule->isSourceTarget() => $this->generateUrl('admin_snapshot_index', RelatedListLink::filter('source', $schedule->getSource()->getId())),
+        $schedule->isCollectionTarget() => $this->generateUrl('admin_source_group_snapshot_index', RelatedListLink::filter('sourceGroup', $schedule->getSourceGroup()->getId())),
+        default => '#',
+      });
+    // Its tests are in the journey's history, with their steps and screenshots.
+    $journey = Action::new('scheduleJourney', 'journey.action.view_journey')
+      ->setIcon('fa fa-route')
+      ->displayIf(static fn (CaptureSchedule $schedule): bool => $schedule->isJourneyTarget())
+      ->linkToUrl(fn (CaptureSchedule $schedule): string => $schedule->getWebJourney() === null
+        ? '#'
+        : $this->generateUrl('admin_web_journey_detail', ['entityId' => $schedule->getWebJourney()->getId()]).'#journey-runs');
 
     return parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $runNow)
       ->add(Crud::PAGE_DETAIL, $runNow)
-      ->add(Crud::PAGE_DETAIL, $captures);
+      ->add(Crud::PAGE_DETAIL, $captures)
+      ->add(Crud::PAGE_DETAIL, $journey);
   }
 
   /** The detail page also shows the latest runs, see crud/detail.html.twig. */
@@ -208,9 +227,10 @@ class CaptureScheduleCrudController extends AbstractCrudController
   {
     return $filters
       ->add(TextFilter::new('name', 'field.name'))
-      ->add(ChoiceFilter::new('targetType', 'field.schedule_target')->setChoices(self::choices('schedule.target.', [CaptureSchedule::TARGET_COLLECTION, CaptureSchedule::TARGET_SOURCE])))
+      ->add(ChoiceFilter::new('targetType', 'field.schedule_target')->setChoices(self::choices('schedule.target.', CaptureSchedule::TARGETS)))
       ->add(EntityFilter::new('sourceGroup', 'field.source_group'))
-      ->add(EntityFilter::new('source', 'field.source'));
+      ->add(EntityFilter::new('source', 'field.source'))
+      ->add(EntityFilter::new('webJourney', 'journey.entity.singular'));
   }
 
   public function configureFields(string $pageName): iterable
@@ -231,13 +251,15 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield BooleanField::new('enabled', 'field.schedule_enabled');
     yield TextField::new('comparisonMode', 'field.schedule_compare')
       ->setTemplatePath('admin/field/schedule_comparison.html.twig');
-    // Field, not TextField: the rules are a list, rendered by the template.
-    yield Field::new('checks', 'field.schedule_checks')
-      ->setTemplatePath('admin/field/schedule_checks.html.twig')
-      ->onlyOnDetail();
-    yield Field::new('aiAnalysis', 'field.schedule_ai_analysis')
-      ->setTemplatePath('admin/field/schedule_ai.html.twig')
-      ->onlyOnDetail();
+    // A journey is not captured: no verifications nor analysis to show.
+    $schedule = $this->getContext()?->getEntity()->getInstance();
+    if ($pageName === Crud::PAGE_DETAIL && !($schedule instanceof CaptureSchedule && $schedule->isJourneyTarget())) {
+      // Field, not TextField: the rules are a list, rendered by the template.
+      yield Field::new('checks', 'field.schedule_checks')
+        ->setTemplatePath('admin/field/schedule_checks.html.twig');
+      yield Field::new('aiAnalysis', 'field.schedule_ai_analysis')
+        ->setTemplatePath('admin/field/schedule_ai.html.twig');
+    }
     // In the schedule's time zone, to match its frequency. The filters form prepares the fields without a schedule.
     $inTimezone = static fn (?\DateTimeImmutable $date, ?CaptureSchedule $schedule): ?string => $date === null
       ? null
@@ -372,7 +394,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   private function targetFields(): iterable
   {
     yield ChoiceField::new('targetType', 'field.schedule_target')
-      ->setChoices(self::choices('schedule.target.', [CaptureSchedule::TARGET_COLLECTION, CaptureSchedule::TARGET_SOURCE]))
+      ->setChoices(self::choices('schedule.target.', CaptureSchedule::TARGETS))
       ->renderExpanded()
       ->setRequired(true)
       ->setHelp('field.schedule_target_help')
@@ -382,6 +404,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setColumns(12);
     yield AssociationField::new('source', 'field.source')
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SOURCE])
+      ->setColumns(12);
+    // The journeys of the accessible sources, through the capture_access filter.
+    yield AssociationField::new('webJourney', 'journey.entity.singular')
+      ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_JOURNEY])
+      ->setFormTypeOption('choice_label', static fn (WebJourney $journey): string => sprintf('%s · %s', $journey->getName(), $journey->getSource()?->getLabel()))
+      ->setHelp('field.schedule_journey_help')
       ->setColumns(12);
   }
 

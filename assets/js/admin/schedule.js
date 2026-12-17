@@ -147,7 +147,18 @@ const initWizard = (wizard) => {
     const checked = (name) => form.querySelector(`[name$="[${name}]"]:checked`);
     const choiceText = (input) => input?.labels?.[0]?.textContent.trim() ?? '';
     const selectText = (select) => select?.selectedOptions[0]?.textContent.trim() ?? '';
-    const targetField = () => (checked('targetType')?.value === 'source' ? 'source' : 'sourceGroup');
+    const targetField = () => ({ source: 'source', journey: 'webJourney' }[checked('targetType')?.value] ?? 'sourceGroup');
+    // A journey is tested, not captured: comparison, verifications and analysis do not apply.
+    const journey = () => checked('targetType')?.value === 'journey';
+    const skipped = (index) => journey() && /\bcs-wizard-step-(comparison|checks|ai)\b/.test(steps[index]?.className ?? '');
+    const following = (index, direction) => {
+        let step = index + direction;
+        while (step > 0 && step < last && skipped(step)) {
+            step += direction;
+        }
+
+        return step;
+    };
     const referenceField = () => field(targetField() === 'source' ? 'referenceSnapshot' : 'referenceGroupSnapshot');
 
     const checks = [
@@ -255,6 +266,9 @@ const initWizard = (wizard) => {
         }));
         summary.querySelector('[data-summary="checks"]').replaceChildren(rules.length > 0 ? list : messages.checksNone);
         summary.querySelector('[data-summary="runs"]').replaceChildren(...(preview ? [preview.cloneNode(true)] : []));
+        ['comparison', 'checks', 'ai'].forEach((name) => {
+            summary.querySelector(`[data-summary="${name}"]`).parentElement.hidden = journey();
+        });
     };
 
     const show = (index, message = '', focus = true) => {
@@ -263,6 +277,7 @@ const initWizard = (wizard) => {
             step.hidden = position !== index;
         });
         nav.querySelectorAll('button').forEach((button, position) => {
+            button.closest('li').hidden = skipped(position);
             button.classList.toggle('is-done', position < index);
             if (position === index) {
                 button.setAttribute('aria-current', 'step');
@@ -290,7 +305,7 @@ const initWizard = (wizard) => {
         let target = index;
         let message = '';
         for (let step = current; step < index && !message; step += 1) {
-            message = await checks[step]();
+            message = skipped(step) ? '' : await checks[step]();
             target = message ? step : index;
         }
         moving = false;
@@ -308,14 +323,22 @@ const initWizard = (wizard) => {
             goTo(Number(step));
         }
     }));
-    footer.querySelector('[data-cs-wizard-previous]').addEventListener('click', () => show(current - 1));
-    footer.querySelector('[data-cs-wizard-next]').addEventListener('click', () => goTo(current + 1));
+    footer.querySelector('[data-cs-wizard-previous]').addEventListener('click', () => show(following(current, -1)));
+    footer.querySelector('[data-cs-wizard-next]').addEventListener('click', () => goTo(following(current, 1)));
+    // The steps listed depend on the target.
+    form.addEventListener('change', (event) => {
+        if (event.target.matches('[name$="[targetType]"]')) {
+            nav.querySelectorAll('button').forEach((button, position) => {
+                button.closest('li').hidden = skipped(position);
+            });
+        }
+    });
     footer.querySelector('[data-cs-wizard-save]').addEventListener('click', () => save.click());
     // Enter in a field moves on instead of saving an unfinished schedule.
     form.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && event.target.matches('input') && current !== last) {
             event.preventDefault();
-            goTo(current + 1);
+            goTo(following(current, 1));
         }
     });
     form.addEventListener('input', () => {
@@ -323,7 +346,7 @@ const initWizard = (wizard) => {
     });
 
     // After a refused save, open the first step with an error.
-    const invalid = steps.findIndex((step) => step.querySelector('.invalid-feedback, .has-error'));
+    const invalid = steps.findIndex((step, index) => !skipped(index) && step.querySelector('.invalid-feedback, .has-error'));
     show(Math.max(invalid, 0), '', false);
 };
 

@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * A journey on the website of a "web page" source (« parcours ») : JavaScript
  * code run in the sandbox against a real browser, or a description in plain
  * language that the AI follows step by step. Each test is a WebJourneyRun, see
- * App\Journey\Handler\RunWebJourneyHandler.
+ * App\Journey\JourneyTester.
  */
 #[ORM\Entity(repositoryClass: WebJourneyRepository::class)]
 #[ORM\HasLifecycleCallbacks]

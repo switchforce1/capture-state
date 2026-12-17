@@ -8,7 +8,7 @@ use App\Entity\Source;
 use App\Entity\SourceType;
 use App\Entity\User;
 use App\Entity\WebJourney;
-use App\Journey\Handler\RunWebJourneyHandler;
+use App\Journey\JourneyTester;
 use App\Journey\JourneyLauncher;
 use App\Journey\LaunchOutcome;
 use App\Repository\AiConnectorRepository;
@@ -110,10 +110,20 @@ class WebJourneyCrudController extends AbstractCrudController
       ->setIcon('fa fa-play')
       ->setTemplatePath('admin/security/capture_action.html.twig')
       ->linkToCrudAction('runJourney');
+    // Tests on a frequency are schedules, whose wizard opens on this journey.
+    $schedule = Action::new('scheduleJourney', 'journey.action.schedule')
+      ->setIcon('fa fa-clock')
+      ->linkToRoute('admin_capture_schedule_new', static fn (WebJourney $journey): array => ['journey' => $journey->getId()]);
+    $schedules = Action::new('journeySchedules', 'journey.action.schedules')
+      ->setIcon('fa fa-list')
+      ->linkToRoute('admin_capture_schedule_index', static fn (WebJourney $journey): array => RelatedListLink::filter('webJourney', $journey->getId()));
 
     return parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $run)
-      ->add(Crud::PAGE_DETAIL, $run);
+      ->add(Crud::PAGE_INDEX, $schedule)
+      ->add(Crud::PAGE_DETAIL, $run)
+      ->add(Crud::PAGE_DETAIL, $schedule)
+      ->add(Crud::PAGE_DETAIL, $schedules);
   }
 
   /** The detail page also shows the latest tests, see crud/detail.html.twig. */
@@ -121,8 +131,8 @@ class WebJourneyCrudController extends AbstractCrudController
   {
     if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL) {
       $journey = $responseParameters->get('entity')->getInstance();
-      $responseParameters->set('journey_runs', $this->runs->latest($journey, RunWebJourneyHandler::HISTORY));
-      $responseParameters->set('journey_runs_limit', RunWebJourneyHandler::HISTORY);
+      $responseParameters->set('journey_runs', $this->runs->latest($journey, JourneyTester::HISTORY));
+      $responseParameters->set('journey_runs_limit', JourneyTester::HISTORY);
     }
 
     return $this->addInlineFilters($responseParameters);

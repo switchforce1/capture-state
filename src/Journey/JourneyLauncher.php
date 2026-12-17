@@ -23,7 +23,7 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 final class JourneyLauncher
 {
   /** A run older than this no longer blocks the next one: its worker stopped. */
-  private const STALE_AFTER = '-15 minutes';
+  public const STALE_AFTER = '-15 minutes';
 
   public function __construct(
     private readonly EntityManagerInterface $entityManager,

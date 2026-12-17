@@ -53,6 +53,11 @@ class WebJourneyRun
   #[ORM\Column(type: 'json')]
   private array $steps = [];
 
+  /** The schedule that started the run; null for a test started by hand, or once the schedule is deleted. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?CaptureSchedule $schedule = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -86,6 +91,18 @@ class WebJourneyRun
   public function addStep(array $step): void
   {
     $this->steps[] = $step;
+  }
+
+  public function getSchedule(): ?CaptureSchedule
+  {
+    return $this->schedule;
+  }
+
+  public function setSchedule(?CaptureSchedule $schedule): self
+  {
+    $this->schedule = $schedule;
+
+    return $this;
   }
 
   public function isActive(): bool

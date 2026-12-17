@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Captures'
+  automation: "Automatisation"
   comparisons: 'Comparaisons'
 
 entity:
@@ -62,8 +63,9 @@ field:
   schedule_timezone: 'Fuseau horaire'
   schedule_enabled: 'Active'
   schedule_enabled_help: 'Une planification inactive est enregistrée mais ne s’exécute pas.'
-  schedule_target: 'Que capturer ?'
-  schedule_target_help: 'Pour comparer deux sources différentes, choisissez « Une seule source » ici, puis l’autre source à l’étape Comparaison.'
+  schedule_target: "Que planifier ?"
+  schedule_target_help: "Pour comparer deux sources différentes, choisissez « Une seule source » ici, puis l’autre source à l’étape Comparaison. Un parcours web est testé dans le navigateur, sans capture : les étapes Comparaison, Vérifications et Analyse IA ne le concernent pas."
+  schedule_journey_help: "Le parcours est testé à chaque exécution, comme avec « Tester le parcours », et le test rejoint son historique. En langage naturel, il utilise son propre connecteur IA."
   schedule_compare: 'Comparaison'
   schedule_compare_help: 'Après chaque capture, une comparaison est créée automatiquement : avec la capture précédente, toujours avec la même capture de référence ou, pour une source, avec une autre source capturée au même moment.'
   schedule_reference:
@@ -157,6 +159,7 @@ error:
   schedule_invalid_cron: 'Cette expression cron n’est pas valide.'
   schedule_collection_required: 'Choisissez la collection à capturer.'
   schedule_source_required: 'Choisissez la source à capturer.'
+  schedule_journey_required: "Choisissez le parcours à tester."
   schedule_reference_required: 'Choisissez la capture de référence.'
   schedule_reference_mismatch: 'Cette capture de référence ne correspond pas à la collection ou à la source choisie.'
   schedule_compared_source_target: 'Seule une source peut être comparée avec une autre source.'
@@ -452,7 +455,7 @@ schedule:
   step:
     checks: 'Vérifications'
     ai: 'Analyse IA'
-    target: 'Quoi capturer'
+    target: "Quoi planifier"
     frequency: 'Quand'
     comparison: 'Comparaison'
     summary: 'Récapitulatif'
@@ -468,7 +471,7 @@ schedule:
     name_required: 'Donnez un nom à la planification.'
     frequency_required: 'Choisissez une fréquence valide avant de continuer.'
     summary_name: 'Nom'
-    summary_target: 'À capturer'
+    summary_target: "Cible"
     summary_frequency: 'Fréquence'
     summary_timezone: 'Fuseau horaire'
     summary_runs: 'Prochaines exécutions'
@@ -476,11 +479,13 @@ schedule:
   target:
     collection: 'Une collection de sources'
     source: 'Une seule source'
+    journey: "Un parcours web"
   comparison:
     none: 'Aucune comparaison'
     previous: 'Avec la capture précédente'
     reference: 'Avec une capture de référence'
     source: 'Avec une autre source'
+    journey: "Sans objet pour un parcours"
   reference_placeholder: 'Choisir une capture'
   reference_loading: 'Chargement des captures…'
   reference_empty: 'Aucune capture disponible : lancez d’abord une capture'
@@ -542,6 +547,9 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'Voir la capture'
   view_comparison: 'Voir la comparaison'
+  view_journey_run: "Voir le test"
+  summary_journey: "{status, select, passed {Parcours réussi} failed {Parcours en échec} other {Parcours en erreur}} : {count, plural, =0 {aucune étape} one {# étape} other {# étapes}}"
+  journey_busy: "Parcours non testé : un autre test de ce parcours est déjà en cours."
   interrupted: 'Exécution interrompue : le worker s’est arrêté avant la fin.'
 
 source_test:
@@ -622,6 +630,9 @@ journey:
     run: "Tester le parcours"
     view: "Parcours"
     new: "Nouveau parcours"
+    schedule: "Planifier"
+    schedules: "Planifications"
+    view_journey: "Voir le parcours"
     goto: "Ouvrir"
     click: "Cliquer"
     fill: "Saisir"
@@ -667,6 +678,7 @@ journey:
   history_limit: "Les {count} derniers tests sont conservés."
   waiting: "En attente du worker…"
   step_count: "{count, plural, =0 {aucune étape} one {# étape} other {# étapes}}"
+  trigger_schedule: "Planification « {name} »"
   duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
   step_passed: "Étape réussie"
   step_failed: "Étape échouée"

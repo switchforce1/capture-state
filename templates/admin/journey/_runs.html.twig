@@ -16,7 +16,8 @@
                 {{ ('journey.mode.' ~ run.mode)|trans }}
                 · {{ 'journey.step_count'|trans({count: run.steps|length}) }}
                 {%- if run.duration is not null %} · {{ 'journey.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
-                {%- if run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
+                {%- if run.schedule %} · <a href="{{ path('admin_capture_schedule_detail', {entityId: run.schedule.id}) }}">{{ 'journey.trigger_schedule'|trans({name: run.schedule.name}) }}</a>
+                {%- elseif run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
               </span>
             </summary>
             {% if run.error %}

@@ -25,10 +25,12 @@ final class CaptureAccessFilter extends SQLFilter
       Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
       // Its runs and screenshots are outside the filter: they are reached through the journey.
       WebJourney::class => $this->accessibleSource("$alias.source_id"),
-      // A schedule targets a collection or a single source, the other one is null.
+      // A schedule targets a collection, a single source or a journey, the others are null.
       // The source it is compared with must be accessible too, like both captures of a comparison.
       CaptureSchedule::class => '('.$this->accessibleGroup("$alias.source_group_id")
-        .' OR '.$this->accessibleSource("$alias.source_id").')'
+        .' OR '.$this->accessibleSource("$alias.source_id")
+        ." OR EXISTS (SELECT 1 FROM web_journey access_journey WHERE access_journey.id = $alias.web_journey_id AND "
+        .$this->accessibleSource('access_journey.source_id').'))'
         ." AND ($alias.compared_source_id IS NULL OR ".$this->accessibleSource("$alias.compared_source_id").')',
       Snapshot::class => $this->snapshotAccess($alias),
       Comparison::class => $this->accessibleSource("$alias.source_id")
