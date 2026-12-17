@@ -205,7 +205,7 @@ final class McpTools
       ],
       'list_schedules' => [
         'title' => 'List schedules',
-        'description' => 'Capture schedules: a collection or a source captured on a cron expression, then optionally compared and checked.',
+        'description' => 'Capture schedules: a collection or a source captured on a cron expression, then optionally compared (with the previous capture, a reference, or another source captured by the same run) and checked.',
         'properties' => $page,
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->schedules($arguments),

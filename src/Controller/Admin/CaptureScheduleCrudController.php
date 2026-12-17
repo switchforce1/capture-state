@@ -375,6 +375,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setChoices(self::choices('schedule.target.', [CaptureSchedule::TARGET_COLLECTION, CaptureSchedule::TARGET_SOURCE]))
       ->renderExpanded()
       ->setRequired(true)
+      ->setHelp('field.schedule_target_help')
       ->setColumns(12);
     yield AssociationField::new('sourceGroup', 'field.source_group')
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_COLLECTION])
@@ -387,7 +388,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   private function comparisonFields(): iterable
   {
     yield ChoiceField::new('comparisonMode', 'field.schedule_compare')
-      ->setChoices(self::choices('schedule.comparison.', [CaptureSchedule::COMPARE_NONE, CaptureSchedule::COMPARE_PREVIOUS, CaptureSchedule::COMPARE_REFERENCE]))
+      ->setChoices(self::choices('schedule.comparison.', [CaptureSchedule::COMPARE_NONE, CaptureSchedule::COMPARE_PREVIOUS, CaptureSchedule::COMPARE_REFERENCE, CaptureSchedule::COMPARE_SOURCE]))
       ->renderExpanded()
       ->setRequired(true)
       ->setHelp('field.schedule_compare_help')
@@ -408,6 +409,11 @@ class CaptureScheduleCrudController extends AbstractCrudController
         ->setRequired(false)
         ->setColumns(12);
     }
+    yield AssociationField::new('comparedSource', 'field.schedule_compared_source')
+      ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SOURCE, 'data-schedule-compared' => ''])
+      ->setRequired(false)
+      ->setHelp('field.schedule_compared_source_help')
+      ->setColumns(12);
   }
 
   /**
