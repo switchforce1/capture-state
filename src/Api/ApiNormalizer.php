@@ -175,6 +175,7 @@ final class ApiNormalizer
       'target_type' => $schedule->getTargetType(),
       'collection' => self::reference($schedule->getSourceGroup()),
       'source' => $schedule->getSource() === null ? null : ['id' => $schedule->getSource()->getId(), 'label' => $schedule->getSource()->getLabel()],
+      'journey' => $schedule->getWebJourney() === null ? null : ['id' => $schedule->getWebJourney()->getId(), 'name' => $schedule->getWebJourney()->getName()],
       'owner' => $schedule->getOwner()?->getUserIdentifier(),
       'cron_expression' => $schedule->getCronExpression(),
       'timezone' => $schedule->getTimezone(),
@@ -210,6 +211,7 @@ final class ApiNormalizer
       'collection_capture_id' => $run->getGroupSnapshot()?->getId(),
       'comparison_id' => $run->getComparison()?->getId(),
       'collection_comparison_id' => $run->getGroupComparison()?->getId(),
+      'journey_run' => $run->getJourneyRun() === null ? null : ['id' => $run->getJourneyRun()->getId(), 'status' => $run->getJourneyRun()->getStatus(), 'steps' => count($run->getJourneyRun()->getSteps())],
       'failed_checks' => $run->getFailedChecks(),
       'ai_analyses' => $run->getAiAnalyses(),
     ];

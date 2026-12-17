@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Captures'
+  automation: "Automation"
   comparisons: 'Comparisons'
 
 entity:
@@ -62,8 +63,9 @@ field:
   schedule_timezone: 'Time zone'
   schedule_enabled: 'Enabled'
   schedule_enabled_help: 'A disabled schedule is saved but does not run.'
-  schedule_target: 'What to capture'
-  schedule_target_help: 'To compare two different sources, choose “A single source” here, then the other source at the Comparison step.'
+  schedule_target: "What to schedule"
+  schedule_target_help: "To compare two different sources, choose “A single source” here, then the other source at the Comparison step. A web journey is tested in the browser, without a capture: the Comparison, Verifications and AI analysis steps do not apply to it."
+  schedule_journey_help: "The journey is tested on each run, like with “Test the journey”, and the test joins its history. In plain language, it uses its own AI connector."
   schedule_compare: 'Comparison'
   schedule_compare_help: 'After each capture, a comparison is created automatically: with the previous capture, always with the same reference capture or, for a source, with another source captured at the same time.'
   schedule_reference:
@@ -157,6 +159,7 @@ error:
   schedule_invalid_cron: 'This cron expression is not valid.'
   schedule_collection_required: 'Choose the collection to capture.'
   schedule_source_required: 'Choose the source to capture.'
+  schedule_journey_required: "Choose the journey to test."
   schedule_reference_required: 'Choose the reference capture.'
   schedule_reference_mismatch: 'This reference capture does not match the chosen collection or source.'
   schedule_compared_source_target: 'Only a source can be compared with another source.'
@@ -452,7 +455,7 @@ schedule:
   step:
     checks: 'Verifications'
     ai: 'AI analysis'
-    target: 'What to capture'
+    target: "What to schedule"
     frequency: 'When'
     comparison: 'Comparison'
     summary: 'Summary'
@@ -468,7 +471,7 @@ schedule:
     name_required: 'Give the schedule a name.'
     frequency_required: 'Choose a valid frequency before continuing.'
     summary_name: 'Name'
-    summary_target: 'To capture'
+    summary_target: "Target"
     summary_frequency: 'Frequency'
     summary_timezone: 'Time zone'
     summary_runs: 'Next runs'
@@ -476,11 +479,13 @@ schedule:
   target:
     collection: 'A source collection'
     source: 'A single source'
+    journey: "A web journey"
   comparison:
     none: 'No comparison'
     previous: 'With the previous capture'
     reference: 'With a reference capture'
     source: 'With another source'
+    journey: "Not applicable to a journey"
   reference_placeholder: 'Choose a capture'
   reference_loading: 'Loading the captures…'
   reference_empty: 'No capture available: run a capture first'
@@ -542,6 +547,9 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'View the capture'
   view_comparison: 'View the comparison'
+  view_journey_run: "View the test"
+  summary_journey: "{status, select, passed {Journey passed} failed {Journey failed} other {Journey error}}: {count, plural, =0 {no step} one {# step} other {# steps}}"
+  journey_busy: "Journey not tested: another test of this journey is already in progress."
   interrupted: 'Run interrupted: the worker stopped before the end.'
 
 source_test:
@@ -622,6 +630,9 @@ journey:
     run: "Test the journey"
     view: "Journeys"
     new: "New journey"
+    schedule: "Schedule"
+    schedules: "Schedules"
+    view_journey: "View the journey"
     goto: "Open"
     click: "Click"
     fill: "Fill in"
@@ -667,6 +678,7 @@ journey:
   history_limit: "The latest {count} tests are kept."
   waiting: "Waiting for the worker…"
   step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
+  trigger_schedule: "Schedule “{name}”"
   duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
   step_passed: "Step passed"
   step_failed: "Step failed"

@@ -1,4 +1,7 @@
 {% set schedule = entity.instance %}
+{% if schedule.journeyTarget %}
+  <span class="text-body-secondary">{{ 'schedule.comparison.journey'|trans }}</span>
+{%- else %}
 {{ ('schedule.comparison.' ~ schedule.comparisonMode)|trans }}
 {%- if schedule.comparisonMode == 'reference' %} :
   {% if schedule.reference is null %}
@@ -14,4 +17,5 @@
   {% else %}
     <a href="{{ path('admin_source_detail', {entityId: schedule.comparedSource.id}) }}">{{ schedule.comparedSource.label }}</a>
   {% endif %}
+{%- endif %}
 {%- endif %}

@@ -14,7 +14,11 @@ use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
+use App\Entity\WebJourneyRun;
+use App\Journey\JourneyLauncher;
+use App\Journey\JourneyTester;
 use App\Notification\ScheduleRunNotifier;
+use App\Repository\WebJourneyRunRepository;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
 use App\Scheduler\Message\RunCaptureSchedule;
@@ -29,7 +33,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * comparison with the previous capture, the chosen reference or another source captured by the same run, the
  * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
  * schedule instead of being retried, since a retry would capture again. The owner gets the report of each finished
- * run as a notification, as the schedule asks.
+ * run as a notification, as the schedule asks. A journey schedule tests its journey instead, like the button of the
+ * journey's page: the test is kept in the journey's history.
  */
 #[AsMessageHandler]
 final class RunCaptureScheduleHandler
@@ -46,6 +51,8 @@ final class RunCaptureScheduleHandler
     private readonly ScheduleChecker $checker,
     private readonly ScheduledAnalysis $analysis,
     private readonly ScheduleRunNotifier $notifier,
+    private readonly JourneyTester $tester,
+    private readonly WebJourneyRunRepository $journeyRuns,
   ) {
   }
 
@@ -77,6 +84,11 @@ final class RunCaptureScheduleHandler
     $this->entityManager->flush();
 
     try {
+      if ($schedule->isJourneyTarget()) {
+        $this->testJourney($run, $schedule, $now);
+
+        return;
+      }
       [$capture, $snapshots, $errors] = $schedule->isSourceTarget()
         ? $this->captureSource($schedule)
         : $this->captureCollection($schedule, $now);
@@ -144,6 +156,60 @@ final class RunCaptureScheduleHandler
     $run->getSchedule()->recordRun($status, $message, $capture, $run->getStartedAt() ?? $run->getQueuedAt());
     $this->entityManager->flush();
     $this->notifier->notify($run);
+  }
+
+  /**
+   * Tests the journey as its owner, in the language the schedule was saved in.
+   * A passed journey is a success, a failed one counts as failed verifications.
+   */
+  private function testJourney(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): void
+  {
+    $journey = $schedule->getWebJourney();
+    if ($journey === null) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('error.schedule_journey_required'));
+
+      return;
+    }
+    // A test started by hand is still running: two browsers on the same journey would act on the site twice.
+    if ($this->journeyRuns->hasActive($journey, $now->modify(JourneyLauncher::STALE_AFTER))) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('schedule.journey_busy'));
+
+      return;
+    }
+
+    $test = new WebJourneyRun($journey, $schedule->getOwner(), $now, $schedule->getAiLocale())->setSchedule($schedule);
+    $this->entityManager->persist($test);
+    $run->setJourneyRun($test);
+    $this->entityManager->flush();
+    $this->tester->test($test);
+
+    $status = match ($test->getStatus()) {
+      WebJourneyRun::STATUS_PASSED => CaptureSchedule::STATUS_SUCCESS,
+      WebJourneyRun::STATUS_FAILED => CaptureSchedule::STATUS_CHECKS_FAILED,
+      default => CaptureSchedule::STATUS_FAILED,
+    };
+    $this->finish($run, $status, $this->journeySummary($test));
+  }
+
+  /** The outcome and number of steps, then why it failed: the test's error or that of its last failed step. */
+  private function journeySummary(WebJourneyRun $test): string
+  {
+    $lines = [$this->translator->trans('schedule.summary_journey', ['status' => $test->getStatus(), 'count' => count($test->getSteps())])];
+    $error = $test->getError();
+    if ($error === null && $test->getStatus() !== WebJourneyRun::STATUS_PASSED) {
+      foreach (array_reverse($test->getSteps()) as $step) {
+        if (!$step['passed'] && ($step['error'] ?? $step['note'] ?? null) !== null) {
+          $error = $step['error'] ?? $step['note'];
+          break;
+        }
+      }
+    }
+    if ($error !== null) {
+      // A translation key, as admin/journey/_error.html.twig shows them, or the error of the journey itself.
+      $lines[] = str_starts_with($error, 'journey.error.') || str_starts_with($error, 'error.') ? $this->translator->trans($error) : $error;
+    }
+
+    return implode("\n", $lines);
   }
 
   /** @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>} */

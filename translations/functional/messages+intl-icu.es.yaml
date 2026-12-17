@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Capturas'
+  automation: "Automatización"
   comparisons: 'Comparaciones'
 
 entity:
@@ -62,8 +63,9 @@ field:
   schedule_timezone: 'Zona horaria'
   schedule_enabled: 'Activa'
   schedule_enabled_help: 'Una programación inactiva se guarda pero no se ejecuta.'
-  schedule_target: 'Qué capturar'
-  schedule_target_help: 'Para comparar dos fuentes distintas, elija «Una sola fuente» aquí y, después, la otra fuente en el paso Comparación.'
+  schedule_target: "Qué programar"
+  schedule_target_help: "Para comparar dos fuentes distintas, elija «Una sola fuente» aquí y, después, la otra fuente en el paso Comparación. Un recorrido web se prueba en el navegador, sin captura: los pasos Comparación, Verificaciones y Análisis de IA no se aplican."
+  schedule_journey_help: "El recorrido se prueba en cada ejecución, como con «Probar el recorrido», y la prueba se añade a su historial. En lenguaje natural, utiliza su propio conector de IA."
   schedule_compare: 'Comparación'
   schedule_compare_help: 'Después de cada captura se crea automáticamente una comparación: con la captura anterior, siempre con la misma captura de referencia o, para una fuente, con otra fuente capturada al mismo tiempo.'
   schedule_reference:
@@ -157,6 +159,7 @@ error:
   schedule_invalid_cron: 'Esta expresión cron no es válida.'
   schedule_collection_required: 'Elija la colección que desea capturar.'
   schedule_source_required: 'Elija la fuente que desea capturar.'
+  schedule_journey_required: "Elija el recorrido que desea probar."
   schedule_reference_required: 'Elija la captura de referencia.'
   schedule_reference_mismatch: 'Esta captura de referencia no corresponde a la colección o la fuente elegida.'
   schedule_compared_source_target: 'Solo una fuente puede compararse con otra fuente.'
@@ -452,7 +455,7 @@ schedule:
   step:
     checks: 'Verificaciones'
     ai: 'Análisis de IA'
-    target: 'Qué capturar'
+    target: "Qué programar"
     frequency: 'Cuándo'
     comparison: 'Comparación'
     summary: 'Resumen'
@@ -468,7 +471,7 @@ schedule:
     name_required: 'Dé un nombre a la programación.'
     frequency_required: 'Elija una frecuencia válida antes de continuar.'
     summary_name: 'Nombre'
-    summary_target: 'A capturar'
+    summary_target: "Objetivo"
     summary_frequency: 'Frecuencia'
     summary_timezone: 'Zona horaria'
     summary_runs: 'Próximas ejecuciones'
@@ -476,11 +479,13 @@ schedule:
   target:
     collection: 'Una colección de fuentes'
     source: 'Una sola fuente'
+    journey: "Un recorrido web"
   comparison:
     none: 'Sin comparación'
     previous: 'Con la captura anterior'
     reference: 'Con una captura de referencia'
     source: 'Con otra fuente'
+    journey: "No aplicable a un recorrido"
   reference_placeholder: 'Elegir una captura'
   reference_loading: 'Cargando las capturas…'
   reference_empty: 'No hay capturas disponibles: realice primero una captura'
@@ -542,6 +547,9 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'Ver la captura'
   view_comparison: 'Ver la comparación'
+  view_journey_run: "Ver la prueba"
+  summary_journey: "{status, select, passed {Recorrido superado} failed {Recorrido fallido} other {Error del recorrido}}: {count, plural, =0 {ningún paso} one {# paso} other {# pasos}}"
+  journey_busy: "Recorrido no probado: ya hay otra prueba de este recorrido en curso."
   interrupted: 'Ejecución interrumpida: el worker se detuvo antes de terminar.'
 
 source_test:
@@ -622,6 +630,9 @@ journey:
     run: "Probar el recorrido"
     view: "Recorridos"
     new: "Nuevo recorrido"
+    schedule: "Programar"
+    schedules: "Programaciones"
+    view_journey: "Ver el recorrido"
     goto: "Abrir"
     click: "Hacer clic"
     fill: "Rellenar"
@@ -667,6 +678,7 @@ journey:
   history_limit: "Se conservan las {count} últimas pruebas."
   waiting: "Esperando al worker…"
   step_count: "{count, plural, =0 {ningún paso} one {# paso} other {# pasos}}"
+  trigger_schedule: "Programación «{name}»"
   duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
   step_passed: "Paso superado"
   step_failed: "Paso fallido"

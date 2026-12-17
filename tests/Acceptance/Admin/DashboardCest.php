@@ -526,10 +526,65 @@ class DashboardCest
       $this->get($owner, $path);
       Assert::assertStringContainsString('est lancé', $owner->submitForm('Tester le parcours')->text());
       Assert::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM web_journey_run WHERE journey_id = ?', [$journey['id']]));
+
+      $this->schedulesAJourney($owner, $outsider, $connection, (int) $journey['id'], $marker);
     } finally {
       // The journeys, their runs and screenshots go with the source.
       $connection->delete('source', ['id' => $webPage->getId()]);
     }
+  }
+
+  /** A schedule can test a journey: no capture step then, and its tests join the journey's history. */
+  private function schedulesAJourney(HttpBrowser $owner, HttpBrowser $outsider, Connection $connection, int $journeyId, string $marker): void
+  {
+    $journeyPath = '/admin/web-journey/'.$journeyId;
+    Assert::assertCount(1, $this->get($owner, $journeyPath)->filter(sprintf('a[href*="/admin/capture-schedule/new?journey=%d"]', $journeyId)));
+    $new = $this->get($owner, '/admin/capture-schedule/new?journey='.$journeyId);
+    Assert::assertSame('journey', $new->filter('input[name="CaptureSchedule[targetType]"][checked]')->attr('value'));
+    Assert::assertSame((string) $journeyId, $new->filter('select[name="CaptureSchedule[webJourney]"] option[selected]')->attr('value'));
+    Assert::assertCount(0, $this->get($outsider, '/admin/capture-schedule/new?journey='.$journeyId)->filter(sprintf('select[name="CaptureSchedule[webJourney]"] option[value="%d"]', $journeyId)));
+
+    $create = function (string $journey) use ($owner, $marker): Crawler {
+      $form = $this->get($owner, '/admin/capture-schedule/new')->selectButton('Créer')->form()->disableValidation()->setValues([
+        'CaptureSchedule[name]' => "$marker-journey", 'CaptureSchedule[timezone]' => 'Europe/Paris',
+        'CaptureSchedule[cronExpression][mode]' => 'daily', 'CaptureSchedule[cronExpression][time]' => '07:00',
+        'CaptureSchedule[targetType]' => 'journey', 'CaptureSchedule[webJourney]' => $journey,
+        // Left from the capture steps: dropped.
+        'CaptureSchedule[comparisonMode]' => 'previous', 'CaptureSchedule[aiAnalysis]' => true,
+      ]);
+
+      return $owner->submit($form);
+    };
+    Assert::assertStringContainsString('Choisissez le parcours à tester.', $create('')->filter('.cs-wizard-step-target')->text());
+    $create((string) $journeyId);
+    $schedule = $connection->fetchAssociative('SELECT * FROM capture_schedule WHERE name = ?', ["$marker-journey"]);
+    Assert::assertSame(
+      ['journey', $journeyId, null, null, 'none', false],
+      [$schedule['target_type'], (int) $schedule['web_journey_id'], $schedule['source_id'], $schedule['source_group_id'], $schedule['comparison_mode'], (bool) $schedule['ai_analysis']],
+    );
+
+    $path = '/admin/capture-schedule/'.$schedule['id'];
+    $detail = $this->get($owner, $path);
+    Assert::assertCount(1, $detail->filter(sprintf('.cs-detail-fields a[href$="%s"]', $journeyPath)));
+    Assert::assertStringContainsString('Sans objet pour un parcours', $detail->filter('.cs-detail-fields')->text());
+    Assert::assertStringNotContainsString('Vérifications', $detail->filter('.cs-detail-fields')->text());
+    Assert::assertCount(1, $detail->selectLink('Voir le parcours'));
+    Assert::assertCount(0, $detail->selectLink('Voir les captures'));
+    Assert::assertStringContainsString("$marker-journey", $this->get($owner, '/admin/capture-schedule?filters[webJourney][comparison]=%3D&filters[webJourney][value]='.$journeyId)->filter('[data-cs-grid]')->text());
+
+    // A planned test, linked both ways.
+    $testId = (int) $connection->fetchOne('SELECT id FROM web_journey_run WHERE journey_id = ? ORDER BY id DESC LIMIT 1', [$journeyId]);
+    $connection->update('web_journey_run', ['schedule_id' => $schedule['id'], 'status' => 'passed'], ['id' => $testId]);
+    $connection->insert('capture_schedule_run', [
+      'schedule_id' => $schedule['id'], 'manual' => 'false', 'status' => 'success', 'journey_run_id' => $testId,
+      'queued_at' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'message' => 'Parcours réussi : 2 étapes',
+    ]);
+    Assert::assertCount(1, $this->get($owner, $path)->filter(sprintf('[data-cs-runs] a[href$="%s#run-%d"]', $journeyPath, $testId)));
+    $test = $this->get($owner, $journeyPath)->filter('#run-'.$testId);
+    Assert::assertStringContainsString("Planification « $marker-journey »", $test->text());
+    Assert::assertCount(1, $test->filter(sprintf('a[href$="%s"]', $path)));
+    $this->get($outsider, $path, 404);
+    // The schedule goes with its journey, see the caller.
   }
 
   /** At most four runs per hour, one at a time, with their history on the detail page. */

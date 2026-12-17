@@ -205,14 +205,14 @@ final class McpTools
       ],
       'list_schedules' => [
         'title' => 'List schedules',
-        'description' => 'Capture schedules: a collection or a source captured on a cron expression, then optionally compared (with the previous capture, a reference, or another source captured by the same run) and checked.',
+        'description' => 'Schedules run on a cron expression: a collection or a source captured, then optionally compared (with the previous capture, a reference, or another source captured by the same run) and checked, or a web journey tested in a browser (target_type journey).',
         'properties' => $page,
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->schedules($arguments),
       ],
       'get_schedule' => [
         'title' => 'Get a schedule',
-        'description' => 'A capture schedule with its 20 latest runs and what each produced.',
+        'description' => 'A schedule with its 20 latest runs and what each produced (captures, comparisons, or the journey test).',
         'properties' => ['schedule_id' => $id('Schedule id.')],
         'required' => ['schedule_id'],
         'readOnly' => true,

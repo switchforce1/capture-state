@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Capturas'
+  automation: "Automatização"
   comparisons: 'Comparações'
 
 entity:
@@ -62,8 +63,9 @@ field:
   schedule_timezone: 'Fuso horário'
   schedule_enabled: 'Ativo'
   schedule_enabled_help: 'Um agendamento inativo é guardado mas não é executado.'
-  schedule_target: 'O que capturar'
-  schedule_target_help: 'Para comparar duas fontes diferentes, escolha «Uma única fonte» aqui e, depois, a outra fonte no passo Comparação.'
+  schedule_target: "O que agendar"
+  schedule_target_help: "Para comparar duas fontes diferentes, escolha «Uma única fonte» aqui e, depois, a outra fonte no passo Comparação. Um percurso web é testado no navegador, sem captura: os passos Comparação, Verificações e Análise de IA não se aplicam."
+  schedule_journey_help: "O percurso é testado em cada execução, como com «Testar o percurso», e o teste junta-se ao respetivo histórico. Em linguagem natural, utiliza o seu próprio conector de IA."
   schedule_compare: 'Comparação'
   schedule_compare_help: 'Após cada captura é criada automaticamente uma comparação: com a captura anterior, sempre com a mesma captura de referência ou, para uma fonte, com outra fonte capturada ao mesmo tempo.'
   schedule_reference:
@@ -157,6 +159,7 @@ error:
   schedule_invalid_cron: 'Esta expressão cron não é válida.'
   schedule_collection_required: 'Escolha a coleção a capturar.'
   schedule_source_required: 'Escolha a fonte a capturar.'
+  schedule_journey_required: "Escolha o percurso a testar."
   schedule_reference_required: 'Escolha a captura de referência.'
   schedule_reference_mismatch: 'Esta captura de referência não corresponde à coleção ou à fonte escolhida.'
   schedule_compared_source_target: 'Só uma fonte pode ser comparada com outra fonte.'
@@ -452,7 +455,7 @@ schedule:
   step:
     checks: 'Verificações'
     ai: 'Análise de IA'
-    target: 'O que capturar'
+    target: "O que agendar"
     frequency: 'Quando'
     comparison: 'Comparação'
     summary: 'Resumo'
@@ -468,7 +471,7 @@ schedule:
     name_required: 'Dê um nome ao agendamento.'
     frequency_required: 'Escolha uma frequência válida antes de continuar.'
     summary_name: 'Nome'
-    summary_target: 'A capturar'
+    summary_target: "Alvo"
     summary_frequency: 'Frequência'
     summary_timezone: 'Fuso horário'
     summary_runs: 'Próximas execuções'
@@ -476,11 +479,13 @@ schedule:
   target:
     collection: 'Uma coleção de fontes'
     source: 'Uma única fonte'
+    journey: "Um percurso web"
   comparison:
     none: 'Sem comparação'
     previous: 'Com a captura anterior'
     reference: 'Com uma captura de referência'
     source: 'Com outra fonte'
+    journey: "Não se aplica a um percurso"
   reference_placeholder: 'Escolher uma captura'
   reference_loading: 'A carregar as capturas…'
   reference_empty: 'Nenhuma captura disponível: faça primeiro uma captura'
@@ -542,6 +547,9 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'Ver a captura'
   view_comparison: 'Ver a comparação'
+  view_journey_run: "Ver o teste"
+  summary_journey: "{status, select, passed {Percurso bem-sucedido} failed {Percurso falhado} other {Erro do percurso}}: {count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  journey_busy: "Percurso não testado: já está em curso outro teste deste percurso."
   interrupted: 'Execução interrompida: o worker parou antes do fim.'
 
 source_test:
@@ -622,6 +630,9 @@ journey:
     run: "Testar o percurso"
     view: "Percursos"
     new: "Novo percurso"
+    schedule: "Agendar"
+    schedules: "Agendamentos"
+    view_journey: "Ver o percurso"
     goto: "Abrir"
     click: "Clicar"
     fill: "Preencher"
@@ -667,6 +678,7 @@ journey:
   history_limit: "São conservados os {count} últimos testes."
   waiting: "À espera do worker…"
   step_count: "{count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  trigger_schedule: "Agendamento «{name}»"
   duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
   step_passed: "Etapa aprovada"
   step_failed: "Etapa falhada"

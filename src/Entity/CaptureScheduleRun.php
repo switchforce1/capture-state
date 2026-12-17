@@ -53,6 +53,11 @@ class CaptureScheduleRun
   #[ORM\Column(type: 'json', nullable: true)]
   private ?array $checkResults = null;
 
+  /** The test of a journey schedule, kept in the journey's history; null once pruned from it. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?WebJourneyRun $journeyRun = null;
+
   /** Number of AI analyses recorded by this run. */
   #[ORM\Column(nullable: true)]
   private ?int $aiAnalyses = null;
@@ -176,6 +181,18 @@ class CaptureScheduleRun
   public function setAiAnalyses(?int $aiAnalyses): self
   {
     $this->aiAnalyses = $aiAnalyses;
+
+    return $this;
+  }
+
+  public function getJourneyRun(): ?WebJourneyRun
+  {
+    return $this->journeyRun;
+  }
+
+  public function setJourneyRun(?WebJourneyRun $journeyRun): self
+  {
+    $this->journeyRun = $journeyRun;
 
     return $this;
   }
