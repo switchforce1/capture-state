@@ -488,6 +488,11 @@ class DashboardCest
       $detail = $this->get($owner, $path);
       Assert::assertStringContainsString('expectText("h1", "Panier");', $detail->filter('.cs-journey-script-view')->text());
       Assert::assertStringContainsString('Aucun test pour le moment', $detail->filter('[data-cs-journey-runs]')->text());
+      Assert::assertStringNotContainsString('Connecteur IA', $detail->filter('.cs-detail-fields')->text());
+      // A description shows its connector by name, or that it is gone.
+      $connection->update('web_journey', ['mode' => 'ai', 'ai_connector_id' => 999999999], ['id' => $journey['id']]);
+      Assert::assertStringContainsString('Connecteur supprimé', $this->get($owner, $path)->filter('.cs-detail-fields')->text());
+      $connection->update('web_journey', ['mode' => 'script', 'ai_connector_id' => null], ['id' => $journey['id']]);
 
       // A test in progress: its steps and screenshots, live until it ends.
       $connection->insert('web_journey_run', [
