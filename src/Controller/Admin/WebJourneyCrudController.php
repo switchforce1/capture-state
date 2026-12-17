@@ -174,8 +174,10 @@ class WebJourneyCrudController extends AbstractCrudController
     if ($pageName === Crud::PAGE_DETAIL) {
       $journey = $this->getContext()?->getEntity()->getInstance();
       if ($journey instanceof WebJourney && $journey->isAi()) {
-        yield TextField::new('aiConnectorId', 'journey.field.connector')
-          ->formatValue(fn (): string => $this->connectorName($journey));
+        // Virtual, with its value: the id is an integer, which a TextField refuses; the connector's name is shown instead.
+        yield TextField::new('aiConnectorName', 'journey.field.connector')
+          ->setVirtual(true)
+          ->setValue($this->connectorName($journey));
       }
       yield TextField::new('owner.userIdentifier', 'field.owner');
       yield DateTimeField::new('createdAt', 'field.created_at');
