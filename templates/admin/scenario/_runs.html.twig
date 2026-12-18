@@ -1,0 +1,59 @@
+{# Latest runs of a scenario, newest first, with the result of each step.
+   assets/js/admin/scenario.js refreshes this block while a run is waiting or in progress. #}
+<div class="cs-detail-section cs-runs cs-scenario-runs" id="scenario-runs" data-cs-scenario-runs>
+  <h3 class="cs-org-section-title"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i> {{ 'scenario.history_title'|trans }}</h3>
+  {% if runs is empty %}
+    <p class="text-body-secondary">{{ 'scenario.history_empty'|trans }}</p>
+  {% else %}
+    <ol class="cs-runs-list">
+      {% for run in runs %}
+        {% set tally = run.tally %}
+        <li id="run-{{ run.id }}">
+          <details class="cs-journey-run"{% if loop.first %} open{% endif %}>
+            <summary class="cs-runs-head">
+              <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'medium') }}</time>
+              {{ include('admin/scenario/_status.html.twig', {status: run.status}, with_context: false) }}
+              <span class="cs-runs-meta">
+                {{ 'scenario.tally'|trans({passed: tally.passed, total: tally.total}) }}
+                · {{ (run.sharedSession ? 'scenario.session.shared' : 'scenario.session.separate')|trans }}
+                {%- if run.duration is not null %} · {{ 'journey.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
+                {%- if run.schedule %} · <a href="{{ path('admin_capture_schedule_detail', {entityId: run.schedule.id}) }}">{{ 'journey.trigger_schedule'|trans({name: run.schedule.name}) }}</a>
+                {%- elseif run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
+              </span>
+            </summary>
+            {% if run.error %}
+              <p class="cs-runs-summary text-danger">{{ include('admin/journey/_error.html.twig', {error: run.error}, with_context: false) }}</p>
+            {% endif %}
+            {% if run.status == 'queued' %}
+              <p class="text-body-secondary mb-0">{{ 'journey.waiting'|trans }}</p>
+            {% endif %}
+            {% if run.steps is not empty %}
+              <ol class="cs-scenario-run-steps">
+                {% for step in run.steps %}
+                  <li class="cs-scenario-run-step is-{{ step.status }}">
+                    <span class="cs-scenario-run-step-name">
+                      <i class="fa {{ step.kind == 'journey' ? 'fa-route' : 'fa-camera' }}" aria-hidden="true"></i>
+                      <span class="visually-hidden">{{ ('scenario.kind.' ~ step.kind)|trans }} :</span>
+                      {{ step.position }}. {{ step.label ?? ('scenario.' ~ step.kind ~ '_deleted')|trans }}
+                    </span>
+                    {{ include('admin/scenario/_status.html.twig', {status: step.status}, with_context: false) }}
+                    {% if step.status_code is not null %}<span class="cs-runs-meta">HTTP {{ step.status_code }}</span>{% endif %}
+                    {% if step.duration is not null %}<span class="cs-runs-meta">{{ 'journey.duration'|trans({minutes: step.duration // 60, seconds: step.duration % 60}) }}</span>{% endif %}
+                    <span class="cs-runs-links">
+                      {% if step.journey_run_id and step.journey_id %}<a href="{{ path('admin_web_journey_detail', {entityId: step.journey_id}) }}#run-{{ step.journey_run_id }}">{{ 'schedule.view_journey_run'|trans }}</a>{% endif %}
+                      {% if step.snapshot_id %}<a href="{{ path('admin_snapshot_detail', {entityId: step.snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+                    </span>
+                    {% if step.message %}
+                      <p class="cs-journey-step-error mb-0">{{ include('admin/journey/_error.html.twig', {error: step.message}, with_context: false) }}</p>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ol>
+            {% endif %}
+          </details>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if runs|length >= limit %}<p class="text-body-secondary mb-0">{{ 'scenario.history_limit'|trans({count: limit}) }}</p>{% endif %}
+  {% endif %}
+</div>

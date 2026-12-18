@@ -32,3 +32,8 @@ framework:
       policy: sliding_window
       limit: 20
       interval: '10 minutes'
+    # Runs of scenarios, per user: each one opens sites, captures sources and may bill AI keys.
+    scenario_run:
+      policy: sliding_window
+      limit: 10
+      interval: '10 minutes'

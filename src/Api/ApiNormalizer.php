@@ -176,6 +176,7 @@ final class ApiNormalizer
       'collection' => self::reference($schedule->getSourceGroup()),
       'source' => $schedule->getSource() === null ? null : ['id' => $schedule->getSource()->getId(), 'label' => $schedule->getSource()->getLabel()],
       'journey' => $schedule->getWebJourney() === null ? null : ['id' => $schedule->getWebJourney()->getId(), 'name' => $schedule->getWebJourney()->getName()],
+      'scenario' => $schedule->getScenario() === null ? null : ['id' => $schedule->getScenario()->getId(), 'name' => $schedule->getScenario()->getName()],
       'owner' => $schedule->getOwner()?->getUserIdentifier(),
       'cron_expression' => $schedule->getCronExpression(),
       'timezone' => $schedule->getTimezone(),
@@ -212,6 +213,7 @@ final class ApiNormalizer
       'comparison_id' => $run->getComparison()?->getId(),
       'collection_comparison_id' => $run->getGroupComparison()?->getId(),
       'journey_run' => $run->getJourneyRun() === null ? null : ['id' => $run->getJourneyRun()->getId(), 'status' => $run->getJourneyRun()->getStatus(), 'steps' => count($run->getJourneyRun()->getSteps())],
+      'scenario_run' => $run->getScenarioRun() === null ? null : ['id' => $run->getScenarioRun()->getId(), 'status' => $run->getScenarioRun()->getStatus()] + $run->getScenarioRun()->getTally(),
       'failed_checks' => $run->getFailedChecks(),
       'ai_analyses' => $run->getAiAnalyses(),
     ];

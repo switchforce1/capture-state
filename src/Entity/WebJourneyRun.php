@@ -58,6 +58,11 @@ class WebJourneyRun
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?CaptureSchedule $schedule = null;
 
+  /** The scenario run this test is a step of; null otherwise, or once that run is pruned. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?ScenarioRun $scenarioRun = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -101,6 +106,18 @@ class WebJourneyRun
   public function setSchedule(?CaptureSchedule $schedule): self
   {
     $this->schedule = $schedule;
+
+    return $this;
+  }
+
+  public function getScenarioRun(): ?ScenarioRun
+  {
+    return $this->scenarioRun;
+  }
+
+  public function setScenarioRun(?ScenarioRun $scenarioRun): self
+  {
+    $this->scenarioRun = $scenarioRun;
 
     return $this;
   }

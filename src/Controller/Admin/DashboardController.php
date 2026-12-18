@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use App\Controller\Admin\ComparisonCrudController;
 use App\Controller\Admin\SnapshotCrudController;
 use App\Controller\Admin\SourceCrudController;
+use App\Controller\Admin\ScenarioCrudController;
 use App\Controller\Admin\WebJourneyCrudController;
 use App\Controller\Admin\SourceGroupCrudController;
 use App\Controller\Admin\SourceGroupComparisonCrudController;
@@ -122,8 +123,9 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'entity.group_comparison.plural', 'fa fa-list-check')
             ->setAction('index');
 
-        // Schedules run captures and journey tests alike.
+        // Scenarios chain journeys and captures; schedules run captures, journeys and scenarios.
         yield MenuItem::section('menu.automation');
+        yield MenuItem::linkTo(ScenarioCrudController::class, 'scenario.entity.plural', 'fa fa-diagram-project')->setAction('index');
         yield MenuItem::linkTo(CaptureScheduleCrudController::class, 'entity.capture_schedule.plural', 'fa fa-clock')
             ->setAction('index');
 

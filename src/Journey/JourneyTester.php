@@ -43,8 +43,13 @@ final class JourneyTester
   ) {
   }
 
-  /** Runs a queued test to its end; it is finished, whatever happens, when this returns. */
-  public function test(WebJourneyRun $run): void
+  /**
+   * Runs a queued test to its end; it is finished, whatever happens, when this returns.
+   *
+   * @param array<string, mixed>|null $session in a scenario with a shared session, the browser session the test starts
+   *                                           with, replaced by the one it ends with; see JourneyRunner::run()
+   */
+  public function test(WebJourneyRun $run, ?array &$session = null): void
   {
     $journey = $run->getJourney();
     $run->start($this->clock->now());
@@ -92,7 +97,10 @@ final class JourneyTester
         };
       }
 
-      $result = $this->runner->run($journey, fn (array $step) => $this->record($run, $step), $decide);
+      $result = $this->runner->run($journey, fn (array $step) => $this->record($run, $step), $decide, $session);
+      if ($session !== null) {
+        $session = $result['session'] ?? $session;
+      }
 
       if ($verdict !== null) {
         [$status, $error, $note] = $verdict;
@@ -165,6 +173,27 @@ final class JourneyTester
       'model' => $item['model'],
       'key' => $this->vault->open($item['sealed_key']),
     ];
+  }
+
+  /**
+   * Why a finished test did not pass: its error or, after a failed step, that step's error or note.
+   * A translation key (see admin/journey/_error.html.twig) or the text of the journey; null for a passed test.
+   */
+  public static function reason(WebJourneyRun $run): ?string
+  {
+    if ($run->getStatus() === WebJourneyRun::STATUS_PASSED) {
+      return null;
+    }
+    if ($run->getError() !== null) {
+      return $run->getError();
+    }
+    foreach (array_reverse($run->getSteps()) as $step) {
+      if (!$step['passed'] && ($step['error'] ?? $step['note'] ?? null) !== null) {
+        return $step['error'] ?? $step['note'];
+      }
+    }
+
+    return null;
   }
 
   /** Ends the run with this outcome, then drops the oldest tests of its journey. */

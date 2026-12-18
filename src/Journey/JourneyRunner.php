@@ -64,11 +64,16 @@ final class JourneyRunner
    * @param (callable(array<string, mixed>): array<string, mixed>)|null $decide in AI mode, the next action for a page;
    *                                                                     ['action' => 'end'] stops the journey
    *
-   * @return array{status: string, error: ?string} passed, failed or error; the error is a translation key or the journey's error
+   * @param array{cookies: list<array<string, mixed>>, origins: list<array<string, mixed>>}|array{}|null $session
+   *        in a scenario with a shared session, what the previous journey left (empty before the first one): the
+   *        journey starts with it and returns its own; null for a journey on its own
+   *
+   * @return array{status: string, error: ?string, session?: ?array<string, mixed>} passed, failed or error; the error is a
+   *         translation key or the journey's error; the session when one was given
    *
    * @throws UserRuntimeException when the source cannot be opened
    */
-  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null): array
+  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null): array
   {
     $source = $journey->getSource() ?? throw new UserRuntimeException('journey.error.source_required');
     $agent = $journey->isAi();
@@ -85,6 +90,9 @@ final class JourneyRunner
       'memoryBytes' => self::MEMORY_BYTES,
       // The first visit and the verdict count too.
       'maxSteps' => $agent ? self::MAX_AGENT_STEPS + 2 : self::MAX_SCRIPT_STEPS,
+      // Only through stdin, like the source's cookies: never in the command line nor the environment.
+      'storageState' => self::isSession($session) ? $session : null,
+      'exportStorage' => $session !== null,
     ];
 
     $input = new InputStream();
@@ -140,8 +148,20 @@ final class JourneyRunner
     }
 
     $status = in_array($end['status'] ?? null, ['passed', 'failed', 'error'], true) ? $end['status'] : 'error';
+    $result = ['status' => $status, 'error' => self::error(is_string($end['error'] ?? null) ? $end['error'] : null)];
+    if ($session !== null) {
+      // Lost with a timeout or a crash: the next step starts with the session it had.
+      $result['session'] = self::isSession($end['storage'] ?? null) ? $end['storage'] : $session;
+    }
 
-    return ['status' => $status, 'error' => self::error(is_string($end['error'] ?? null) ? $end['error'] : null)];
+    return $result;
+  }
+
+  /** A browser session as Playwright gives it: its cookies and the local storage of each origin. */
+  public static function isSession(mixed $session): bool
+  {
+    return is_array($session) && is_array($session['cookies'] ?? null) && array_is_list($session['cookies'])
+      && is_array($session['origins'] ?? null) && array_is_list($session['origins']);
   }
 
   /** A code of the runner as its translation key, any other error as it is. */
