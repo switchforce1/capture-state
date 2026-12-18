@@ -13,6 +13,8 @@ enum SourceType: string
   case JSON_URL = 'JSON_URL';
   case HTML_URL = 'HTML_URL';
   case XML_URL = 'XML_URL';
+  /** A page for people: captured like HTML, and the only type that can hold web journeys. */
+  case WEB_PAGE = 'WEB_PAGE';
 
   public function label(): string
   {
@@ -20,7 +22,20 @@ enum SourceType: string
       self::JSON_URL => 'JSON',
       self::HTML_URL => 'HTML',
       self::XML_URL => 'XML',
+      self::WEB_PAGE => 'Web',
     };
+  }
+
+  /** Label of the choice fields and badges: a translation key when the label is a word. */
+  public function choiceLabel(): string
+  {
+    return $this === self::WEB_PAGE ? 'source_type.web_page' : $this->label();
+  }
+
+  /** Whether the content is an HTML document. */
+  public function isHtml(): bool
+  {
+    return $this === self::HTML_URL || $this === self::WEB_PAGE;
   }
 
   /** Accept header sent when the source does not define one. */
@@ -28,7 +43,7 @@ enum SourceType: string
   {
     return match ($this) {
       self::JSON_URL => 'application/json',
-      self::HTML_URL => 'text/html, application/xhtml+xml;q=0.9',
+      self::HTML_URL, self::WEB_PAGE => 'text/html, application/xhtml+xml;q=0.9',
       self::XML_URL => 'application/xml, text/xml;q=0.9',
     };
   }
@@ -51,6 +66,11 @@ enum SourceType: string
    */
   public static function choices(): array
   {
-    return array_flip(self::labels());
+    $choices = [];
+    foreach (self::cases() as $type) {
+      $choices[$type->choiceLabel()] = $type->value;
+    }
+
+    return $choices;
   }
 }

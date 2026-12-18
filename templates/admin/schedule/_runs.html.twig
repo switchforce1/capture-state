@@ -21,6 +21,8 @@
               {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
               {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
               {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.journeyRun %}<a href="{{ path('admin_web_journey_detail', {entityId: run.journeyRun.journey.id}) }}#run-{{ run.journeyRun.id }}">{{ 'schedule.view_journey_run'|trans }}</a>{% endif %}
+              {% if run.scenarioRun %}<a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.id}) }}#run-{{ run.scenarioRun.id }}">{{ 'schedule.view_scenario_run'|trans }}</a>{% endif %}
               {% if run.comparison and run.aiAnalyses %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}#ai-history">{{ 'schedule.view_analysis'|trans }}</a>{% endif %}
             </span>
           </div>

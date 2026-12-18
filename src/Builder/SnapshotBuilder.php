@@ -32,7 +32,11 @@ class SnapshotBuilder
         $this->responseHeaders = $responseHeaders ?? new ResponseHeaders();
     }
 
-    public function buildSnapshot(Source $source): ?Snapshot
+    /**
+     * @param string|null $sessionCookies a Cookie header value added after the source's own cookies: the browser
+     *                                    session of a scenario, see App\Scenario\SessionCookies
+     */
+    public function buildSnapshot(Source $source, ?string $sessionCookies = null): ?Snapshot
     {
         if (empty($source)) {
             throw new \Exception('Unable to build snapshot without any source specified');
@@ -50,7 +54,7 @@ class SnapshotBuilder
             $response = $this->client->request(
                 $method,
                 $source->getUrl(),
-                $this->buildRequestOptions($source),
+                $this->buildRequestOptions($source, $sessionCookies),
             );
             // Every answer is kept, an error status included: comparing it with
             // an earlier capture shows when an endpoint starts or stops failing.
@@ -78,7 +82,7 @@ class SnapshotBuilder
     /**
      * @return array<string, mixed>
      */
-    private function buildRequestOptions(Source $source): array
+    private function buildRequestOptions(Source $source, ?string $sessionCookies = null): array
     {
         $options = ['timeout' => -1];
         $options = array_merge($options, $this->decodeObject($source->getOptions(), 'options'));
@@ -109,6 +113,11 @@ class SnapshotBuilder
             $options['headers']['Cookie'] = isset($options['headers']['Cookie'])
                 ? $options['headers']['Cookie'].'; '.$cookieHeader
                 : $cookieHeader;
+        }
+        if ($sessionCookies !== null && $sessionCookies !== '') {
+            $options['headers']['Cookie'] = isset($options['headers']['Cookie'])
+                ? $options['headers']['Cookie'].'; '.$sessionCookies
+                : $sessionCookies;
         }
 
         $query = $this->decodeObject($source->getQuery(), 'query');

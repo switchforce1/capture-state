@@ -1,0 +1,60 @@
+{# Latest tests of a journey, newest first, with their steps. assets/js/admin/journey.js
+   refreshes this block while a test is waiting or in progress. #}
+<div class="cs-detail-section cs-runs cs-journey-runs" id="journey-runs" data-cs-journey-runs>
+  <h3 class="cs-org-section-title"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i> {{ 'journey.history_title'|trans }}</h3>
+  {% if runs is empty %}
+    <p class="text-body-secondary">{{ 'journey.history_empty'|trans }}</p>
+  {% else %}
+    <ol class="cs-runs-list">
+      {% for run in runs %}
+        <li id="run-{{ run.id }}">
+          <details class="cs-journey-run"{% if loop.first %} open{% endif %}>
+            <summary class="cs-runs-head">
+              <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'medium') }}</time>
+              {{ include('admin/journey/_status.html.twig', {status: run.status}, with_context: false) }}
+              <span class="cs-runs-meta">
+                {{ ('journey.mode.' ~ run.mode)|trans }}
+                · {{ 'journey.step_count'|trans({count: run.steps|length}) }}
+                {%- if run.duration is not null %} · {{ 'journey.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
+                {%- if run.scenarioRun %} · <a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.id}) }}#run-{{ run.scenarioRun.id }}">{{ 'journey.trigger_scenario'|trans({name: run.scenarioRun.scenario.name}) }}</a>
+                {%- elseif run.schedule %} · <a href="{{ path('admin_capture_schedule_detail', {entityId: run.schedule.id}) }}">{{ 'journey.trigger_schedule'|trans({name: run.schedule.name}) }}</a>
+                {%- elseif run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
+              </span>
+            </summary>
+            {% if run.error %}
+              <p class="cs-runs-summary text-danger">{{ include('admin/journey/_error.html.twig', {error: run.error}, with_context: false) }}</p>
+            {% endif %}
+            {% if run.status == 'queued' %}
+              <p class="text-body-secondary mb-0">{{ 'journey.waiting'|trans }}</p>
+            {% endif %}
+            {% if run.steps is not empty %}
+              <ol class="cs-journey-steps">
+                {% for step in run.steps %}
+                  <li class="cs-journey-step {{ step.passed ? 'is-passed' : 'is-failed' }}">
+                    <div class="cs-journey-step-text">
+                      <span class="cs-journey-step-icon" aria-hidden="true"><i class="fa {{ step.passed ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i></span>
+                      <span class="visually-hidden">{{ (step.passed ? 'journey.step_passed' : 'journey.step_failed')|trans }}</span>
+                      <strong>{{ step.index }}. {{ ('journey.action.' ~ step.action)|trans }}</strong>
+                      {% if step.target %}<code>{{ step.target }}</code>{% endif %}
+                      {% if step.value %}<span class="cs-journey-step-value">→ {{ step.value }}</span>{% endif %}
+                      {% if step.note %}<p class="cs-journey-step-note">{{ step.note }}</p>{% endif %}
+                      {% if step.error %}<p class="cs-journey-step-error">{{ include('admin/journey/_error.html.twig', {error: step.error}, with_context: false) }}</p>{% endif %}
+                      {% if step.url %}<p class="cs-journey-step-url" title="{{ step.title }}">{{ step.url }}</p>{% endif %}
+                    </div>
+                    {% if step.screenshot %}
+                      {% set image = path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) %}
+                      <a class="cs-journey-step-shot" href="{{ image }}" target="_blank" rel="noopener">
+                        <img src="{{ image }}" alt="{{ 'journey.screenshot_alt'|trans({index: step.index}) }}" loading="lazy" width="320" height="180">
+                      </a>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ol>
+            {% endif %}
+          </details>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if runs|length >= limit %}<p class="text-body-secondary mb-0">{{ 'journey.history_limit'|trans({count: limit}) }}</p>{% endif %}
+  {% endif %}
+</div>

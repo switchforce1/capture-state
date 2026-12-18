@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Repository\WebJourneyRunRepository;
+use Doctrine\ORM\Mapping as ORM;
+
+/**
+ * One test of a web journey, from the queue to its outcome. The steps are
+ * recorded while the journey runs, so that its page shows them live; their
+ * screenshots are in the table web_journey_screenshot (WebJourneyScreenshotRepository).
+ * Outside the capture_access filter: reach a run through its journey.
+ */
+#[ORM\Entity(repositoryClass: WebJourneyRunRepository::class)]
+#[ORM\Index(name: 'web_journey_run_history', columns: ['journey_id', 'queued_at'])]
+class WebJourneyRun
+{
+  public const STATUS_QUEUED = 'queued';
+  public const STATUS_RUNNING = 'running';
+  public const STATUS_PASSED = 'passed';
+  public const STATUS_FAILED = 'failed';
+  public const STATUS_ERROR = 'error';
+
+  #[ORM\Id]
+  #[ORM\GeneratedValue]
+  #[ORM\Column]
+  private ?int $id = null;
+
+  #[ORM\Column(length: 16)]
+  private string $status = self::STATUS_QUEUED;
+
+  /** The mode of the journey when the run started: it may change since. */
+  #[ORM\Column(length: 16)]
+  private string $mode;
+
+  #[ORM\Column(nullable: true)]
+  private ?\DateTimeImmutable $startedAt = null;
+
+  #[ORM\Column(nullable: true)]
+  private ?\DateTimeImmutable $finishedAt = null;
+
+  /** Why the run failed or could not run: a translation key or the error of the journey. */
+  #[ORM\Column(type: 'text', nullable: true)]
+  private ?string $error = null;
+
+  /**
+   * The steps, in order.
+   *
+   * @var list<array{index: int, action: string, target: ?string, value: ?string, note: ?string, passed: bool, error: ?string, url: ?string, title: ?string, screenshot: bool}>
+   */
+  #[ORM\Column(type: 'json')]
+  private array $steps = [];
+
+  /** The schedule that started the run; null for a test started by hand, or once the schedule is deleted. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?CaptureSchedule $schedule = null;
+
+  /** The scenario run this test is a step of; null otherwise, or once that run is pruned. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?ScenarioRun $scenarioRun = null;
+
+  public function __construct(
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private WebJourney $journey,
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $startedBy,
+    #[ORM\Column]
+    private \DateTimeImmutable $queuedAt,
+    /** Language of the AI's notes, the interface language of whoever started the run. */
+    #[ORM\Column(length: 5)]
+    private string $locale = 'fr',
+  ) {
+    $this->mode = $journey->getMode();
+  }
+
+  public function start(\DateTimeImmutable $at): void
+  {
+    $this->status = self::STATUS_RUNNING;
+    $this->startedAt = $at;
+  }
+
+  public function finish(string $status, ?string $error, \DateTimeImmutable $at): void
+  {
+    $this->status = $status;
+    $this->error = $error;
+    $this->finishedAt = $at;
+  }
+
+  /** @param array{index: int, action: string, target: ?string, value: ?string, note: ?string, passed: bool, error: ?string, url: ?string, title: ?string, screenshot: bool} $step */
+  public function addStep(array $step): void
+  {
+    $this->steps[] = $step;
+  }
+
+  public function getSchedule(): ?CaptureSchedule
+  {
+    return $this->schedule;
+  }
+
+  public function setSchedule(?CaptureSchedule $schedule): self
+  {
+    $this->schedule = $schedule;
+
+    return $this;
+  }
+
+  public function getScenarioRun(): ?ScenarioRun
+  {
+    return $this->scenarioRun;
+  }
+
+  public function setScenarioRun(?ScenarioRun $scenarioRun): self
+  {
+    $this->scenarioRun = $scenarioRun;
+
+    return $this;
+  }
+
+  public function isActive(): bool
+  {
+    return in_array($this->status, [self::STATUS_QUEUED, self::STATUS_RUNNING], true);
+  }
+
+  public function getId(): ?int
+  {
+    return $this->id;
+  }
+
+  public function getJourney(): WebJourney
+  {
+    return $this->journey;
+  }
+
+  public function getStartedBy(): ?User
+  {
+    return $this->startedBy;
+  }
+
+  public function getQueuedAt(): \DateTimeImmutable
+  {
+    return $this->queuedAt;
+  }
+
+  public function getLocale(): string
+  {
+    return $this->locale;
+  }
+
+  public function getStatus(): string
+  {
+    return $this->status;
+  }
+
+  public function getMode(): string
+  {
+    return $this->mode;
+  }
+
+  public function getStartedAt(): ?\DateTimeImmutable
+  {
+    return $this->startedAt;
+  }
+
+  public function getFinishedAt(): ?\DateTimeImmutable
+  {
+    return $this->finishedAt;
+  }
+
+  /** In seconds, once over. */
+  public function getDuration(): ?int
+  {
+    return $this->startedAt === null || $this->finishedAt === null
+      ? null
+      : $this->finishedAt->getTimestamp() - $this->startedAt->getTimestamp();
+  }
+
+  public function getError(): ?string
+  {
+    return $this->error;
+  }
+
+  /** @return list<array{index: int, action: string, target: ?string, value: ?string, note: ?string, passed: bool, error: ?string, url: ?string, title: ?string, screenshot: bool}> */
+  public function getSteps(): array
+  {
+    return $this->steps;
+  }
+}

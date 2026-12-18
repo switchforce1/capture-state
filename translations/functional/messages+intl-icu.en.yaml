@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Captures'
+  automation: "Automation"
   comparisons: 'Comparisons'
 
 entity:
@@ -62,8 +63,10 @@ field:
   schedule_timezone: 'Time zone'
   schedule_enabled: 'Enabled'
   schedule_enabled_help: 'A disabled schedule is saved but does not run.'
-  schedule_target: 'What to capture'
-  schedule_target_help: 'To compare two different sources, choose “A single source” here, then the other source at the Comparison step.'
+  schedule_target: "What to schedule"
+  schedule_target_help: "To compare two different sources, choose “A single source” here, then the other source at the Comparison step. A web journey or a scenario runs in the browser, with no capture to compare: the Comparison, Verifications and AI analysis steps do not apply to it."
+  schedule_journey_help: "The journey is tested on each run, like with “Test the journey”, and the test joins its history. In plain language, it uses its own AI connector."
+  schedule_scenario_help: "The scenario runs at each due time, like with “Run the scenario”, and the run joins its history."
   schedule_compare: 'Comparison'
   schedule_compare_help: 'After each capture, a comparison is created automatically: with the previous capture, always with the same reference capture or, for a source, with another source captured at the same time.'
   schedule_reference:
@@ -157,6 +160,8 @@ error:
   schedule_invalid_cron: 'This cron expression is not valid.'
   schedule_collection_required: 'Choose the collection to capture.'
   schedule_source_required: 'Choose the source to capture.'
+  schedule_journey_required: "Choose the journey to test."
+  schedule_scenario_required: "Choose the scenario to run."
   schedule_reference_required: 'Choose the reference capture.'
   schedule_reference_mismatch: 'This reference capture does not match the chosen collection or source.'
   schedule_compared_source_target: 'Only a source can be compared with another source.'
@@ -452,7 +457,7 @@ schedule:
   step:
     checks: 'Verifications'
     ai: 'AI analysis'
-    target: 'What to capture'
+    target: "What to schedule"
     frequency: 'When'
     comparison: 'Comparison'
     summary: 'Summary'
@@ -468,7 +473,7 @@ schedule:
     name_required: 'Give the schedule a name.'
     frequency_required: 'Choose a valid frequency before continuing.'
     summary_name: 'Name'
-    summary_target: 'To capture'
+    summary_target: "Target"
     summary_frequency: 'Frequency'
     summary_timezone: 'Time zone'
     summary_runs: 'Next runs'
@@ -476,11 +481,15 @@ schedule:
   target:
     collection: 'A source collection'
     source: 'A single source'
+    journey: "A web journey"
+    scenario: "A scenario"
   comparison:
     none: 'No comparison'
     previous: 'With the previous capture'
     reference: 'With a reference capture'
     source: 'With another source'
+    journey: "Not applicable to a journey"
+    scenario: "Not applicable to a scenario"
   reference_placeholder: 'Choose a capture'
   reference_loading: 'Loading the captures…'
   reference_empty: 'No capture available: run a capture first'
@@ -542,6 +551,12 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'View the capture'
   view_comparison: 'View the comparison'
+  view_journey_run: "View the test"
+  summary_journey: "{status, select, passed {Journey passed} failed {Journey failed} other {Journey error}}: {count, plural, =0 {no step} one {# step} other {# steps}}"
+  journey_busy: "Journey not tested: another test of this journey is already in progress."
+  view_scenario_run: "View the run"
+  summary_scenario: "{status, select, passed {Scenario passed} failed {Scenario failed} other {Scenario error}}: {passed} of {total} step(s) passed"
+  scenario_busy: "Scenario not run: another run of this scenario is already in progress."
   interrupted: 'Run interrupted: the worker stopped before the end.'
 
 source_test:
@@ -592,3 +607,153 @@ ai_comparison_chat:
 
 notification:
   schedule_run: "Report of the schedule “{name}”"
+
+# Web journeys of the "web page" sources (WebJourneyCrudController, App\Journey).
+source_type:
+  web_page: "Web page"
+journey:
+  entity:
+    singular: "Journey"
+    plural: "Journeys"
+  field:
+    mode: "Journey format"
+    name_placeholder: "Sign in, then add to cart"
+    source_help: "A source of type “Web page”: the journey starts at its URL, with its cookies, headers and query parameters."
+    script: "Code or description"
+    script_placeholder: "step(\"Sign in\");\npage.fill(\"#email\", \"demo@example.com\");\npage.fill(\"#password\", \"demo1234\");\npage.click(\"button[type=submit]\");\nexpectText(\"h1\", \"Welcome\");\nassert(page.count(\".product\") > 0, \"At least one product\");"
+    description_placeholder: "Open the sign-in page, sign in with demo@example.com and the password demo1234, then check that the dashboard shows “Welcome” and at least one product."
+    script_help: "In JavaScript, each action waits for the browser: <code>page.goto(url)</code>, <code>click</code>, <code>fill</code>, <code>press</code>, <code>select</code>, <code>check</code>, <code>uncheck</code>, <code>hover</code> and <code>waitFor</code> take a CSS or Playwright selector (<code>text=Sign in</code>), <code>wait(ms)</code> pauses; <code>text</code>, <code>value</code>, <code>attr</code>, <code>exists</code>, <code>count</code>, <code>url()</code> and <code>title()</code> read the page; <code>assert(condition, message)</code>, <code>expectText(selector, text)</code> and <code>step(label)</code> check and mark the way. The code runs in a sandbox, without network or files. In plain language, describe the actions and the expected checks: the AI follows them step by step on the real page."
+    connector: "AI connector"
+    connector_help: "Used to follow the description, with the key of the journey’s owner: each step is a call billed by the provider. Connectors are managed in <a href=\"{url}\">AI connectors</a>."
+  mode:
+    script: "JavaScript code"
+    ai: "Plain language (AI)"
+  connector_none: "No active AI connector"
+  connector_placeholder: "Choose a connector"
+  connector_disabled: "Connector disabled or deleted"
+  connector_deleted: "Connector deleted"
+  connector_disabled_named: "{name} (disabled)"
+  action:
+    run: "Test the journey"
+    view: "Journeys"
+    new: "New journey"
+    schedule: "Schedule"
+    schedules: "Schedules"
+    view_journey: "View the journey"
+    goto: "Open"
+    click: "Click"
+    fill: "Fill in"
+    press: "Press a key"
+    select: "Select"
+    check: "Check"
+    uncheck: "Uncheck"
+    hover: "Hover"
+    waitFor: "Wait for the element"
+    wait: "Wait (ms)"
+    scroll: "Scroll"
+    back: "Go back"
+    step: "Step"
+    error: "Error"
+    done: "AI verdict"
+  flash:
+    queued: "The test of the journey “{name}” has started: its steps appear below as they come."
+    already_active: "A test of the journey “{name}” is already waiting or in progress."
+    limit_reached: "Too many journey tests started in the last minutes: try again a little later."
+  status:
+    queued: "Waiting"
+    running: "In progress"
+    passed: "Passed"
+    failed: "Failed"
+    error: "Error"
+  error:
+    source_required: "The journey no longer has a source."
+    source_not_web_page: "A journey only applies to a source of type “Web page”."
+    connector_required: "Choose the AI connector that will follow the description."
+    connector_unavailable: "The journey’s AI connector is deleted or disabled: choose another one."
+    timeout: "The journey went over the maximum duration."
+    action_timeout: "Element not found or unavailable within the time allowed."
+    browser_unavailable: "The test browser is unavailable: check that the browser service is running."
+    too_many_steps: "The journey went over the maximum number of steps."
+    navigation_refused: "Only http and https addresses can be opened."
+    runner_unavailable: "The journey could not run."
+    interrupted: "The test was interrupted when the worker stopped."
+    ai_invalid_answer: "The AI answered something other than one of the possible actions."
+    no_verdict: "The browser stopped before the AI concluded."
+    unexpected: "Unexpected error during the test."
+  history_title: "Latest tests"
+  history_empty: "No test yet: start “Test the journey”."
+  history_limit: "The latest {count} tests are kept."
+  waiting: "Waiting for the worker…"
+  step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
+  trigger_schedule: "Schedule “{name}”"
+  trigger_scenario: "Scenario “{name}”"
+  duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
+  step_passed: "Step passed"
+  step_failed: "Step failed"
+  screenshot_alt: "Screenshot of step {index}"
+
+scenario:
+  entity:
+    singular: "Scenario"
+    plural: "Scenarios"
+  field:
+    name_placeholder: "For example: sign in then order"
+    source_group_help: "The collection whose members will see the scenario. They also need access to the source of each step."
+    on_failure: "When a step fails"
+    on_failure_help: "A step fails when its journey fails, or when its capture gets no answer or an HTTP status of 400 or more."
+    shared_session: "Share the browser session between the steps"
+    shared_session_help: "Warning: with a shared session, the cookies and local storage a journey obtains (a sign-in, for example) go to the next steps, and captures send the session’s cookies to their site. The steps then depend on each other: their order matters, and a step acts as the account a previous step signed in. The session only lives for the run: it is neither stored nor sent to the AI."
+    steps: "Steps"
+    steps_help: "Run in order, {max} at most. A journey is tested like with “Test the journey”, a source is captured like with “Capture”."
+    step_kind: "Kind of step"
+    journey: "Journey"
+    source: "Source to capture"
+  kind:
+    journey: "Test a journey"
+    capture: "Capture a source"
+  journey_placeholder: "Choose a journey"
+  source_placeholder: "Choose a source"
+  on_failure:
+    stop: "Stop the scenario (recommended)"
+    continue: "Go on with the next steps"
+  session:
+    shared: "Shared session"
+    separate: "Independent steps"
+    warning: "The cookies and local storage of a journey go to the next steps, captures included: each step depends on the previous ones."
+  step_number: "Step {number}"
+  step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
+  journey_deleted: "Journey deleted"
+  capture_deleted: "Source deleted"
+  status:
+    queued: "Waiting"
+    running: "Running"
+    passed: "Passed"
+    failed: "Failed"
+    error: "Error"
+    skipped: "Not run"
+  tally: "{passed} of {total} step(s) passed"
+  history_title: "Latest runs"
+  history_empty: "No run yet."
+  history_limit: "The {count} latest runs are kept."
+  action:
+    run: "Run the scenario"
+    schedule: "Schedule"
+    schedules: "Schedules"
+    view: "View the scenario"
+  flash:
+    queued: "The scenario “{name}” is running: its steps appear as they end."
+    already_active: "The scenario “{name}” is already waiting or running."
+    limit_reached: "Too many scenarios run lately: try again in a few minutes."
+  error:
+    steps_required: "Add at least one step."
+    too_many_steps: "A scenario has at most {max} steps."
+    kind_required: "Choose the kind of step."
+    journey_required: "Choose the journey to test."
+    source_required: "Choose the source to capture."
+    unexpected: "The scenario stopped on an unexpected error."
+    interrupted: "Run interrupted: the worker stopped before the end."
+    journey_deleted: "The journey of this step was deleted."
+    journey_busy: "Journey not tested: another test of this journey is already in progress."
+    source_deleted: "The source of this step was deleted."
+    capture_failed: "The source did not answer."
+    too_long: "The scenario went over 30 minutes: the remaining steps were not run."

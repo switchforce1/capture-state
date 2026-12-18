@@ -1,8 +1,12 @@
 {% set schedule = entity.instance %}
 <span class="cs-schedule-target">
-  <i class="fa {{ schedule.sourceTarget ? 'fa-dot-circle' : 'fa-archive' }}" aria-hidden="true"></i>
+  <i class="fa {{ {source: 'fa-dot-circle', journey: 'fa-route', scenario: 'fa-diagram-project'}[schedule.targetType] ?? 'fa-archive' }}" aria-hidden="true"></i>
   <span class="visually-hidden">{{ ('schedule.target.' ~ schedule.targetType)|trans }} :</span>
-  {% if schedule.sourceTarget %}
+  {% if schedule.scenarioTarget %}
+    <a href="{{ path('admin_scenario_detail', {entityId: schedule.scenario.id}) }}">{{ schedule.scenario.name }}</a>
+  {% elseif schedule.journeyTarget %}
+    <a href="{{ path('admin_web_journey_detail', {entityId: schedule.webJourney.id}) }}">{{ schedule.webJourney.name }}</a>
+  {% elseif schedule.sourceTarget %}
     <a href="{{ path('admin_source_detail', {entityId: schedule.source.id}) }}">{{ schedule.source.label }}</a>
   {% else %}
     <a href="{{ path('admin_source_group_detail', {entityId: schedule.sourceGroup.id}) }}">{{ schedule.sourceGroup.name }}</a>

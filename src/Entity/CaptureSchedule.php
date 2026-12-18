@@ -15,7 +15,9 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * Captures a source collection, or a single source, on a cron schedule, then
  * optionally compares the new capture with the previous one, with a chosen
  * reference (a capture collection or a source capture, like the target) or, for
- * a source, with another source captured by the same run. The worker runs it, see
+ * a source, with another source captured by the same run. It can also run a web
+ * journey (TARGET_JOURNEY) or a scenario (TARGET_SCENARIO): no comparison,
+ * verification or analysis then, the journeys check the pages themselves. The worker runs it, see
  * App\Scheduler\CaptureScheduleProvider.
  */
 #[ORM\Entity(repositoryClass: CaptureScheduleRepository::class)]
@@ -24,6 +26,11 @@ class CaptureSchedule
 {
   public const TARGET_COLLECTION = 'collection';
   public const TARGET_SOURCE = 'source';
+  /** A test of a web journey, recorded in the journey's history. */
+  public const TARGET_JOURNEY = 'journey';
+  /** A run of a scenario, recorded in the scenario's history. */
+  public const TARGET_SCENARIO = 'scenario';
+  public const TARGETS = [self::TARGET_COLLECTION, self::TARGET_SOURCE, self::TARGET_JOURNEY, self::TARGET_SCENARIO];
 
   public const COMPARE_NONE = 'none';
   public const COMPARE_PREVIOUS = 'previous';
@@ -63,7 +70,7 @@ class CaptureSchedule
   private ?string $name = null;
 
   #[ORM\Column(length: 16)]
-  #[Assert\Choice(choices: [self::TARGET_COLLECTION, self::TARGET_SOURCE])]
+  #[Assert\Choice(choices: self::TARGETS)]
   private string $targetType = self::TARGET_COLLECTION;
 
   /** The captured collection; null when the target is a source. */
@@ -71,10 +78,20 @@ class CaptureSchedule
   #[ORM\JoinColumn(onDelete: 'CASCADE')]
   private ?SourceGroup $sourceGroup = null;
 
-  /** The captured source; null when the target is a collection. */
+  /** The captured source; null when the target is a collection or a journey. */
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'CASCADE')]
   private ?Source $source = null;
+
+  /** The journey tested by each run; null unless the target is a journey. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'CASCADE')]
+  private ?WebJourney $webJourney = null;
+
+  /** The scenario run by each run; null unless the target is a scenario. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'CASCADE')]
+  private ?Scenario $scenario = null;
 
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
@@ -178,10 +195,24 @@ class CaptureSchedule
   /** Drops what the target and the comparison do not use. Call it once the form is valid. */
   public function normalize(): self
   {
+    if ($this->isTestTarget()) {
+      // A journey or a scenario checks the pages itself: nothing to compare, verify or analyse.
+      $this->sourceGroup = null;
+      $this->source = null;
+      $this->comparisonMode = self::COMPARE_NONE;
+      $this->checks = [];
+      $this->aiAnalysis = false;
+    }
+    if (!$this->isJourneyTarget()) {
+      $this->webJourney = null;
+    }
+    if (!$this->isScenarioTarget()) {
+      $this->scenario = null;
+    }
     if ($this->isSourceTarget()) {
       $this->sourceGroup = null;
       $this->referenceGroupSnapshot = null;
-    } else {
+    } elseif ($this->isCollectionTarget()) {
       $this->source = null;
       $this->referenceSnapshot = null;
     }
@@ -207,6 +238,27 @@ class CaptureSchedule
     return $this->targetType === self::TARGET_SOURCE;
   }
 
+  public function isCollectionTarget(): bool
+  {
+    return $this->targetType === self::TARGET_COLLECTION;
+  }
+
+  public function isJourneyTarget(): bool
+  {
+    return $this->targetType === self::TARGET_JOURNEY;
+  }
+
+  public function isScenarioTarget(): bool
+  {
+    return $this->targetType === self::TARGET_SCENARIO;
+  }
+
+  /** A journey or a scenario: tested in a browser rather than captured, so neither compared, verified nor analysed. */
+  public function isTestTarget(): bool
+  {
+    return $this->isJourneyTarget() || $this->isScenarioTarget();
+  }
+
   /** Whether each run captures two different sources and compares them. */
   public function comparesSources(): bool
   {
@@ -216,7 +268,11 @@ class CaptureSchedule
   /** The capture to compare with, when the user chose one and it still exists. */
   public function getReference(): SourceGroupSnapshot|Snapshot|null
   {
-    return $this->isSourceTarget() ? $this->referenceSnapshot : $this->referenceGroupSnapshot;
+    return match ($this->targetType) {
+      self::TARGET_SOURCE => $this->referenceSnapshot,
+      self::TARGET_COLLECTION => $this->referenceGroupSnapshot,
+      default => null,
+    };
   }
 
   public function hasAiChecks(): bool
@@ -238,6 +294,9 @@ class CaptureSchedule
   /** The analysis and the AI rules without a connector of their own use the schedule's. */
   public function needsScheduleConnector(): bool
   {
+    if ($this->isTestTarget()) {
+      return false; // The journeys use their own connector.
+    }
     if ($this->aiAnalysis) {
       return true;
     }
@@ -258,6 +317,9 @@ class CaptureSchedule
       ->setTranslationDomain('messages')
       ->addViolation();
 
+    if ($this->isTestTarget()) {
+      return; // Neither verifications nor analysis: normalize() drops them.
+    }
     if ($this->aiAnalysis && $this->comparisonMode === self::COMPARE_NONE) {
       $violation('error.schedule_ai_needs_comparison', 'aiAnalysis');
     }
@@ -288,6 +350,21 @@ class CaptureSchedule
       ->setTranslationDomain('messages')
       ->addViolation();
 
+    // What the other steps hold is dropped by normalize().
+    if ($this->isJourneyTarget()) {
+      if ($this->webJourney === null) {
+        $violation('error.schedule_journey_required', 'webJourney');
+      }
+
+      return;
+    }
+    if ($this->isScenarioTarget()) {
+      if ($this->scenario === null) {
+        $violation('error.schedule_scenario_required', 'scenario');
+      }
+
+      return;
+    }
     $target = $this->isSourceTarget() ? $this->source : $this->sourceGroup;
     if ($target === null) {
       $this->isSourceTarget()
@@ -436,6 +513,30 @@ class CaptureSchedule
   public function setSource(?Source $source): self
   {
     $this->source = $source;
+
+    return $this;
+  }
+
+  public function getWebJourney(): ?WebJourney
+  {
+    return $this->webJourney;
+  }
+
+  public function setWebJourney(?WebJourney $webJourney): self
+  {
+    $this->webJourney = $webJourney;
+
+    return $this;
+  }
+
+  public function getScenario(): ?Scenario
+  {
+    return $this->scenario;
+  }
+
+  public function setScenario(?Scenario $scenario): self
+  {
+    $this->scenario = $scenario;
 
     return $this;
   }

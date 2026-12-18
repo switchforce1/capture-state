@@ -6,12 +6,14 @@ namespace App\Security;
 
 use App\Entity\CaptureSchedule;
 use App\Entity\Comparison;
+use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\Tag;
+use App\Entity\WebJourney;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
@@ -22,11 +24,19 @@ final class CaptureAccessFilter extends SQLFilter
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
       Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
-      // A schedule targets a collection or a single source, the other one is null.
+      // Its runs and screenshots are outside the filter: they are reached through the journey.
+      WebJourney::class => $this->accessibleSource("$alias.source_id"),
+      // A schedule targets a collection, a single source or a journey, the others are null.
       // The source it is compared with must be accessible too, like both captures of a comparison.
       CaptureSchedule::class => '('.$this->accessibleGroup("$alias.source_group_id")
-        .' OR '.$this->accessibleSource("$alias.source_id").')'
+        .' OR '.$this->accessibleSource("$alias.source_id")
+        ." OR EXISTS (SELECT 1 FROM web_journey access_journey WHERE access_journey.id = $alias.web_journey_id AND "
+        .$this->accessibleSource('access_journey.source_id').')'
+        ." OR EXISTS (SELECT 1 FROM scenario access_scenario WHERE access_scenario.id = $alias.scenario_id AND "
+        .$this->scenarioAccess('access_scenario').'))'
         ." AND ($alias.compared_source_id IS NULL OR ".$this->accessibleSource("$alias.compared_source_id").')',
+      // Its steps and runs are outside the filter: they are reached through the scenario.
+      Scenario::class => $this->scenarioAccess($alias),
       Snapshot::class => $this->snapshotAccess($alias),
       Comparison::class => $this->accessibleSource("$alias.source_id")
         .' AND '.$this->accessibleSnapshot("$alias.snapshot1_id")
@@ -61,6 +71,21 @@ final class CaptureAccessFilter extends SQLFilter
         ))
       )
     )";
+  }
+
+  /**
+   * A scenario: its collection, and the source of each step, like both sources of
+   * a schedule comparing them. A step whose journey or source was deleted has none.
+   */
+  private function scenarioAccess(string $alias): string
+  {
+    $stepSource = 'COALESCE(access_step.source_id, access_step_journey.source_id)';
+
+    return $this->accessibleGroup("$alias.source_group_id")
+      ." AND NOT EXISTS (SELECT 1 FROM scenario_step access_step"
+      .' LEFT JOIN web_journey access_step_journey ON access_step_journey.id = access_step.journey_id'
+      ." WHERE access_step.scenario_id = $alias.id AND $stepSource IS NOT NULL AND NOT "
+      .$this->accessibleSource($stepSource).')';
   }
 
   private function accessibleGroup(string $groupId): string
