@@ -18,6 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
 use App\Controller\Admin\ComparisonCrudController;
 use App\Controller\Admin\SnapshotCrudController;
 use App\Controller\Admin\SourceCrudController;
+use App\Controller\Admin\ScenarioCrudController;
+use App\Controller\Admin\WebJourneyCrudController;
 use App\Controller\Admin\SourceGroupCrudController;
 use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
@@ -103,23 +105,28 @@ class DashboardController extends AbstractDashboardController
     {
         yield MenuItem::linkToDashboard('menu.home', 'fa fa-house');
 
-        // The order follows the workflow: configure, capture, then compare.
+        // The order follows the workflow: configure, capture, compare, then automate.
         yield MenuItem::section('menu.configuration');
         yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');
         yield MenuItem::linkTo(SourceCrudController::class, 'entity.source.plural', 'fa fa-dot-circle')->setAction('index');
+        yield MenuItem::linkTo(WebJourneyCrudController::class, 'journey.entity.plural', 'fa fa-route')->setAction('index');
         yield MenuItem::linkTo(TagCrudController::class, 'entity.tag.plural', 'fas fa-tag')->setAction('index');
 
         yield MenuItem::section('menu.captures');
         yield MenuItem::linkTo(SnapshotCrudController::class, 'entity.snapshot.plural', 'fa fa-camera')->setAction('index');
         yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'entity.group_snapshot.plural', 'fa fa-layer-group')
             ->setAction('index');
-        yield MenuItem::linkTo(CaptureScheduleCrudController::class, 'entity.capture_schedule.plural', 'fa fa-clock')
-            ->setAction('index');
 
         yield MenuItem::section('menu.comparisons');
         yield MenuItem::linkTo(ComparisonCrudController::class, 'entity.comparison.plural', 'fa fa-binoculars')->setAction('index');
         yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'entity.group_comparison.plural', 'fa fa-list-check')
+            ->setAction('index');
+
+        // Scenarios chain journeys and captures; schedules run captures, journeys and scenarios.
+        yield MenuItem::section('menu.automation');
+        yield MenuItem::linkTo(ScenarioCrudController::class, 'scenario.entity.plural', 'fa fa-diagram-project')->setAction('index');
+        yield MenuItem::linkTo(CaptureScheduleCrudController::class, 'entity.capture_schedule.plural', 'fa fa-clock')
             ->setAction('index');
 
         yield MenuItem::section('menu.settings');

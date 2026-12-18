@@ -1,0 +1,21 @@
+{# The steps of a scenario, in order: a count on the list, links on the detail page. #}
+{% set scenario = entity.instance %}
+{% if ea().crud.currentPage != 'detail' %}
+  {{ 'scenario.step_count'|trans({count: scenario.steps|length}) }}
+{% else %}
+  <ol class="cs-scenario-steps">
+    {% for step in scenario.steps %}
+      <li>
+        <i class="fa {{ step.journey ? 'fa-route' : 'fa-camera' }}" aria-hidden="true"></i>
+        {{ ('scenario.kind.' ~ step.kind)|trans }} :
+        {% if step.kind == 'journey' and step.journey %}
+          <a href="{{ path('admin_web_journey_detail', {entityId: step.journey.id}) }}">{{ step.journey.name }}</a>
+        {% elseif step.kind == 'capture' and step.source %}
+          <a href="{{ path('admin_source_detail', {entityId: step.source.id}) }}">{{ step.source.label }}</a>
+        {% else %}
+          <span class="badge badge-warning">{{ ('scenario.' ~ step.kind ~ '_deleted')|trans }}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}

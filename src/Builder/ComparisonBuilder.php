@@ -144,7 +144,7 @@ class ComparisonBuilder
     {
         [$extension, $mediaType] = match ($this->type($snapshot)) {
             SourceType::JSON_URL => ['json', 'application/json'],
-            SourceType::HTML_URL => ['html', 'text/html'],
+            SourceType::HTML_URL, SourceType::WEB_PAGE => ['html', 'text/html'],
             SourceType::XML_URL => ['xml', 'application/xml'],
         };
 

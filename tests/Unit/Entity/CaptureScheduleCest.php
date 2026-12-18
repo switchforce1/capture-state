@@ -9,6 +9,7 @@ use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupSnapshot;
+use App\Entity\WebJourney;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Tests\Support\UnitTester;
@@ -146,6 +147,42 @@ final class CaptureScheduleCest
     $I->assertNull($schedule->getReferenceGroupSnapshot());
     $I->assertNotNull($schedule->getReference());
     $I->assertNull($schedule->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS)->normalize()->getReference());
+  }
+
+  public function testsAJourneyWithoutTheCaptureSteps(UnitTester $I): void
+  {
+    $journey = new WebJourney();
+    $check = function (CaptureSchedule $schedule): array {
+      $messages = [];
+      foreach ($this->validator()->validate($schedule->setName('Daily')) as $violation) {
+        $messages[$violation->getPropertyPath()] = $violation->getMessageTemplate();
+      }
+
+      return $messages;
+    };
+    // What the capture steps hold when the target changes to a journey: unused, so neither checked nor kept.
+    $schedule = static fn (): CaptureSchedule => new CaptureSchedule()
+      ->setTargetType(CaptureSchedule::TARGET_JOURNEY)
+      ->setSource(new Source())
+      ->setSourceGroup(new SourceGroup())
+      ->setComparisonMode(CaptureSchedule::COMPARE_REFERENCE)
+      ->setAiAnalysis(true)
+      ->setChecks([['kind' => 'ai', 'value' => ''], ['kind' => 'path', 'path' => '', 'operator' => 'equals', 'value' => 'x']]);
+
+    $I->assertSame(['webJourney' => 'error.schedule_journey_required'], $check($schedule()));
+    $I->assertSame([], $check($schedule()->setWebJourney($journey)));
+
+    $normalized = $schedule()->setWebJourney($journey)->setAiConnectorId(3)->normalize();
+    $I->assertSame($journey, $normalized->getWebJourney());
+    $I->assertNull($normalized->getSource());
+    $I->assertNull($normalized->getSourceGroup());
+    $I->assertNull($normalized->getReference());
+    $I->assertSame(CaptureSchedule::COMPARE_NONE, $normalized->getComparisonMode());
+    $I->assertSame([], $normalized->getChecks());
+    $I->assertFalse($normalized->isAiAnalysis());
+    $I->assertNull($normalized->getAiConnectorId(), 'The journey uses its own connector.');
+
+    $I->assertNull(new CaptureSchedule()->setSourceGroup(new SourceGroup())->setWebJourney($journey)->normalize()->getWebJourney());
   }
 
   public function validatesAiAndVerifications(UnitTester $I): void

@@ -14,11 +14,24 @@ use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Entity\SourceType;
+use App\Entity\User;
+use App\Entity\WebJourney;
+use App\Entity\WebJourneyRun;
 use App\Factory\ComparisonFactory;
 use App\Formatter\SourceGroupSnapshotFormatter;
+use App\Journey\JourneyAgent;
+use App\Journey\JourneyRunner;
+use App\Journey\JourneyTester;
 use App\Notification\ScheduleRunNotifier;
+use App\Repository\AiConnectorRepository;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
+use App\Repository\ScenarioRunRepository;
+use App\Repository\WebJourneyRunRepository;
+use App\Scenario\ScenarioExecutor;
+use App\Repository\WebJourneyScreenshotRepository;
+use App\Ai\ConnectorVault;
 use App\Scheduler\Handler\RunCaptureScheduleHandler;
 use App\Scheduler\Message\RunCaptureSchedule;
 use Codeception\Stub;
@@ -70,6 +83,100 @@ final class RunCaptureScheduleHandlerCest
     $I->assertStringContainsString('schedule.compared_source_deleted', $run->getMessage());
   }
 
+  public function testsTheJourneyAsItsOwner(UnitTester $I): void
+  {
+    $owner = new User('owner@example.test');
+    $persisted = [];
+    // No browser answers there: the test ends in error, like a site that cannot be reached.
+    [$run, $schedule] = $this->journeyRun(false, $persisted, $owner, 'ws://127.0.0.1:9/');
+
+    $test = $run->getJourneyRun();
+    $I->assertInstanceOf(WebJourneyRun::class, $test);
+    $I->assertContains($test, $persisted);
+    $I->assertSame($schedule, $test->getSchedule());
+    $I->assertSame($owner, $test->getStartedBy());
+    $I->assertSame('en', $test->getLocale());
+    $I->assertSame(WebJourneyRun::STATUS_ERROR, $test->getStatus());
+    $I->assertSame(CaptureSchedule::STATUS_FAILED, $run->getStatus());
+    $I->assertSame(CaptureSchedule::STATUS_FAILED, $schedule->getLastStatus());
+    $I->assertStringStartsWith('schedule.summary_journey', (string) $run->getMessage());
+    $I->assertCount(2, explode("\n", (string) $run->getMessage()), 'The reason of the error follows the summary.');
+  }
+
+  public function skipsAJourneyAlreadyBeingTested(UnitTester $I): void
+  {
+    $persisted = [];
+    [$run] = $this->journeyRun(true, $persisted);
+
+    $I->assertSame(CaptureSchedule::STATUS_FAILED, $run->getStatus());
+    $I->assertSame('schedule.journey_busy', $run->getMessage());
+    $I->assertNull($run->getJourneyRun());
+    $I->assertSame([], $persisted);
+  }
+
+  /**
+   * @param list<object> $persisted
+   *
+   * @return array{CaptureScheduleRun, CaptureSchedule}
+   */
+  private function journeyRun(bool $busy, array &$persisted, ?User $owner = null, string $browser = 'ws://browser:3000/'): array
+  {
+    $source = new Source()->setLabel('Shop')->setUrl('https://shop.test/')->setTypeCode(SourceType::WEB_PAGE->value);
+    $journey = new WebJourney()->setName('Checkout')->setSource($source)->setScript('step("Ouvrir");');
+    $schedule = new CaptureSchedule()
+      ->setName('Nightly checkout')
+      ->setTargetType(CaptureSchedule::TARGET_JOURNEY)
+      ->setWebJourney($journey)
+      ->setOwner($owner)
+      ->setAiLocale('en')
+      ->normalize();
+    new \ReflectionProperty(CaptureSchedule::class, 'id')->setValue($schedule, 1);
+    $run = new CaptureScheduleRun($schedule, true, new \DateTimeImmutable());
+    $translator = new IdentityTranslator();
+    $unused = static fn (string $class): object => new \ReflectionClass($class)->newInstanceWithoutConstructor();
+    $entityManager = Stub::makeEmpty(EntityManagerInterface::class, [
+      'find' => static fn (string $class): object => $class === CaptureSchedule::class ? $schedule : $run,
+      'persist' => static function (object $entity) use (&$persisted): void {
+        $persisted[] = $entity;
+      },
+      'isOpen' => true,
+    ]);
+    $journeyRuns = Stub::make(WebJourneyRunRepository::class, ['hasActive' => $busy, 'prune' => null]);
+    $tester = new JourneyTester(
+      $entityManager,
+      $journeyRuns,
+      $unused(WebJourneyScreenshotRepository::class),
+      new JourneyRunner(codecept_root_dir(), new NullLogger(), $browser),
+      $unused(JourneyAgent::class),
+      $unused(AiConnectorRepository::class),
+      $unused(ConnectorVault::class),
+      new MockClock(),
+      new NullLogger(),
+      $translator,
+    );
+
+    $handler = new RunCaptureScheduleHandler(
+      $entityManager,
+      $unused(SourceGroupCaptureBuilder::class),
+      $unused(SourceGroupComparisonBuilder::class),
+      Stub::make(SourceGroupSnapshotRepository::class),
+      Stub::make(SnapshotRepository::class),
+      new MockClock(),
+      new NullLogger(),
+      $translator,
+      $unused(ScheduleChecker::class),
+      $unused(ScheduledAnalysis::class),
+      $unused(ScheduleRunNotifier::class),
+      $tester,
+      $journeyRuns,
+      $unused(ScenarioExecutor::class),
+      Stub::make(ScenarioRunRepository::class),
+    );
+    $handler(new RunCaptureSchedule(1, true, 1));
+
+    return [$run, $schedule];
+  }
+
   /** @return array{Source, Source} */
   private function sources(): array
   {
@@ -111,6 +218,10 @@ final class RunCaptureScheduleHandlerCest
       $unused(ScheduleChecker::class),
       $unused(ScheduledAnalysis::class),
       $unused(ScheduleRunNotifier::class),
+      $unused(JourneyTester::class),
+      Stub::make(WebJourneyRunRepository::class),
+      $unused(ScenarioExecutor::class),
+      Stub::make(ScenarioRunRepository::class),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 

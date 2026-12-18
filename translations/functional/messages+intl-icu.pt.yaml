@@ -14,6 +14,7 @@ role:
 
 menu:
   captures: 'Capturas'
+  automation: "Automatização"
   comparisons: 'Comparações'
 
 entity:
@@ -62,8 +63,10 @@ field:
   schedule_timezone: 'Fuso horário'
   schedule_enabled: 'Ativo'
   schedule_enabled_help: 'Um agendamento inativo é guardado mas não é executado.'
-  schedule_target: 'O que capturar'
-  schedule_target_help: 'Para comparar duas fontes diferentes, escolha «Uma única fonte» aqui e, depois, a outra fonte no passo Comparação.'
+  schedule_target: "O que agendar"
+  schedule_target_help: "Para comparar duas fontes diferentes, escolha «Uma única fonte» aqui e, depois, a outra fonte no passo Comparação. Um percurso web ou um cenário é executado no navegador, sem captura a comparar: os passos Comparação, Verificações e Análise de IA não se aplicam."
+  schedule_journey_help: "O percurso é testado em cada execução, como com «Testar o percurso», e o teste junta-se ao respetivo histórico. Em linguagem natural, utiliza o seu próprio conector de IA."
+  schedule_scenario_help: "O cenário é executado em cada data prevista, como com «Executar o cenário», e a execução junta-se ao respetivo histórico."
   schedule_compare: 'Comparação'
   schedule_compare_help: 'Após cada captura é criada automaticamente uma comparação: com a captura anterior, sempre com a mesma captura de referência ou, para uma fonte, com outra fonte capturada ao mesmo tempo.'
   schedule_reference:
@@ -157,6 +160,8 @@ error:
   schedule_invalid_cron: 'Esta expressão cron não é válida.'
   schedule_collection_required: 'Escolha a coleção a capturar.'
   schedule_source_required: 'Escolha a fonte a capturar.'
+  schedule_journey_required: "Escolha o percurso a testar."
+  schedule_scenario_required: "Escolha o cenário a executar."
   schedule_reference_required: 'Escolha a captura de referência.'
   schedule_reference_mismatch: 'Esta captura de referência não corresponde à coleção ou à fonte escolhida.'
   schedule_compared_source_target: 'Só uma fonte pode ser comparada com outra fonte.'
@@ -452,7 +457,7 @@ schedule:
   step:
     checks: 'Verificações'
     ai: 'Análise de IA'
-    target: 'O que capturar'
+    target: "O que agendar"
     frequency: 'Quando'
     comparison: 'Comparação'
     summary: 'Resumo'
@@ -468,7 +473,7 @@ schedule:
     name_required: 'Dê um nome ao agendamento.'
     frequency_required: 'Escolha uma frequência válida antes de continuar.'
     summary_name: 'Nome'
-    summary_target: 'A capturar'
+    summary_target: "Alvo"
     summary_frequency: 'Frequência'
     summary_timezone: 'Fuso horário'
     summary_runs: 'Próximas execuções'
@@ -476,11 +481,15 @@ schedule:
   target:
     collection: 'Uma coleção de fontes'
     source: 'Uma única fonte'
+    journey: "Um percurso web"
+    scenario: "Um cenário"
   comparison:
     none: 'Sem comparação'
     previous: 'Com a captura anterior'
     reference: 'Com uma captura de referência'
     source: 'Com outra fonte'
+    journey: "Não se aplica a um percurso"
+    scenario: "Não se aplica a um cenário"
   reference_placeholder: 'Escolher uma captura'
   reference_loading: 'A carregar as capturas…'
   reference_empty: 'Nenhuma captura disponível: faça primeiro uma captura'
@@ -542,6 +551,12 @@ schedule:
   duration: '{minutes, plural, =0 {} other {# min }}{seconds} s'
   view_capture: 'Ver a captura'
   view_comparison: 'Ver a comparação'
+  view_journey_run: "Ver o teste"
+  summary_journey: "{status, select, passed {Percurso bem-sucedido} failed {Percurso falhado} other {Erro do percurso}}: {count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  journey_busy: "Percurso não testado: já está em curso outro teste deste percurso."
+  view_scenario_run: "Ver a execução"
+  summary_scenario: "{status, select, passed {Cenário bem-sucedido} failed {Cenário falhado} other {Erro do cenário}}: {passed} de {total} etapa(s) bem-sucedida(s)"
+  scenario_busy: "Cenário não executado: já está em curso outra execução deste cenário."
   interrupted: 'Execução interrompida: o worker parou antes do fim.'
 
 source_test:
@@ -592,3 +607,153 @@ ai_comparison_chat:
 
 notification:
   schedule_run: "Relatório da planificação «{name}»"
+
+# Web journeys of the "web page" sources (WebJourneyCrudController, App\Journey).
+source_type:
+  web_page: "Página web"
+journey:
+  entity:
+    singular: "Percurso"
+    plural: "Percursos"
+  field:
+    mode: "Formato do percurso"
+    name_placeholder: "Entrar e adicionar ao carrinho"
+    source_help: "Uma fonte do tipo “Página web”: o percurso começa no seu endereço, com os seus cookies, cabeçalhos e parâmetros de consulta."
+    script: "Código ou descrição"
+    script_placeholder: "step(\"Login\");\npage.fill(\"#email\", \"demo@example.com\");\npage.fill(\"#password\", \"demo1234\");\npage.click(\"button[type=submit]\");\nexpectText(\"h1\", \"Bem-vindo\");\nassert(page.count(\".produto\") > 0, \"Pelo menos um produto\");"
+    description_placeholder: "Abre a página de início de sessão, entra com demo@example.com e a palavra-passe demo1234 e verifica que o painel mostra “Bem-vindo” e pelo menos um produto."
+    script_help: "Em JavaScript, cada ação aguarda o navegador: <code>page.goto(url)</code>, <code>click</code>, <code>fill</code>, <code>press</code>, <code>select</code>, <code>check</code>, <code>uncheck</code>, <code>hover</code> e <code>waitFor</code> recebem um seletor CSS ou Playwright (<code>text=Entrar</code>), <code>wait(ms)</code> faz uma pausa; <code>text</code>, <code>value</code>, <code>attr</code>, <code>exists</code>, <code>count</code>, <code>url()</code> e <code>title()</code> leem a página; <code>assert(condição, mensagem)</code>, <code>expectText(seletor, texto)</code> e <code>step(rótulo)</code> verificam e marcam o caminho. O código é executado num sandbox, sem rede nem ficheiros. Em linguagem natural, descreva as ações e as verificações esperadas: a IA segue-as passo a passo na página real."
+    connector: "Conector de IA"
+    connector_help: "Usado para seguir a descrição, com a chave do proprietário do percurso: cada etapa é uma chamada faturada pelo fornecedor. Os conectores são geridos em <a href=\"{url}\">Conectores de IA</a>."
+  mode:
+    script: "Código JavaScript"
+    ai: "Linguagem natural (IA)"
+  connector_none: "Nenhum conector de IA ativo"
+  connector_placeholder: "Escolha um conector"
+  connector_disabled: "Conector desativado ou eliminado"
+  connector_deleted: "Conector eliminado"
+  connector_disabled_named: "{name} (desativado)"
+  action:
+    run: "Testar o percurso"
+    view: "Percursos"
+    new: "Novo percurso"
+    schedule: "Agendar"
+    schedules: "Agendamentos"
+    view_journey: "Ver o percurso"
+    goto: "Abrir"
+    click: "Clicar"
+    fill: "Preencher"
+    press: "Premir uma tecla"
+    select: "Selecionar"
+    check: "Marcar"
+    uncheck: "Desmarcar"
+    hover: "Passar o cursor"
+    waitFor: "Aguardar o elemento"
+    wait: "Aguardar (ms)"
+    scroll: "Deslocar"
+    back: "Voltar"
+    step: "Etapa"
+    error: "Erro"
+    done: "Conclusão da IA"
+  flash:
+    queued: "O teste do percurso “{name}” começou: as etapas aparecem abaixo à medida que avançam."
+    already_active: "Um teste do percurso “{name}” já está em espera ou em curso."
+    limit_reached: "Demasiados testes de percursos nos últimos minutos: tente novamente um pouco mais tarde."
+  status:
+    queued: "Em espera"
+    running: "Em curso"
+    passed: "Aprovado"
+    failed: "Falhou"
+    error: "Erro"
+  error:
+    source_required: "O percurso já não tem fonte."
+    source_not_web_page: "Um percurso só se aplica a uma fonte do tipo “Página web”."
+    connector_required: "Escolha o conector de IA que seguirá a descrição."
+    connector_unavailable: "O conector de IA do percurso foi eliminado ou desativado: escolha outro."
+    timeout: "O percurso ultrapassou a duração máxima."
+    action_timeout: "Elemento não encontrado ou indisponível no tempo permitido."
+    browser_unavailable: "O navegador de teste está indisponível: verifique que o serviço browser está iniciado."
+    too_many_steps: "O percurso ultrapassou o número máximo de etapas."
+    navigation_refused: "Só podem ser abertos endereços http e https."
+    runner_unavailable: "O percurso não pôde ser executado."
+    interrupted: "O teste foi interrompido pela paragem do worker."
+    ai_invalid_answer: "A IA respondeu algo diferente de uma das ações possíveis."
+    no_verdict: "O navegador parou antes da conclusão da IA."
+    unexpected: "Erro inesperado durante o teste."
+  history_title: "Últimos testes"
+  history_empty: "Ainda não há testes: inicie “Testar o percurso”."
+  history_limit: "São conservados os {count} últimos testes."
+  waiting: "À espera do worker…"
+  step_count: "{count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  trigger_schedule: "Agendamento «{name}»"
+  trigger_scenario: "Cenário «{name}»"
+  duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
+  step_passed: "Etapa aprovada"
+  step_failed: "Etapa falhada"
+  screenshot_alt: "Imagem do ecrã na etapa {index}"
+
+scenario:
+  entity:
+    singular: "Cenário"
+    plural: "Cenários"
+  field:
+    name_placeholder: "Por exemplo: início de sessão e encomenda"
+    source_group_help: "A coleção cujos membros verão o cenário. Também precisam de acesso à fonte de cada etapa."
+    on_failure: "Se uma etapa falhar"
+    on_failure_help: "Uma etapa falha quando o percurso falha, ou quando a captura não obtém resposta ou um código HTTP igual ou superior a 400."
+    shared_session: "Partilhar a sessão do navegador entre as etapas"
+    shared_session_help: "Atenção: com a sessão partilhada, os cookies e o armazenamento local obtidos por um percurso (um início de sessão, por exemplo) passam para as etapas seguintes, e as capturas enviam os cookies da sessão ao respetivo site. As etapas passam a depender umas das outras: a ordem conta, e uma etapa age em nome da conta iniciada por uma etapa anterior. A sessão só dura o tempo da execução: não é guardada nem enviada à IA."
+    steps: "Etapas"
+    steps_help: "Executadas por ordem, {max} no máximo. Um percurso é testado como com «Testar o percurso», uma fonte é capturada como com «Capturar»."
+    step_kind: "Tipo de etapa"
+    journey: "Percurso"
+    source: "Fonte a capturar"
+  kind:
+    journey: "Testar um percurso"
+    capture: "Capturar uma fonte"
+  journey_placeholder: "Escolher um percurso"
+  source_placeholder: "Escolher uma fonte"
+  on_failure:
+    stop: "Parar o cenário (recomendado)"
+    continue: "Continuar com as etapas seguintes"
+  session:
+    shared: "Sessão partilhada"
+    separate: "Etapas independentes"
+    warning: "Os cookies e o armazenamento local de um percurso passam para as etapas seguintes, capturas incluídas: cada etapa depende das anteriores."
+  step_number: "Etapa {number}"
+  step_count: "{count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  journey_deleted: "Percurso eliminado"
+  capture_deleted: "Fonte eliminada"
+  status:
+    queued: "Em espera"
+    running: "Em curso"
+    passed: "Bem-sucedido"
+    failed: "Falhado"
+    error: "Erro"
+    skipped: "Não executada"
+  tally: "{passed} de {total} etapa(s) bem-sucedida(s)"
+  history_title: "Últimas execuções"
+  history_empty: "Ainda não há execuções."
+  history_limit: "São guardadas as {count} últimas execuções."
+  action:
+    run: "Executar o cenário"
+    schedule: "Agendar"
+    schedules: "Agendamentos"
+    view: "Ver o cenário"
+  flash:
+    queued: "O cenário «{name}» está em execução: as etapas aparecem à medida que terminam."
+    already_active: "O cenário «{name}» já está em espera ou em curso."
+    limit_reached: "Demasiados cenários executados recentemente: tente novamente dentro de alguns minutos."
+  error:
+    steps_required: "Adicione pelo menos uma etapa."
+    too_many_steps: "Um cenário tem no máximo {max} etapas."
+    kind_required: "Escolha o tipo de etapa."
+    journey_required: "Escolha o percurso a testar."
+    source_required: "Escolha a fonte a capturar."
+    unexpected: "O cenário parou devido a um erro inesperado."
+    interrupted: "Execução interrompida: o worker parou antes do fim."
+    journey_deleted: "O percurso desta etapa foi eliminado."
+    journey_busy: "Percurso não testado: já está em curso outro teste deste percurso."
+    source_deleted: "A fonte desta etapa foi eliminada."
+    capture_failed: "A fonte não respondeu."
+    too_long: "O cenário ultrapassou 30 minutos: as etapas restantes não foram executadas."

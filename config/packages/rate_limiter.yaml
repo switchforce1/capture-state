@@ -27,3 +27,13 @@ framework:
       policy: sliding_window
       limit: 30
       interval: '10 minutes'
+    # Tests of web journeys, per user: each one opens the site in a browser and, in AI mode, bills the owner's key.
+    journey_run:
+      policy: sliding_window
+      limit: 20
+      interval: '10 minutes'
+    # Runs of scenarios, per user: each one opens sites, captures sources and may bill AI keys.
+    scenario_run:
+      policy: sliding_window
+      limit: 10
+      interval: '10 minutes'

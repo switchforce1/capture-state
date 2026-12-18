@@ -1,0 +1,16 @@
+{# One step of a scenario: always open, numbered, with EasyAdmin's delete button
+   (its collection script binds the classes used here). #}
+{% block _Scenario_steps_entry_row %}
+  <div class="field-collection-item cs-check-item cs-scenario-step{{ not form.vars.valid ? ' is-invalid' }}">
+    <div class="cs-check-head">
+      <span class="cs-check-title">{{ 'scenario.step_number'|trans({number: (name matches '/^\\d+$/' ? name + 1 : '')}) }}</span>
+      {% if form_parent(form).vars.allow_delete|default(false) %}
+        <button type="button" class="btn btn-link btn-link-danger field-collection-delete-button" title="{{ 'action.remove_item'|trans({}, 'EasyAdminBundle') }}">
+          <twig:ea:Icon name="internal:delete" />
+        </button>
+      {% endif %}
+    </div>
+    {{ form_errors(form) }}
+    <div class="cs-scenario-step-fields">{{ form_widget(form) }}</div>
+  </div>
+{% endblock %}

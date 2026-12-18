@@ -23,6 +23,9 @@ framework:
 
     routing:
       App\Scheduler\Message\RunCaptureSchedule: async
+      # Tests of the web journeys, in the browser service.
+      App\Journey\Message\RunWebJourney: async
+      App\Scenario\Message\RunScenario: async
 
 when@test:
   framework:
