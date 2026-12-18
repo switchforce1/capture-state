@@ -14,11 +14,15 @@ use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
+use App\Entity\ScenarioRun;
 use App\Entity\WebJourneyRun;
 use App\Journey\JourneyLauncher;
 use App\Journey\JourneyTester;
 use App\Notification\ScheduleRunNotifier;
+use App\Repository\ScenarioRunRepository;
 use App\Repository\WebJourneyRunRepository;
+use App\Scenario\ScenarioExecutor;
+use App\Scenario\ScenarioLauncher;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
 use App\Scheduler\Message\RunCaptureSchedule;
@@ -33,8 +37,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * comparison with the previous capture, the chosen reference or another source captured by the same run, the
  * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
  * schedule instead of being retried, since a retry would capture again. The owner gets the report of each finished
- * run as a notification, as the schedule asks. A journey schedule tests its journey instead, like the button of the
- * journey's page: the test is kept in the journey's history.
+ * run as a notification, as the schedule asks. A journey or scenario schedule runs it instead, like the button of
+ * its page: the test or the run is kept in its history.
  */
 #[AsMessageHandler]
 final class RunCaptureScheduleHandler
@@ -53,6 +57,8 @@ final class RunCaptureScheduleHandler
     private readonly ScheduleRunNotifier $notifier,
     private readonly JourneyTester $tester,
     private readonly WebJourneyRunRepository $journeyRuns,
+    private readonly ScenarioExecutor $scenarios,
+    private readonly ScenarioRunRepository $scenarioRuns,
   ) {
   }
 
@@ -86,6 +92,11 @@ final class RunCaptureScheduleHandler
     try {
       if ($schedule->isJourneyTarget()) {
         $this->testJourney($run, $schedule, $now);
+
+        return;
+      }
+      if ($schedule->isScenarioTarget()) {
+        $this->runScenario($run, $schedule, $now);
 
         return;
       }
@@ -191,25 +202,69 @@ final class RunCaptureScheduleHandler
     $this->finish($run, $status, $this->journeySummary($test));
   }
 
-  /** The outcome and number of steps, then why it failed: the test's error or that of its last failed step. */
+  /** Runs the scenario as the schedule's owner; like a journey, a failed scenario counts as failed verifications. */
+  private function runScenario(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): void
+  {
+    $scenario = $schedule->getScenario();
+    if ($scenario === null) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('error.schedule_scenario_required'));
+
+      return;
+    }
+    if ($this->scenarioRuns->hasActive($scenario, $now->modify(ScenarioLauncher::STALE_AFTER))) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('schedule.scenario_busy'));
+
+      return;
+    }
+
+    $scenarioRun = new ScenarioRun($scenario, $schedule->getOwner(), $now, $schedule->getAiLocale())->setSchedule($schedule);
+    $this->entityManager->persist($scenarioRun);
+    $run->setScenarioRun($scenarioRun);
+    $this->entityManager->flush();
+    $this->scenarios->execute($scenarioRun);
+
+    $status = match ($scenarioRun->getStatus()) {
+      ScenarioRun::STATUS_PASSED => CaptureSchedule::STATUS_SUCCESS,
+      ScenarioRun::STATUS_FAILED => CaptureSchedule::STATUS_CHECKS_FAILED,
+      default => CaptureSchedule::STATUS_FAILED,
+    };
+    $tally = $scenarioRun->getTally();
+    $lines = [$this->translator->trans('schedule.summary_scenario', ['status' => $scenarioRun->getStatus()] + $tally)];
+    if ($scenarioRun->getError() !== null) {
+      $lines[] = $this->message($scenarioRun->getError());
+    }
+    // The steps that did not pass, and why.
+    foreach ($scenarioRun->getSteps() as $step) {
+      if (in_array($step['status'], [ScenarioRun::STATUS_FAILED, ScenarioRun::STATUS_ERROR], true)) {
+        $reason = $step['message'] !== null ? $this->message($step['message']) : ($step['status_code'] !== null ? 'HTTP '.$step['status_code'] : null);
+        $lines[] = sprintf('%d. %s%s', $step['position'], $step['label'] ?? '?', $reason === null ? '' : ' — '.$reason);
+      }
+    }
+    $this->finish($run, $status, implode("\n", $lines));
+  }
+
+  /** The outcome and number of steps, then why it failed. */
   private function journeySummary(WebJourneyRun $test): string
   {
     $lines = [$this->translator->trans('schedule.summary_journey', ['status' => $test->getStatus(), 'count' => count($test->getSteps())])];
-    $error = $test->getError();
-    if ($error === null && $test->getStatus() !== WebJourneyRun::STATUS_PASSED) {
-      foreach (array_reverse($test->getSteps()) as $step) {
-        if (!$step['passed'] && ($step['error'] ?? $step['note'] ?? null) !== null) {
-          $error = $step['error'] ?? $step['note'];
-          break;
-        }
-      }
-    }
-    if ($error !== null) {
-      // A translation key, as admin/journey/_error.html.twig shows them, or the error of the journey itself.
-      $lines[] = str_starts_with($error, 'journey.error.') || str_starts_with($error, 'error.') ? $this->translator->trans($error) : $error;
+    $reason = JourneyTester::reason($test);
+    if ($reason !== null) {
+      $lines[] = $this->message($reason);
     }
 
     return implode("\n", $lines);
+  }
+
+  /** A translation key of the application, as admin/journey/_error.html.twig shows them, or a message as it is. */
+  private function message(string $message): string
+  {
+    foreach (['journey.error.', 'scenario.error.', 'error.'] as $prefix) {
+      if (str_starts_with($message, $prefix)) {
+        return $this->translator->trans($message);
+      }
+    }
+
+    return $message;
   }
 
   /** @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>} */

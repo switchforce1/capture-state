@@ -7,6 +7,7 @@ import { initSchedule } from './admin/schedule';
 import { initAiChat } from './admin/ai-chat';
 import { initSourceTest } from './admin/source-test';
 import { initJourney } from './admin/journey';
+import { initScenario } from './admin/scenario';
 import { initNotifications } from './admin/notifications';
 import { formatRawData } from './admin/raw-data';
 import { t, tPlural } from './admin/i18n';
@@ -18,6 +19,7 @@ initSchedule();
 initAiChat();
 initSourceTest();
 initJourney();
+initScenario();
 initNotifications();
 
 formatRawData();

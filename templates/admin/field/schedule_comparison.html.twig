@@ -1,6 +1,6 @@
 {% set schedule = entity.instance %}
-{% if schedule.journeyTarget %}
-  <span class="text-body-secondary">{{ 'schedule.comparison.journey'|trans }}</span>
+{% if schedule.testTarget %}
+  <span class="text-body-secondary">{{ ('schedule.comparison.' ~ schedule.targetType)|trans }}</span>
 {%- else %}
 {{ ('schedule.comparison.' ~ schedule.comparisonMode)|trans }}
 {%- if schedule.comparisonMode == 'reference' %} :

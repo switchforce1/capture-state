@@ -27,7 +27,9 @@ use App\Notification\ScheduleRunNotifier;
 use App\Repository\AiConnectorRepository;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
+use App\Repository\ScenarioRunRepository;
 use App\Repository\WebJourneyRunRepository;
+use App\Scenario\ScenarioExecutor;
 use App\Repository\WebJourneyScreenshotRepository;
 use App\Ai\ConnectorVault;
 use App\Scheduler\Handler\RunCaptureScheduleHandler;
@@ -167,6 +169,8 @@ final class RunCaptureScheduleHandlerCest
       $unused(ScheduleRunNotifier::class),
       $tester,
       $journeyRuns,
+      $unused(ScenarioExecutor::class),
+      Stub::make(ScenarioRunRepository::class),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 
@@ -216,6 +220,8 @@ final class RunCaptureScheduleHandlerCest
       $unused(ScheduleRunNotifier::class),
       $unused(JourneyTester::class),
       Stub::make(WebJourneyRunRepository::class),
+      $unused(ScenarioExecutor::class),
+      Stub::make(ScenarioRunRepository::class),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 

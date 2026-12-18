@@ -1,0 +1,10 @@
+{# Shared session of a scenario: on the detail page, with what it implies. #}
+{% set scenario = entity.instance %}
+{% if scenario.sharedSession %}
+  <span class="badge badge-warning">{{ 'scenario.session.shared'|trans }}</span>
+  {% if ea().crud.currentPage == 'detail' %}
+    <p class="cs-scenario-warning mb-0 mt-1"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i> {{ 'scenario.session.warning'|trans }}</p>
+  {% endif %}
+{% else %}
+  <span class="badge badge-secondary">{{ 'scenario.session.separate'|trans }}</span>
+{% endif %}

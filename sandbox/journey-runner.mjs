@@ -415,6 +415,12 @@ const runAgent = async (journey) => {
   }
 };
 
+/** The size of the session a journey hands on to the next step of its scenario. */
+const MAX_STORAGE_BYTES = 1024 * 1024;
+
+const isStorageState = (value) => value !== null && typeof value === 'object'
+  && Array.isArray(value.cookies) && Array.isArray(value.origins);
+
 const main = async () => {
   const config = await nextLine();
   if (config === null) {
@@ -436,8 +442,15 @@ const main = async () => {
 
   let status = 'passed';
   let error = null;
+  let context = null;
+  let storage = null;
   try {
-    const context = await browser.newContext({ viewport: VIEWPORT, acceptDownloads: false, serviceWorkers: 'block' });
+    // In a scenario with a shared session, the cookies and local storage left by the previous journey.
+    const contextOptions = { viewport: VIEWPORT, acceptDownloads: false, serviceWorkers: 'block' };
+    if (isStorageState(config.storageState)) {
+      contextOptions.storageState = config.storageState;
+    }
+    context = await browser.newContext(contextOptions);
     const startUrl = new URL(config.startUrl);
     const cookies = Object.entries(config.cookies ?? {}).map(([name, value]) => ({ name, value: String(value), url: startUrl.href }));
     if (cookies.length > 0) {
@@ -485,10 +498,17 @@ const main = async () => {
     error = errorMessage(failure);
   } finally {
     clearTimeout(timer);
+    if (config.exportStorage === true && context !== null) {
+      storage = await context.storageState().catch(() => null);
+      // Too big to pass on: the next step starts without it.
+      if (storage !== null && JSON.stringify(storage).length > MAX_STORAGE_BYTES) {
+        storage = null;
+      }
+    }
     await browser.close().catch(() => {});
   }
 
-  emit({ type: 'end', status, error });
+  emit({ type: 'end', status, error, ...(config.exportStorage === true ? { storage } : {}) });
 };
 
 main().then(() => process.exit(0)).catch((failure) => {

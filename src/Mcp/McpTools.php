@@ -205,7 +205,7 @@ final class McpTools
       ],
       'list_schedules' => [
         'title' => 'List schedules',
-        'description' => 'Schedules run on a cron expression: a collection or a source captured, then optionally compared (with the previous capture, a reference, or another source captured by the same run) and checked, or a web journey tested in a browser (target_type journey).',
+        'description' => 'Schedules run on a cron expression: a collection or a source captured, then optionally compared (with the previous capture, a reference, or another source captured by the same run) and checked, or a web journey tested in a browser (target_type journey), or a scenario chaining journeys and captures (target_type scenario).',
         'properties' => $page,
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->schedules($arguments),

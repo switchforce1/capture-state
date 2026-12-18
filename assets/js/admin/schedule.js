@@ -147,10 +147,10 @@ const initWizard = (wizard) => {
     const checked = (name) => form.querySelector(`[name$="[${name}]"]:checked`);
     const choiceText = (input) => input?.labels?.[0]?.textContent.trim() ?? '';
     const selectText = (select) => select?.selectedOptions[0]?.textContent.trim() ?? '';
-    const targetField = () => ({ source: 'source', journey: 'webJourney' }[checked('targetType')?.value] ?? 'sourceGroup');
-    // A journey is tested, not captured: comparison, verifications and analysis do not apply.
-    const journey = () => checked('targetType')?.value === 'journey';
-    const skipped = (index) => journey() && /\bcs-wizard-step-(comparison|checks|ai)\b/.test(steps[index]?.className ?? '');
+    const targetField = () => ({ source: 'source', journey: 'webJourney', scenario: 'scenario' }[checked('targetType')?.value] ?? 'sourceGroup');
+    // A journey or a scenario is run, not captured: comparison, verifications and analysis do not apply.
+    const testTarget = () => ['journey', 'scenario'].indexOf(checked('targetType')?.value) !== -1;
+    const skipped = (index) => testTarget() && /\bcs-wizard-step-(comparison|checks|ai)\b/.test(steps[index]?.className ?? '');
     const following = (index, direction) => {
         let step = index + direction;
         while (step > 0 && step < last && skipped(step)) {
@@ -267,7 +267,7 @@ const initWizard = (wizard) => {
         summary.querySelector('[data-summary="checks"]').replaceChildren(rules.length > 0 ? list : messages.checksNone);
         summary.querySelector('[data-summary="runs"]').replaceChildren(...(preview ? [preview.cloneNode(true)] : []));
         ['comparison', 'checks', 'ai'].forEach((name) => {
-            summary.querySelector(`[data-summary="${name}"]`).parentElement.hidden = journey();
+            summary.querySelector(`[data-summary="${name}"]`).parentElement.hidden = testTarget();
         });
     };
 

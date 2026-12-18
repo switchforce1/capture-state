@@ -8,6 +8,7 @@ use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
 use App\Repository\AiConnectorRepository;
 use App\Entity\CaptureSchedule;
+use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -94,6 +95,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
     if ($journey instanceof WebJourney) {
       $schedule->setTargetType(CaptureSchedule::TARGET_JOURNEY)->setWebJourney($journey)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
     }
+    // From a scenario's page, likewise.
+    $scenarioId = $this->getContext()?->getRequest()->query->getInt('scenario');
+    $scenario = $scenarioId > 0 ? $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['id' => $scenarioId]) : null;
+    if ($scenario instanceof Scenario) {
+      $schedule->setTargetType(CaptureSchedule::TARGET_SCENARIO)->setScenario($scenario)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
+    }
 
     return $schedule;
   }
@@ -123,7 +130,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->linkToCrudAction('runNow');
     $captures = Action::new('scheduleCaptures', 'action.view_snapshots')
       ->setIcon('fa fa-layer-group')
-      ->displayIf(static fn (CaptureSchedule $schedule): bool => !$schedule->isJourneyTarget())
+      ->displayIf(static fn (CaptureSchedule $schedule): bool => !$schedule->isTestTarget())
       ->linkToUrl(fn (CaptureSchedule $schedule): string => match (true) {
         $schedule->isSourceTarget() => $this->generateUrl('admin_snapshot_index', RelatedListLink::filter('source', $schedule->getSource()->getId())),
         $schedule->isCollectionTarget() => $this->generateUrl('admin_source_group_snapshot_index', RelatedListLink::filter('sourceGroup', $schedule->getSourceGroup()->getId())),
@@ -137,11 +144,20 @@ class CaptureScheduleCrudController extends AbstractCrudController
         ? '#'
         : $this->generateUrl('admin_web_journey_detail', ['entityId' => $schedule->getWebJourney()->getId()]).'#journey-runs');
 
+    // Its runs are in the scenario's history, with the result of each step.
+    $scenario = Action::new('scheduleScenario', 'scenario.action.view')
+      ->setIcon('fa fa-diagram-project')
+      ->displayIf(static fn (CaptureSchedule $schedule): bool => $schedule->isScenarioTarget())
+      ->linkToUrl(fn (CaptureSchedule $schedule): string => $schedule->getScenario() === null
+        ? '#'
+        : $this->generateUrl('admin_scenario_detail', ['entityId' => $schedule->getScenario()->getId()]).'#scenario-runs');
+
     return parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $runNow)
       ->add(Crud::PAGE_DETAIL, $runNow)
       ->add(Crud::PAGE_DETAIL, $captures)
-      ->add(Crud::PAGE_DETAIL, $journey);
+      ->add(Crud::PAGE_DETAIL, $journey)
+      ->add(Crud::PAGE_DETAIL, $scenario);
   }
 
   /** The detail page also shows the latest runs, see crud/detail.html.twig. */
@@ -230,7 +246,8 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->add(ChoiceFilter::new('targetType', 'field.schedule_target')->setChoices(self::choices('schedule.target.', CaptureSchedule::TARGETS)))
       ->add(EntityFilter::new('sourceGroup', 'field.source_group'))
       ->add(EntityFilter::new('source', 'field.source'))
-      ->add(EntityFilter::new('webJourney', 'journey.entity.singular'));
+      ->add(EntityFilter::new('webJourney', 'journey.entity.singular'))
+      ->add(EntityFilter::new('scenario', 'scenario.entity.singular'));
   }
 
   public function configureFields(string $pageName): iterable
@@ -251,9 +268,9 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield BooleanField::new('enabled', 'field.schedule_enabled');
     yield TextField::new('comparisonMode', 'field.schedule_compare')
       ->setTemplatePath('admin/field/schedule_comparison.html.twig');
-    // A journey is not captured: no verifications nor analysis to show.
+    // A journey or a scenario is not captured: no verifications nor analysis to show.
     $schedule = $this->getContext()?->getEntity()->getInstance();
-    if ($pageName === Crud::PAGE_DETAIL && !($schedule instanceof CaptureSchedule && $schedule->isJourneyTarget())) {
+    if ($pageName === Crud::PAGE_DETAIL && !($schedule instanceof CaptureSchedule && $schedule->isTestTarget())) {
       // Field, not TextField: the rules are a list, rendered by the template.
       yield Field::new('checks', 'field.schedule_checks')
         ->setTemplatePath('admin/field/schedule_checks.html.twig');
@@ -410,6 +427,10 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_JOURNEY])
       ->setFormTypeOption('choice_label', static fn (WebJourney $journey): string => sprintf('%s · %s', $journey->getName(), $journey->getSource()?->getLabel()))
       ->setHelp('field.schedule_journey_help')
+      ->setColumns(12);
+    yield AssociationField::new('scenario', 'scenario.entity.singular')
+      ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SCENARIO])
+      ->setHelp('field.schedule_scenario_help')
       ->setColumns(12);
   }
 

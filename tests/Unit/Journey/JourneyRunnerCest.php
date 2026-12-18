@@ -47,4 +47,13 @@ final class JourneyRunnerCest
     $I->assertSame('Le titre parle d’exemple', JourneyRunner::error('Le titre parle d’exemple'));
     $I->assertNull(JourneyRunner::error(''));
   }
+
+  public function recognizesABrowserSession(UnitTester $I): void
+  {
+    $I->assertTrue(JourneyRunner::isSession(['cookies' => [], 'origins' => []]));
+    $I->assertTrue(JourneyRunner::isSession(['cookies' => [['name' => 'id', 'value' => '1']], 'origins' => []]));
+    foreach ([null, [], ['cookies' => []], ['cookies' => ['id' => 1], 'origins' => []], 'session'] as $invalid) {
+      $I->assertFalse(JourneyRunner::isSession($invalid));
+    }
+  }
 }

@@ -64,8 +64,9 @@ field:
   schedule_enabled: 'Enabled'
   schedule_enabled_help: 'A disabled schedule is saved but does not run.'
   schedule_target: "What to schedule"
-  schedule_target_help: "To compare two different sources, choose “A single source” here, then the other source at the Comparison step. A web journey is tested in the browser, without a capture: the Comparison, Verifications and AI analysis steps do not apply to it."
+  schedule_target_help: "To compare two different sources, choose “A single source” here, then the other source at the Comparison step. A web journey or a scenario runs in the browser, with no capture to compare: the Comparison, Verifications and AI analysis steps do not apply to it."
   schedule_journey_help: "The journey is tested on each run, like with “Test the journey”, and the test joins its history. In plain language, it uses its own AI connector."
+  schedule_scenario_help: "The scenario runs at each due time, like with “Run the scenario”, and the run joins its history."
   schedule_compare: 'Comparison'
   schedule_compare_help: 'After each capture, a comparison is created automatically: with the previous capture, always with the same reference capture or, for a source, with another source captured at the same time.'
   schedule_reference:
@@ -160,6 +161,7 @@ error:
   schedule_collection_required: 'Choose the collection to capture.'
   schedule_source_required: 'Choose the source to capture.'
   schedule_journey_required: "Choose the journey to test."
+  schedule_scenario_required: "Choose the scenario to run."
   schedule_reference_required: 'Choose the reference capture.'
   schedule_reference_mismatch: 'This reference capture does not match the chosen collection or source.'
   schedule_compared_source_target: 'Only a source can be compared with another source.'
@@ -480,12 +482,14 @@ schedule:
     collection: 'A source collection'
     source: 'A single source'
     journey: "A web journey"
+    scenario: "A scenario"
   comparison:
     none: 'No comparison'
     previous: 'With the previous capture'
     reference: 'With a reference capture'
     source: 'With another source'
     journey: "Not applicable to a journey"
+    scenario: "Not applicable to a scenario"
   reference_placeholder: 'Choose a capture'
   reference_loading: 'Loading the captures…'
   reference_empty: 'No capture available: run a capture first'
@@ -550,6 +554,9 @@ schedule:
   view_journey_run: "View the test"
   summary_journey: "{status, select, passed {Journey passed} failed {Journey failed} other {Journey error}}: {count, plural, =0 {no step} one {# step} other {# steps}}"
   journey_busy: "Journey not tested: another test of this journey is already in progress."
+  view_scenario_run: "View the run"
+  summary_scenario: "{status, select, passed {Scenario passed} failed {Scenario failed} other {Scenario error}}: {passed} of {total} step(s) passed"
+  scenario_busy: "Scenario not run: another run of this scenario is already in progress."
   interrupted: 'Run interrupted: the worker stopped before the end.'
 
 source_test:
@@ -679,7 +686,74 @@ journey:
   waiting: "Waiting for the worker…"
   step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
   trigger_schedule: "Schedule “{name}”"
+  trigger_scenario: "Scenario “{name}”"
   duration: "{minutes, plural, =0 {} other {# min }}{seconds} s"
   step_passed: "Step passed"
   step_failed: "Step failed"
   screenshot_alt: "Screenshot of step {index}"
+
+scenario:
+  entity:
+    singular: "Scenario"
+    plural: "Scenarios"
+  field:
+    name_placeholder: "For example: sign in then order"
+    source_group_help: "The collection whose members will see the scenario. They also need access to the source of each step."
+    on_failure: "When a step fails"
+    on_failure_help: "A step fails when its journey fails, or when its capture gets no answer or an HTTP status of 400 or more."
+    shared_session: "Share the browser session between the steps"
+    shared_session_help: "Warning: with a shared session, the cookies and local storage a journey obtains (a sign-in, for example) go to the next steps, and captures send the session’s cookies to their site. The steps then depend on each other: their order matters, and a step acts as the account a previous step signed in. The session only lives for the run: it is neither stored nor sent to the AI."
+    steps: "Steps"
+    steps_help: "Run in order, {max} at most. A journey is tested like with “Test the journey”, a source is captured like with “Capture”."
+    step_kind: "Kind of step"
+    journey: "Journey"
+    source: "Source to capture"
+  kind:
+    journey: "Test a journey"
+    capture: "Capture a source"
+  journey_placeholder: "Choose a journey"
+  source_placeholder: "Choose a source"
+  on_failure:
+    stop: "Stop the scenario (recommended)"
+    continue: "Go on with the next steps"
+  session:
+    shared: "Shared session"
+    separate: "Independent steps"
+    warning: "The cookies and local storage of a journey go to the next steps, captures included: each step depends on the previous ones."
+  step_number: "Step {number}"
+  step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
+  journey_deleted: "Journey deleted"
+  capture_deleted: "Source deleted"
+  status:
+    queued: "Waiting"
+    running: "Running"
+    passed: "Passed"
+    failed: "Failed"
+    error: "Error"
+    skipped: "Not run"
+  tally: "{passed} of {total} step(s) passed"
+  history_title: "Latest runs"
+  history_empty: "No run yet."
+  history_limit: "The {count} latest runs are kept."
+  action:
+    run: "Run the scenario"
+    schedule: "Schedule"
+    schedules: "Schedules"
+    view: "View the scenario"
+  flash:
+    queued: "The scenario “{name}” is running: its steps appear as they end."
+    already_active: "The scenario “{name}” is already waiting or running."
+    limit_reached: "Too many scenarios run lately: try again in a few minutes."
+  error:
+    steps_required: "Add at least one step."
+    too_many_steps: "A scenario has at most {max} steps."
+    kind_required: "Choose the kind of step."
+    journey_required: "Choose the journey to test."
+    source_required: "Choose the source to capture."
+    unexpected: "The scenario stopped on an unexpected error."
+    interrupted: "Run interrupted: the worker stopped before the end."
+    journey_deleted: "The journey of this step was deleted."
+    journey_busy: "Journey not tested: another test of this journey is already in progress."
+    source_deleted: "The source of this step was deleted."
+    capture_failed: "The source did not answer."
+    too_long: "The scenario went over 30 minutes: the remaining steps were not run."
