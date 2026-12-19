@@ -279,6 +279,7 @@ guide:
   setup_1: 'Créez une collection dans <strong>Collections de sources</strong> pour regrouper les API à suivre.'
   setup_2: 'Dans <strong>Sources</strong>, créez une source avec son nom, sa méthode HTTP, son URL et son <strong>type de contenu</strong> : JSON, HTML ou XML. Le type détermine comment la réponse est lue et comparée. Associez-la à la collection et renseignez les paramètres de requête nécessaires.'
   setup_3: 'Enregistrez la source, puis ouvrez sa page de modification et cliquez sur <strong>Tester l’endpoint</strong> pour vérifier la réponse sans enregistrer de capture.'
+  setup_4: 'Les en-têtes, cookies, paramètres, corps et options d’une source sont chiffrés en base : ils restent illisibles dans une sauvegarde et ne sont jamais renvoyés par l’API ni par le serveur MCP. Une source ne peut pas viser le réseau interne (adresses privées, de boucle ou link-local).'
   source_title: 'Capturer et comparer une source'
   source_1: 'Dans <strong>Sources</strong>, utilisez <strong>Capturer</strong> sur la source à capturer. Consultez la réponse enregistrée dans <strong>Captures de sources</strong>, ou via <strong>Voir les captures</strong> depuis la source.'
   source_2: 'Répétez la capture à un autre moment, puis créez une entrée dans <strong>Comparaisons de sources</strong>. Choisissez la capture de référence en première position et la nouvelle capture en seconde position.'
