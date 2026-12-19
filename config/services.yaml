@@ -7,6 +7,8 @@ parameters:
     env(AI_CONNECTOR_KEY): ''
     # Playwright's server in the browser service, which runs the web journeys (App\Journey\JourneyRunner).
     env(JOURNEY_BROWSER_URL): 'ws://browser:3000/'
+    # Hosts, IPs or CIDR subnets of the internal network that captures may reach anyway (App\Http\CaptureHttpClient).
+    env(CAPTURE_ALLOWED_HOSTS): ''
 
 services:
     # default configuration for services in *this* file
@@ -35,6 +37,16 @@ services:
     App\Ai\AiComparison:
         arguments:
             $client: '@capture_state.ai_http_client'
+
+    # Captures never reach the internal network, unless CAPTURE_ALLOWED_HOSTS lets them.
+    App\Http\CaptureHttpClient:
+        arguments:
+            $client: '@http_client'
+            $allowedHosts: '%env(CAPTURE_ALLOWED_HOSTS)%'
+
+    App\Builder\SnapshotBuilder:
+        arguments:
+            $client: '@App\Http\CaptureHttpClient'
 
     # Tables in the Markdown of the AI answers (|markdown_to_html), as providers often write them.
     League\CommonMark\Extension\Table\TableExtension:
