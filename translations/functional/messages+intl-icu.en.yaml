@@ -51,6 +51,11 @@ field:
   schedule_notify_help: "The report of each run arrives in your notifications (bell at the top of the page)."
   http_status: 'HTTP status'
   snapshot_checks: 'Verifications'
+  snapshot_unchanged: 'Change'
+  retention_days: 'Capture retention (days)'
+  retention_days_help: 'Older captures are deleted every night, except those still in use: the last capture of each source and captures that are compared, used as a reference, discussed with the AI or linked from a scenario. Leave empty to keep everything.'
+  retention_forever: 'Unlimited'
+  retention_value: '{days, plural, one {# day} other {# days}}'
   schedule_checks: 'Verifications'
   schedule_checks_help: 'Each rule is checked on every new capture: its content, its HTTP status or its headers. A rule that is not met gives the “Verifications failed” status.'
   schedule_ai_connector: 'AI connector'
@@ -236,6 +241,8 @@ snapshot:
   no_headers: 'No header received.'
   no_response: 'HTTP status and headers not recorded: the capture predates their recording.'
   checks: 'Verifications of the capture'
+  unchanged: 'Unchanged'
+  unchanged_help: 'Same response as the previous capture of the source: its content is not stored a second time.'
 
 ai:
   diff_title: 'AI analysis of the differences'
@@ -286,6 +293,7 @@ guide:
   group_1: 'In <strong>Capture collections</strong>, create an entry for the collection, then use <strong>Capture the sources</strong>. If a request fails, no capture is saved for that source.'
   group_2: 'Create a second capture of the same collection at another time.'
   group_3: 'In <strong>Collection comparisons</strong>, select both capture collections, save the comparison, then use <strong>Compare the captures</strong> to compare the results source by source.'
+  group_4: 'In the source collection, <strong>Capture retention</strong> sets how many days its captures are kept; older ones are deleted every night, except those still in use (last capture of each source, captures that are compared, used as a reference, discussed with the AI or linked from a scenario). A capture identical to the previous one is marked <strong>Unchanged</strong> and does not store its content a second time.'
   mcp_title: 'Connect an AI assistant (MCP)'
   mcp_intro: 'The MCP server lets an AI assistant, such as Claude Code or Claude Desktop, browse your collections, sources, captures, comparisons, schedules and notifications, and start captures or comparisons when you ask. It acts with your rights: it only sees what you see here.'
   mcp_1: 'Create a token on the <a href="{url}">API access tokens</a> page and copy it: it is shown only once. In the examples below, replace <code>cs_…</code> with that token.'

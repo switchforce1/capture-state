@@ -1,0 +1,6 @@
+{# Same response as the previous capture of the source, whose content it shares, see App\Builder\SnapshotDeduplicator. #}
+{% if entity.instance.unchanged %}
+  <span class="badge badge-secondary" title="{{ 'snapshot.unchanged_help'|trans }}">{{ 'snapshot.unchanged'|trans }}</span>
+{% else %}
+  <span class="text-body-secondary">—</span>
+{% endif %}

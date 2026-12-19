@@ -67,6 +67,22 @@ Les en-têtes, cookies, paramètres, corps et options des sources sont chiffrés
 
 `AI_CONNECTOR_KEY` est donc nécessaire dès qu’une source a des en-têtes, des cookies, des paramètres, un corps ou des options (voir sa génération dans [Comparaisons par IA](#comparaisons-par-ia)). Conservez-la avec les sauvegardes : sans elle, ces valeurs sont perdues. La migration `Version20261227100000` chiffre les sources existantes et refuse de s’exécuter sans clé valide ; son retour arrière (`doctrine:migrations:migrate prev`) les déchiffre. Après la mise à jour, appliquez la migration puis redémarrez le worker (`docker compose restart worker`) : un worker resté sur l’ancien code lirait les valeurs chiffrées sans les déchiffrer.
 
+## Conservation des captures
+
+Chaque collection de sources peut fixer la **conservation de ses captures**, en jours (vide par défaut : tout est conservé). Chaque nuit à 3 h 17, le worker supprime les captures plus anciennes, sauf celles encore utilisées :
+
+- la dernière capture de chaque source, à laquelle la suivante est comparée ;
+- les captures comparées, et les captures de référence ou les dernières captures d’une planification ;
+- les captures discutées avec l’IA ou liées à l’exécution d’un scénario ;
+- les captures d’une collection de captures comparée, de référence ou dernière d’une planification ;
+- les captures dont une capture conservée partage le contenu.
+
+Une collection de captures vidée par la suppression disparaît avec elle, sauf si elle est encore utilisée. `php bin/console app:captures:purge` lance la même suppression à la demande ; `--dry-run` compte les captures concernées sans rien supprimer.
+
+Une capture dont la réponse est identique à celle de la capture précédente de la source (même contenu, même code HTTP, mêmes en-têtes comparés) est marquée **Inchangée** : elle ne stocke pas son contenu une seconde fois et partage celui de la première capture de la série. Si seuls le code HTTP ou les en-têtes changent, le contenu est partagé sans la marque. Chaque capture garde une empreinte SHA-256 de son contenu (`contentHash`) : deux captures de même empreinte et de même réponse se comparent immédiatement, sans recherche de différences. PostgreSQL compresse les contenus au-delà d’environ 2 Ko (TOAST), en lz4 pour les contenus écrits après la migration.
+
+La migration `Version20261228100000` calcule l’empreinte des captures existantes et fait partager le contenu des séries de captures identiques (même réponse et même contenu analysé, tel qu’enregistré) ; son retour arrière (`doctrine:migrations:execute --down`) recopie les contenus partagés à l’identique. Redémarrez le worker après la mise à jour pour qu’il planifie la suppression nocturne.
+
 ## Comptes et partage
 
 Après application des migrations, créez un compte pour chaque personne qui doit accéder à l’administration. La commande demande le mot de passe de façon interactive.

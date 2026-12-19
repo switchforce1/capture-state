@@ -50,6 +50,28 @@ class Snapshot
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $checkResults = null;
 
+    /**
+     * SHA-256 of the source type and the exact response content, see App\Builder\SnapshotDeduplicator::hash();
+     * null for captures taken before it was recorded.
+     */
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    private ?string $contentHash = null;
+
+    /**
+     * Whether the response (content, status, compared headers) is the same as the capture of the source
+     * just before; null when it was not checked.
+     */
+    #[ORM\Column(type: 'boolean', nullable: true)]
+    private ?bool $unchanged = null;
+
+    /**
+     * The capture that holds the content when this one has the same: its own rawData and data are then null.
+     * Always the first capture of the run of identical contents, never one that shares itself.
+     */
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(nullable: true)]
+    private ?Snapshot $payloadSnapshot = null;
+
     #[ORM\ManyToOne(targetEntity: Source::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Source $source = null;
@@ -104,7 +126,7 @@ class Snapshot
 
     public function getData(): ?array
     {
-        return $this->data;
+        return $this->payloadSnapshot !== null ? $this->payloadSnapshot->getData() : $this->data;
     }
 
     public function setData(?array $data): self
@@ -116,12 +138,57 @@ class Snapshot
 
     public function getRawData(): ?string
     {
-        return $this->rawData;
+        return $this->payloadSnapshot !== null ? $this->payloadSnapshot->getRawData() : $this->rawData;
     }
 
     public function setRawData(string $rawData): self
     {
         $this->rawData = $rawData;
+
+        return $this;
+    }
+
+    public function getContentHash(): ?string
+    {
+        return $this->contentHash;
+    }
+
+    public function setContentHash(?string $contentHash): self
+    {
+        $this->contentHash = $contentHash;
+
+        return $this;
+    }
+
+    public function isUnchanged(): ?bool
+    {
+        return $this->unchanged;
+    }
+
+    public function setUnchanged(?bool $unchanged): self
+    {
+        $this->unchanged = $unchanged;
+
+        return $this;
+    }
+
+    public function getPayloadSnapshot(): ?Snapshot
+    {
+        return $this->payloadSnapshot;
+    }
+
+    /**
+     * Shares the content of $owner, which holds the same: this capture no longer stores its own copy.
+     */
+    public function sharePayloadOf(Snapshot $owner): self
+    {
+        $owner = $owner->payloadSnapshot ?? $owner;
+        if ($owner === $this) {
+            return $this;
+        }
+        $this->payloadSnapshot = $owner;
+        $this->rawData = null;
+        $this->data = null;
 
         return $this;
     }

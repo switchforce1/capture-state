@@ -20,17 +20,21 @@ class SnapshotBuilder
     private SnapshotFactory $snapshotFactory;
     private SourceContentNormalizer $normalizer;
     private ResponseHeaders $responseHeaders;
+    private SnapshotDeduplicator $deduplicator;
 
     public function __construct(
         HttpClientInterface $client,
         SnapshotFactory $snapshotFactory,
         ?SourceContentNormalizer $normalizer = null,
         ?ResponseHeaders $responseHeaders = null,
+        ?SnapshotDeduplicator $deduplicator = null,
     ) {
         $this->client = $client;
         $this->snapshotFactory = $snapshotFactory;
         $this->normalizer = $normalizer ?? new SourceContentNormalizer();
         $this->responseHeaders = $responseHeaders ?? new ResponseHeaders();
+        // Without a repository, a capture gets its content hash but shares nothing.
+        $this->deduplicator = $deduplicator ?? new SnapshotDeduplicator(null, $this->responseHeaders);
     }
 
     /**
@@ -85,7 +89,8 @@ class SnapshotBuilder
             ->setResponseHeaders($this->responseHeaders->normalize($headers))
         ;
 
-        return $snapshot;
+        // The same response as the capture before shares its content instead of storing it again.
+        return $this->deduplicator->deduplicate($snapshot);
     }
 
     /**
