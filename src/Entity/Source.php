@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Doctrine\EncryptedTextType;
 use App\Repository\SourceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -41,19 +42,19 @@ class Source
     #[ORM\Column(type: 'string', length: 10, nullable: true)]
     private $method = self::METHOD_GET;
 
-    #[ORM\Column(type: 'text', nullable: true)]
+    #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $headers = null;
 
-    #[ORM\Column(type: 'text', nullable: true)]
+    #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $cookies = null;
 
-    #[ORM\Column(type: 'text', nullable: true)]
+    #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $query = null;
 
-    #[ORM\Column(type: 'text', nullable: true)]
+    #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $body = null;
 
-    #[ORM\Column(type: 'text', nullable: true)]
+    #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $options = null;
 
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]

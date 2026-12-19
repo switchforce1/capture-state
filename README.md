@@ -61,6 +61,12 @@ Une capture (bouton **Capturer**, collections, planifications, scénarios, API, 
 
 En développement, `CAPTURE_ALLOWED_HOSTS` (dans `.env.local`) autorise malgré tout des hôtes, des IP ou des sous-réseaux, séparés par des virgules, par exemple `CAPTURE_ALLOWED_HOSTS=host.docker.internal,nginx,172.16.0.0/12`. Un nom d’hôte autorise les adresses qu’il désigne au moment de la requête. Laissez la variable vide en production.
 
+## Secrets des sources
+
+Les en-têtes, cookies, paramètres, corps et options des sources sont chiffrés en base (type Doctrine `encrypted_text`) avec la clé `AI_CONNECTOR_KEY`, la même que celle des clés IA : une sauvegarde (dossier `backups/`, `pg_dump`) ne les montre pas en clair. L’application les déchiffre à la lecture ; captures, tests d’endpoint, parcours et scénarios fonctionnent comme avant, et l’API comme le MCP n’en exposent toujours aucune valeur.
+
+`AI_CONNECTOR_KEY` est donc nécessaire dès qu’une source a des en-têtes, des cookies, des paramètres, un corps ou des options (voir sa génération dans [Comparaisons par IA](#comparaisons-par-ia)). Conservez-la avec les sauvegardes : sans elle, ces valeurs sont perdues. La migration `Version20261227100000` chiffre les sources existantes et refuse de s’exécuter sans clé valide ; son retour arrière (`doctrine:migrations:migrate prev`) les déchiffre. Après la mise à jour, appliquez la migration puis redémarrez le worker (`docker compose restart worker`) : un worker resté sur l’ancien code lirait les valeurs chiffrées sans les déchiffrer.
+
 ## Conservation des captures
 
 Chaque collection de sources peut fixer la **conservation de ses captures**, en jours (vide par défaut : tout est conservé). Chaque nuit à 3 h 17, le worker supprime les captures plus anciennes, sauf celles encore utilisées :
@@ -260,7 +266,7 @@ You may click on "**Refresh compare data button**" on show comparison page.
 Appliquez les migrations Doctrine puis définissez `AI_CONNECTOR_KEY` dans le fichier
 `.env.local` ou dans les secrets du déploiement. Générez sa valeur une fois avec
 `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`. Conservez cette clé
-sur toutes les instances et lors des redéploiements pour pouvoir relire les clés API chiffrées.
+sur toutes les instances et lors des redéploiements pour pouvoir relire les clés API et les secrets des sources chiffrés.
 
 Dans le **menu latéral → Paramètres → Connecteurs IA** (ou le menu utilisateur en haut à droite), chaque utilisateur peut enregistrer plusieurs clés nommées pour un même fournisseur et choisir la clé active à utiliser (OpenAI, Anthropic, xAI et DeepSeek). Indiquez une clé API et l’identifiant
 d’un modèle accessible à ce compte. Une clé laissée vide lors d’une modification est conservée.

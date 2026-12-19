@@ -279,6 +279,7 @@ guide:
   setup_1: 'Cree una colección en <strong>Colecciones de fuentes</strong> para agrupar las API que desea seguir.'
   setup_2: 'En <strong>Fuentes</strong>, cree una fuente con su nombre, su método HTTP, su URL y su <strong>tipo de contenido</strong>: JSON, HTML o XML. El tipo determina cómo se lee y se compara la respuesta. Vincúlela a la colección e indique los parámetros de petición necesarios.'
   setup_3: 'Guarde la fuente, abra su página de edición y haga clic en <strong>Probar el endpoint</strong> para comprobar la respuesta sin guardar ninguna captura.'
+  setup_4: 'Los encabezados, cookies, parámetros, cuerpo y opciones de una fuente se cifran en la base de datos: siguen siendo ilegibles en una copia de seguridad y nunca los devuelven la API ni el servidor MCP. Una fuente no puede apuntar a la red interna (direcciones privadas, de bucle local o de enlace local).'
   source_title: 'Capturar y comparar una fuente'
   source_1: 'En <strong>Fuentes</strong>, use <strong>Capturar</strong> en la fuente que desea capturar. Consulte la respuesta guardada en <strong>Capturas de fuentes</strong>, o con <strong>Ver las capturas</strong> desde la fuente.'
   source_2: 'Repita la captura en otro momento y cree una entrada en <strong>Comparaciones de fuentes</strong>. Elija la captura de referencia en primera posición y la nueva captura en segunda posición.'
