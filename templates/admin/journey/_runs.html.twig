@@ -1,5 +1,7 @@
 {# Latest tests of a journey, newest first, with their steps. assets/js/admin/journey.js
-   refreshes this block while a test is waiting or in progress. #}
+   refreshes this block while a test is waiting or in progress, opens each screenshot in the
+   viewer of _screenshot_viewer.html.twig and confirms a stop in _stop_modal.html.twig, both
+   outside this block. #}
 <div class="cs-detail-section cs-runs cs-journey-runs" id="journey-runs" data-cs-journey-runs>
   <h3 class="cs-org-section-title"><i class="fa fa-clock-rotate-left" aria-hidden="true"></i> {{ 'journey.history_title'|trans }}</h3>
   {% if runs is empty %}
@@ -21,6 +23,17 @@
                 {%- elseif run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
               </span>
             </summary>
+            {% if run.active %}
+              {% if run.stopRequestedAt %}
+                <p class="cs-journey-stop-requested"><i class="fa fa-hourglass-half" aria-hidden="true"></i> {{ 'journey.stop_requested'|trans }}</p>
+              {% else %}
+                {# Confirmed in the modal of _stop_modal.html.twig, submitted as it is without script. #}
+                <form method="post" action="{{ path('admin_web_journey_stop', {id: run.journey.id, runId: run.id}) }}" class="cs-journey-stop" data-cs-journey-stop>
+                  <input type="hidden" name="_token" value="{{ csrf_token('journey_stop') }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-stop" aria-hidden="true"></i> {{ 'journey.action.stop_run'|trans }}</button>
+                </form>
+              {% endif %}
+            {% endif %}
             {% if run.error %}
               <p class="cs-runs-summary text-danger">{{ include('admin/journey/_error.html.twig', {error: run.error}, with_context: false) }}</p>
             {% endif %}
@@ -43,8 +56,10 @@
                     </div>
                     {% if step.screenshot %}
                       {% set image = path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) %}
-                      <a class="cs-journey-step-shot" href="{{ image }}" target="_blank" rel="noopener">
-                        <img src="{{ image }}" alt="{{ 'journey.screenshot_alt'|trans({index: step.index}) }}" loading="lazy" width="320" height="180">
+                      {# Opens the viewer of _screenshot_viewer.html.twig, or the image itself without script. #}
+                      <a class="cs-journey-step-shot" href="{{ image }}" target="_blank" rel="noopener" data-cs-journey-shot data-run="{{ run.id }}" title="{{ 'journey.screenshot_enlarge'|trans({index: step.index}) }}">
+                        <img src="{{ image }}" alt="{{ 'journey.screenshot_alt'|trans({index: step.index}) }}" loading="lazy" width="1280" height="720">
+                        <span class="cs-journey-step-shot-zoom" aria-hidden="true"><i class="fa fa-magnifying-glass-plus"></i></span>
                       </a>
                     {% endif %}
                   </li>

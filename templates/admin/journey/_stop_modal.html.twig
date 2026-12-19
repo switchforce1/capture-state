@@ -1,0 +1,19 @@
+{# Confirms the stop of a journey test, outside the refreshed block of _runs.html.twig:
+   assets/js/admin/journey.js opens it from a test's stop form and submits that form. #}
+<div class="modal fade" id="journey-stop" tabindex="-1" aria-labelledby="journey-stop-title" aria-hidden="true" data-cs-journey-stop-modal>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="journey-stop-title">{{ 'journey.stop_title'|trans }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">{{ 'journey.stop_confirm'|trans }}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+        <button type="button" class="btn btn-danger" data-cs-journey-stop-confirm><i class="fa fa-stop" aria-hidden="true"></i> {{ 'journey.action.stop_run'|trans }}</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -78,6 +78,8 @@
 
     {% if journey_runs is defined %}
       {{ include('admin/journey/_runs.html.twig', {runs: journey_runs, limit: journey_runs_limit}, with_context: false) }}
+      {{ include('admin/journey/_screenshot_viewer.html.twig', with_context: false) }}
+      {{ include('admin/journey/_stop_modal.html.twig', with_context: false) }}
     {% endif %}
 
     {% if scenario_runs is defined %}

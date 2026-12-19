@@ -33,6 +33,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -41,7 +42,7 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
  * through the capture_access filter, so only those of accessible sources; its
  * runs and their screenshots only through it. **Test the journey** queues a run
  * for the worker, whose steps the detail page shows as they come
- * (assets/js/admin/journey.js).
+ * (assets/js/admin/journey.js); a test that waits or runs can be stopped.
  */
 class WebJourneyCrudController extends AbstractCrudController
 {
@@ -213,6 +214,31 @@ class WebJourneyCrudController extends AbstractCrudController
 
     return $this->redirect(
       $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).($run === null ? '#journey-runs' : '#run-'.$run->getId()),
+      Response::HTTP_SEE_OTHER,
+    );
+  }
+
+  /**
+   * Stops a test that waits or runs, by whoever may see the journey: a waiting test at once, a running
+   * one at the worker's next check, which closes the browser (JourneyRunner::run()). What the journey
+   * already did on the site stays done.
+   */
+  #[AdminRoute('/{id}/runs/{runId}/stop', name: 'stop', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[IsCsrfTokenValid('journey_stop')]
+  public function stopRun(AdminContext $adminContext, ClockInterface $clock, int $runId): Response
+  {
+    $journey = $this->journey($adminContext);
+    // The run only through its journey, which the capture_access filter let through.
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+
+    if ($this->runs->requestStop($run, $clock->now())) {
+      $this->flash('success', 'journey.flash.stop_requested', ['name' => (string) $journey->getName()]);
+    } else {
+      $this->flash('info', 'journey.flash.already_finished', ['name' => (string) $journey->getName()]);
+    }
+
+    return $this->redirect(
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(),
       Response::HTTP_SEE_OTHER,
     );
   }

@@ -2,7 +2,9 @@
 // - Form: the AI connector only for a description in plain language, and the
 //   field's example follows the mode.
 // - Detail page: while a test waits or runs, its steps and screenshots appear
-//   as they come; the block is fetched again until no badge is live.
+//   as they come; the block is fetched again until no badge is live. Each
+//   screenshot opens enlarged in a viewer that goes through the test's others,
+//   and a test that waits or runs can be stopped after a confirmation.
 
 const REFRESH_DELAY = 1500;
 
@@ -58,7 +60,86 @@ const initRuns = (runs) => {
     window.setTimeout(refresh, REFRESH_DELAY);
 };
 
+// Screenshot viewer (templates/admin/journey/_screenshot_viewer.html.twig): a click on
+// a step's thumbnail shows it enlarged with its step, then the buttons and the arrow
+// keys go through the other screenshots of the same test. Bound by delegation, since
+// the refresh replaces the steps; without Bootstrap, the link opens the image.
+const initViewer = (viewer) => {
+    const image = viewer.querySelector('[data-cs-journey-viewer-image]');
+    const caption = viewer.querySelector('[data-cs-journey-viewer-caption]');
+    const position = viewer.querySelector('[data-cs-journey-viewer-position]');
+    const open = viewer.querySelector('[data-cs-journey-viewer-open]');
+    const buttons = viewer.querySelectorAll('[data-cs-journey-viewer-step]');
+    let shots = [];
+    let current = 0;
+    // Above the admin's layout, like the AI chat panel.
+    document.body.append(viewer);
+
+    const show = (index) => {
+        current = (index + shots.length) % shots.length;
+        const shot = shots[current];
+        const thumbnail = shot.querySelector('img');
+        image.src = shot.href;
+        image.alt = thumbnail?.alt ?? '';
+        open.href = shot.href;
+        const text = shot.closest('.cs-journey-step')?.querySelector('.cs-journey-step-text');
+        caption.replaceChildren(...(text ? [text.cloneNode(true)] : []));
+        position.textContent = viewer.dataset.position.replace('__position__', String(current + 1)).replace('__count__', String(shots.length));
+        buttons.forEach((button) => { button.hidden = shots.length < 2; });
+    };
+
+    document.addEventListener('click', (event) => {
+        const shot = event.target.closest('[data-cs-journey-shot]');
+        if (!shot || !window.bootstrap?.Modal || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+            return;
+        }
+        event.preventDefault();
+        shots = [...document.querySelectorAll(`[data-cs-journey-shot][data-run="${CSS.escape(shot.dataset.run)}"]`)];
+        show(shots.indexOf(shot));
+        window.bootstrap.Modal.getOrCreateInstance(viewer).show();
+    });
+    buttons.forEach((button) => button.addEventListener('click', () => show(current + Number(button.dataset.csJourneyViewerStep))));
+    viewer.addEventListener('keydown', (event) => {
+        if (shots.length > 1 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            event.preventDefault();
+            show(current + (event.key === 'ArrowLeft' ? -1 : 1));
+        }
+    });
+    viewer.addEventListener('hidden.bs.modal', () => {
+        image.src = 'data:,';
+        caption.replaceChildren();
+        shots = [];
+    });
+};
+
+// Stop of a test (templates/admin/journey/_stop_modal.html.twig): the stop form waits for
+// the confirmation, then is submitted as it is in the refreshed block by then; a test
+// over meanwhile has no form left, and the modal just closes.
+const initStop = (modal) => {
+    let action = null;
+    document.body.append(modal);
+    document.addEventListener('submit', (event) => {
+        const form = event.target.closest('[data-cs-journey-stop]');
+        if (!form || form.dataset.confirmed || !window.bootstrap?.Modal) {
+            return;
+        }
+        event.preventDefault();
+        action = form.getAttribute('action');
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    });
+    modal.querySelector('[data-cs-journey-stop-confirm]')?.addEventListener('click', () => {
+        const form = [...document.querySelectorAll('[data-cs-journey-stop]')].find((candidate) => candidate.getAttribute('action') === action);
+        window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+        if (form) {
+            form.dataset.confirmed = '1';
+            form.requestSubmit();
+        }
+    });
+};
+
 export const initJourney = () => {
+    document.querySelectorAll('[data-cs-journey-viewer]').forEach(initViewer);
+    document.querySelectorAll('[data-cs-journey-stop-modal]').forEach(initStop);
     document.querySelectorAll('[data-cs-journey-script]').forEach((script) => {
         if (script.form) {
             initForm(script.form);
