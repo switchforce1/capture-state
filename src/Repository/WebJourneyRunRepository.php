@@ -7,6 +7,9 @@ namespace App\Repository;
 use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -46,6 +49,38 @@ class WebJourneyRunRepository extends ServiceEntityRepository
       ->setParameter('statuses', [WebJourneyRun::STATUS_QUEUED, WebJourneyRun::STATUS_RUNNING])
       ->getQuery()
       ->getSingleScalarResult() > 0;
+  }
+
+  /**
+   * Asks the worker to stop an active run, in SQL so that the worker's own writes to the run
+   * never undo it. A run still waiting is stopped at once, since no worker holds it yet;
+   * a running one stops at the worker's next check, see JourneyRunner::run().
+   *
+   * @return bool false when the run was already over
+   */
+  public function requestStop(WebJourneyRun $run, \DateTimeImmutable $at): bool
+  {
+    $connection = $this->getEntityManager()->getConnection();
+    $active = [WebJourneyRun::STATUS_QUEUED, WebJourneyRun::STATUS_RUNNING];
+    $requested = $connection->executeStatement(
+      'UPDATE web_journey_run SET stop_requested_at = COALESCE(stop_requested_at, :at) WHERE id = :id AND status IN (:active)',
+      ['at' => $at, 'id' => $run->getId(), 'active' => $active],
+      ['at' => Types::DATETIME_IMMUTABLE, 'id' => ParameterType::INTEGER, 'active' => ArrayParameterType::STRING],
+    );
+    $connection->executeStatement(
+      'UPDATE web_journey_run SET status = :stopped, error = :error, finished_at = :at WHERE id = :id AND status = :queued',
+      ['stopped' => WebJourneyRun::STATUS_STOPPED, 'error' => 'journey.error.stopped', 'at' => $at, 'id' => $run->getId(), 'queued' => WebJourneyRun::STATUS_QUEUED],
+      ['at' => Types::DATETIME_IMMUTABLE, 'id' => ParameterType::INTEGER],
+    );
+
+    return $requested > 0;
+  }
+
+  /** Whether a user asked to stop the run, read from the database rather than from a loaded entity. */
+  public function isStopRequested(int $id): bool
+  {
+    return $this->getEntityManager()->getConnection()
+      ->fetchOne('SELECT 1 FROM web_journey_run WHERE id = ? AND stop_requested_at IS NOT NULL', [$id], [ParameterType::INTEGER]) !== false;
   }
 
   /** Deletes the runs of the journey after the $keep newest, their screenshots with them. */

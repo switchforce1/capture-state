@@ -552,7 +552,7 @@ schedule:
   view_capture: 'View the capture'
   view_comparison: 'View the comparison'
   view_journey_run: "View the test"
-  summary_journey: "{status, select, passed {Journey passed} failed {Journey failed} other {Journey error}}: {count, plural, =0 {no step} one {# step} other {# steps}}"
+  summary_journey: "{status, select, passed {Journey passed} failed {Journey failed} stopped {Journey stopped} other {Journey error}}: {count, plural, =0 {no step} one {# step} other {# steps}}"
   journey_busy: "Journey not tested: another test of this journey is already in progress."
   view_scenario_run: "View the run"
   summary_scenario: "{status, select, passed {Scenario passed} failed {Scenario failed} other {Scenario error}}: {passed} of {total} step(s) passed"
@@ -655,16 +655,20 @@ journey:
     step: "Step"
     error: "Error"
     done: "AI verdict"
+    stop_run: "Stop the test"
   flash:
     queued: "The test of the journey “{name}” has started: its steps appear below as they come."
     already_active: "A test of the journey “{name}” is already waiting or in progress."
     limit_reached: "Too many journey tests started in the last minutes: try again a little later."
+    stop_requested: "Stopping the test of journey “{name}”: the browser closes in a few seconds."
+    already_finished: "This test of journey “{name}” is already over."
   status:
     queued: "Waiting"
     running: "In progress"
     passed: "Passed"
     failed: "Failed"
     error: "Error"
+    stopped: "Stopped"
   error:
     source_required: "The journey no longer has a source."
     source_not_web_page: "A journey only applies to a source of type “Web page”."
@@ -680,6 +684,7 @@ journey:
     ai_invalid_answer: "The AI answered something other than one of the possible actions."
     no_verdict: "The browser stopped before the AI concluded."
     unexpected: "Unexpected error during the test."
+    stopped: "Test stopped on request."
   history_title: "Latest tests"
   history_empty: "No test yet: start “Test the journey”."
   history_limit: "The latest {count} tests are kept."
@@ -691,6 +696,15 @@ journey:
   step_passed: "Step passed"
   step_failed: "Step failed"
   screenshot_alt: "Screenshot of step {index}"
+  screenshot_enlarge: "Enlarge the screenshot of step {index}"
+  screenshot_viewer_title: "Test screenshots"
+  screenshot_position: "{position} of {count}"
+  screenshot_previous: "Previous screenshot"
+  screenshot_next: "Next screenshot"
+  screenshot_open: "Open the image in a new tab"
+  stop_requested: "Stop requested…"
+  stop_title: "Stop this test?"
+  stop_confirm: "The browser closes after the current action. The steps and screenshots already recorded stay in the history; what was done on the site is not undone."
 
 scenario:
   entity:

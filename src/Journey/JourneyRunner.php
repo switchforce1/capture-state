@@ -36,6 +36,8 @@ final class JourneyRunner
   public const MAX_SCRIPT_STEPS = 60;
   /** The AI's actions, the first visit aside. */
   public const MAX_AGENT_STEPS = 25;
+  /** How often, at most, a running journey asks whether a user stopped it. */
+  public const STOP_CHECK_SECONDS = 1.0;
 
   /** Codes of the runner, as translation keys. */
   public const ERRORS = [
@@ -68,12 +70,15 @@ final class JourneyRunner
    *        in a scenario with a shared session, what the previous journey left (empty before the first one): the
    *        journey starts with it and returns its own; null for a journey on its own
    *
-   * @return array{status: string, error: ?string, session?: ?array<string, mixed>} passed, failed or error; the error is a
-   *         translation key or the journey's error; the session when one was given
+   * @param (callable(): bool)|null $shouldStop whether a user asked to stop the journey: the runner is then closed,
+   *                                     with the browser page, and 'stopped' returned
+   *
+   * @return array{status: string, error: ?string, session?: ?array<string, mixed>} passed, failed, error or stopped; the
+   *         error is a translation key or the journey's error; the session when one was given
    *
    * @throws UserRuntimeException when the source cannot be opened
    */
-  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null): array
+  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null, ?callable $shouldStop = null): array
   {
     $source = $journey->getSource() ?? throw new UserRuntimeException('journey.error.source_required');
     $agent = $journey->isAi();
@@ -98,11 +103,31 @@ final class JourneyRunner
     $input = new InputStream();
     $process = new Process($this->command(), $this->projectDir.'/sandbox', $this->emptyEnvironment(), $input, $timeoutMs / 1000 + 20);
     $end = null;
+    $stopped = false;
+    $checkedAt = 0.0;
+    // Asked at most every STOP_CHECK_SECONDS while the runner works, and always before the AI is.
+    $stopRequested = static function (bool $now = false) use ($shouldStop, &$checkedAt): bool {
+      if ($shouldStop === null || (!$now && microtime(true) - $checkedAt < self::STOP_CHECK_SECONDS)) {
+        return false;
+      }
+      $checkedAt = microtime(true);
+
+      return $shouldStop();
+    };
     try {
       $process->start();
       $input->write(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n");
       $buffer = '';
-      foreach ($process->getIterator(Process::ITER_SKIP_ERR) as $chunk) {
+      // Without blocking, so that a stop is seen while the page or the user's code is busy.
+      foreach ($process->getIterator(Process::ITER_SKIP_ERR | Process::ITER_NON_BLOCKING) as $chunk) {
+        if ($stopRequested()) {
+          $stopped = true;
+          break;
+        }
+        if ($chunk === '') {
+          usleep(50_000);
+          continue;
+        }
         $buffer .= $chunk;
         while (($position = strpos($buffer, "\n")) !== false) {
           $line = substr($buffer, 0, $position);
@@ -111,16 +136,29 @@ final class JourneyRunner
           if (!is_array($event)) {
             continue;
           }
-          match ($event['type'] ?? null) {
-            'step' => $onStep($event),
-            'observe' => $input->write(json_encode(
+          $type = $event['type'] ?? null;
+          if ($type === 'step') {
+            $onStep($event);
+          } elseif ($type === 'observe') {
+            if ($stopRequested(true)) {
+              $stopped = true;
+              break 2;
+            }
+            $input->write(json_encode(
               $decide === null ? ['action' => 'end'] : $decide($event),
               JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR,
-            )."\n"),
-            'end' => $end = $event,
-            default => null,
-          };
+            )."\n");
+          } elseif ($type === 'end') {
+            $end = $event;
+          }
         }
+      }
+      if ($stopped) {
+        // Closing the runner drops its connection, and the browser service closes the page with it.
+        $input->close();
+        $process->stop(2);
+
+        return ['status' => 'stopped', 'error' => null];
       }
       $input->close();
       $process->wait();

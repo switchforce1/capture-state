@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Journey;
 
 use App\Entity\Source;
+use App\Entity\WebJourney;
 use App\Journey\JourneyRunner;
 use App\Translation\UserRuntimeException;
 use Psr\Log\NullLogger;
@@ -46,6 +47,37 @@ final class JourneyRunnerCest
     $I->assertSame('journey.error.action_timeout', JourneyRunner::error('Timeout 10000ms exceeded.'));
     $I->assertSame('Le titre parle d’exemple', JourneyRunner::error('Le titre parle d’exemple'));
     $I->assertNull(JourneyRunner::error(''));
+  }
+
+  /** A stop asked while the runner is busy closes it without waiting for its end, the steps already given kept. */
+  public function stopsWhenAUserAsks(UnitTester $I): void
+  {
+    $project = sys_get_temp_dir().'/journey-runner-'.bin2hex(random_bytes(4));
+    mkdir($project.'/sandbox', 0o700, true);
+    // Stands for node: one step, then a page that never ends.
+    file_put_contents($project.'/node', "#!/bin/sh\necho '{\"type\":\"step\",\"index\":1,\"action\":\"goto\",\"passed\":true}'\nexec sleep 30\n");
+    chmod($project.'/node', 0o700);
+    $journey = (new WebJourney())->setScript('await page.goto("/");')->setSource((new Source())->setTypeCode('WEB_PAGE')->setUrl('https://shop.test/'));
+
+    try {
+      $steps = [];
+      $asked = 0;
+      $started = microtime(true);
+      $result = (new JourneyRunner($project, new NullLogger(), 'ws://browser:3000/', $project.'/node'))->run(
+        $journey,
+        static function (array $step) use (&$steps): void { $steps[] = $step['index']; },
+        shouldStop: static function () use (&$asked, &$steps): bool { ++$asked; return $steps !== []; },
+      );
+
+      $I->assertSame(['status' => 'stopped', 'error' => null], $result);
+      $I->assertSame([1], $steps);
+      $I->assertGreaterThan(0, $asked);
+      $I->assertLessThan(10, microtime(true) - $started);
+    } finally {
+      unlink($project.'/node');
+      rmdir($project.'/sandbox');
+      rmdir($project);
+    }
   }
 
   public function recognizesABrowserSession(UnitTester $I): void
