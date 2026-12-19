@@ -9,6 +9,9 @@ doctrine:
         url: 'postgres://%env(resolve:POSTGRES_USER)%:%env(resolve:POSTGRES_PASSWORD)%@%env(resolve:POSTGRES_HOST)%/%env(resolve:POSTGRES_DB)%'
         # The version of the db service of docker-compose.yml.
         server_version: '18'
+        types:
+            # The secrets of a source, sealed with AI_CONNECTOR_KEY (App\Doctrine\EncryptedTextType).
+            encrypted_text: App\Doctrine\EncryptedTextType
     orm:
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: true

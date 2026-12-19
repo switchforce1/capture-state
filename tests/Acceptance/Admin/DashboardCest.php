@@ -237,6 +237,8 @@ class DashboardCest
       Assert::assertStringContainsString('JSON', $sourceRow->text());
       Assert::assertStringNotContainsString('JSON_URL', $sourceRow->text());
       Assert::assertStringContainsString('Guide d’utilisation', $this->get($owner, '/admin/documentation/guide')->text());
+      // The guide says the secrets of a source are encrypted.
+      Assert::assertStringContainsString('sont chiffrés en base', $owner->getCrawler()->filter('.guide-section--setup')->text());
       // The guide explains how to connect an AI assistant to the MCP server.
       $mcpGuide = $owner->getCrawler()->filter('section#mcp');
       Assert::assertStringContainsString('Connecter un assistant IA (MCP)', $mcpGuide->filter('h2')->text());
