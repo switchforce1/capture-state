@@ -34,6 +34,11 @@ services:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
 
+    # The vault of the sealed columns, which App\Kernel::boot() hands to App\Doctrine\EncryptedTextType.
+    app.secret_vault:
+        alias: App\Ai\ConnectorVault
+        public: true
+
     App\Ai\AiComparison:
         arguments:
             $client: '@capture_state.ai_http_client'
