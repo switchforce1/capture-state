@@ -8,6 +8,7 @@ use App\Entity\Source;
 use App\Factory\SnapshotFactory;
 use App\Formatter\ResponseHeaders;
 use App\Formatter\SourceContentNormalizer;
+use App\Http\CaptureHttpClient;
 use App\Translation\UserRuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -62,6 +63,14 @@ class SnapshotBuilder
             $statusCode = $response->getStatusCode();
             $headers = $response->getHeaders(false);
         } catch (ExceptionInterface $exception) {
+            // The internal network, refused by CaptureHttpClient, at the source's URL or after a redirect.
+            if (null !== $blocked = CaptureHttpClient::blockedTarget($exception)) {
+                throw new UserRuntimeException('error.private_network', [
+                    'name' => (string) $source->getLabel(),
+                    'host' => $blocked['host'],
+                    'url' => $blocked['url'],
+                ], $exception);
+            }
             throw new UserRuntimeException('error.fetch_failed', [
                 'name' => (string) $source->getLabel(),
                 'details' => $exception->getMessage(),
@@ -86,6 +95,10 @@ class SnapshotBuilder
     {
         $options = ['timeout' => -1];
         $options = array_merge($options, $this->decodeObject($source->getOptions(), 'options'));
+        // A proxy would reach the host itself, out of reach of the private network check.
+        if (array_key_exists('proxy', $options)) {
+            throw new UserRuntimeException('error.option_forbidden', ['option' => 'proxy']);
+        }
 
         $headers = $this->decodeObject($source->getHeaders(), 'headers');
         if ($headers !== []) {

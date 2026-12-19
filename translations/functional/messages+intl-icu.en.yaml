@@ -171,6 +171,8 @@ error:
   schedule_too_frequent: 'Runs are limited to {max} per hour and must be at least {minutes} minutes apart.'
   invalid_url: 'Source “{name}”: the URL “{url}” is not valid. No capture can be taken.'
   fetch_failed: 'Unable to fetch source “{name}”: {details}'
+  private_network: 'Source “{name}”: the address “{host}” belongs to the internal network (private, loopback or link-local address). The request to “{url}” is refused.'
+  option_forbidden: 'The “{option}” option is not allowed for captures.'
   no_snapshot: 'The endpoint did not return a capture.'
   option_invalid_json: 'The source {field} field must contain valid JSON.'
   option_not_object: 'The source {field} field must contain a JSON object.'

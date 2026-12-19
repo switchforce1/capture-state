@@ -171,6 +171,8 @@ error:
   schedule_too_frequent: 'As execuções estão limitadas a {max} por hora e devem estar separadas por pelo menos {minutes} minutos.'
   invalid_url: 'Fonte «{name}»: o URL «{url}» não é válido. Não é possível fazer nenhuma captura.'
   fetch_failed: 'Não é possível consultar a fonte «{name}»: {details}'
+  private_network: 'Fonte «{name}»: o endereço «{host}» pertence à rede interna (endereço privado, de loopback ou link-local). O pedido para «{url}» é recusado.'
+  option_forbidden: 'A opção «{option}» não é permitida nas capturas.'
   no_snapshot: 'O endpoint não devolveu nenhuma captura.'
   option_invalid_json: 'O campo {field} da fonte deve conter JSON válido.'
   option_not_object: 'O campo {field} da fonte deve conter um objeto JSON.'
