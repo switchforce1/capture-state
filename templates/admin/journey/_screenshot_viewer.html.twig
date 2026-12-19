@@ -1,0 +1,25 @@
+{# Enlarged screenshots of a journey test, outside the refreshed block of _runs.html.twig:
+   assets/js/admin/journey.js fills it with the clicked step and moves through the test's
+   other screenshots (buttons, arrow keys). #}
+<div class="modal fade cs-journey-viewer" id="journey-screenshot" tabindex="-1" aria-labelledby="journey-screenshot-title" aria-hidden="true" data-cs-journey-viewer data-position="{{ 'journey.screenshot_position'|trans({position: '__position__', count: '__count__'}) }}">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="min-w-0">
+          <h2 class="modal-title fs-5" id="journey-screenshot-title">{{ 'journey.screenshot_viewer_title'|trans }} <span class="cs-journey-viewer-position" data-cs-journey-viewer-position></span></h2>
+          <div class="cs-journey-viewer-caption" data-cs-journey-viewer-caption></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body cs-journey-viewer-body">
+        <button type="button" class="btn cs-journey-viewer-nav is-previous" data-cs-journey-viewer-step="-1" aria-label="{{ 'journey.screenshot_previous'|trans }}" title="{{ 'journey.screenshot_previous'|trans }}"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
+        <img class="cs-journey-viewer-image" src="data:," alt="" data-cs-journey-viewer-image>
+        <button type="button" class="btn cs-journey-viewer-nav is-next" data-cs-journey-viewer-step="1" aria-label="{{ 'journey.screenshot_next'|trans }}" title="{{ 'journey.screenshot_next'|trans }}"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-link me-auto" href="#" target="_blank" rel="noopener" data-cs-journey-viewer-open><i class="fa fa-up-right-from-square" aria-hidden="true"></i> {{ 'journey.screenshot_open'|trans }}</a>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.close'|trans }}</button>
+      </div>
+    </div>
+  </div>
+</div>

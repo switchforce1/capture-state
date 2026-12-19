@@ -511,6 +511,11 @@ class DashboardCest
       Assert::assertCount(1, $run->filter('.cs-journey-step.is-failed'));
       Assert::assertStringContainsString('Seules les adresses http et https peuvent être ouvertes.', $run->text());
       $image = $run->filter('.cs-journey-step-shot img')->attr('src');
+      // Each screenshot opens enlarged in the viewer, outside the refreshed block.
+      Assert::assertSame($image, $run->filter('[data-cs-journey-shot]')->attr('href'));
+      Assert::assertSame((string) $runId, $run->filter('[data-cs-journey-shot]')->attr('data-run'));
+      Assert::assertCount(1, $owner->getCrawler()->filter('[data-cs-journey-viewer]'));
+      Assert::assertCount(0, $owner->getCrawler()->filter('[data-cs-journey-runs] [data-cs-journey-viewer]'));
       $this->get($owner, $image);
       Assert::assertSame('image/jpeg', $owner->getResponse()->getHeader('Content-Type'));
       $this->get($owner, str_replace('/steps/1/', '/steps/2/', $image), 404);
@@ -519,7 +524,32 @@ class DashboardCest
       $this->get($outsider, '/admin/web-journey/new?source='.$webPage->getId());
       Assert::assertCount(0, $outsider->getCrawler()->filter('select[name="WebJourney[source]"] option[value="'.$webPage->getId().'"]'));
 
+      // A test that runs or waits can be stopped: the worker closes a running one at its next check.
+      $owner->submit($this->get($owner, $path)->filter('#run-'.$runId.' [data-cs-journey-stop]')->form());
+      Assert::assertStringContainsString('est demandé', $owner->getCrawler()->text());
+      Assert::assertSame(['running', true], array_values($connection->fetchNumeric('SELECT status, stop_requested_at IS NOT NULL FROM web_journey_run WHERE id = ?', [$runId])));
+      $run = $this->get($owner, $path)->filter('#run-'.$runId);
+      Assert::assertStringContainsString('Arrêt demandé', $run->text());
+      Assert::assertCount(0, $run->filter('[data-cs-journey-stop]'));
+      Assert::assertCount(1, $owner->getCrawler()->filter('[data-cs-journey-stop-modal]'));
+      $connection->update('web_journey_run', ['status' => 'error', 'finished_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')], ['id' => $runId]);
+      $connection->insert('web_journey_run', [
+        'journey_id' => $journey['id'], 'status' => 'queued', 'mode' => 'script', 'locale' => 'fr',
+        'queued_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'), 'steps' => '[]',
+      ]);
+      $queuedId = (int) $connection->lastInsertId();
+      $form = $this->get($owner, $path)->filter('#run-'.$queuedId.' [data-cs-journey-stop]')->form();
+      $owner->submit($form);
+      // A waiting test is stopped at once; stopping it again changes nothing.
+      Assert::assertSame(['stopped', 'journey.error.stopped'], array_values($connection->fetchNumeric('SELECT status, error FROM web_journey_run WHERE id = ?', [$queuedId])));
+      Assert::assertStringContainsString('Arrêté', $owner->getCrawler()->filter('#run-'.$queuedId)->text());
+      Assert::assertStringContainsString('Test arrêté à la demande.', $owner->getCrawler()->filter('#run-'.$queuedId)->text());
+      $owner->submit($form);
+      Assert::assertStringContainsString('est déjà terminé', $owner->getCrawler()->text());
+      $connection->delete('web_journey_run', ['id' => $queuedId]);
+
       // One test at a time.
+      $connection->update('web_journey_run', ['status' => 'running', 'finished_at' => null], ['id' => $runId]);
       $this->get($owner, $path);
       Assert::assertStringContainsString('est déjà en attente ou en cours', $owner->submitForm('Tester le parcours')->text());
       $connection->delete('web_journey_run', ['journey_id' => $journey['id']]);

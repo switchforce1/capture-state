@@ -97,9 +97,21 @@ final class JourneyTester
         };
       }
 
-      $result = $this->runner->run($journey, fn (array $step) => $this->record($run, $step), $decide, $session);
+      $result = $this->runner->run(
+        $journey,
+        fn (array $step) => $this->record($run, $step),
+        $decide,
+        $session,
+        fn (): bool => $this->runs->isStopRequested((int) $run->getId()),
+      );
       if ($session !== null) {
         $session = $result['session'] ?? $session;
+      }
+      if ($result['status'] === 'stopped') {
+        // Asked by a user, see WebJourneyCrudController::stopRun(): the AI's verdict, if any, no longer counts.
+        $this->finish($run, WebJourneyRun::STATUS_STOPPED, 'journey.error.stopped');
+
+        return;
       }
 
       if ($verdict !== null) {

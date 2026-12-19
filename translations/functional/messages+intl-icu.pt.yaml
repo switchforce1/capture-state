@@ -552,7 +552,7 @@ schedule:
   view_capture: 'Ver a captura'
   view_comparison: 'Ver a comparação'
   view_journey_run: "Ver o teste"
-  summary_journey: "{status, select, passed {Percurso bem-sucedido} failed {Percurso falhado} other {Erro do percurso}}: {count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
+  summary_journey: "{status, select, passed {Percurso bem-sucedido} failed {Percurso falhado} stopped {Percurso parado} other {Erro do percurso}}: {count, plural, =0 {nenhuma etapa} one {# etapa} other {# etapas}}"
   journey_busy: "Percurso não testado: já está em curso outro teste deste percurso."
   view_scenario_run: "Ver a execução"
   summary_scenario: "{status, select, passed {Cenário bem-sucedido} failed {Cenário falhado} other {Erro do cenário}}: {passed} de {total} etapa(s) bem-sucedida(s)"
@@ -655,16 +655,20 @@ journey:
     step: "Etapa"
     error: "Erro"
     done: "Conclusão da IA"
+    stop_run: "Parar o teste"
   flash:
     queued: "O teste do percurso “{name}” começou: as etapas aparecem abaixo à medida que avançam."
     already_active: "Um teste do percurso “{name}” já está em espera ou em curso."
     limit_reached: "Demasiados testes de percursos nos últimos minutos: tente novamente um pouco mais tarde."
+    stop_requested: "Foi pedida a paragem do teste do percurso “{name}”: o navegador fecha dentro de alguns segundos."
+    already_finished: "Este teste do percurso “{name}” já terminou."
   status:
     queued: "Em espera"
     running: "Em curso"
     passed: "Aprovado"
     failed: "Falhou"
     error: "Erro"
+    stopped: "Parado"
   error:
     source_required: "O percurso já não tem fonte."
     source_not_web_page: "Um percurso só se aplica a uma fonte do tipo “Página web”."
@@ -680,6 +684,7 @@ journey:
     ai_invalid_answer: "A IA respondeu algo diferente de uma das ações possíveis."
     no_verdict: "O navegador parou antes da conclusão da IA."
     unexpected: "Erro inesperado durante o teste."
+    stopped: "Teste parado a pedido."
   history_title: "Últimos testes"
   history_empty: "Ainda não há testes: inicie “Testar o percurso”."
   history_limit: "São conservados os {count} últimos testes."
@@ -691,6 +696,15 @@ journey:
   step_passed: "Etapa aprovada"
   step_failed: "Etapa falhada"
   screenshot_alt: "Imagem do ecrã na etapa {index}"
+  screenshot_enlarge: "Ampliar a imagem do ecrã da etapa {index}"
+  screenshot_viewer_title: "Imagens do ecrã do teste"
+  screenshot_position: "{position} de {count}"
+  screenshot_previous: "Imagem anterior"
+  screenshot_next: "Imagem seguinte"
+  screenshot_open: "Abrir a imagem num novo separador"
+  stop_requested: "Paragem pedida…"
+  stop_title: "Parar este teste?"
+  stop_confirm: "O navegador fecha após a ação em curso. As etapas e imagens já registadas ficam no histórico; o que foi feito no site não é anulado."
 
 scenario:
   entity:
