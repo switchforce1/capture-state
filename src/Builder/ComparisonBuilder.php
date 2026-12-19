@@ -85,7 +85,9 @@ class ComparisonBuilder
         }
 
         $withResponse = $first->getStatusCode() !== null && $second->getStatusCode() !== null;
-        $diff = $this->difference($this->payload($first, $withResponse), $this->payload($second, $withResponse));
+        $diff = $this->sameCapture($first, $second, $withResponse)
+            ? null
+            : $this->difference($this->payload($first, $withResponse), $this->payload($second, $withResponse));
         $forward = $diff === null ? [] : ['snapshot1' => $diff[0], 'snapshot2' => $diff[1]];
         $reverse = $diff === null ? [] : ['snapshot2' => $diff[1], 'snapshot1' => $diff[0]];
         $flags = JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION;
@@ -93,6 +95,19 @@ class ComparisonBuilder
         $revert = json_encode($reverse, $flags, 1024);
 
         return $comparison->setMainData($main)->setRevertData($revert);
+    }
+
+    /**
+     * Same content hash and, when both recorded it, same response: no difference to look for,
+     * however large the content (see SnapshotDeduplicator).
+     */
+    private function sameCapture(Snapshot $first, Snapshot $second, bool $withResponse): bool
+    {
+        if ($first->getContentHash() === null || $first->getContentHash() !== $second->getContentHash()) {
+            return false;
+        }
+
+        return !$withResponse || (new SnapshotDeduplicator(null, $this->responseHeaders))->sameResponse($first, $second);
     }
 
     /**

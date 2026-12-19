@@ -263,6 +263,9 @@ class SnapshotCrudController extends AbstractCrudController
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
                 IntegerField::new('statusCode', 'field.http_status')->setNumberFormat('%d'),
+                Field::new('unchanged', 'field.snapshot_unchanged')
+                    ->setSortable(false)
+                    ->setTemplatePath('admin/field/snapshot_unchanged.html.twig'),
                 // A number, not the results: EasyAdmin cannot format a list of arrays. The template reads them.
                 Field::new('failedChecks', 'field.snapshot_checks')
                     ->setSortable(false)
@@ -276,6 +279,8 @@ class SnapshotCrudController extends AbstractCrudController
                 TextField::new('uuid', 'field.uuid'),
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
+                Field::new('unchanged', 'field.snapshot_unchanged')
+                    ->setTemplatePath('admin/field/snapshot_unchanged.html.twig'),
                 DateTimeField::new('createdAt', 'field.captured_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
             ];

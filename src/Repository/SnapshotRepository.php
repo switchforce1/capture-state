@@ -43,6 +43,18 @@ class SnapshotRepository extends ServiceEntityRepository
         return array_map('intval', array_column($counts, 'total', 'sourceId'));
     }
 
+    /** The last capture of a source, the one a new capture follows. */
+    public function findLatestOf(Source $source): ?Snapshot
+    {
+        return $this->createQueryBuilder('snapshot')
+            ->andWhere('snapshot.source = :source')
+            ->setParameter('source', $source)
+            ->orderBy('snapshot.id', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     /** The capture of the same source just before $current, taken alone or with its collection. */
     public function findPrevious(Snapshot $current): ?Snapshot
     {

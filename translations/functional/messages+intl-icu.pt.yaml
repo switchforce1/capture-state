@@ -51,6 +51,11 @@ field:
   schedule_notify_help: "O relatório de cada execução chega às suas notificações (sino no topo da página)."
   http_status: 'Código HTTP'
   snapshot_checks: 'Verificações'
+  snapshot_unchanged: 'Alteração'
+  retention_days: 'Conservação das capturas (dias)'
+  retention_days_help: 'As capturas mais antigas são eliminadas todas as noites, exceto as que continuam em uso: a última captura de cada fonte e as capturas comparadas, de referência, discutidas com a IA ou ligadas a um cenário. Deixe vazio para conservar tudo.'
+  retention_forever: 'Ilimitada'
+  retention_value: '{days, plural, one {# dia} other {# dias}}'
   schedule_checks: 'Verificações'
   schedule_checks_help: 'Cada regra é verificada em cada nova captura: o seu conteúdo, o seu código HTTP ou os seus cabeçalhos. Uma regra não cumprida dá o estado «Verificações falhadas».'
   schedule_ai_connector: 'Conector de IA'
@@ -236,6 +241,8 @@ snapshot:
   no_headers: 'Nenhum cabeçalho recebido.'
   no_response: 'Código HTTP e cabeçalhos não registados: a captura é anterior ao seu registo.'
   checks: 'Verificações da captura'
+  unchanged: 'Inalterada'
+  unchanged_help: 'Mesma resposta que a captura anterior da fonte: o seu conteúdo não é guardado uma segunda vez.'
 
 ai:
   diff_title: 'Análise por IA das diferenças'
@@ -285,6 +292,7 @@ guide:
   group_1: 'Em <strong>Coleções de capturas</strong>, crie uma entrada para a coleção e utilize <strong>Capturar as fontes</strong>. Se um pedido falhar, não é guardada nenhuma captura para essa fonte.'
   group_2: 'Crie uma segunda captura da mesma coleção noutro momento.'
   group_3: 'Em <strong>Comparações de coleções</strong>, selecione as duas coleções de capturas, guarde a comparação e utilize <strong>Comparar as capturas</strong> para comparar os resultados fonte a fonte.'
+  group_4: 'Na coleção de fontes, <strong>Conservação das capturas</strong> define durante quantos dias as suas capturas são guardadas; as mais antigas são eliminadas todas as noites, exceto as que continuam em uso (última captura de cada fonte, capturas comparadas, de referência, discutidas com a IA ou ligadas a um cenário). Uma captura idêntica à anterior é marcada como <strong>Inalterada</strong> e não guarda o seu conteúdo uma segunda vez.'
   mcp_title: 'Conectar um assistente de IA (MCP)'
   mcp_intro: 'O servidor MCP permite que um assistente de IA, como o Claude Code ou o Claude Desktop, consulte as suas coleções, fontes, capturas, comparações, planejamentos e notificações, e inicie capturas ou comparações quando você pedir. Ele age com as suas permissões: só vê o que você vê aqui.'
   mcp_1: 'Crie um token na página <a href="{url}">Tokens de acesso à API</a> e copie-o: ele só é exibido uma vez. Nos exemplos abaixo, substitua <code>cs_…</code> por esse token.'
