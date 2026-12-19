@@ -5,6 +5,7 @@ namespace App\Controller\Admin;
 use App\Entity\SourceGroup;
 use App\Entity\User;
 use App\Repository\OrganizationRepository;
+use App\Translation\TranslatesMessages;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -16,12 +17,14 @@ use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class SourceGroupCrudController extends AbstractCrudController
 {
     use InlineFilters;
+    use TranslatesMessages;
 
   public function configureCrud(Crud $crud): Crud
   {
@@ -90,6 +93,10 @@ class SourceGroupCrudController extends AbstractCrudController
                     ),
                 TextField::new('teamName', 'field.team')->onlyOnIndex()->setSortable(false),
                 TextField::new('organizationName', 'field.organization')->onlyOnIndex()->setSortable(false),
+                IntegerField::new('retentionDays', 'field.retention_days')
+                    ->formatValue(fn (?int $days): string => $days === null
+                        ? $this->trans('field.retention_forever')
+                        : $this->trans('field.retention_value', ['days' => $days])),
                 DateTimeField::new('createdAt', 'field.created_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
                 AssociationField::new('sources', 'field.sources'),
@@ -100,6 +107,10 @@ class SourceGroupCrudController extends AbstractCrudController
             TextEditorField::new('description', 'field.description')
                 ->setRequired(false)
                 ->setFormTypeOption('sanitize_html', true),
+            IntegerField::new('retentionDays', 'field.retention_days')
+                ->setRequired(false)
+                ->setHelp('field.retention_days_help')
+                ->setFormTypeOption('attr', ['min' => 1, 'max' => SourceGroup::MAX_RETENTION_DAYS, 'placeholder' => 30]),
         ];
     }
 }

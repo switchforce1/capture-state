@@ -74,6 +74,8 @@ final class ApiNormalizer
       'source' => $source === null ? null : ['id' => $source->getId(), 'label' => $source->getLabel(), 'type' => $source->getTypeCode()],
       'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getId(),
       'status_code' => $snapshot->getStatusCode(),
+      // The same response as the previous capture of the source; null when it was not checked.
+      'unchanged' => $snapshot->isUnchanged(),
       'failed_checks' => $snapshot->getFailedChecks(),
     ];
     if ($withContent) {

@@ -6,6 +6,7 @@ use App\Repository\SourceGroupRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: SourceGroupRepository::class)]
 #[ORM\HasLifecycleCallbacks]
@@ -24,6 +25,15 @@ class SourceGroup
 
     #[ORM\Column(type: 'datetime_immutable')]
     private $createdAt;
+
+    /**
+     * Days the captures of the collection are kept, see App\Retention\CaptureRetention; null keeps them all.
+     */
+    #[ORM\Column(type: 'smallint', nullable: true)]
+    #[Assert\Range(min: 1, max: self::MAX_RETENTION_DAYS)]
+    private ?int $retentionDays = null;
+
+    public const MAX_RETENTION_DAYS = 3650;
 
     #[ORM\Column(type: 'datetime_immutable')]
     private $updatedAt;
@@ -113,6 +123,18 @@ class SourceGroup
     public function setName(string $name): self
     {
         $this->name = $name;
+
+        return $this;
+    }
+
+    public function getRetentionDays(): ?int
+    {
+        return $this->retentionDays;
+    }
+
+    public function setRetentionDays(?int $retentionDays): self
+    {
+        $this->retentionDays = $retentionDays;
 
         return $this;
     }
