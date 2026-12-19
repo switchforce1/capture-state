@@ -552,7 +552,7 @@ schedule:
   view_capture: 'Ver la captura'
   view_comparison: 'Ver la comparación'
   view_journey_run: "Ver la prueba"
-  summary_journey: "{status, select, passed {Recorrido superado} failed {Recorrido fallido} other {Error del recorrido}}: {count, plural, =0 {ningún paso} one {# paso} other {# pasos}}"
+  summary_journey: "{status, select, passed {Recorrido superado} failed {Recorrido fallido} stopped {Recorrido detenido} other {Error del recorrido}}: {count, plural, =0 {ningún paso} one {# paso} other {# pasos}}"
   journey_busy: "Recorrido no probado: ya hay otra prueba de este recorrido en curso."
   view_scenario_run: "Ver la ejecución"
   summary_scenario: "{status, select, passed {Escenario superado} failed {Escenario fallido} other {Error del escenario}}: {passed} de {total} paso(s) superado(s)"
@@ -655,16 +655,20 @@ journey:
     step: "Paso"
     error: "Error"
     done: "Conclusión de la IA"
+    stop_run: "Detener la prueba"
   flash:
     queued: "La prueba del recorrido «{name}» ha comenzado: sus pasos aparecen abajo a medida que avanzan."
     already_active: "Una prueba del recorrido «{name}» ya está en espera o en curso."
     limit_reached: "Demasiadas pruebas de recorridos en los últimos minutos: inténtelo de nuevo un poco más tarde."
+    stop_requested: "Se ha solicitado detener la prueba del recorrido «{name}»: el navegador se cierra en unos segundos."
+    already_finished: "Esta prueba del recorrido «{name}» ya ha terminado."
   status:
     queued: "En espera"
     running: "En curso"
     passed: "Superado"
     failed: "Fallido"
     error: "Error"
+    stopped: "Detenida"
   error:
     source_required: "El recorrido ya no tiene fuente."
     source_not_web_page: "Un recorrido solo se aplica a una fuente de tipo «Página web»."
@@ -680,6 +684,7 @@ journey:
     ai_invalid_answer: "La IA respondió algo distinto de una de las acciones posibles."
     no_verdict: "El navegador se detuvo antes de la conclusión de la IA."
     unexpected: "Error inesperado durante la prueba."
+    stopped: "Prueba detenida a petición."
   history_title: "Últimas pruebas"
   history_empty: "Todavía no hay pruebas: inicie «Probar el recorrido»."
   history_limit: "Se conservan las {count} últimas pruebas."
@@ -691,6 +696,15 @@ journey:
   step_passed: "Paso superado"
   step_failed: "Paso fallido"
   screenshot_alt: "Imagen de la pantalla en el paso {index}"
+  screenshot_enlarge: "Ampliar la imagen de la pantalla del paso {index}"
+  screenshot_viewer_title: "Imágenes de la pantalla de la prueba"
+  screenshot_position: "{position} de {count}"
+  screenshot_previous: "Imagen anterior"
+  screenshot_next: "Imagen siguiente"
+  screenshot_open: "Abrir la imagen en una pestaña nueva"
+  stop_requested: "Detención solicitada…"
+  stop_title: "¿Detener esta prueba?"
+  stop_confirm: "El navegador se cierra tras la acción en curso. Los pasos y las imágenes ya registrados permanecen en el historial; lo hecho en el sitio no se deshace."
 
 scenario:
   entity:

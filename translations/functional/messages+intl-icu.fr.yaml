@@ -552,7 +552,7 @@ schedule:
   view_capture: 'Voir la capture'
   view_comparison: 'Voir la comparaison'
   view_journey_run: "Voir le test"
-  summary_journey: "{status, select, passed {Parcours réussi} failed {Parcours en échec} other {Parcours en erreur}} : {count, plural, =0 {aucune étape} one {# étape} other {# étapes}}"
+  summary_journey: "{status, select, passed {Parcours réussi} failed {Parcours en échec} stopped {Parcours arrêté} other {Parcours en erreur}} : {count, plural, =0 {aucune étape} one {# étape} other {# étapes}}"
   journey_busy: "Parcours non testé : un autre test de ce parcours est déjà en cours."
   view_scenario_run: "Voir l’exécution"
   summary_scenario: "{status, select, passed {Scénario réussi} failed {Scénario en échec} other {Scénario en erreur}} : {passed} étape(s) réussie(s) sur {total}"
@@ -655,16 +655,20 @@ journey:
     step: "Étape"
     error: "Erreur"
     done: "Conclusion de l’IA"
+    stop_run: "Arrêter le test"
   flash:
     queued: "Le test du parcours « {name} » est lancé : ses étapes s’affichent ci-dessous au fur et à mesure."
     already_active: "Un test du parcours « {name} » est déjà en attente ou en cours."
     limit_reached: "Trop de tests de parcours lancés ces dernières minutes : réessayez un peu plus tard."
+    stop_requested: "L’arrêt du test du parcours « {name} » est demandé : le navigateur se ferme dans quelques secondes."
+    already_finished: "Ce test du parcours « {name} » est déjà terminé."
   status:
     queued: "En attente"
     running: "En cours"
     passed: "Réussi"
     failed: "Échoué"
     error: "Erreur"
+    stopped: "Arrêté"
   error:
     source_required: "Le parcours n’a plus de source."
     source_not_web_page: "Un parcours ne s’applique qu’à une source de type « Page web »."
@@ -680,6 +684,7 @@ journey:
     ai_invalid_answer: "L’IA a répondu autre chose qu’une des actions possibles."
     no_verdict: "Le navigateur s’est arrêté avant la conclusion de l’IA."
     unexpected: "Erreur inattendue pendant le test."
+    stopped: "Test arrêté à la demande."
   history_title: "Derniers tests"
   history_empty: "Aucun test pour le moment : lancez « Tester le parcours »."
   history_limit: "Les {count} derniers tests sont conservés."
@@ -691,6 +696,15 @@ journey:
   step_passed: "Étape réussie"
   step_failed: "Étape échouée"
   screenshot_alt: "Copie d’écran de l’étape {index}"
+  screenshot_enlarge: "Agrandir la copie d’écran de l’étape {index}"
+  screenshot_viewer_title: "Copies d’écran du test"
+  screenshot_position: "{position} sur {count}"
+  screenshot_previous: "Copie d’écran précédente"
+  screenshot_next: "Copie d’écran suivante"
+  screenshot_open: "Ouvrir l’image dans un nouvel onglet"
+  stop_requested: "Arrêt demandé…"
+  stop_title: "Arrêter ce test ?"
+  stop_confirm: "Le navigateur se ferme après l’action en cours. Les étapes et copies d’écran déjà enregistrées restent dans l’historique ; ce qui a été fait sur le site n’est pas annulé."
 
 scenario:
   entity:

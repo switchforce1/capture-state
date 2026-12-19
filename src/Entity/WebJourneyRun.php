@@ -22,6 +22,8 @@ class WebJourneyRun
   public const STATUS_PASSED = 'passed';
   public const STATUS_FAILED = 'failed';
   public const STATUS_ERROR = 'error';
+  /** Stopped by a user while it waited or ran, see WebJourneyRunRepository::requestStop(). */
+  public const STATUS_STOPPED = 'stopped';
 
   #[ORM\Id]
   #[ORM\GeneratedValue]
@@ -40,6 +42,13 @@ class WebJourneyRun
 
   #[ORM\Column(nullable: true)]
   private ?\DateTimeImmutable $finishedAt = null;
+
+  /**
+   * When a user asked to stop the run; the worker checks it while the journey runs. Written by
+   * WebJourneyRunRepository::requestStop(), outside the unit of work of the worker running it.
+   */
+  #[ORM\Column(nullable: true)]
+  private ?\DateTimeImmutable $stopRequestedAt = null;
 
   /** Why the run failed or could not run: a translation key or the error of the journey. */
   #[ORM\Column(type: 'text', nullable: true)]
@@ -125,6 +134,11 @@ class WebJourneyRun
   public function isActive(): bool
   {
     return in_array($this->status, [self::STATUS_QUEUED, self::STATUS_RUNNING], true);
+  }
+
+  public function getStopRequestedAt(): ?\DateTimeImmutable
+  {
+    return $this->stopRequestedAt;
   }
 
   public function getId(): ?int
