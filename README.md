@@ -55,6 +55,12 @@ Le nouveau service démarre sur un volume vide : sauvegardez les données **avan
 
 Le dossier `backups/` est ignoré par git : il contient des données personnelles. Une fois les données vérifiées, l’ancien volume peut être supprimé (`docker volume rm <projet>_db-data`). Un serveur hors Docker doit lui aussi passer en PostgreSQL 18 (avec `pg_dump` et `pg_restore` de la version 18, ou `pg_upgrade`), puisque l’application cible cette version.
 
+## Réseau interne et captures
+
+Une capture (bouton **Capturer**, collections, planifications, scénarios, API, MCP) et **Tester l’endpoint** n’atteignent jamais le réseau interne : une source vers une adresse privée (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), de boucle (`127.0.0.1`, `localhost`, `::1`), link-local (`169.254.169.254`, les métadonnées du cloud) ou réservée est refusée avec un message traduit, et rien n’est enregistré. La vérification porte sur l’adresse obtenue après la résolution DNS (`http://db:5432` est refusé) et sur chaque redirection. L’option `proxy` est refusée dans les options d’une source ; si le serveur sort par un proxy (`HTTP_PROXY`), c’est à ce proxy de bloquer le réseau interne.
+
+En développement, `CAPTURE_ALLOWED_HOSTS` (dans `.env.local`) autorise malgré tout des hôtes, des IP ou des sous-réseaux, séparés par des virgules, par exemple `CAPTURE_ALLOWED_HOSTS=host.docker.internal,nginx,172.16.0.0/12`. Un nom d’hôte autorise les adresses qu’il désigne au moment de la requête. Laissez la variable vide en production.
+
 ## Comptes et partage
 
 Après application des migrations, créez un compte pour chaque personne qui doit accéder à l’administration. La commande demande le mot de passe de façon interactive.
