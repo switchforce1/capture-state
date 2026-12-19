@@ -1,0 +1,17 @@
+{# A confirmation modal of the channels page: id, action, title, text, button, danger. #}
+<div class="modal fade text-start" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="{{ action }}">
+      <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="{{ id }}-title">{{ title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body"><p class="mb-0 text-wrap">{{ text }}</p></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+        <button type="submit" class="btn {{ danger ? 'btn-danger' : 'btn-primary' }}">{{ button }}</button>
+      </div>
+    </form>
+  </div>
+</div>

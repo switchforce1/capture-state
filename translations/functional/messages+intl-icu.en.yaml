@@ -49,6 +49,9 @@ entity:
 field:
   schedule_notify: "Notifications"
   schedule_notify_help: "The report of each run arrives in your notifications (bell at the top of the page)."
+  schedule_channels: 'Notification channels'
+  schedule_channels_help: 'Reports also go to these channels, following the setting above. Channels are managed in <a href="{url}">Notification channels</a>.'
+  schedule_channels_none: 'No channel: add an e-mail, Slack, Teams, Discord or a webhook in <a href="{url}">Notification channels</a>.'
   http_status: 'HTTP status'
   snapshot_checks: 'Verifications'
   snapshot_unchanged: 'Change'
@@ -273,6 +276,7 @@ guide:
   schedule_1: 'In <strong>Schedules</strong>, create a schedule: pick a collection or a single source, the frequency (for example every day at 8:00, with at most 4 runs per hour) and the time zone.'
   schedule_2: 'Choose the <strong>comparison</strong> to create after each capture: with the previous capture, with a reference capture that stays the same (a capture collection for a source collection, a single capture for a source) or, for a source, with another source captured by each run. Add <strong>verifications</strong> on the content, the HTTP status or the headers, by path, in JavaScript (run isolated) or in plain language for the AI of your choice, and, if needed, an <strong>AI analysis</strong> of each comparison.'
   schedule_3: '<strong>Run now</strong> starts the schedule right away. The list shows the last status; the detail page keeps the run history.'
+  schedule_4: 'In <strong>Notification channels</strong> (account menu), add an e-mail, Slack, Microsoft Teams, Discord or a signed webhook, then click <strong>Test</strong>. At the last step of a schedule, tick the channels that receive its reports, following the notification setting. An e-mail channel can also send a daily or weekly digest, with an optional AI synthesis.'
   title: 'User guide'
   sharing: 'To share data, open <a href="{url}">Organizations</a>, create an organization and then a group, and add its members by email address. Then attach your source collection to give the members access to its sources, captures and comparisons.'
   setup_title: 'Configure a source'
@@ -407,6 +411,8 @@ detail:
   comparison_compute_later: 'Later'
 
 schedule:
+  channels_none: 'None'
+  channel_disabled: '{name} (disabled)'
   notify:
     always: "On every run"
     problems: "Only when there is a problem"
@@ -782,3 +788,84 @@ scenario:
     source_deleted: "The source of this step was deleted."
     capture_failed: "The source did not answer."
     too_long: "The scenario went over 30 minutes: the remaining steps were not run."
+
+channel:
+  title: 'Notification channels'
+  intro: 'The reports of your schedules reach the bell; a channel also sends them by e-mail, to Slack, Microsoft Teams, Discord or to a signed webhook. Each schedule chooses its channels at its last step, following its notification setting.'
+  new: 'New channel'
+  create: 'Add the channel'
+  list: 'Your channels'
+  empty: 'No channel yet.'
+  name: 'Name'
+  name_placeholder: 'API team'
+  type: 'Type'
+  target: 'Address'
+  target_placeholder: 'team@example.com or https://hooks.slack.com/services/…'
+  target_help: 'An e-mail address, or the URL of the incoming webhook of Slack, Teams or Discord, or of your own service. It is encrypted and no longer shown in full.'
+  target_keep: 'Leave empty to keep the saved address.'
+  digest: 'E-mail digest'
+  digest_help: 'E-mail channels only: a digest of the runs of your schedules, every morning or every Monday.'
+  digest_ai: 'AI synthesis of the digest'
+  digest_ai_none: 'No synthesis'
+  digest_ai_help: 'Optional: one of your AI connectors writes a few sentences about the period. Only the names, statuses and messages of the runs are sent to it; the call may be billed.'
+  enabled: 'Channel enabled'
+  disabled: 'Disabled'
+  save: 'Save'
+  edit: 'Edit'
+  edit_title: 'Edit the channel “{name}”'
+  test: 'Test'
+  delete: 'Delete'
+  delete_title: 'Delete the channel “{name}”?'
+  delete_text: 'The schedules using it will no longer send their reports to it.'
+  new_secret: 'New secret'
+  new_secret_title: 'Generate a new secret for “{name}”?'
+  new_secret_text: 'The former secret stops being valid at once: update the service that receives the webhook.'
+  secret: 'Signing secret'
+  secret_title: 'Secret of the webhook “{name}”'
+  secret_text: 'Copy it now: it will not be shown again. The service receiving the webhook uses it to check the signature.'
+  last_sent_at: 'Last sent'
+  never_sent: 'Never'
+  last_error: 'Last error: {error}'
+  limit_reached: 'You have reached the limit of {max} channels.'
+  name_invalid: 'Give the channel a name of at most 100 characters.'
+  type_invalid: 'Choose a channel type.'
+  target_required: 'Enter the address of the channel.'
+  url_invalid: 'The webhook URL is not valid.'
+  url_https: 'The URL of this service must start with https://.'
+  url_slack: 'A Slack webhook URL starts with https://hooks.slack.com/.'
+  url_discord: 'A Discord webhook URL starts with https://discord.com/api/webhooks/.'
+  created: 'Channel “{name}” added. Test it to check that it receives messages.'
+  updated: 'Channel “{name}” saved.'
+  deleted: 'Channel deleted.'
+  test_sent: 'Test message sent to “{name}”.'
+  test_failed: 'The channel “{name}” did not receive the test message: {error}'
+  test_limited: 'Too many tests in a short time: try again in a few minutes.'
+  webhook_title: 'Checking a signed webhook'
+  webhook_intro: 'A webhook receives a JSON POST (event, id, created_at, data). The {signature} header is “sha256=” followed by the hexadecimal HMAC-SHA256 of “timestamp.body”, computed with the channel’s secret; {timestamp} gives the signed Unix timestamp.'
+  webhook_replay: 'Refuse a different signature, or a timestamp older than 5 minutes, and ignore an id already received.'
+  types:
+    email: 'E-mail'
+    slack: 'Slack'
+    teams: 'Microsoft Teams'
+    discord: 'Discord'
+    webhook: 'Signed webhook'
+  digests:
+    none: 'None'
+    daily: 'Daily'
+    weekly: 'Weekly'
+  error:
+    delivery: 'delivery refused ({details})'
+    private_network: 'the address “{host}” belongs to the internal network'
+  message:
+    run_subject: 'Capture State · {name}: {status}'
+    open: 'Open in Capture State'
+    test_subject: 'Capture State · Test message'
+    test_text: 'The channel “{name}” receives the notifications of Capture State.'
+  summary:
+    period: 'Runs from {since} to {until}:'
+    synthesis: 'AI synthesis:'
+    no_problem: 'No problem over the period.'
+    problems: '{count, plural, one {# run to look at:} other {# runs to look at:}}'
+    more: '{count, plural, one {and # more.} other {and # more.}}'
+    subject_daily: 'Capture State · Daily digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
+    subject_weekly: 'Capture State · Weekly digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
