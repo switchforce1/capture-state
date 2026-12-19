@@ -272,6 +272,7 @@ guide:
   setup_1: 'Create a collection in <strong>Source collections</strong> to group the APIs to monitor.'
   setup_2: 'In <strong>Sources</strong>, create a source with its name, HTTP method, URL and <strong>content type</strong>: JSON, HTML or XML. The type determines how the response is read and compared. Attach it to the collection and fill in the request parameters it needs.'
   setup_3: 'Save the source, then open its edit page and click <strong>Test endpoint</strong> to check the response without saving a capture.'
+  setup_4: 'The headers, cookies, query, body and options of a source are encrypted in the database: they stay unreadable in a backup and are never returned by the API or the MCP server. A source cannot target the internal network (private, loopback or link-local addresses).'
   source_title: 'Capture and compare a source'
   source_1: 'In <strong>Sources</strong>, use <strong>Capture</strong> on the source to capture. View the saved response in <strong>Source captures</strong>, or through <strong>View captures</strong> from the source.'
   source_2: 'Capture again at another time, then create an entry in <strong>Source comparisons</strong>. Choose the reference capture first and the new capture second.'
