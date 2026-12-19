@@ -51,6 +51,11 @@ field:
   schedule_notify_help: "Le rapport de chaque exécution arrive dans vos notifications (cloche en haut de page)."
   http_status: 'Code HTTP'
   snapshot_checks: 'Vérifications'
+  snapshot_unchanged: 'Changement'
+  retention_days: 'Conservation des captures (jours)'
+  retention_days_help: 'Les captures plus anciennes sont supprimées chaque nuit, sauf celles encore utilisées : la dernière capture de chaque source et les captures comparées, de référence, discutées avec l’IA ou liées à un scénario. Laissez vide pour tout conserver.'
+  retention_forever: 'Illimitée'
+  retention_value: '{days, plural, one {# jour} other {# jours}}'
   schedule_checks: 'Vérifications'
   schedule_checks_help: 'Chaque règle est vérifiée sur chaque nouvelle capture : son contenu, son code HTTP ou ses en-têtes. Une règle non respectée donne le statut « Vérifications échouées ».'
   schedule_ai_connector: 'Connecteur IA'
@@ -236,6 +241,8 @@ snapshot:
   no_headers: 'Aucun en-tête reçu.'
   no_response: 'Code HTTP et en-têtes non enregistrés : la capture est antérieure à leur enregistrement.'
   checks: 'Vérifications de la capture'
+  unchanged: 'Inchangée'
+  unchanged_help: 'Même réponse que la capture précédente de la source : son contenu n’est pas enregistré une seconde fois.'
 
 ai:
   diff_title: 'Analyse IA des différences'
@@ -285,6 +292,7 @@ guide:
   group_1: 'Dans <strong>Collections de captures</strong>, créez une entrée pour la collection, puis utilisez <strong>Capturer les sources</strong>. Si une requête échoue, aucune capture n’est enregistrée pour cette source.'
   group_2: 'Créez une seconde capture de la même collection à un autre moment.'
   group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux collections de captures, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
+  group_4: 'Dans la collection de sources, <strong>Conservation des captures</strong> fixe le nombre de jours pendant lesquels ses captures sont gardées ; les plus anciennes sont supprimées chaque nuit, sauf celles encore utilisées (dernière capture de chaque source, captures comparées, de référence, discutées avec l’IA ou liées à un scénario). Une capture identique à la précédente est marquée <strong>Inchangée</strong> et ne stocke pas son contenu une seconde fois.'
   mcp_title: 'Connecter un assistant IA (MCP)'
   mcp_intro: 'Le serveur MCP permet à un assistant IA, comme Claude Code ou Claude Desktop, de consulter vos collections, sources, captures, comparaisons, planifications et notifications, et de lancer des captures ou des comparaisons à votre demande. Il agit avec vos droits : il ne voit que ce que vous voyez ici.'
   mcp_1: 'Créez un jeton sur la page <a href="{url}">Jetons d’accès API</a> et copiez-le : il n’est affiché qu’une fois. Dans les exemples ci-dessous, remplacez <code>cs_…</code> par ce jeton.'
