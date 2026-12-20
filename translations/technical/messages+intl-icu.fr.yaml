@@ -22,6 +22,8 @@ common:
   fold_all: 'Tout replier'
 
 menu:
+  fold: "Replier {name}"
+  unfold: "Déplier {name}"
   home: 'Accueil'
   configuration: 'Configuration'
   settings: 'Paramètres'

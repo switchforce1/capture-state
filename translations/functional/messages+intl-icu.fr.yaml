@@ -47,6 +47,9 @@ entity:
     plural: 'Organisations'
 
 field:
+  folder: "Dossier"
+  folder_help: "Facultatif : range la source dans un dossier de sa collection (jusqu’à 3 niveaux). Les dossiers se gèrent sur la fiche de la collection."
+  folder_root: "À la racine de la collection"
   default_environment_help: "Utilisé par les captures, les tests, les parcours et les planifications de la collection quand aucun environnement n’est choisi ; parmi les vôtres et ceux partagés avec vous. Vide : les sources sont envoyées telles quelles."
   default_environment: "Environnement par défaut"
   schedule_environment: "Environnement"
@@ -311,6 +314,7 @@ guide:
   group_3: 'Dans <strong>Comparaisons de collections</strong>, sélectionnez les deux collections de captures, enregistrez la comparaison, puis utilisez <strong>Comparer les captures</strong> pour comparer les résultats source par source.'
   group_4: 'Dans la collection de sources, <strong>Conservation des captures</strong> fixe le nombre de jours pendant lesquels ses captures sont gardées ; les plus anciennes sont supprimées chaque nuit, sauf celles encore utilisées (dernière capture de chaque source, captures comparées, de référence, discutées avec l’IA ou liées à un scénario). Une capture identique à la précédente est marquée <strong>Inchangée</strong> et ne stocke pas son contenu une seconde fois.'
   group_5: "Dans <strong>Environnements</strong>, créez un environnement par cible (par exemple <code>staging</code> et <code>prod</code>) avec ses variables, secrètes ou non. Il est à vous et peut être partagé avec une organisation, un de ses groupes, ou les deux. Écrivez <code>'{{'baseUrl'}}'</code> dans l’URL, les en-têtes, les cookies, le corps ou les valeurs d’un parcours, puis choisissez l’<strong>Environnement par défaut</strong> de la collection : chaque capture y substitue la valeur de l’environnement choisi, celui par défaut sinon. Les secrets sont chiffrés, jamais réaffichés, et masqués dans ce qui est envoyé à l’IA, à l’API et au MCP. <strong>Comparer deux environnements</strong>, sur la collection, capture les deux et les compare source par source ; une planification peut faire de même à chaque exécution."
+  group_6: "Sur la fiche d’une collection, rangez ses sources dans des <strong>dossiers</strong> et sous-dossiers (3 niveaux au plus) : <strong>Nouveau dossier</strong>, puis l’icône de rangement de chaque source, ou le champ <strong>Dossier</strong> de la source. Supprimer un dossier fait remonter son contenu d’un niveau. Chaque section du menu latéral se replie avec sa flèche."
   mcp_title: 'Connecter un assistant IA (MCP)'
   mcp_intro: 'Le serveur MCP permet à un assistant IA, comme Claude Code ou Claude Desktop, de consulter vos collections, sources, captures, comparaisons, planifications et notifications, et de lancer des captures ou des comparaisons à votre demande. Il agit avec vos droits : il ne voit que ce que vous voyez ici.'
   mcp_1: 'Créez un jeton sur la page <a href="{url}">Jetons d’accès API</a> et copiez-le : il n’est affiché qu’une fois. Dans les exemples ci-dessous, remplacez <code>cs_…</code> par ce jeton.'
@@ -965,5 +969,41 @@ environment:
     variable_length: "Une valeur ne peut pas dépasser {length} caractères."
     secret_required: "Donnez une valeur au nouveau secret."
     too_many: "Un environnement ne peut pas avoir plus de {max} variables."
+    no_environment: "La source {name} utilise la variable '{{'{variable}'}}', mais aucun environnement ne s’applique : choisissez l’environnement par défaut de sa collection, ou un environnement pour cette capture."
     unknown_variable: "La variable '{{'{variable}'}}' de la source {name} n’existe pas dans l’environnement {environment}."
     same: "Choisissez deux environnements différents."
+folder:
+  section: "Dossiers et sources"
+  action:
+    new: "Nouveau dossier"
+    new_subfolder: "Nouveau sous-dossier"
+    edit: "Renommer ou déplacer le dossier"
+    delete: "Supprimer le dossier"
+    move_source: "Ranger la source"
+    new_source: "Ajouter une source"
+    new_source_here: "Ajouter une source dans ce dossier"
+  source_count: "{count, plural, =0 {vide} =1 {1 source} other {# sources}}"
+  empty: "Aucune source ni sous-dossier."
+  no_source: "Aucune source dans cette collection."
+  help: "Les dossiers rangent les sources jusqu’à {max} niveaux ; captures, comparaisons et planifications portent toujours sur toute la collection ou sur une source."
+  name_placeholder: "Par exemple API v2"
+  name_help: "Unique dans le dossier parent, sans « / »."
+  parent: "Dossier parent"
+  root: "Racine de {name}"
+  destination: "Ranger dans"
+  save: "Enregistrer"
+  move: "Ranger"
+  delete_confirm: "Ses sources et ses sous-dossiers remontent d’un niveau ; aucune source n’est supprimée."
+  flash:
+    created: "Dossier « {name} » créé."
+    updated: "Dossier « {name} » enregistré."
+    deleted: "Dossier « {name} » supprimé, son contenu a remonté d’un niveau."
+    source_moved: "Source « {name} » rangée."
+  error:
+    too_many: "Une collection ne peut pas avoir plus de {max} dossiers."
+    too_deep: "Les dossiers ne vont pas au-delà de {max} niveaux."
+    inside_itself: "Un dossier ne peut pas aller dans lui-même ni dans un de ses sous-dossiers."
+    other_collection: "Ce dossier appartient à une autre collection."
+    name: "Donnez au dossier un nom de {max} caractères au plus."
+    slash: "Le nom d’un dossier ne peut pas contenir « / »."
+    name_taken: "Un dossier « {name} » existe déjà à cet endroit."

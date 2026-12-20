@@ -47,6 +47,9 @@ entity:
     plural: 'Organizações'
 
 field:
+  folder: "Pasta"
+  folder_help: "Opcional: guarda a fonte numa pasta da sua coleção (até 3 níveis). As pastas são geridas na ficha da coleção."
+  folder_root: "Na raiz da coleção"
   default_environment_help: "Usado pelas capturas, testes, percursos e planificações da coleção quando nenhum ambiente é escolhido; entre os seus e os partilhados consigo. Vazio: as fontes são enviadas tal como estão."
   default_environment: "Ambiente padrão"
   schedule_environment: "Ambiente"
@@ -311,6 +314,7 @@ guide:
   group_3: 'Em <strong>Comparações de coleções</strong>, selecione as duas coleções de capturas, guarde a comparação e utilize <strong>Comparar as capturas</strong> para comparar os resultados fonte a fonte.'
   group_4: 'Na coleção de fontes, <strong>Conservação das capturas</strong> define durante quantos dias as suas capturas são guardadas; as mais antigas são eliminadas todas as noites, exceto as que continuam em uso (última captura de cada fonte, capturas comparadas, de referência, discutidas com a IA ou ligadas a um cenário). Uma captura idêntica à anterior é marcada como <strong>Inalterada</strong> e não guarda o seu conteúdo uma segunda vez.'
   group_5: "Em <strong>Ambientes</strong>, crie um ambiente por destino (por exemplo <code>staging</code> e <code>prod</code>) com as suas variáveis, secretas ou não. É seu e pode ser partilhado com uma organização, um dos seus grupos, ou ambos. Escreva <code>'{{'baseUrl'}}'</code> na URL, nos cabeçalhos, nos cookies, no corpo ou nos valores de um percurso e escolha o <strong>Ambiente padrão</strong> da coleção: cada captura coloca o valor do ambiente escolhido ou, caso contrário, o padrão. Os segredos são cifrados, nunca voltam a ser mostrados e são mascarados no que é enviado à IA, à API e ao MCP. <strong>Comparar dois ambientes</strong>, na coleção, captura ambos e compara-os fonte a fonte; uma planificação pode fazer o mesmo em cada execução."
+  group_6: "Na ficha de uma coleção, organize as suas fontes em <strong>pastas</strong> e subpastas (no máximo 3 níveis): <strong>Nova pasta</strong>, depois o ícone de arquivamento de cada fonte, ou o campo <strong>Pasta</strong> da fonte. Excluir uma pasta sobe o seu conteúdo um nível. Cada secção do menu lateral recolhe-se com a sua seta."
   mcp_title: 'Conectar um assistente de IA (MCP)'
   mcp_intro: 'O servidor MCP permite que um assistente de IA, como o Claude Code ou o Claude Desktop, consulte as suas coleções, fontes, capturas, comparações, planejamentos e notificações, e inicie capturas ou comparações quando você pedir. Ele age com as suas permissões: só vê o que você vê aqui.'
   mcp_1: 'Crie um token na página <a href="{url}">Tokens de acesso à API</a> e copie-o: ele só é exibido uma vez. Nos exemplos abaixo, substitua <code>cs_…</code> por esse token.'
@@ -965,5 +969,41 @@ environment:
     variable_length: "Um valor não pode exceder {length} caracteres."
     secret_required: "Dê um valor ao novo segredo."
     too_many: "Um ambiente não pode ter mais de {max} variáveis."
+    no_environment: "A fonte {name} usa a variável '{{'{variable}'}}', mas nenhum ambiente se aplica: escolha o ambiente padrão da sua coleção, ou um ambiente para esta captura."
     unknown_variable: "A variável '{{'{variable}'}}' da fonte {name} não existe no ambiente {environment}."
     same: "Escolha dois ambientes diferentes."
+folder:
+  section: "Pastas e fontes"
+  action:
+    new: "Nova pasta"
+    new_subfolder: "Nova subpasta"
+    edit: "Renomear ou mover a pasta"
+    delete: "Excluir a pasta"
+    move_source: "Arquivar a fonte"
+    new_source: "Adicionar uma fonte"
+    new_source_here: "Adicionar uma fonte nesta pasta"
+  source_count: "{count, plural, =0 {vazia} =1 {1 fonte} other {# fontes}}"
+  empty: "Nenhuma fonte nem subpasta."
+  no_source: "Nenhuma fonte nesta coleção."
+  help: "As pastas organizam as fontes até {max} níveis; capturas, comparações e agendamentos continuam valendo para toda a coleção ou para uma fonte."
+  name_placeholder: "Por exemplo API v2"
+  name_help: "Único na pasta superior, sem “/”."
+  parent: "Pasta superior"
+  root: "Raiz de {name}"
+  destination: "Arquivar em"
+  save: "Salvar"
+  move: "Arquivar"
+  delete_confirm: "As suas fontes e subpastas sobem um nível; nenhuma fonte é excluída."
+  flash:
+    created: "Pasta “{name}” criada."
+    updated: "Pasta “{name}” salva."
+    deleted: "Pasta “{name}” excluída, o seu conteúdo subiu um nível."
+    source_moved: "Fonte “{name}” arquivada."
+  error:
+    too_many: "Uma coleção não pode ter mais de {max} pastas."
+    too_deep: "As pastas não passam de {max} níveis."
+    inside_itself: "Uma pasta não pode ir para dentro de si mesma nem de uma das suas subpastas."
+    other_collection: "Esta pasta pertence a outra coleção."
+    name: "Dê à pasta um nome de no máximo {max} caracteres."
+    slash: "O nome de uma pasta não pode conter “/”."
+    name_taken: "Já existe uma pasta “{name}” nesse lugar."

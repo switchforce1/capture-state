@@ -29,6 +29,11 @@
 
 {% block settings_dropdown_wrapper %}{% endblock settings_dropdown_wrapper %}
 
+{# Each section of the menu folds. #}
+{% block main_menu_wrapper %}
+  {{ include('admin/layout/_main_menu.html.twig') }}
+{% endblock main_menu_wrapper %}
+
 {% block responsive_header %}
   <twig:ea:Button type="button" variant="ghost" icon="internal:menu-bars" id="navigation-toggler" aria-label="Toggle navigation" aria-expanded="false"></twig:ea:Button>
 

@@ -47,11 +47,19 @@ final class EnvironmentResolverCest
     $I->assertSame('Bearer s3cr3t-production', json_decode((string) $request->headers, true)['Authorization']);
     $I->assertSame(['baseUrl', 'version'], EnvironmentResolver::variablesIn($source->getUrl()));
 
-    // A source of a collection without environment is sent as it is.
-    $plain = (new Source())->setLabel('Plain')->setUrl('https://api.example.test/{{id}}');
+    // Without any environment, a source is sent as it is, unless it uses a variable.
+    $plain = (new Source())->setLabel('Plain')->setUrl('https://api.example.test/items');
     (new SourceGroup())->setName('Other')->addSource($plain);
-    $I->assertSame('https://api.example.test/{{id}}', $resolver->request($plain)->url);
+    $I->assertSame('https://api.example.test/items', $resolver->request($plain)->url);
     $I->assertNull($resolver->request($plain)->environment);
+    $plain->setUrl('https://github.com/{{gitUser}}');
+    try {
+      $resolver->request($plain);
+      $I->fail('A variable without environment must be refused.');
+    } catch (UserRuntimeException $exception) {
+      $I->assertSame('environment.error.no_environment', $exception->getMessage());
+      $I->assertSame(['variable' => 'gitUser', 'name' => 'Plain'], $exception->getParameters());
+    }
     // Any environment may be chosen for it.
     $plain->setUrl('{{baseUrl}}/ping');
     $I->assertSame('https://prod.example.test/ping', $resolver->request($plain, $prod)->url);

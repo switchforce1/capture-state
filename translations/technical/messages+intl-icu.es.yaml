@@ -22,6 +22,8 @@ common:
   fold_all: 'Plegar todo'
 
 menu:
+  fold: "Plegar {name}"
+  unfold: "Desplegar {name}"
   home: 'Inicio'
   configuration: 'Configuración'
   settings: 'Ajustes'

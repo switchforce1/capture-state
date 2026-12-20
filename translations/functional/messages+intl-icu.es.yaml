@@ -47,6 +47,9 @@ entity:
     plural: 'Organizaciones'
 
 field:
+  folder: "Carpeta"
+  folder_help: "Opcional: guarda la fuente en una carpeta de su colección (hasta 3 niveles). Las carpetas se gestionan en la ficha de la colección."
+  folder_root: "En la raíz de la colección"
   default_environment_help: "Lo usan las capturas, pruebas, recorridos y planificaciones de la colección cuando no se elige ningún entorno; entre los suyos y los compartidos con usted. Vacío: las fuentes se envían tal cual."
   default_environment: "Entorno predeterminado"
   schedule_environment: "Entorno"
@@ -311,6 +314,7 @@ guide:
   group_3: 'En <strong>Comparaciones de colecciones</strong>, seleccione las dos colecciones de capturas, guarde la comparación y use <strong>Comparar las capturas</strong> para comparar los resultados fuente por fuente.'
   group_4: 'En la colección de fuentes, <strong>Conservación de las capturas</strong> fija cuántos días se guardan sus capturas; las más antiguas se eliminan cada noche, salvo las que siguen en uso (última captura de cada fuente, capturas comparadas, de referencia, comentadas con la IA o vinculadas a un escenario). Una captura idéntica a la anterior se marca <strong>Sin cambios</strong> y no guarda su contenido una segunda vez.'
   group_5: "En <strong>Entornos</strong>, cree un entorno por destino (por ejemplo <code>staging</code> y <code>prod</code>) con sus variables, secretas o no. Es suyo y puede compartirse con una organización, uno de sus grupos, o ambos. Escriba <code>'{{'baseUrl'}}'</code> en la URL, las cabeceras, las cookies, el cuerpo o los valores de un recorrido y elija el <strong>Entorno predeterminado</strong> de la colección: cada captura pone el valor del entorno elegido o, si no, el predeterminado. Los secretos se cifran, nunca se vuelven a mostrar y se enmascaran en lo que se envía a la IA, a la API y al MCP. <strong>Comparar dos entornos</strong>, en la colección, captura ambos y los compara fuente por fuente; una planificación puede hacer lo mismo en cada ejecución."
+  group_6: "En la ficha de una colección, organice sus fuentes en <strong>carpetas</strong> y subcarpetas (3 niveles como máximo): <strong>Nueva carpeta</strong>, luego el icono de cada fuente, o el campo <strong>Carpeta</strong> de la fuente. Eliminar una carpeta sube su contenido un nivel. Cada sección del menú lateral se pliega con su flecha."
   mcp_title: 'Conectar un asistente de IA (MCP)'
   mcp_intro: 'El servidor MCP permite que un asistente de IA, como Claude Code o Claude Desktop, consulte sus colecciones, fuentes, capturas, comparaciones, planificaciones y notificaciones, y lance capturas o comparaciones cuando usted lo pida. Actúa con sus permisos: solo ve lo que usted ve aquí.'
   mcp_1: 'Cree un token en la página <a href="{url}">Tokens de acceso a la API</a> y cópielo: solo se muestra una vez. En los ejemplos siguientes, sustituya <code>cs_…</code> por ese token.'
@@ -965,5 +969,41 @@ environment:
     variable_length: "Un valor no puede superar {length} caracteres."
     secret_required: "Dé un valor al nuevo secreto."
     too_many: "Un entorno no puede tener más de {max} variables."
+    no_environment: "La fuente {name} usa la variable '{{'{variable}'}}', pero no se aplica ningún entorno: elija el entorno por defecto de su colección, o un entorno para esta captura."
     unknown_variable: "La variable '{{'{variable}'}}' de la fuente {name} no existe en el entorno {environment}."
     same: "Elija dos entornos diferentes."
+folder:
+  section: "Carpetas y fuentes"
+  action:
+    new: "Nueva carpeta"
+    new_subfolder: "Nueva subcarpeta"
+    edit: "Renombrar o mover la carpeta"
+    delete: "Eliminar la carpeta"
+    move_source: "Guardar la fuente"
+    new_source: "Añadir una fuente"
+    new_source_here: "Añadir una fuente a esta carpeta"
+  source_count: "{count, plural, =0 {vacía} =1 {1 fuente} other {# fuentes}}"
+  empty: "Ninguna fuente ni subcarpeta."
+  no_source: "Ninguna fuente en esta colección."
+  help: "Las carpetas organizan las fuentes hasta {max} niveles; capturas, comparaciones y planificaciones siguen aplicándose a toda la colección o a una fuente."
+  name_placeholder: "Por ejemplo API v2"
+  name_help: "Único en la carpeta superior, sin «/»."
+  parent: "Carpeta superior"
+  root: "Raíz de {name}"
+  destination: "Guardar en"
+  save: "Guardar"
+  move: "Guardar"
+  delete_confirm: "Sus fuentes y subcarpetas suben un nivel; no se elimina ninguna fuente."
+  flash:
+    created: "Carpeta «{name}» creada."
+    updated: "Carpeta «{name}» guardada."
+    deleted: "Carpeta «{name}» eliminada, su contenido ha subido un nivel."
+    source_moved: "Fuente «{name}» guardada en su carpeta."
+  error:
+    too_many: "Una colección no puede tener más de {max} carpetas."
+    too_deep: "Las carpetas no pasan de {max} niveles."
+    inside_itself: "Una carpeta no puede ir dentro de sí misma ni de una de sus subcarpetas."
+    other_collection: "Esta carpeta pertenece a otra colección."
+    name: "Dé a la carpeta un nombre de {max} caracteres como máximo."
+    slash: "El nombre de una carpeta no puede contener «/»."
+    name_taken: "Ya existe una carpeta «{name}» en ese lugar."
