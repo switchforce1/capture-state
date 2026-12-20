@@ -5,6 +5,9 @@ namespace App\Controller\Admin;
 
 use App\Builder\ComparisonBuilder;
 use App\Builder\ReferenceCaptureLister;
+use App\Comparison\ChangedPaths;
+use App\Comparison\ComparisonRules;
+use App\Comparison\RulePath;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Form\ReferenceCaptureType;
@@ -87,6 +90,8 @@ class ComparisonCrudController extends AbstractCrudController
             // Not computed yet (just created): the page offers to compute it, see comparison/_compute.html.twig.
             $responseParameters->set('comparison_pending', $entity->getInstance()->getMainData() === null);
             $responseParameters->set('comparison_chat', $this->chat($entity->getInstance()));
+            // Each changed path can become an ignore rule, see ignorePath().
+            $responseParameters->set('changed_paths', ChangedPaths::of($entity->getInstance()));
         }
 
         return $this->addInlineFilters($responseParameters);
@@ -246,7 +251,7 @@ class ComparisonCrudController extends AbstractCrudController
             // The differences go in the message; complete captures are joined as files.
             $files = $analyzeDiff ? [] : $builder->captureFiles($comparison);
             $payload = $analyzeDiff
-                ? $builder->refreshComparisonData(clone $comparison)->getMainData()
+                ? ComparisonBuilder::masked($comparison, (string) $builder->refreshComparisonData(clone $comparison)->getMainData())
                 : AiComparison::filesMessage($files);
             $canAnalyze = $payload !== '[]';
             if ($canAnalyze) {
@@ -467,6 +472,55 @@ class ComparisonCrudController extends AbstractCrudController
         return in_array($mode, [AiComparisonAnalysisRepository::MODE_DIFF, AiComparisonAnalysisRepository::MODE_CAPTURES], true)
             ? $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getId(), 'mode' => $mode], Response::HTTP_SEE_OTHER)
             : $this->redirectToRoute('admin_comparison_ai_history', ['id' => $comparison->getId()], Response::HTTP_SEE_OTHER);
+    }
+
+    /**
+     * "Ignore this field": an ignore rule for a changed path, on the source of the
+     * first capture or on its collection, then the comparison computed again.
+     */
+    #[AdminRoute('/{id}/ignore-path', name: 'ignore_path', options: ['methods' => ['POST']])]
+    public function ignorePath(Request $request, int $id, ComparisonBuilder $comparisonBuilder): RedirectResponse
+    {
+        $doctrine = $this->container->get('doctrine');
+        // A query, unlike find(), always goes through the capture_access filter.
+        $comparison = $doctrine->getRepository(Comparison::class)->findOneBy(['id' => $id]) ?? throw $this->createNotFoundException();
+        if (!$this->isCsrfTokenValid('comparison_ignore_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $url = $this->container->get(AdminUrlGenerator::class)
+            ->setController(self::class)->setAction(Action::DETAIL)->setEntityId($id)->generateUrl().'#technical-comparison';
+        $source = $comparison->getSnapshot1()?->getSource() ?? throw $this->createNotFoundException();
+        $target = $request->request->getString('scope') === 'collection' ? $source->getSourceGroup() : $source;
+        try {
+            $path = RulePath::parse($request->request->getString('path'));
+        } catch (\InvalidArgumentException $exception) {
+            $this->flash('danger', 'comparison_rules.error.ignore_path');
+
+            return $this->redirect($url);
+        }
+        if ($target === null) {
+            throw $this->createNotFoundException();
+        }
+        $rules = ComparisonRules::fromArrays($target->getComparisonRules());
+        if (count($rules->toArray()) >= ComparisonRules::MAX_RULES) {
+            $this->flash('danger', 'comparison_rules.error.too_many', ['max' => ComparisonRules::MAX_RULES, 'line' => ComparisonRules::MAX_RULES]);
+
+            return $this->redirect($url);
+        }
+        $target->setComparisonRules($rules->withIgnored($path)->toArray());
+        try {
+            $comparisonBuilder->refreshComparisonData($comparison);
+            $comparison->setUpdatedAt(new \DateTimeImmutable());
+        } catch (\JsonException) {
+            $this->flash('warning', 'flash.comparison_unreadable');
+        }
+        $doctrine->getManager()->flush();
+        $this->flash('success', $target === $source ? 'comparison_rules.ignored_source' : 'comparison_rules.ignored_collection', [
+            'path' => $path->path,
+            'name' => $target === $source ? (string) $source->getLabel() : (string) $target->getName(),
+        ]);
+
+        return $this->redirect($url);
     }
 
     #[AdminRoute('/{id}/refresh-data', name: 'refresh_data', options: ['methods' => ['POST']])]

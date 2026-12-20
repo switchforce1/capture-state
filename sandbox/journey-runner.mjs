@@ -14,7 +14,7 @@
 //
 // Input on stdin, one JSON object per line:
 //   first line: {mode, browserUrl, startUrl, script, cookies: {name: value}, headers: {name: value},
-//                timeoutMs, actionTimeoutMs, memoryBytes, maxSteps}
+//                variables: {name: value}, secrets: [value], timeoutMs, actionTimeoutMs, memoryBytes, maxSteps}
 //   then, in agent mode, one action per line: {action, id, value, key, url, direction, note} or {action: "end"}
 // Output on stdout, one JSON event per line:
 //   {type: "step", index, action, target, value, note, passed, error, url, title, screenshot}
@@ -79,8 +79,43 @@ const expectText = (selector, expected) => {
 const console = Object.freeze({ log() {}, info() {}, warn() {}, error() {}, debug() {} });
 `;
 
+// Variables of the source's environment, {{name}} in the values typed, chosen or visited, and the
+// secret ones among them: never written back, whatever the page or the user's code shows.
+let VARIABLES = {};
+let SECRETS = [];
+const VARIABLE = /\{\{\s*([A-Za-z_][A-Za-z0-9_.-]{0,63})\s*\}\}/g;
+const expand = (text) => String(text).replace(VARIABLE, (all, name) => {
+  if (!Object.hasOwn(VARIABLES, name)) {
+    throw new Error(`unknown_variable: ${name}`);
+  }
+
+  return VARIABLES[name];
+});
+const mask = (value) => {
+  if (typeof value === 'string') {
+    return SECRETS.reduce((text, secret) => text.split(secret).join('••••••'), value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(mask);
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mask(item)]));
+  }
+
+  return value;
+};
+
 const emit = (event) => {
-  process.stdout.write(`${JSON.stringify(event)}\n`);
+  // The screenshot is an image, and the session goes on to the next step of a scenario as it is.
+  const { screenshot, storage, ...rest } = event;
+  const masked = mask(rest);
+  if (screenshot !== undefined) {
+    masked.screenshot = screenshot;
+  }
+  if (storage !== undefined) {
+    masked.storage = storage;
+  }
+  process.stdout.write(`${JSON.stringify(masked)}\n`);
 };
 
 const shorten = (text, max = MAX_TEXT) => {
@@ -167,21 +202,22 @@ class Journey {
     const [selector, second] = args;
     switch (action) {
       case 'goto':
-        await this.page.goto(this.resolve(selector), { timeout: timeout * 2, waitUntil: 'load' });
+        await this.page.goto(this.resolve(expand(selector)), { timeout: timeout * 2, waitUntil: 'load' });
         return [selector, null];
       case 'click':
         await this.locator(selector).click({ timeout });
         return [selector, null];
       case 'fill': {
         const locator = this.locator(selector);
-        await locator.fill(second, { timeout });
+        await locator.fill(expand(second), { timeout });
+        // As written: {{password}} rather than its value.
         return [selector, await this.shownValue(locator, second)];
       }
       case 'press':
-        await this.locator(selector).press(second, { timeout });
+        await this.locator(selector).press(expand(second), { timeout });
         return [selector, shorten(second, 40)];
       case 'select':
-        await this.locator(selector).selectOption(second, { timeout });
+        await this.locator(selector).selectOption(expand(second), { timeout });
         return [selector, shorten(second, 120)];
       case 'check':
         await this.locator(selector).check({ timeout });
@@ -423,6 +459,9 @@ const isStorageState = (value) => value !== null && typeof value === 'object'
 
 const main = async () => {
   const config = await nextLine();
+  VARIABLES = config.variables && typeof config.variables === 'object' ? config.variables : {};
+  // The longest first, so that a secret containing another is masked whole.
+  SECRETS = (Array.isArray(config.secrets) ? config.secrets : []).map(String).filter((secret) => secret.length >= 4).sort((a, b) => b.length - a.length);
   if (config === null) {
     throw new Error('no configuration');
   }

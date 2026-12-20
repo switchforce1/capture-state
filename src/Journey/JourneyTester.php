@@ -77,6 +77,8 @@ final class JourneyTester
               $run->getSteps(),
               JourneyRunner::MAX_AGENT_STEPS - $taken,
               $run->getLocale(),
+              // Names only: the runner substitutes the values, secrets included.
+              array_keys($journey->getSource()?->getSourceGroup()?->getDefaultEnvironment()?->values() ?? []),
             );
           } catch (InvalidAgentAnswer) {
             $verdict = [WebJourneyRun::STATUS_ERROR, 'journey.error.ai_invalid_answer', null];

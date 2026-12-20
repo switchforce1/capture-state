@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Api;
 
+use App\Builder\ComparisonBuilder;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
 use App\Entity\Comparison;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
+use App\Environment\EnvironmentResolver;
 
 /**
  * Turns entities into the arrays the API and the MCP server return. A source is
@@ -31,6 +34,13 @@ final class ApiNormalizer
       'organization' => $group->getOrganizationName(),
       'team' => $group->getTeamName(),
       'source_count' => $group->getSources()->count(),
+      // The default one first; secrets by name only.
+      'environments' => array_values(array_map(static fn (Environment $environment): array => [
+        'id' => $environment->getId(),
+        'name' => $environment->getName(),
+        'variables' => (object) $environment->getVariables(),
+        'secret_names' => $environment->getSecretNames(),
+      ], $group->getEnvironments()->toArray())),
       'created_at' => self::date($group->getCreatedAt()),
       'updated_at' => self::date($group->getUpdatedAt()),
     ];
@@ -73,18 +83,20 @@ final class ApiNormalizer
       'created_at' => self::date($snapshot->getCreatedAt()),
       'source' => $source === null ? null : ['id' => $source->getId(), 'label' => $source->getLabel(), 'type' => $source->getTypeCode()],
       'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getId(),
+      'environment' => $snapshot->getEnvironmentName(),
       'status_code' => $snapshot->getStatusCode(),
       // The same response as the previous capture of the source; null when it was not checked.
       'unchanged' => $snapshot->isUnchanged(),
       'failed_checks' => $snapshot->getFailedChecks(),
     ];
     if ($withContent) {
-      $content = (string) $snapshot->getRawData();
+      // A response may echo a secret of its environment: {{name}} instead, here as for the AI.
+      $content = EnvironmentResolver::mask((string) $snapshot->getRawData(), $snapshot->getEnvironment());
       $length = mb_strlen($content);
       $offset = min(max(0, $offset), $length);
       $part = $maxLength === null ? mb_substr($content, $offset) : mb_substr($content, $offset, max(0, $maxLength));
       $data += [
-        'response_headers' => $snapshot->getResponseHeaders(),
+        'response_headers' => json_decode(EnvironmentResolver::mask(json_encode($snapshot->getResponseHeaders(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->getEnvironment()), true),
         'check_results' => $snapshot->getCheckResults(),
         'content_length' => $length,
         'content_offset' => $offset,
@@ -104,6 +116,7 @@ final class ApiNormalizer
       'name' => $groupSnapshot->getName(),
       'code' => $groupSnapshot->getCode(),
       'collection' => self::reference($groupSnapshot->getSourceGroup()),
+      'environment' => $groupSnapshot->getEnvironmentName(),
       'capture_count' => $groupSnapshot->getSnapshots()->count(),
     ];
     if ($withCaptures) {
@@ -120,7 +133,7 @@ final class ApiNormalizer
    */
   public function comparison(Comparison $comparison, bool $withDifferences = false, ?int $maxLength = null, int $offset = 0): array
   {
-    $differences = (string) $comparison->getMainData();
+    $differences = ComparisonBuilder::masked($comparison, (string) $comparison->getMainData());
     $data = [
       'id' => $comparison->getId(),
       'reason' => $comparison->getReason(),
@@ -128,7 +141,9 @@ final class ApiNormalizer
       'source' => $comparison->getSource() === null ? null : ['id' => $comparison->getSource()->getId(), 'label' => $comparison->getSource()->getLabel()],
       'capture1_id' => $comparison->getSnapshot1()?->getId(),
       'capture2_id' => $comparison->getSnapshot2()?->getId(),
-      'changed' => !in_array(trim($differences), ['', '[]', '{}'], true),
+      // Significant differences only: those left once the comparison rules are applied.
+      'changed' => $comparison->isChanged(),
+      'ignored_differences' => $comparison->getIgnoredDifferences(),
     ];
     if (!$withDifferences) {
       return $data;

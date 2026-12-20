@@ -110,6 +110,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('menu.configuration');
         yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');
+        yield MenuItem::linkTo(EnvironmentCrudController::class, 'environment.entity.plural', 'fa fa-server')->setAction('index');
         yield MenuItem::linkTo(SourceCrudController::class, 'entity.source.plural', 'fa fa-dot-circle')->setAction('index');
         yield MenuItem::linkTo(WebJourneyCrudController::class, 'journey.entity.plural', 'fa fa-route')->setAction('index');
         yield MenuItem::linkTo(TagCrudController::class, 'entity.tag.plural', 'fas fa-tag')->setAction('index');

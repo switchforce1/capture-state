@@ -108,11 +108,25 @@ const initTarget = (form) => {
                 form.querySelector('[name$="[comparisonMode]"][value="previous"]').checked = true;
             }
         }
+        // Environments are those of a collection, captured alone or through one of its sources.
+        const captured = target === 'source' || target === 'collection';
+        const otherEnvironment = form.querySelector('[name$="[comparisonMode]"][value="environment"]');
+        if (otherEnvironment) {
+            otherEnvironment.closest('.form-check').hidden = !captured;
+            if (otherEnvironment.checked && !captured) {
+                form.querySelector('[name$="[comparisonMode]"][value="previous"]').checked = true;
+            }
+        }
         const mode = checked('comparisonMode');
         const withReference = mode === 'reference';
         rows.forEach((row) => {
             const isReference = row.dataset.scheduleReference !== undefined;
             const isCompared = row.dataset.scheduleCompared !== undefined;
+            if (row.dataset.scheduleFor === 'captured') {
+                row.hidden = !captured || (row.dataset.scheduleComparedEnvironment !== undefined && mode !== 'environment');
+
+                return;
+            }
             row.hidden = row.dataset.scheduleFor !== target || (isReference && !withReference) || (isCompared && mode !== 'source');
             if (isReference && !row.hidden) {
                 const input = form.querySelector(`select[name$="[${target === 'source' ? 'source' : 'sourceGroup'}]"]`);
@@ -180,6 +194,14 @@ const initWizard = (wizard) => {
         },
         () => {
             const mode = checked('comparisonMode')?.value;
+            if (mode === 'environment') {
+                const compared = field('comparedEnvironment').value;
+                if (compared === '') {
+                    return messages.comparedEnvironment;
+                }
+
+                return compared === field('environment').value ? messages.comparedEnvironmentSame : '';
+            }
             if (mode === 'source') {
                 const compared = field('comparedSource').value;
                 if (compared === '') {
@@ -225,10 +247,10 @@ const initWizard = (wizard) => {
         const target = field(targetField());
         const preview = form.querySelector('[data-cs-frequency-preview] ol');
         const comparison = checked('comparisonMode');
-        const comparedWith = { reference: referenceField(), source: field('comparedSource') }[comparison?.value];
+        const comparedWith = { reference: referenceField(), source: field('comparedSource'), environment: field('comparedEnvironment') }[comparison?.value];
         const values = {
             name: field('name').value.trim(),
-            target: `${choiceText(checked('targetType'))} : ${selectText(target)}`,
+            target: `${choiceText(checked('targetType'))} : ${selectText(target)}${field('environment')?.value ? ` · ${selectText(field('environment'))}` : ''}`,
             frequency: form.querySelector('[data-frequency-text]')?.textContent.trim() ?? '',
             timezone: selectText(field('timezone')),
             comparison: comparedWith

@@ -1,7 +1,8 @@
 {# Preview of what a capture of the source would hold, shown in the modal of the
    edit page or on its own page without script. Nothing is recorded. #}
 <div class="cs-source-test" data-cs-source-test-result="{{ error ? 'error' : 'ok' }}">
-  <p class="cs-source-test-request"><code>{{ source.method ?: 'GET' }} {{ source.url }}</code></p>
+  <p class="cs-source-test-request"><code>{{ source.method ?: 'GET' }} {{ source.url }}</code>
+    {% if environment %}<span class="badge badge-secondary" data-cs-test-environment>{{ 'environment.entity.singular'|trans }} : {{ environment.name }}</span>{% endif %}</p>
   <div class="alert alert-info" role="note">{{ 'source_test.intro'|trans }}</div>
 
   {% if error %}
@@ -17,13 +18,20 @@
   {% endif %}
 
   <div class="cs-source-test-actions d-flex flex-wrap gap-2 mt-4">
-    <form method="post" action="{{ test_url }}" data-cs-source-test>
+    <form method="post" action="{{ test_url }}" data-cs-source-test class="d-flex flex-wrap gap-2">
       <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
+      {% if environments|length > 1 %}
+        <label class="visually-hidden" for="cs-test-environment">{{ 'environment.entity.singular'|trans }}</label>
+        <select id="cs-test-environment" class="form-select w-auto" name="environment">
+          {% for item in environments %}<option value="{{ item.id }}"{{ environment and item.id == environment.id ? ' selected' }}>{{ item.name }}</option>{% endfor %}
+        </select>
+      {% endif %}
       <button type="submit" class="btn btn-secondary"><i class="fa fa-rotate-right" aria-hidden="true"></i> {{ 'source_test.retry'|trans }}</button>
     </form>
     {% if not error %}
       <form method="post" action="{{ capture_url }}">
         <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
+        {% if environment %}<input type="hidden" name="environment" value="{{ environment.id }}">{% endif %}
         <button type="submit" class="btn btn-primary"><i class="fa fa-camera" aria-hidden="true"></i> {{ 'source_test.capture'|trans }}</button>
       </form>
     {% endif %}

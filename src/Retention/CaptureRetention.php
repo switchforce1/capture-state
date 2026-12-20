@@ -13,7 +13,7 @@ use Doctrine\DBAL\Types\Types;
  * every night (App\Scheduler\CaptureScheduleProvider) or with app:captures:purge.
  *
  * A capture is always kept while something still uses it:
- * - the last capture of its source, which the next one is compared with and shares its content with;
+ * - the last capture of its source in each environment, which the next one is compared with and shares its content with;
  * - a capture compared (comparison), a reference or the last capture of a schedule;
  * - a capture with a conversation with the AI, or linked from a scenario run;
  * - a capture of a collection capture that is compared, or a reference or the last of a schedule;
@@ -94,7 +94,7 @@ final class CaptureRetention
         JOIN source_group g ON g.id = src.source_group_id
         WHERE g.retention_days IS NOT NULL
           AND s.created_at < CAST(:now AS TIMESTAMP(0)) - g.retention_days * INTERVAL '1 day'
-          AND s.id <> (SELECT MAX(l.id) FROM snapshot l WHERE l.source_id = s.source_id)
+          AND s.id <> (SELECT MAX(l.id) FROM snapshot l WHERE l.source_id = s.source_id AND l.environment_name IS NOT DISTINCT FROM s.environment_name)
           AND NOT EXISTS (SELECT 1 FROM comparison c WHERE c.snapshot1_id = s.id OR c.snapshot2_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM capture_schedule cs WHERE cs.reference_snapshot_id = s.id OR cs.last_snapshot_id = s.id)
           AND NOT EXISTS (SELECT 1 FROM ai_snapshot_question q WHERE q.snapshot_id = s.id)

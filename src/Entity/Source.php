@@ -11,6 +11,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: SourceRepository::class)]
 class Source
 {
+    use HasComparisonRules;
+
     private const METHOD_GET = 'GET';
     private const METHOD_POST = 'GET';
     private const METHOD_PUT = 'GET';

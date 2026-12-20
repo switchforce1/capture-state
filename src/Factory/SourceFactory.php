@@ -21,6 +21,7 @@ final class SourceFactory
             ->setQuery($source->getQuery())
             ->setBody($source->getBody())
             ->setOptions($source->getOptions())
+            ->setComparisonRules($source->getComparisonRules())
             ->setSourceGroup($source->getSourceGroup());
 
         foreach ($source->getTags() as $tag) {

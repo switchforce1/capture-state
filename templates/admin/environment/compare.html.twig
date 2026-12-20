@@ -1,0 +1,31 @@
+{# "Staging against prod": a collection captured in two environments, then compared. See SourceGroupCrudController::compareEnvironments(). #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'environment.compare_title'|trans({name: group.name}) }}{% endblock %}
+{% block main %}
+  <div class="cs-api-tokens">
+    <p class="text-body-secondary">{{ 'environment.compare_intro'|trans({count: group.sources|length}) }}</p>
+    {% if environments|length < 2 %}
+      <p class="cs-empty">{{ 'environment.compare_needs_two'|trans }}</p>
+      <a class="btn btn-primary" href="{{ path('admin_environment_new', {sourceGroup: group.id}) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'environment.action.new'|trans }}</a>
+    {% else %}
+      <form method="post" class="cs-channel-form" data-cs-compare-environments>
+        <input type="hidden" name="_token" value="{{ csrf_token('compare_environments_' ~ group.id) }}">
+        {% for field in ['first', 'second'] %}
+          <div>
+            <label class="form-label" for="cs-environment-{{ field }}">{{ ('environment.compare_' ~ field)|trans }}</label>
+            <select id="cs-environment-{{ field }}" class="form-select" name="{{ field }}" required>
+              {% for environment in environments %}
+                <option value="{{ environment.id }}"{{ (field == 'first' and loop.first) or (field == 'second' and loop.index == 2) ? ' selected' }}>{{ environment.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        {% endfor %}
+        <div class="cs-channel-submit">
+          <a class="btn btn-secondary" href="{{ path('admin_source_group_detail', {entityId: group.id}) }}">{{ 'common.cancel'|trans }}</a>
+          <button type="submit" class="btn btn-primary"><i class="fa fa-code-compare" aria-hidden="true"></i> {{ 'environment.compare_submit'|trans }}</button>
+        </div>
+      </form>
+      <p class="text-body-secondary small mt-3">{{ 'environment.compare_help'|trans }}</p>
+    {% endif %}
+  </div>
+{% endblock %}

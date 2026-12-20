@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Journey;
 
 use App\Entity\Source;
+use App\Environment\EnvironmentResolver;
+use App\Environment\SourceRequest;
 use App\Entity\WebJourney;
 use App\Translation\UserRuntimeException;
 use Psr\Log\LoggerInterface;
@@ -58,6 +60,7 @@ final class JourneyRunner
     private readonly LoggerInterface $logger,
     #[Autowire('%env(JOURNEY_BROWSER_URL)%')] private readonly string $browserUrl = 'ws://browser:3000/',
     #[Autowire('%env(default::JS_SANDBOX_NODE)%')] private readonly ?string $node = null,
+    private readonly EnvironmentResolver $environments = new EnvironmentResolver(),
   ) {
   }
 
@@ -81,15 +84,21 @@ final class JourneyRunner
   public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null, ?callable $shouldStop = null): array
   {
     $source = $journey->getSource() ?? throw new UserRuntimeException('journey.error.source_required');
+    // In the default environment of the source's collection: its variables in the URL, cookies and headers,
+    // and in the values the journey types ({{name}}), substituted by the runner.
+    $request = $this->environments->request($source);
     $agent = $journey->isAi();
     $timeoutMs = $agent ? self::AGENT_TIMEOUT_MS : self::SCRIPT_TIMEOUT_MS;
     $config = [
       'mode' => $agent ? 'agent' : 'script',
       'browserUrl' => $this->browserUrl,
-      'startUrl' => $this->startUrl($source),
+      'startUrl' => $this->startUrl($source, $request),
       'script' => $agent ? '' : (string) $journey->getScript(),
-      'cookies' => (object) $this->decodeObject($source->getCookies(), 'cookies'),
-      'headers' => (object) $this->headers($source),
+      'cookies' => (object) $this->decodeObject($request->cookies, 'cookies'),
+      'headers' => (object) $this->headers($request),
+      // Only through stdin: the runner masks the secrets in all it sends back.
+      'variables' => (object) ($request->environment?->values() ?? []),
+      'secrets' => array_values($request->environment?->getSecrets() ?? []),
       'timeoutMs' => $timeoutMs,
       'actionTimeoutMs' => self::ACTION_TIMEOUT_MS,
       'memoryBytes' => self::MEMORY_BYTES,
@@ -236,15 +245,16 @@ final class JourneyRunner
     return $command;
   }
 
-  /** The source's URL with its query parameters. */
-  public function startUrl(Source $source): string
+  /** The source's URL with its query parameters, its environment's variables substituted. */
+  public function startUrl(Source $source, ?SourceRequest $request = null): string
   {
-    $url = (string) $source->getUrl();
+    $request ??= $this->environments->request($source);
+    $url = $request->url;
     $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
     if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
-      throw new UserRuntimeException('error.invalid_url', ['name' => (string) $source->getLabel(), 'url' => $url]);
+      throw new UserRuntimeException('error.invalid_url', ['name' => (string) $source->getLabel(), 'url' => (string) $source->getUrl()]);
     }
-    $query = $this->decodeObject($source->getQuery(), 'query');
+    $query = $this->decodeObject($request->query, 'query');
     if ($query === []) {
       return $url;
     }
@@ -254,10 +264,10 @@ final class JourneyRunner
   }
 
   /** @return array<string, string> */
-  private function headers(Source $source): array
+  private function headers(SourceRequest $request): array
   {
     $headers = [];
-    foreach ($this->decodeObject($source->getHeaders(), 'headers') as $name => $value) {
+    foreach ($this->decodeObject($request->headers, 'headers') as $name => $value) {
       if (is_scalar($value)) {
         $headers[(string) $name] = (string) $value;
       }

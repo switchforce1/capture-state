@@ -8,6 +8,7 @@ use App\Ai\AiContentVerifier;
 use App\Ai\ScheduleConnectorResolver;
 use App\Entity\CaptureSchedule;
 use App\Entity\Snapshot;
+use App\Environment\EnvironmentResolver;
 use App\Translation\UserMessageException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -133,7 +134,12 @@ final class ScheduleChecker
             $connector['model'],
             $connector['key'],
             array_values(array_map(static fn (array $rule): string => (string) $rule['value'], $group)),
-            $capture->forAi(),
+            // A page may echo a secret of its environment: the AI gets {{name}} instead.
+            json_decode(EnvironmentResolver::mask(
+              json_encode($capture->forAi(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+              $schedule->getEnvironment() ?? $schedule->getTargetGroup()?->getDefaultEnvironment(),
+              $schedule->getComparedEnvironment(),
+            ), true, 512, JSON_THROW_ON_ERROR),
             $schedule->getAiLocale(),
           );
           $answers += array_combine(array_keys($group), $verdicts);

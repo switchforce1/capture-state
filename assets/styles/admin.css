@@ -2312,3 +2312,4 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 @media (max-width: 767.98px) {
   .cs-channel-form { grid-template-columns: minmax(0, 1fr); }
 }
+.cs-comparison-rules { padding: .5rem .75rem; border-radius: .5rem; background: rgba(127, 127, 127, .1); white-space: pre-wrap; }
