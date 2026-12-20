@@ -4,6 +4,8 @@ namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Source;
+use App\Entity\SourceFolder;
+use App\Entity\SourceGroup;
 use App\Entity\SourceType;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
@@ -39,6 +41,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -70,6 +73,24 @@ class SourceCrudController extends AbstractCrudController
         ]);
     }
 
+    /** From a collection's page: ?sourceGroup= or ?folder= fills its collection and folder. */
+    public function createEntity(string $entityFqcn): Source
+    {
+        $source = new Source();
+        $query = $this->getContext()?->getRequest()->query;
+        $doctrine = $this->container->get('doctrine');
+        // findOneBy(), unlike find(), goes through the capture_access filter.
+        $folder = $query?->getInt('folder') > 0 ? $doctrine->getRepository(SourceFolder::class)->findOneBy(['id' => $query->getInt('folder')]) : null;
+        $group = $folder?->getSourceGroup()
+            ?? ($query?->getInt('sourceGroup') > 0 ? $doctrine->getRepository(SourceGroup::class)->findOneBy(['id' => $query->getInt('sourceGroup')]) : null);
+        if ($group !== null) {
+            $source->setSourceGroup($group);
+            $source->setFolder($folder);
+        }
+
+        return $source;
+    }
+
     public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
     {
         if ($responseParameters->get('pageName') === Crud::PAGE_INDEX) {
@@ -89,8 +110,68 @@ class SourceCrudController extends AbstractCrudController
                 $field?->setFormattedValue($count);
             }
         }
+        // Reached from a collection's folders: the back link goes there, see templates/admin/crud/_back_link.html.twig.
+        $entity = $responseParameters->get('entity');
+        $source = $entity?->getInstance();
+        if ($source instanceof Source) {
+            $back = $this->collectionBack($source);
+            $responseParameters->set('cs_back', $back);
+            // EasyAdmin's links drop the query: "Edit" keeps the way back.
+            $edit = $back === null ? null : $entity->getActions()->get(Action::EDIT);
+            if ($edit !== null && !$edit->isActionGroup() && $edit->getLinkUrl() !== null) {
+                $edit->setLinkUrl($edit->getLinkUrl().(str_contains($edit->getLinkUrl(), '?') ? '&' : '?').'back=collection');
+            }
+        }
 
         return $this->addInlineFilters($responseParameters);
+    }
+
+    /**
+     * From a collection's folders (?folder=, ?sourceGroup= or ?back=collection), saving
+     * goes back to that collection, on the source, rather than to the list of sources;
+     * "save and add another" stays in the same folder.
+     */
+    protected function getRedirectResponseAfterSave(AdminContext $context, string $action): RedirectResponse
+    {
+        $source = $context->getEntity()->getInstance();
+        $back = $source instanceof Source ? $this->collectionBack($source) : null;
+        if ($back === null) {
+            return parent::getRedirectResponseAfterSave($context, $action);
+        }
+        $urls = $this->container->get(AdminUrlGenerator::class)->unsetAll()->setController(self::class);
+
+        return match ($context->getRequest()->request->all()['ea']['newForm']['btn'] ?? Action::SAVE_AND_RETURN) {
+            Action::SAVE_AND_CONTINUE => $this->redirect($urls->setAction(Action::EDIT)->setEntityId($source->getId())->set('back', 'collection')->generateUrl()),
+            Action::SAVE_AND_ADD_ANOTHER => $this->redirect($urls->setAction(Action::NEW)
+                ->set($source->getFolder() === null ? 'sourceGroup' : 'folder', $source->getFolder()?->getId() ?? $source->getSourceGroup()?->getId())
+                ->generateUrl()),
+            default => $this->redirect($back['url']),
+        };
+    }
+
+    /** @return array{url: string, label: string}|null the collection, on the source's folder, when the page was opened from there */
+    private function collectionBack(Source $source): ?array
+    {
+        $query = $this->getContext()?->getRequest()->query;
+        $group = $source->getSourceGroup();
+        if ($query === null || $group === null || ($query->get('back') !== 'collection' && !$query->has('folder') && !$query->has('sourceGroup'))) {
+            return null;
+        }
+        $folder = $source->getFolder();
+        $anchor = match (true) {
+            $source->getId() !== null => '#source-'.$source->getId(),
+            $folder !== null => '#folder-'.$folder->getId(),
+            default => '#folders',
+        };
+
+        return [
+            'url' => $this->generateUrl('admin_source_group_detail', array_filter([
+                'entityId' => $group->getId(),
+                'folder' => $folder?->getId(),
+                'source' => $source->getId(),
+            ])).$anchor,
+            'label' => $folder === null ? (string) $group->getName() : $group->getName().' / '.$folder,
+        ];
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -100,6 +181,8 @@ class SourceCrudController extends AbstractCrudController
             ->add(TextFilter::new('url', 'field.url'))
             ->add(DateTimeFilter::new('createdAt', 'field.created_at'))
             ->add(EntityFilter::new('sourceGroup', 'field.source_group'))
+            ->add(EntityFilter::new('folder', 'field.folder')
+                ->setFormTypeOption('value_type_options.choice_label', static fn (SourceFolder $folder): string => $folder->getSourceGroup()->getName().' · '.$folder))
             ->add(EntityFilter::new('tags', 'field.tags'))
             ->add(ChoiceFilter::new('typeCode', 'field.source_type')->setChoices(SourceType::choices()))
             ->add(ChoiceFilter::new('method', 'field.method')->setChoices(array_combine(
@@ -167,8 +250,33 @@ class SourceCrudController extends AbstractCrudController
             ->onlyOnIndex()
             ->addCssClass('source-snapshot-count');
         yield AssociationField::new('sourceGroup', 'field.source_group')
-            ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT);
+            // On the list, its folder below the collection.
+            ->setTemplatePath('admin/field/source_collection.html.twig')
+            ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT)
+            ->setFormTypeOption('attr', ['data-cs-source-group' => '']);
         $source = $pageName === Crud::PAGE_EDIT ? $this->getContext()?->getEntity()->getInstance() : null;
+        // Folders of the collection only: assets/js/admin/source-folder.js hides the
+        // others when the collection changes, Source::validateFolder() refuses them.
+        $group = $source instanceof Source ? $source->getSourceGroup() : null;
+        yield AssociationField::new('folder', 'field.folder')
+            ->renderAsNativeWidget()
+            ->setRequired(false)
+            ->setHelp('field.folder_help')
+            ->setQueryBuilder(static function (QueryBuilder $query) use ($group): QueryBuilder {
+                $alias = $query->getRootAliases()[0];
+                if ($group !== null) {
+                    $query->andWhere("$alias.sourceGroup = :folder_group")->setParameter('folder_group', $group);
+                }
+
+                return $query->join("$alias.sourceGroup", 'folder_collection')->orderBy('folder_collection.name')->addOrderBy("$alias.id");
+            })
+            ->setFormTypeOption('choice_label', static fn (SourceFolder $folder): string => $group === null ? $folder->getSourceGroup()->getName().' · '.$folder : (string) $folder)
+            ->setFormTypeOption('choice_attr', static fn (SourceFolder $folder): array => ['data-collection' => (string) $folder->getSourceGroup()->getId()])
+            ->setFormTypeOption('placeholder', 'field.folder_root')
+            ->setFormTypeOption('attr', ['data-cs-source-folder' => ''])
+            ->formatValue(static fn (?SourceFolder $folder): ?string => $folder === null ? null : (string) $folder)
+            ->setSortable(false)
+            ->hideOnIndex();
         $owner = $this->getUser();
         yield DateTimeField::new('updatedAt', 'field.updated_at')->onlyOnIndex();
         yield AssociationField::new('tags', 'field.tags')

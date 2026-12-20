@@ -28,12 +28,23 @@ final class EnvironmentResolver
     return $chosen ?? $source->getSourceGroup()?->getDefaultEnvironment();
   }
 
-  /** @throws UserRuntimeException for a variable the environment does not define */
+  /**
+   * @throws UserRuntimeException for a variable the environment does not define, or a
+   *                              variable used while no environment applies: never sent as it is
+   */
   public function request(Source $source, ?Environment $chosen = null): SourceRequest
   {
     $environment = $this->environmentFor($source, $chosen);
     $values = $environment?->values();
     $label = (string) $source->getLabel();
+    if ($environment === null) {
+      foreach ([$source->getUrl(), $source->getHeaders(), $source->getCookies(), $source->getQuery(), $source->getBody(), $source->getOptions()] as $part) {
+        $variable = self::variablesIn($part)[0] ?? null;
+        if ($variable !== null) {
+          throw new UserRuntimeException('environment.error.no_environment', ['variable' => $variable, 'name' => $label]);
+        }
+      }
+    }
     $text = fn (?string $value): ?string => $value === null || $values === null ? $value : self::substitute($value, $values, $label, $environment);
     $json = function (?string $value) use ($values, $label, $environment): ?string {
       if ($value === null || $values === null || trim($value) === '' || preg_match(self::PATTERN, $value) !== 1) {

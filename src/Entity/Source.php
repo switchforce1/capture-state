@@ -7,6 +7,8 @@ use App\Repository\SourceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: SourceRepository::class)]
 class Source
@@ -40,6 +42,11 @@ class Source
     #[ORM\ManyToOne(targetEntity: SourceGroup::class, inversedBy: 'sources')]
     #[ORM\JoinColumn(nullable: false)]
     private $sourceGroup;
+
+    /** A folder of its collection, or null at its root, see SourceFolder. */
+    #[ORM\ManyToOne(inversedBy: 'sources')]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?SourceFolder $folder = null;
 
     #[ORM\Column(type: 'string', length: 10, nullable: true)]
     private $method = self::METHOD_GET;
@@ -203,8 +210,44 @@ class Source
     public function setSourceGroup(?SourceGroup $sourceGroup): self
     {
         $this->sourceGroup = $sourceGroup;
+        // A folder belongs to one collection.
+        if ($this->folder !== null && $this->folder->getSourceGroup() !== $sourceGroup) {
+            $this->setFolder(null);
+        }
 
         return $this;
+    }
+
+    public function getFolder(): ?SourceFolder
+    {
+        return $this->folder;
+    }
+
+    /** A folder of its own collection only, see validateFolder(). */
+    public function setFolder(?SourceFolder $folder): self
+    {
+        $this->folder?->detachSource($this);
+        $this->folder = $folder;
+        $folder?->attachSource($this);
+
+        return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateFolder(ExecutionContextInterface $context): void
+    {
+        if ($this->folder !== null && $this->folder->getSourceGroup() !== $this->sourceGroup) {
+            $context->buildViolation('folder.error.other_collection')
+                ->setTranslationDomain('messages')
+                ->atPath('folder')
+                ->addViolation();
+        }
+    }
+
+    /** Its folder's path, « API / v2 », or null at the root of its collection. */
+    public function getFolderPath(): ?string
+    {
+        return $this->folder === null ? null : (string) $this->folder;
     }
 
     public function __toString(): string
