@@ -6,6 +6,7 @@ namespace App\Security;
 
 use App\Entity\CaptureSchedule;
 use App\Entity\Comparison;
+use App\Entity\Environment;
 use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -23,7 +24,7 @@ final class CaptureAccessFilter extends SQLFilter
   {
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
-      Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      Source::class, SourceGroupSnapshot::class, Environment::class => $this->accessibleGroup("$alias.source_group_id"),
       // Its runs and screenshots are outside the filter: they are reached through the journey.
       WebJourney::class => $this->accessibleSource("$alias.source_id"),
       // A schedule targets a collection, a single source or a journey, the others are null.

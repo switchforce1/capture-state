@@ -49,12 +49,12 @@ final class ScheduledAnalysis
 
     $recorded = 0;
     $errors = [];
-    $changed = array_values(array_filter($comparisons, static fn (Comparison $comparison): bool => !in_array($comparison->getMainData(), [null, '', '[]'], true)));
+    $changed = array_values(array_filter($comparisons, static fn (Comparison $comparison): bool => $comparison->isChanged()));
     foreach (array_slice($changed, 0, self::MAX_PER_RUN) as $comparison) {
       $source = (string) $comparison->getSource()?->getLabel();
       try {
         $markdown = $diff
-          ? $this->ai->explain($connector['provider'], $connector['model'], $connector['key'], (string) $comparison->getMainData(), $prompt)
+          ? $this->ai->explain($connector['provider'], $connector['model'], $connector['key'], ComparisonBuilder::masked($comparison, (string) $comparison->getMainData()), $prompt)
           : $this->ai->explainFiles($connector['provider'], $connector['model'], $connector['key'], $this->comparisonBuilder->captureFiles($comparison), $prompt);
         $this->analyses->record(
           $comparison,

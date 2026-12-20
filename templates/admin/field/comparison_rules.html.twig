@@ -1,0 +1,6 @@
+{# Comparison rules of a collection or a source, one per line, see App\Comparison\ComparisonRules. #}
+{% if field.value %}
+  <pre class="cs-comparison-rules mb-0"><code>{{ field.value }}</code></pre>
+{% else %}
+  <span class="text-body-secondary">{{ 'comparison_rules.none'|trans }}</span>
+{% endif %}

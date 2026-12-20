@@ -12,8 +12,10 @@ use App\Builder\SourceGroupComparisonBuilder;
 use App\Check\ScheduleChecker;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Entity\SourceGroup;
 use App\Entity\SourceType;
 use App\Entity\User;
 use App\Entity\WebJourney;
@@ -57,6 +59,40 @@ final class RunCaptureScheduleHandlerCest
     $I->assertSame('{"snapshot1":{"version":1},"snapshot2":{"version":2}}', $comparison->getMainData());
     $I->assertStringContainsString('Production / Staging', $comparison->getReason());
     $I->assertLessThanOrEqual(255, mb_strlen($comparison->getReason()));
+  }
+
+  public function comparesASourceInTwoEnvironments(UnitTester $I): void
+  {
+    $group = new SourceGroup()->setName('Shop');
+    $staging = new Environment()->setName('staging');
+    $prod = new Environment()->setName('prod');
+    $group->addEnvironment($staging)->addEnvironment($prod);
+    $source = new Source()->setLabel('Orders')->setUrl('{{baseUrl}}/orders');
+    $group->addSource($source);
+    $schedule = new CaptureSchedule()
+      ->setName('Release')
+      ->setTargetType(CaptureSchedule::TARGET_SOURCE)
+      ->setSource($source)
+      ->setEnvironment($prod)
+      ->setComparisonMode(CaptureSchedule::COMPARE_ENVIRONMENT)
+      ->setComparedEnvironment($staging);
+    $I->assertTrue($schedule->comparesEnvironments());
+
+    $captured = [];
+    $run = $this->handle($schedule, static function (Source $source, ?string $cookies = null, ?Environment $environment = null) use (&$captured): Snapshot {
+      $captured[] = $environment?->getName();
+
+      return new Snapshot()->setSource($source)->setEnvironment($environment)->setRawData(sprintf('{"env": "%s"}', $environment?->getName()));
+    });
+
+    $I->assertSame(CaptureSchedule::STATUS_SUCCESS, $run->getStatus(), (string) $run->getMessage());
+    // The schedule's environment first, the compared one second.
+    $I->assertSame(['prod', 'staging'], $captured);
+    $comparison = $run->getComparison();
+    $I->assertSame(['prod', 'staging'], [$comparison->getSnapshot1()->getEnvironmentName(), $comparison->getSnapshot2()->getEnvironmentName()]);
+    $I->assertSame('{"snapshot1":{"env":"prod"},"snapshot2":{"env":"staging"}}', $comparison->getMainData());
+    $I->assertSame(1, $run->getChangedComparisons());
+
   }
 
   public function keepsTheOnlyCaptureWhenTheOtherSourceFails(UnitTester $I): void
@@ -192,14 +228,19 @@ final class RunCaptureScheduleHandlerCest
       ->setSource($source)
       ->setComparisonMode(CaptureSchedule::COMPARE_SOURCE)
       ->setComparedSource($other);
+
+    return $this->handle($schedule, static fn (Source $source): ?Snapshot => isset($contents[$source->getLabel()])
+      ? new Snapshot()->setSource($source)->setRawData($contents[$source->getLabel()])
+      : null);
+  }
+
+  /** @param \Closure(Source, ?string, ?Environment): ?Snapshot $capture what SnapshotBuilder::buildSnapshot() returns */
+  private function handle(CaptureSchedule $schedule, \Closure $capture): CaptureScheduleRun
+  {
     new \ReflectionProperty(CaptureSchedule::class, 'id')->setValue($schedule, 1);
     $run = new CaptureScheduleRun($schedule, true, new \DateTimeImmutable());
     $translator = new IdentityTranslator();
-    $snapshotBuilder = Stub::make(SnapshotBuilder::class, [
-      'buildSnapshot' => static fn (Source $source): ?Snapshot => isset($contents[$source->getLabel()])
-        ? new Snapshot()->setSource($source)->setRawData($contents[$source->getLabel()])
-        : null,
-    ]);
+    $snapshotBuilder = Stub::make(SnapshotBuilder::class, ['buildSnapshot' => $capture]);
     // Final services this schedule does not use: no rule, no analysis, no owner.
     $unused = static fn (string $class): object => new \ReflectionClass($class)->newInstanceWithoutConstructor();
 

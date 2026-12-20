@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Entity;
 
 use App\Entity\CaptureSchedule;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -249,6 +250,39 @@ final class CaptureScheduleCest
     ], $schedule->getChecks());
   }
 
+  public function comparesTwoEnvironmentsOfItsCollection(UnitTester $I): void
+  {
+    $group = new SourceGroup()->setName('Shop');
+    $staging = new Environment()->setName('staging');
+    $prod = new Environment()->setName('prod');
+    $group->addEnvironment($staging)->addEnvironment($prod);
+    $messages = static function (CaptureSchedule $schedule) use (&$validator): array {
+      $schedule->normalize();
+
+      return array_values(array_unique(array_map(
+        static fn ($violation): string => $violation->getMessageTemplate(),
+        iterator_to_array(Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($schedule)),
+      )));
+    };
+    $schedule = static fn (): CaptureSchedule => new CaptureSchedule()
+      ->setName('Release')
+      ->setCronExpression('0 6 * * *')
+      ->setSourceGroup($group)
+      ->setComparisonMode(CaptureSchedule::COMPARE_ENVIRONMENT);
+
+    $I->assertSame(['error.schedule_compared_environment_required'], $messages($schedule()));
+    // Against the default environment, the first one.
+    $I->assertSame(['error.schedule_compared_environment_same'], $messages($schedule()->setComparedEnvironment($staging)));
+    $I->assertSame([], $messages($schedule()->setComparedEnvironment($prod)));
+    $I->assertSame(['error.schedule_environment_mismatch'], $messages($schedule()->setComparedEnvironment(new Environment()->setName('prod')->setSourceGroup(new SourceGroup()))));
+    $I->assertSame(['error.schedule_environment_mismatch'], $messages($schedule()->setEnvironment(new Environment()->setName('x')->setSourceGroup(new SourceGroup()))->setComparedEnvironment($prod)));
+
+    // Another mode forgets the compared environment.
+    $other = $schedule()->setComparedEnvironment($prod)->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS);
+    $other->normalize();
+    $I->assertNull($other->getComparedEnvironment());
+  }
+
   private function validator(): ValidatorInterface
   {
     return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
@@ -278,10 +312,15 @@ final class CaptureScheduleCest
     foreach ([
       CaptureSchedule::NOTIFY_ALWAYS => [true, true, true, true, true],
       CaptureSchedule::NOTIFY_PROBLEMS => [false, true, true, true, true],
+      CaptureSchedule::NOTIFY_CHANGES => [false, true, true, true, true],
       CaptureSchedule::NOTIFY_NEVER => [false, false, false, false, false],
     ] as $notify => $expected) {
       $schedule->setNotify($notify);
       $I->assertSame($expected, array_map($schedule->notifiesOf(...), $statuses), $notify);
+    }
+    // A significant difference is reported by "changes" only, even after a successful run.
+    foreach ([CaptureSchedule::NOTIFY_ALWAYS => true, CaptureSchedule::NOTIFY_PROBLEMS => false, CaptureSchedule::NOTIFY_CHANGES => true, CaptureSchedule::NOTIFY_NEVER => false] as $notify => $expected) {
+      $I->assertSame($expected, $schedule->setNotify($notify)->notifiesOf(CaptureSchedule::STATUS_SUCCESS, 2), $notify);
     }
   }
 }

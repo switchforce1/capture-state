@@ -47,8 +47,15 @@ entity:
     plural: 'Organizaciones'
 
 field:
+  schedule_environment: "Entorno"
+  schedule_environment_help: "Sus variables se sustituyen en las peticiones; el predeterminado de la colección si está vacío."
+  schedule_compared_environment: "Entorno comparado"
+  schedule_compared_environment_help: "Cada ejecución captura en ambos entornos y los compara fuente por fuente."
   schedule_notify: "Notificaciones"
   schedule_notify_help: "El informe de cada ejecución llega a sus notificaciones (campana en la parte superior de la página)."
+  comparison_rules: 'Reglas de comparación'
+  comparison_rules_help: 'Una regla por línea, añadida a las de la colección: <code>ignore ruta</code> (comodines <code>*</code> para un nivel, <code>**</code> para varios, <code>[*]</code> para los elementos de una lista, <code>@headers.nombre</code> para un encabezado), <code>number ruta 1%</code> o <code>number ruta 0.5</code>, <code>date ruta 5m</code> (s, m, h, d) y <code>unordered ruta clave</code> para comparar una lista sin tener en cuenta el orden, por su clave de identidad opcional. Solo cuentan las diferencias restantes.'
+  comparison_rules_group_help: 'Se aplican a todas las fuentes de la colección. Una regla por línea: <code>ignore ruta</code> (comodines <code>*</code>, <code>**</code>, <code>[*]</code>, <code>@headers.nombre</code>), <code>number ruta 1%</code>, <code>date ruta 5m</code>, <code>unordered ruta clave</code>. Solo cuentan las diferencias restantes.'
   schedule_channels: 'Canales de notificación'
   schedule_channels_help: 'Los informes también se envían a estos canales, según el ajuste anterior. Los canales se gestionan en <a href="{url}">Canales de notificación</a>.'
   schedule_channels_none: 'Ningún canal: añada un correo, Slack, Teams, Discord o un webhook en <a href="{url}">Canales de notificación</a>.'
@@ -140,6 +147,9 @@ flash:
   analysis_deleted: 'Análisis eliminado del historial.'
 
 error:
+  schedule_environment_mismatch: "El entorno debe pertenecer a la colección planificada."
+  schedule_compared_environment_required: "Elija el entorno que comparar."
+  schedule_compared_environment_same: "Elija un entorno distinto del primero."
   ai_comparison_question_required: "Escriba su pregunta sobre la comparación."
   ai_question_rate_limited: "Demasiadas preguntas enviadas a la IA en poco tiempo. Inténtelo de nuevo en unos minutos."
   ai_question_required: 'Escriba su pregunta sobre la captura.'
@@ -288,6 +298,7 @@ guide:
   source_1: 'En <strong>Fuentes</strong>, use <strong>Capturar</strong> en la fuente que desea capturar. Consulte la respuesta guardada en <strong>Capturas de fuentes</strong>, o con <strong>Ver las capturas</strong> desde la fuente.'
   source_2: 'Repita la captura en otro momento y cree una entrada en <strong>Comparaciones de fuentes</strong>. Elija la captura de referencia en primera posición y la nueva captura en segunda posición.'
   source_3: 'En la página de detalle, haga clic en <strong>Recalcular la comparación</strong> para calcular las diferencias en ambos sentidos.'
+  source_4: '¿Una diferencia esperada (marca de tiempo, identificador de petición, lista ordenada de otra forma)? En <strong>Rutas modificadas</strong>, haga clic en <strong>Ignorar este campo</strong> para ignorarla en la fuente o en toda su colección. Las <strong>reglas de comparación</strong> del formulario de la fuente o de la colección también aceptan comodines (<code>items[*].updatedAt</code>), tolerancias (<code>number precio 1%</code>, <code>date fecha 5m</code>) y listas comparadas sin orden (<code>unordered items id</code>). Las planificaciones, notificaciones y análisis IA solo tienen en cuenta las diferencias restantes.'
   ai_title: 'Usar la IA en una comparación'
   ai_1: 'Configure un conector activo en el menú, sección <strong>Ajustes</strong>, en <a href="{url}">Conectores de IA</a>.'
   ai_2: 'En la ficha de la comparación, use <strong>Comparar con una IA</strong> para enviar las dos capturas completas, o <strong>Analizar los resultados de la comparación</strong> para enviar las diferencias calculadas por Capture State. En este segundo modo, las capturas idénticas se señalan sin llamar al proveedor.'
@@ -298,6 +309,7 @@ guide:
   group_2: 'Cree una segunda captura de la misma colección en otro momento.'
   group_3: 'En <strong>Comparaciones de colecciones</strong>, seleccione las dos colecciones de capturas, guarde la comparación y use <strong>Comparar las capturas</strong> para comparar los resultados fuente por fuente.'
   group_4: 'En la colección de fuentes, <strong>Conservación de las capturas</strong> fija cuántos días se guardan sus capturas; las más antiguas se eliminan cada noche, salvo las que siguen en uso (última captura de cada fuente, capturas comparadas, de referencia, comentadas con la IA o vinculadas a un escenario). Una captura idéntica a la anterior se marca <strong>Sin cambios</strong> y no guarda su contenido una segunda vez.'
+  group_5: "En <strong>Entornos</strong>, dé a la colección un entorno por destino (por ejemplo <code>staging</code> y <code>prod</code>) con sus variables, secretas o no. Escriba <code>'{{'baseUrl'}}'</code> en la URL, las cabeceras, las cookies, el cuerpo o los valores de un recorrido: cada captura pone el valor del entorno elegido, el primero por defecto. Los secretos se cifran, nunca se vuelven a mostrar y se enmascaran en lo que se envía a la IA, a la API y al MCP. <strong>Comparar dos entornos</strong>, en la colección, captura ambos y los compara fuente por fuente; una planificación puede hacer lo mismo en cada ejecución."
   mcp_title: 'Conectar un asistente de IA (MCP)'
   mcp_intro: 'El servidor MCP permite que un asistente de IA, como Claude Code o Claude Desktop, consulte sus colecciones, fuentes, capturas, comparaciones, planificaciones y notificaciones, y lance capturas o comparaciones cuando usted lo pida. Actúa con sus permisos: solo ve lo que usted ve aquí.'
   mcp_1: 'Cree un token en la página <a href="{url}">Tokens de acceso a la API</a> y cópielo: solo se muestra una vez. En los ejemplos siguientes, sustituya <code>cs_…</code> por ese token.'
@@ -411,11 +423,15 @@ detail:
   comparison_compute_later: 'Más tarde'
 
 schedule:
+  compared_environment_missing: "Entorno eliminado"
+  compared_environment_deleted: "El entorno comparado se ha eliminado."
+  compared_environment_not_captured: "No se pudo capturar nada en el entorno comparado."
   channels_none: 'Ninguno'
   channel_disabled: '{name} (desactivado)'
   notify:
     always: "En cada ejecución"
     problems: "Solo si hay un problema"
+    changes: 'Ante un problema o una diferencia significativa'
     never: "Nunca"
   check:
     rule_number: 'Regla {number}'
@@ -505,6 +521,7 @@ schedule:
     previous: 'Con la captura anterior'
     reference: 'Con una captura de referencia'
     source: 'Con otra fuente'
+    environment: "Con otro entorno"
     journey: "No aplicable a un recorrido"
     scenario: "No aplicable a un escenario"
   reference_placeholder: 'Elegir una captura'
@@ -525,6 +542,7 @@ schedule:
     failed: 'Error'
   summary_captures: '{count, plural, =0 {Ninguna captura} one {# captura} other {# capturas}}'
   summary_comparisons: '{count, plural, =0 {ninguna comparación} one {# comparación} other {# comparaciones}}'
+  summary_changed: '{count, plural, =0 {ninguna con diferencias} one {# con diferencias} other {# con diferencias}}'
   summary_comparisons_failed: '{count, plural, one {# comparación falló} other {# comparaciones fallaron}}'
   mode:
     quarter_hour: 'Cada 15 minutos'
@@ -869,3 +887,73 @@ channel:
     more: '{count, plural, one {y # más.} other {y # más.}}'
     subject_daily: 'Capture State · Resumen del día: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
     subject_weekly: 'Capture State · Resumen de la semana: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
+
+comparison_rules:
+  none: 'Ninguna regla'
+  changed_title: 'Rutas modificadas'
+  ignored_count: '{count, plural, one {# diferencia descartada por las reglas de comparación.} other {# diferencias descartadas por las reglas de comparación.}}'
+  no_changed_path: 'Ninguna diferencia significativa.'
+  more_paths: 'Solo se muestran las {max} primeras rutas.'
+  ignore_field: 'Ignorar este campo'
+  ignore_title: 'Ignorar este campo en las comparaciones'
+  path: 'Ruta que ignorar'
+  path_help: 'Las posiciones en las listas se sustituyen por <code>[*]</code>. Ruta exacta: {exact}.'
+  scope: 'Añadir la regla a'
+  scope_source: 'la fuente «{name}»'
+  scope_collection: 'la colección «{name}», para todas sus fuentes'
+  ignore_text: 'Esta comparación se recalcula de inmediato; las demás lo harán en su próximo cálculo. La regla se modifica o se quita en el formulario de la fuente o de la colección.'
+  ignore_submit: 'Ignorar'
+  ignored_source: 'La ruta {path} se ignora ahora para la fuente «{name}»; la comparación se ha recalculado.'
+  ignored_collection: 'La ruta {path} se ignora ahora para la colección «{name}»; la comparación se ha recalculado.'
+  error:
+    path: 'Línea {line}: ruta no válida (por ejemplo data.items[*].id o @headers.x-request-id).'
+    ignore: 'Línea {line}: escriba «ignore ruta».'
+    number: 'Línea {line}: escriba «number ruta 1%» o «number ruta 0.5».'
+    date: 'Línea {line}: escriba «date ruta 5m» (s, m, h o d).'
+    unordered: 'Línea {line}: escriba «unordered ruta» o «unordered ruta clave».'
+    kind: 'Línea {line}: la regla debe empezar por ignore, number, date o unordered.'
+    too_many: 'Línea {line}: {max} reglas como máximo.'
+    ignore_path: 'Esta ruta no se puede ignorar: compruebe cómo está escrita (por ejemplo data.items[*].id).'
+environment:
+  entity:
+    singular: "Entorno"
+    plural: "Entornos"
+  action:
+    compare: "Comparar dos entornos"
+    new: "Añadir un entorno"
+  name_help: "Por ejemplo staging o prod: letras, cifras, «_», «.» y «-»."
+  position: "Orden"
+  position_help: "El primer entorno de la colección es el predeterminado, para las capturas, las pruebas y los recorridos."
+  variables: "Variables"
+  variables_help: "Escriba '{{'nombre'}}' en la URL, las cabeceras, las cookies, la consulta, el cuerpo o las opciones de una fuente, o en los valores de un recorrido: el valor de este entorno lo sustituye en cada captura. Un valor secreto se cifra y nunca se vuelve a mostrar ni se envía a la IA, a la API o al MCP."
+  new_variable: "Añadir una variable"
+  variable_name: "Nombre"
+  variable_value: "Valor"
+  variable_secret: "Secreto"
+  secret_kept: "Valor guardado, déjelo vacío para conservarlo"
+  no_variable: "Ninguna variable"
+  variable_count: "{count, plural, =1 {1 variable} other {# variables}}{secrets, plural, =0 {} =1 {, de ellas 1 secreta} other {, de ellas # secretas}}"
+  secret: "secreto"
+  capture_help: "Las variables de este entorno se sustituyen en las peticiones; si no, el entorno predeterminado de la colección."
+  against: "{first} contra {second}"
+  compare_title: "Comparar dos entornos de {name}"
+  compare_intro: "{count, plural, =1 {La fuente de la colección se captura} other {Las # fuentes de la colección se capturan}} en el primer entorno y luego en el segundo, y cada fuente se compara consigo misma de un entorno a otro."
+  compare_needs_two: "La colección necesita al menos dos entornos para compararlos."
+  compare_first: "Entorno de referencia"
+  compare_second: "Entorno comparado"
+  compare_submit: "Capturar y comparar"
+  compare_help: "Se guardan dos colecciones de capturas, una por entorno, y la comparación de colecciones. Las fuentes que fallan se omiten."
+  flash:
+    compared: "{first} contra {second}: {created, plural, =0 {ninguna comparación creada} =1 {1 comparación creada} other {# comparaciones creadas}}{failed, plural, =0 {} =1 {, 1 fuente sin captura en ambos entornos} other {, # fuentes sin captura en ambos entornos}}."
+    not_captured: "No se pudo capturar ninguna fuente en uno de los entornos: no se ha comparado nada."
+  error:
+    name_taken: "Esta colección ya tiene un entorno con este nombre."
+    collection_required: "Elija la colección del entorno."
+    variable_name: "Nombre de variable no válido: letras, cifras, «_», «.» y «-», sin empezar por una cifra."
+    variable_twice: "Cada variable solo puede definirse una vez."
+    variable_length: "Un valor no puede superar {length} caracteres."
+    secret_required: "Dé un valor al nuevo secreto."
+    too_many: "Un entorno no puede tener más de {max} variables."
+    other_collection: "El entorno {environment} no pertenece a la colección {name}."
+    unknown_variable: "La variable '{{'{variable}'}}' de la fuente {name} no existe en el entorno {environment}."
+    same: "Elija dos entornos diferentes."

@@ -2,7 +2,14 @@
 
 namespace App\Controller\Admin;
 
+use App\Entity\Environment;
 use App\Entity\SourceGroup;
+use App\Environment\EnvironmentComparison;
+use App\Translation\UserRuntimeException;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use App\Entity\User;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
@@ -18,6 +25,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
@@ -57,11 +65,74 @@ class SourceGroupCrudController extends AbstractCrudController
             ->setIcon('fa fa-layer-group')
             ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
 
+        $environments = Action::new('groupEnvironments', 'environment.entity.plural')
+            ->setIcon('fa fa-server')
+            ->linkToRoute('admin_environment_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
+        $compareEnvironments = Action::new('compareEnvironments', 'environment.action.compare')
+            ->setIcon('fa fa-code-compare')
+            ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getId()])
+            ->displayIf(static fn (SourceGroup $group): bool => $group->getEnvironments()->count() >= 2);
+
         return parent::configureActions($actions)
             ->add(Crud::PAGE_DETAIL, $sources)
             ->add(Crud::PAGE_DETAIL, $captures)
+            ->add(Crud::PAGE_DETAIL, $environments)
+            ->add(Crud::PAGE_DETAIL, $compareEnvironments)
             ->add(Crud::PAGE_INDEX, $sources)
             ->add(Crud::PAGE_INDEX, $captures);
+    }
+
+    /**
+     * "Staging against prod" in one click: the collection captured in both
+     * environments, then compared source by source, see EnvironmentComparison.
+     */
+    #[AdminRoute('/{id}/compare-environments', name: 'compare_environments', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
+    public function compareEnvironments(Request $request, int $id, EnvironmentComparison $comparison): Response
+    {
+        $doctrine = $this->container->get('doctrine');
+        // Queries, unlike find(), always go through the capture_access filter.
+        $group = $doctrine->getRepository(SourceGroup::class)->findOneBy(['id' => $id]) ?? throw $this->createNotFoundException();
+        $environments = $group->getEnvironments()->toArray();
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('compare_environments_'.$id, $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException();
+            }
+            $pick = static fn (string $field): ?Environment => array_values(array_filter($environments, static fn (Environment $environment): bool => (string) $environment->getId() === $request->request->getString($field)))[0] ?? null;
+            $first = $pick('first');
+            $second = $pick('second');
+            if ($first === null || $second === null) {
+                throw $this->createNotFoundException();
+            }
+            try {
+                ['comparison' => $result, 'compared' => $compared, 'failed' => $failed, 'errors' => $errors] = $comparison->compare($first, $second, (string) $group->getName());
+            } catch (UserRuntimeException $exception) {
+                $this->addFlash('danger', $this->errorMessage($exception));
+
+                return $this->redirectToRoute('admin_source_group_compare_environments', ['id' => $id]);
+            }
+            foreach (array_slice($errors, 0, 5) as $error) {
+                $this->addFlash('warning', $error);
+            }
+            if ($result === null) {
+                $this->flash('danger', 'environment.flash.not_captured');
+
+                return $this->redirectToRoute('admin_source_group_compare_environments', ['id' => $id]);
+            }
+            $this->flash($failed > 0 ? 'warning' : 'success', 'environment.flash.compared', [
+                'first' => (string) $first->getName(), 'second' => (string) $second->getName(), 'created' => $compared, 'failed' => $failed,
+            ]);
+
+            return $this->redirect($this->container->get(AdminUrlGenerator::class)
+                ->setController(SourceGroupComparisonCrudController::class)
+                ->setAction(Action::DETAIL)
+                ->setEntityId($result->getId())
+                ->generateUrl());
+        }
+
+        return $this->render('admin/environment/compare.html.twig', [
+            'group' => $group,
+            'environments' => $environments,
+        ]);
     }
 
     public function configureFilters(Filters $filters): Filters
@@ -97,6 +168,8 @@ class SourceGroupCrudController extends AbstractCrudController
                     ->formatValue(fn (?int $days): string => $days === null
                         ? $this->trans('field.retention_forever')
                         : $this->trans('field.retention_value', ['days' => $days])),
+                TextareaField::new('comparisonRulesText', 'field.comparison_rules')
+                    ->setTemplatePath('admin/field/comparison_rules.html.twig'),
                 DateTimeField::new('createdAt', 'field.created_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
                 AssociationField::new('sources', 'field.sources'),
@@ -111,6 +184,12 @@ class SourceGroupCrudController extends AbstractCrudController
                 ->setRequired(false)
                 ->setHelp('field.retention_days_help')
                 ->setFormTypeOption('attr', ['min' => 1, 'max' => SourceGroup::MAX_RETENTION_DAYS, 'placeholder' => 30]),
+            // Shared by every source of the collection, see App\Comparison\ComparisonRules.
+            TextareaField::new('comparisonRulesText', 'field.comparison_rules')
+                ->setRequired(false)
+                ->setNumOfRows(5)
+                ->setHelp('field.comparison_rules_group_help')
+                ->setFormTypeOption('attr', ['placeholder' => "ignore data.meta.generatedAt\nnumber items[*].price 1%\ndate **.updatedAt 5m\nunordered items id", 'spellcheck' => 'false', 'class' => 'font-monospace']),
         ];
     }
 }
