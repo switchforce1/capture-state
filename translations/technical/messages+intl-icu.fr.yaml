@@ -347,6 +347,7 @@ api:
   error:
     unauthorized: 'Jeton d’accès manquant, inconnu ou expiré.'
     not_found: 'Ressource introuvable ({resource}).'
+    ambiguous_environment: "Plusieurs environnements visibles s’appellent {name} : désignez-le par son identifiant."
     invalid_parameter: 'Paramètre invalide : {parameter}.'
     invalid_json: 'Le corps de la requête n’est pas un JSON valide.'
     rate_limited: 'Trop de requêtes. Réessayez dans {seconds} secondes.'

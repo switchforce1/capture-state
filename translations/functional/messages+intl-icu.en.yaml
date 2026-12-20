@@ -47,8 +47,10 @@ entity:
     plural: 'Organizations'
 
 field:
+  default_environment_help: "Used by the collection’s captures, tests, journeys and schedules when no environment is chosen; among yours and those shared with you. Empty: sources are sent as they are."
+  default_environment: "Default environment"
   schedule_environment: "Environment"
-  schedule_environment_help: "Its variables are substituted in the requests; the collection’s default one if empty."
+  schedule_environment_help: "Its variables are substituted in the requests; the collection’s default environment if empty."
   schedule_compared_environment: "Compared environment"
   schedule_compared_environment_help: "Each run captures in both environments and compares them source by source."
   schedule_notify: "Notifications"
@@ -147,7 +149,6 @@ flash:
   analysis_deleted: 'Analysis removed from the history.'
 
 error:
-  schedule_environment_mismatch: "The environment must belong to the scheduled collection."
   schedule_compared_environment_required: "Choose the environment to compare."
   schedule_compared_environment_same: "Choose an environment other than the first one."
   ai_comparison_question_required: "Write your question about the comparison."
@@ -309,7 +310,7 @@ guide:
   group_2: 'Create a second capture of the same collection at another time.'
   group_3: 'In <strong>Collection comparisons</strong>, select both capture collections, save the comparison, then use <strong>Compare the captures</strong> to compare the results source by source.'
   group_4: 'In the source collection, <strong>Capture retention</strong> sets how many days its captures are kept; older ones are deleted every night, except those still in use (last capture of each source, captures that are compared, used as a reference, discussed with the AI or linked from a scenario). A capture identical to the previous one is marked <strong>Unchanged</strong> and does not store its content a second time.'
-  group_5: "In <strong>Environments</strong>, give the collection one environment per target (for instance <code>staging</code> and <code>prod</code>) with its variables, secret or not. Write <code>'{{'baseUrl'}}'</code> in the URL, headers, cookies, body or a journey’s values: each capture puts in the value of the chosen environment, the first one by default. Secrets are encrypted, never shown again, and masked in what is sent to the AI, the API and the MCP server. <strong>Compare two environments</strong>, on the collection, captures both and compares them source by source; a schedule can do the same on each run."
+  group_5: "In <strong>Environments</strong>, create one environment per target (for instance <code>staging</code> and <code>prod</code>) with its variables, secret or not. It is yours and can be shared with an organization, one of its groups, or both. Write <code>'{{'baseUrl'}}'</code> in the URL, headers, cookies, body or a journey’s values, then choose the collection’s <strong>Default environment</strong>: each capture puts in the value of the chosen environment, the default one otherwise. Secrets are encrypted, never shown again, and masked in what is sent to the AI, the API and the MCP server. <strong>Compare two environments</strong>, on the collection, captures both and compares them source by source; a schedule can do the same on each run."
   mcp_title: 'Connect an AI assistant (MCP)'
   mcp_intro: 'The MCP server lets an AI assistant, such as Claude Code or Claude Desktop, browse your collections, sources, captures, comparisons, schedules and notifications, and start captures or comparisons when you ask. It acts with your rights: it only sees what you see here.'
   mcp_1: 'Create a token on the <a href="{url}">API access tokens</a> page and copy it: it is shown only once. In the examples below, replace <code>cs_…</code> with that token.'
@@ -915,18 +916,30 @@ comparison_rules:
     too_many: 'Line {line}: at most {max} rules.'
     ignore_path: 'This path cannot be ignored: check how it is written (for instance data.items[*].id).'
 environment:
+  team_help: "Optional: keeps it for this group’s members (and its organization’s owner), which then sets the organization."
+  organization_help: "Optional: shares the environment with the organization’s members. Otherwise only you see it."
   entity:
     singular: "Environment"
     plural: "Environments"
   action:
     compare: "Compare two environments"
     new: "Add an environment"
-  name_help: "For instance staging or prod: letters, digits, “_”, “.” and “-”."
-  position: "Order"
-  position_help: "The collection’s first environment is the default one, for captures, tests and journeys."
+  name_help: "For instance staging or prod: letters, digits, “_”, “.” and “-”. Two environments may share a name if they are shared differently."
   variables: "Variables"
   variables_help: "Write '{{'name'}}' in a source’s URL, headers, cookies, query, body or options, or in a journey’s values: this environment’s value replaces it on each capture. A secret value is encrypted, never shown again nor sent to the AI, the API or the MCP server."
   new_variable: "Add a variable"
+  edit_variable: "Edit the variable"
+  remove_variable: "Remove the variable"
+  variable_apply: "Apply"
+  variable_actions: "Actions"
+  variable_secret_help: "Encrypted, never shown again nor sent to the AI, the API or MCP."
+  variables_pending: "Variables changed: save the environment to apply the changes."
+  leave_title: "Unsaved changes"
+  leave_text: "The changes to this environment, its variables included, will be lost if you leave the page. Do you want to save them?"
+  leave_stay: "Stay on the page"
+  leave_discard: "Leave without saving"
+  leave_save: "Save and leave"
+  leave_failed: "Saving failed: try again or stay on the page."
   variable_name: "Name"
   variable_value: "Value"
   variable_secret: "Secret"
@@ -938,7 +951,7 @@ environment:
   against: "{first} against {second}"
   compare_title: "Compare two environments of {name}"
   compare_intro: "{count, plural, =1 {The collection’s source is captured} other {The collection’s # sources are captured}} in the first environment, then in the second, and each source is compared with itself from one environment to the other."
-  compare_needs_two: "The collection needs at least two environments to compare them."
+  compare_needs_two: "At least two environments, yours or shared with you, are needed to compare them."
   compare_first: "Reference environment"
   compare_second: "Compared environment"
   compare_submit: "Capture and compare"
@@ -947,13 +960,10 @@ environment:
     compared: "{first} against {second}: {created, plural, =0 {no comparison created} =1 {1 comparison created} other {# comparisons created}}{failed, plural, =0 {} =1 {, 1 source without a capture in both environments} other {, # sources without a capture in both environments}}."
     not_captured: "No source could be captured in one of the environments: nothing was compared."
   error:
-    name_taken: "This collection already has an environment with this name."
-    collection_required: "Choose the environment’s collection."
     variable_name: "Invalid variable name: letters, digits, “_”, “.” and “-”, not starting with a digit."
     variable_twice: "Each variable can only be defined once."
     variable_length: "A value cannot exceed {length} characters."
     secret_required: "Give the new secret a value."
     too_many: "An environment cannot have more than {max} variables."
-    other_collection: "The environment {environment} does not belong to the collection {name}."
     unknown_variable: "The variable '{{'{variable}'}}' of the source {name} does not exist in the environment {environment}."
     same: "Choose two different environments."

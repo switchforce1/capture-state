@@ -34,13 +34,7 @@ final class ApiNormalizer
       'organization' => $group->getOrganizationName(),
       'team' => $group->getTeamName(),
       'source_count' => $group->getSources()->count(),
-      // The default one first; secrets by name only.
-      'environments' => array_values(array_map(static fn (Environment $environment): array => [
-        'id' => $environment->getId(),
-        'name' => $environment->getName(),
-        'variables' => (object) $environment->getVariables(),
-        'secret_names' => $environment->getSecretNames(),
-      ], $group->getEnvironments()->toArray())),
+      'default_environment' => $group->getDefaultEnvironment() === null ? null : ['id' => $group->getDefaultEnvironment()->getId(), 'name' => $group->getDefaultEnvironment()->getName()],
       'created_at' => self::date($group->getCreatedAt()),
       'updated_at' => self::date($group->getUpdatedAt()),
     ];
@@ -49,6 +43,21 @@ final class ApiNormalizer
     }
 
     return $data;
+  }
+
+  /** @return array<string, mixed> plain variables only: secrets by name, never their value */
+  public function environment(Environment $environment): array
+  {
+    return [
+      'id' => $environment->getId(),
+      'name' => $environment->getName(),
+      'owner' => $environment->getOwner()?->getUserIdentifier(),
+      'organization' => $environment->getOrganization()?->getName(),
+      'team' => $environment->getTeam()?->getName(),
+      'variables' => (object) $environment->getVariables(),
+      'secret_names' => $environment->getSecretNames(),
+      'updated_at' => self::date($environment->getUpdatedAt()),
+    ];
   }
 
   /** @return array<string, mixed> */

@@ -66,7 +66,7 @@ final class RunCaptureScheduleHandlerCest
     $group = new SourceGroup()->setName('Shop');
     $staging = new Environment()->setName('staging');
     $prod = new Environment()->setName('prod');
-    $group->addEnvironment($staging)->addEnvironment($prod);
+    $group->setDefaultEnvironment($staging);
     $source = new Source()->setLabel('Orders')->setUrl('{{baseUrl}}/orders');
     $group->addSource($source);
     $schedule = new CaptureSchedule()

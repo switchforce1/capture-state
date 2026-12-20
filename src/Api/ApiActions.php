@@ -9,7 +9,6 @@ use App\Builder\SourceGroupCaptureBuilder;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\CaptureSchedule;
 use App\Entity\Environment;
-use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
@@ -50,7 +49,7 @@ final class ApiActions
   public function captureSource(User $user, mixed $sourceId, mixed $environment = null): array
   {
     $source = $this->reader->findSource($sourceId);
-    $chosen = self::environment($source->getSourceGroup(), $environment);
+    $chosen = $this->environment($user, $environment);
     $this->consume($user);
     try {
       $snapshot = $this->snapshotBuilder->buildSnapshot($source, null, $chosen);
@@ -70,7 +69,7 @@ final class ApiActions
   public function captureCollection(User $user, mixed $collectionId, mixed $name = null, mixed $environment = null): array
   {
     $group = $this->reader->findCollection($collectionId);
-    $chosen = self::environment($group, $environment);
+    $chosen = $this->environment($user, $environment);
     $name = self::text($name, 'name') ?? sprintf('%s · %s', $group->getName(), (new \DateTimeImmutable())->format('Y-m-d H:i'));
     $this->consume($user);
     $groupSnapshot = (new SourceGroupSnapshot())->setSourceGroup($group)->setName($name)->setEnvironment($chosen);
@@ -88,21 +87,21 @@ final class ApiActions
   }
 
   /**
-   * Captures a collection in two of its environments and compares them source by
-   * source, the first one as reference: "staging against prod" in one call.
+   * Captures a collection in two environments and compares them source by source,
+   * the first one as reference: "staging against prod" in one call.
    */
   public function compareEnvironments(User $user, mixed $collectionId, mixed $first, mixed $second, mixed $reason = null): array
   {
     $group = $this->reader->findCollection($collectionId);
-    $firstEnvironment = self::environment($group, $first, 'first') ?? throw ApiException::invalid('first');
-    $secondEnvironment = self::environment($group, $second, 'second') ?? throw ApiException::invalid('second');
+    $firstEnvironment = $this->environment($user, $first, 'first') ?? throw ApiException::invalid('first');
+    $secondEnvironment = $this->environment($user, $second, 'second') ?? throw ApiException::invalid('second');
     if ($firstEnvironment === $secondEnvironment) {
       throw ApiException::invalid('second');
     }
     $reason = self::text($reason, 'reason') ?? (string) $group->getName();
     $this->consume($user);
     try {
-      $result = ($this->environmentComparison ?? throw new \LogicException('No environment comparison.'))->compare($firstEnvironment, $secondEnvironment, $reason);
+      $result = ($this->environmentComparison ?? throw new \LogicException('No environment comparison.'))->compare($group, $firstEnvironment, $secondEnvironment, $reason);
     } catch (\RuntimeException $exception) {
       throw new ApiException(422, 'capture_failed', 'api.error.capture_failed', details: [$this->message($exception)]);
     }
@@ -204,22 +203,10 @@ final class ApiActions
     return $exception instanceof TranslatableInterface ? $exception->trans($this->translator) : $exception->getMessage();
   }
 
-  /** An environment of the collection by its name or id; null when none is asked, for the default one. */
-  private static function environment(?SourceGroup $group, mixed $value, string $parameter = 'environment'): ?Environment
+  /** An environment the user sees, by id or name; null when none is asked, for the collection's default one. */
+  private function environment(User $user, mixed $value, string $parameter = 'environment'): ?Environment
   {
-    if ($value === null || $value === '') {
-      return null;
-    }
-    if (!is_string($value) && !is_int($value)) {
-      throw ApiException::invalid($parameter);
-    }
-    foreach ($group?->getEnvironments() ?? [] as $environment) {
-      if ($environment->getName() === (string) $value || (string) $environment->getId() === (string) $value) {
-        return $environment;
-      }
-    }
-
-    throw ApiException::notFound('environment');
+    return $value === null || $value === '' ? null : $this->reader->findEnvironment($user, $value, $parameter);
   }
 
   private static function text(mixed $value, string $parameter): ?string

@@ -22,22 +22,13 @@ final class EnvironmentResolver
   /** Secrets shorter than this are not masked: they would hide too much of the text. */
   private const int MIN_MASKED_LENGTH = 4;
 
-  /** @throws UserRuntimeException when the environment belongs to another collection */
+  /** The environment chosen, else the default one of the source's collection, else none. */
   public function environmentFor(Source $source, ?Environment $chosen = null): ?Environment
   {
-    $group = $source->getSourceGroup();
-    if ($chosen !== null) {
-      if ($group === null || $chosen->getSourceGroup() !== $group) {
-        throw new UserRuntimeException('environment.error.other_collection', ['name' => (string) $source->getLabel(), 'environment' => (string) $chosen->getName()]);
-      }
-
-      return $chosen;
-    }
-
-    return $group?->getDefaultEnvironment();
+    return $chosen ?? $source->getSourceGroup()?->getDefaultEnvironment();
   }
 
-  /** @throws UserRuntimeException for an unknown variable or an environment of another collection */
+  /** @throws UserRuntimeException for a variable the environment does not define */
   public function request(Source $source, ?Environment $chosen = null): SourceRequest
   {
     $environment = $this->environmentFor($source, $chosen);

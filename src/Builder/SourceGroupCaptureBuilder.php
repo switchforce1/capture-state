@@ -42,7 +42,7 @@ class SourceGroupCaptureBuilder
 
   /**
    * @param iterable<Source> $sources
-   * @param Environment|null $environment for the sources of its collection; null for their default one
+   * @param Environment|null $environment for every source; null for the default one of each source's collection
    *
    * @return array{snapshots: list<Snapshot>, errors: list<string>}
    */
@@ -52,9 +52,7 @@ class SourceGroupCaptureBuilder
     $errors = [];
     foreach ($sources as $source) {
       try {
-        // An environment is one of a collection: a source of another one takes its own default.
-        $chosen = $environment !== null && $environment->getSourceGroup() === $source->getSourceGroup() ? $environment : null;
-        $snapshot = $this->snapshotBuilder->buildSnapshot($source, null, $chosen);
+        $snapshot = $this->snapshotBuilder->buildSnapshot($source, null, $environment);
       } catch (UserRuntimeException $exception) {
         $errors[] = $exception->trans($this->translator);
         continue;

@@ -6,23 +6,24 @@ namespace App\Entity;
 
 use App\Repository\EnvironmentRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * An environment of a collection (dev, staging, prod): variables its sources use
- * as {{name}} in their URL, headers, cookies, query, body and options, and in
- * their journeys, see App\Environment\EnvironmentResolver. Secrets are variables
- * too, sealed in the database (type encrypted_text) and never shown, returned by
- * the API or the MCP server, nor sent to an AI. The first environment of a
- * collection, by position, is used when none is chosen.
+ * An environment (dev, staging, prod): variables that sources use as {{name}} in
+ * their URL, headers, cookies, query, body and options, and journeys in their
+ * values, see App\Environment\EnvironmentResolver. Secrets are variables too,
+ * sealed in the database (type encrypted_text) and never shown, returned by the
+ * API or the MCP server, nor sent to an AI.
+ *
+ * It belongs to the user who creates it and may be shared with an organization,
+ * a group of it, or both (a group always lies in its organization): the same
+ * access as a collection, see App\Security\CaptureAccessFilter. Any collection
+ * can use an environment its user sees; a collection's default one is chosen on it.
  */
 #[ORM\Entity(repositoryClass: EnvironmentRepository::class)]
 #[ORM\Table(name: 'environment')]
-#[ORM\UniqueConstraint(name: 'environment_group_name', columns: ['source_group_id', 'name'])]
 #[ORM\HasLifecycleCallbacks]
-#[UniqueEntity(fields: ['sourceGroup', 'name'], message: 'environment.error.name_taken', errorPath: 'name')]
 class Environment implements \Stringable
 {
   /** A variable name: letters, digits, _, - and dots, a letter or _ first. */
@@ -35,20 +36,23 @@ class Environment implements \Stringable
   #[ORM\Column]
   private ?int $id = null;
 
-  #[ORM\ManyToOne(inversedBy: 'environments')]
-  #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-  #[Assert\NotNull(message: 'environment.error.collection_required')]
-  private ?SourceGroup $sourceGroup = null;
-
   #[ORM\Column(length: 50)]
   #[Assert\NotBlank]
   #[Assert\Length(max: 50)]
   private ?string $name = null;
 
-  /** Order in the collection; the first one is used by default. */
-  #[ORM\Column(type: 'smallint', options: ['default' => 0])]
-  #[Assert\Range(min: 0, max: 999)]
-  private int $position = 0;
+  /** Who created it; it keeps access whatever it is shared with. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'CASCADE')]
+  private ?User $owner = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Organization $organization = null;
+
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Team $team = null;
 
   /** @var array<string, string>|null plain variables, name => value */
   #[ORM\Column(type: 'json', nullable: true)]
@@ -79,26 +83,17 @@ class Environment implements \Stringable
     $this->updatedAt = new \DateTimeImmutable();
   }
 
+  /** Its name and who shares it, as two environments may be named alike. */
   public function __toString(): string
   {
-    return sprintf('%s · %s', $this->sourceGroup?->getName() ?? '?', $this->name ?? '');
+    $scope = array_filter([$this->organization?->getName(), $this->team?->getName()]);
+
+    return $scope === [] ? (string) $this->name : sprintf('%s (%s)', $this->name, implode(' · ', $scope));
   }
 
   public function getId(): ?int
   {
     return $this->id;
-  }
-
-  public function getSourceGroup(): ?SourceGroup
-  {
-    return $this->sourceGroup;
-  }
-
-  public function setSourceGroup(?SourceGroup $sourceGroup): self
-  {
-    $this->sourceGroup = $sourceGroup;
-
-    return $this;
   }
 
   public function getName(): ?string
@@ -113,14 +108,65 @@ class Environment implements \Stringable
     return $this;
   }
 
-  public function getPosition(): int
+  /** The rule of collections: its owner; an organization's participants; a group's members and its organization's owner. */
+  public function isSharedWith(?User $user): bool
   {
-    return $this->position;
+    if ($user === null) {
+      return false;
+    }
+    if ($this->owner === $user) {
+      return true;
+    }
+    if ($this->organization === null) {
+      return false;
+    }
+    if ($this->organization->isManagedBy($user)) {
+      return true;
+    }
+
+    return $this->team !== null ? $this->team->getMembers()->contains($user) : $this->organization->hasParticipant($user);
   }
 
-  public function setPosition(?int $position): self
+  public function getOwner(): ?User
   {
-    $this->position = $position ?? 0;
+    return $this->owner;
+  }
+
+  public function setOwner(?User $owner): self
+  {
+    $this->owner = $owner;
+
+    return $this;
+  }
+
+  public function getOrganization(): ?Organization
+  {
+    return $this->organization;
+  }
+
+  /** Another organization leaves the group, which belongs to the former one. */
+  public function setOrganization(?Organization $organization): self
+  {
+    $this->organization = $organization;
+    if ($this->team !== null && $this->team->getOrganization() !== $organization) {
+      $this->team = null;
+    }
+
+    return $this;
+  }
+
+  public function getTeam(): ?Team
+  {
+    return $this->team;
+  }
+
+  /** A group brings its organization. */
+  public function setTeam(?Team $team): self
+  {
+    $this->team = $team;
+    if ($team !== null) {
+      $this->organization = $team->getOrganization();
+    }
 
     return $this;
   }

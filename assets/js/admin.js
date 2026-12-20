@@ -8,6 +8,7 @@ import { initAiChat } from './admin/ai-chat';
 import { initSourceTest } from './admin/source-test';
 import { initJourney } from './admin/journey';
 import { initScenario } from './admin/scenario';
+import { initEnvironment } from './admin/environment';
 import { initNotifications } from './admin/notifications';
 import { formatRawData } from './admin/raw-data';
 import { t, tPlural } from './admin/i18n';
@@ -20,6 +21,7 @@ initAiChat();
 initSourceTest();
 initJourney();
 initScenario();
+initEnvironment();
 initNotifications();
 
 formatRawData();

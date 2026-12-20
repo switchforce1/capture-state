@@ -10,6 +10,7 @@ use App\Builder\SourceGroupCaptureBuilder;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\Comparison;
 use App\Entity\Environment;
+use App\Entity\Organization;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -31,7 +32,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\FunctionalTester;
 
 /**
- * Environments of a collection: their secrets sealed and never shown again, and
+ * Environments: their secrets sealed and never shown again, shared like collections, and
  * "staging against prod", the collection captured in both then compared.
  */
 final class EnvironmentsCest
@@ -43,6 +44,7 @@ final class EnvironmentsCest
   private EntityManagerInterface $manager;
   private Connection $connection;
   private User $user;
+  private User $colleague;
   private SourceGroup $group;
   private Source $source;
   private string $marker;
@@ -57,11 +59,13 @@ final class EnvironmentsCest
     $this->marker = 'environments-'.bin2hex(random_bytes(6));
     $this->user = new User("$this->marker@example.test");
     $this->user->setPassword(password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]));
+    $this->colleague = new User("$this->marker-colleague@example.test");
+    $this->colleague->setPassword(password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]));
     $this->group = (new SourceGroup())->setName("$this->marker-collection");
     $this->group->setOwner($this->user);
     $this->source = (new Source())->setLabel("$this->marker-source")->setUrl('{{baseUrl}}/items')->setHeaders('{"Authorization": "Bearer {{token}}"}');
     $this->group->addSource($this->source);
-    foreach ([$this->user, $this->group, $this->source] as $entity) {
+    foreach ([$this->user, $this->colleague, $this->group, $this->source] as $entity) {
       $this->manager->persist($entity);
     }
     $this->manager->flush();
@@ -70,30 +74,29 @@ final class EnvironmentsCest
   public function _after(): void
   {
     $groupId = $this->group->getId();
+    $users = [$this->user->getId(), $this->colleague->getId()];
     $this->connection->executeStatement('DELETE FROM comparison WHERE source_id = ?', [$this->source->getId()]);
     $this->connection->executeStatement('DELETE FROM source_group_comparison WHERE source_group_snapshot1_id IN (SELECT id FROM source_group_snapshot WHERE source_group_id = ?)', [$groupId]);
     $this->connection->executeStatement('DELETE FROM snapshot WHERE source_id = ?', [$this->source->getId()]);
     $this->connection->executeStatement('DELETE FROM source_group_snapshot WHERE source_group_id = ?', [$groupId]);
-    $this->connection->executeStatement('DELETE FROM environment WHERE source_group_id = ?', [$groupId]);
     $this->connection->delete('source', ['id' => $this->source->getId()]);
     $this->connection->delete('source_group', ['id' => $groupId]);
-    $this->connection->delete('app_user', ['id' => $this->user->getId()]);
+    $this->connection->executeStatement('DELETE FROM environment WHERE owner_id IN (?, ?)', $users);
+    $this->connection->executeStatement('DELETE FROM organization WHERE owner_id IN (?, ?)', $users);
+    $this->connection->executeStatement('DELETE FROM app_user WHERE id IN (?, ?)', $users);
     $this->kernel->shutdown();
   }
 
   public function secretsAreSealedAndNeverShownAgain(FunctionalTester $I): void
   {
     $client = $this->login();
-    $page = $client->request('GET', self::BASE_URL.'/admin/environment/new?sourceGroup='.$this->group->getId());
-    Assert::assertSame((string) $this->group->getId(), $page->filter('select[name="Environment[sourceGroup]"] option[selected]')->attr('value'));
+    $page = $client->request('GET', self::BASE_URL.'/admin/environment/new');
     $token = $page->filter('input[name="Environment[_token]"]')->attr('value');
 
     // The form's script adds the rows; posted here as it would send them.
-    $client->request('POST', self::BASE_URL.'/admin/environment/new?sourceGroup='.$this->group->getId(), ['Environment' => [
+    $client->request('POST', self::BASE_URL.'/admin/environment/new', ['Environment' => [
       '_token' => $token,
-      'sourceGroup' => (string) $this->group->getId(),
       'name' => 'staging',
-      'position' => '0',
       'variableEntries' => [
         ['name' => 'baseUrl', 'value' => 'https://staging.example.test'],
         ['name' => 'token', 'value' => 'sealed-staging-token', 'secret' => '1'],
@@ -101,8 +104,10 @@ final class EnvironmentsCest
     ], 'ea' => ['newForm' => ['btn' => 'saveAndReturn']]]);
     Assert::assertLessThan(400, $client->getResponse()->getStatusCode(), $client->getResponse()->getContent());
 
-    $row = $this->connection->fetchAssociative('SELECT id, variables, secrets FROM environment WHERE source_group_id = ?', [$this->group->getId()]);
+    $row = $this->connection->fetchAssociative('SELECT id, variables, secrets, organization_id, team_id FROM environment WHERE owner_id = ?', [$this->user->getId()]);
     Assert::assertNotFalse($row);
+    // Its creator's, shared with nobody.
+    Assert::assertSame([null, null], [$row['organization_id'], $row['team_id']]);
     Assert::assertSame(['baseUrl' => 'https://staging.example.test'], json_decode($row['variables'], true));
     Assert::assertStringStartsWith('cs-sealed:v1:', $row['secrets']);
     Assert::assertStringNotContainsString('sealed-staging-token', $row['secrets']);
@@ -122,11 +127,48 @@ final class EnvironmentsCest
     Assert::assertSame(['token' => 'sealed-staging-token'], $this->manager->find(Environment::class, $row['id'])->getSecrets());
   }
 
+  public function environmentsAreSharedLikeCollections(FunctionalTester $I): void
+  {
+    $environment = (new Environment())->setName('staging')->setOwner($this->user)->setVariables(['baseUrl' => 'https://staging.example.test']);
+    $this->manager->persist($environment);
+    $this->manager->flush();
+    $colleague = $this->login($this->colleague);
+
+    // Someone else's environment is neither listed nor opened.
+    $page = $colleague->request('GET', self::BASE_URL.'/admin/environment');
+    Assert::assertStringNotContainsString('staging.example.test', $page->html());
+    Assert::assertSame(0, $page->filter('td:contains("staging")')->count());
+    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    Assert::assertSame(404, $colleague->getResponse()->getStatusCode());
+
+    // Shared with an organization the colleague belongs to, it is listed and editable.
+    $organization = new Organization("$this->marker-org", $this->user);
+    $organization->addMember($this->colleague);
+    $this->manager->persist($organization);
+    $environment->setOrganization($organization);
+    $this->manager->flush();
+    $page = $colleague->request('GET', self::BASE_URL.'/admin/environment');
+    Assert::assertSame(1, $page->filter('td:contains("staging")')->count());
+    $edit = $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    Assert::assertSame(200, $colleague->getResponse()->getStatusCode());
+    // Only its creator changes whom it is shared with.
+    Assert::assertSame('disabled', $edit->filter('select[name="Environment[organization]"]')->attr('disabled'));
+    $owner = $this->login();
+    $edit = $owner->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    Assert::assertNull($edit->filter('select[name="Environment[organization]"]')->attr('disabled'));
+    Assert::assertContains("$this->marker-org", $edit->filter('select[name="Environment[organization]"] option')->each(static fn ($option): string => $option->text()));
+
+    // Back to its creator only, the colleague no longer reaches it.
+    $this->connection->executeStatement('UPDATE environment SET organization_id = NULL WHERE id = ?', [$environment->getId()]);
+    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId());
+    Assert::assertSame(404, $colleague->getResponse()->getStatusCode());
+  }
+
   public function twoEnvironmentsAreComparedInOneGo(FunctionalTester $I): void
   {
-    $staging = (new Environment())->setName('staging')->setPosition(0)->setVariables(['baseUrl' => 'https://staging.example.test'])->setSecrets(['token' => 'staging-token-1']);
-    $prod = (new Environment())->setName('prod')->setPosition(1)->setVariables(['baseUrl' => 'https://prod.example.test'])->setSecrets(['token' => 'prod-token-123']);
-    $this->group->addEnvironment($staging)->addEnvironment($prod);
+    $staging = (new Environment())->setName('staging')->setOwner($this->user)->setVariables(['baseUrl' => 'https://staging.example.test'])->setSecrets(['token' => 'staging-token-1']);
+    $prod = (new Environment())->setName('prod')->setOwner($this->user)->setVariables(['baseUrl' => 'https://prod.example.test'])->setSecrets(['token' => 'prod-token-123']);
+    $this->group->setDefaultEnvironment($staging);
     $this->manager->persist($staging);
     $this->manager->persist($prod);
     $this->manager->flush();
@@ -150,7 +192,7 @@ final class EnvironmentsCest
       new MockClock('2026-12-20 10:00'),
     );
 
-    $result = $comparison->compare($staging, $prod, 'Release');
+    $result = $comparison->compare($this->group, $staging, $prod, 'Release');
     Assert::assertSame(1, $result['compared']);
     Assert::assertSame(['https://staging.example.test/items', 'https://prod.example.test/items'], array_keys($sent));
     Assert::assertContains('Authorization: Bearer prod-token-123', $sent['https://prod.example.test/items']);
@@ -170,7 +212,9 @@ final class EnvironmentsCest
     $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId());
     Assert::assertCount(1, $page->filter('a[href*="/compare-environments"]'));
     $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId().'/compare-environments');
+    // The collection's default one first, as reference.
     Assert::assertSame(['staging', 'prod'], $page->filter('select[name="first"] option')->each(static fn ($option): string => $option->text()));
+    Assert::assertSame('staging', $page->filter('select[name="first"] option[selected]')->text());
     Assert::assertSame('prod', $page->filter('select[name="second"] option[selected]')->text());
     // The same environment twice is refused.
     $form = $page->filter('form[data-cs-compare-environments]')->form();
@@ -178,11 +222,11 @@ final class EnvironmentsCest
     Assert::assertStringContainsString('Choisissez deux environnements différents', $page->filter('.alert-danger')->text());
   }
 
-  private function login(): HttpBrowser
+  private function login(?User $user = null): HttpBrowser
   {
     $client = new HttpBrowser(HttpClient::create());
     $client->request('GET', self::BASE_URL.'/login');
-    $client->submitForm('Se connecter', ['_username' => $this->user->getUserIdentifier(), '_password' => self::PASSWORD]);
+    $client->submitForm('Se connecter', ['_username' => ($user ?? $this->user)->getUserIdentifier(), '_password' => self::PASSWORD]);
 
     return $client;
   }

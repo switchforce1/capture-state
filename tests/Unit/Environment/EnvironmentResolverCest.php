@@ -6,8 +6,11 @@ namespace Tests\Unit\Environment;
 
 use App\Builder\SnapshotBuilder;
 use App\Entity\Environment;
+use App\Entity\Organization;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
+use App\Entity\Team;
+use App\Entity\User;
 use App\Environment\EnvironmentResolver;
 use App\Factory\SnapshotFactory;
 use App\Translation\UserRuntimeException;
@@ -32,7 +35,7 @@ final class EnvironmentResolverCest
     $group->addSource($source);
     $resolver = new EnvironmentResolver();
 
-    // The first environment is the default one.
+    // The collection's default environment.
     $request = $resolver->request($source);
     $I->assertSame($staging, $request->environment);
     $I->assertSame('https://staging.example.test/orders?v=2', $request->url);
@@ -49,9 +52,35 @@ final class EnvironmentResolverCest
     (new SourceGroup())->setName('Other')->addSource($plain);
     $I->assertSame('https://api.example.test/{{id}}', $resolver->request($plain)->url);
     $I->assertNull($resolver->request($plain)->environment);
+    // Any environment may be chosen for it.
+    $plain->setUrl('{{baseUrl}}/ping');
+    $I->assertSame('https://prod.example.test/ping', $resolver->request($plain, $prod)->url);
+  }
 
-    // An environment of another collection is refused.
-    $I->expectThrowable(UserRuntimeException::class, static fn () => $resolver->request($plain, $prod));
+  public function isSharedLikeACollection(UnitTester $I): void
+  {
+    [$owner, $member, $teammate, $stranger, $orgOwner] = [new User('owner@example.test'), new User('member@example.test'), new User('teammate@example.test'), new User('stranger@example.test'), new User('boss@example.test')];
+    $organization = new Organization('Acme', $orgOwner);
+    $organization->addMember($member);
+    $team = new Team('Ops', $organization);
+    $team->addMember($teammate);
+    // As loaded from the database: the organization lists its groups.
+    new \ReflectionProperty(Organization::class, 'teams')->getValue($organization)->add($team);
+    $environment = (new Environment())->setName('prod')->setOwner($owner);
+
+    // Its creator only.
+    $I->assertSame([true, false, false, false, false], array_map($environment->isSharedWith(...), [$owner, $member, $teammate, $stranger, $orgOwner]));
+    // An organization's: its owner, members and the members of its groups.
+    $environment->setOrganization($organization);
+    $I->assertSame([true, true, true, false, true], array_map($environment->isSharedWith(...), [$owner, $member, $teammate, $stranger, $orgOwner]));
+    // A group's: its members and the organization's owner; the group brings its organization.
+    $environment->setOrganization(null)->setTeam($team);
+    $I->assertSame($organization, $environment->getOrganization());
+    $I->assertSame([true, false, true, false, true], array_map($environment->isSharedWith(...), [$owner, $member, $teammate, $stranger, $orgOwner]));
+    $I->assertSame('prod (Acme · Ops)', (string) $environment);
+    // Another organization leaves the group.
+    $environment->setOrganization(new Organization('Other', $orgOwner));
+    $I->assertNull($environment->getTeam());
   }
 
   public function capturesInTheChosenEnvironment(UnitTester $I): void
@@ -133,13 +162,13 @@ final class EnvironmentResolverCest
   private function group(): array
   {
     $group = (new SourceGroup())->setName('Shop');
-    $staging = (new Environment())->setName('staging')->setPosition(0)
+    $staging = (new Environment())->setName('staging')
       ->setVariables(['baseUrl' => 'https://staging.example.test', 'version' => '2', 'tenant' => 'acme'])
       ->setSecrets(['token' => 's3cr3t-staging']);
-    $prod = (new Environment())->setName('prod')->setPosition(1)
+    $prod = (new Environment())->setName('prod')
       ->setVariables(['baseUrl' => 'https://prod.example.test', 'version' => '2', 'tenant' => 'acme'])
       ->setSecrets(['token' => 's3cr3t-production']);
-    $group->addEnvironment($staging)->addEnvironment($prod);
+    $group->setDefaultEnvironment($staging);
 
     return [$group, $staging, $prod];
   }

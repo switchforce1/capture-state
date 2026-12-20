@@ -1,0 +1,148 @@
+{# The variables of an environment as a table, edited in a modal by assets/js/admin/environment.js.
+   Each row holds the entry's real fields (same names as the collection), hidden once the script
+   runs; without it, they are edited in place. Nothing is saved before the environment is. #}
+{# EasyAdmin's collection_row, without the prototype it renders for its own collection script:
+   the widget renders it once, as a row of the table. #}
+{% block _Environment_variableEntries_row %}
+  {% set field = form.vars.ea_vars.field|default(null) %}
+  <div class="{{ field.columns ?? field.defaultColumns ?? '' }}">
+    <div class="mb-3 form-group{{ not valid ? ' has-error' }}">
+      {{- form_label(form) -}}
+      <div class="form-widget">
+        {{ form_widget(form) }}
+        {% if field.help ?? false %}
+          <small class="form-text form-help">{{ field.help|trans(label_translation_parameters, translation_domain)|raw }}</small>
+        {% endif %}
+        {{- form_errors(form) -}}
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block _Environment_variableEntries_widget %}
+  {% set prototype_name = prototype is defined ? prototype.vars.name : '' %}
+  <div class="cs-variables" data-cs-variables
+       data-prototype-name="{{ prototype_name }}"
+       data-pattern="{{ constant('App\\Entity\\Environment::NAME_PATTERN') }}"
+       data-max="{{ constant('App\\Entity\\Environment::MAX_VARIABLES') }}"
+       data-error-name="{{ 'environment.error.variable_name'|trans }}"
+       data-error-twice="{{ 'environment.error.variable_twice'|trans }}"
+       data-error-secret="{{ 'environment.error.secret_required'|trans }}"
+       data-error-max="{{ 'environment.error.too_many'|trans({max: constant('App\\Entity\\Environment::MAX_VARIABLES')}) }}"
+       data-title-new="{{ 'environment.new_variable'|trans }}"
+       data-title-edit="{{ 'environment.edit_variable'|trans }}"
+       data-secret-label="{{ 'environment.secret'|trans }}"
+       data-secret-kept="{{ 'environment.secret_kept'|trans }}">
+    <div class="table-responsive">
+      <table class="table datagrid cs-variables-table mb-0">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'environment.variable_name'|trans }}</th>
+            <th scope="col">{{ 'environment.variable_value'|trans }}</th>
+            <th scope="col" class="cs-variables-secret">{{ 'environment.variable_secret'|trans }}</th>
+            <th scope="col" class="cs-variables-actions"><span class="visually-hidden">{{ 'environment.variable_actions'|trans }}</span></th>
+          </tr>
+        </thead>
+        <tbody data-cs-variables-rows>
+          {% for entry in form %}
+            {{ block('cs_environment_variable_row') }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-body-secondary cs-variables-empty mb-0" data-cs-variables-empty{{ form|length > 0 ? ' hidden' }}>{{ 'environment.no_variable'|trans }}</p>
+    <p class="cs-variables-pending small mb-0" data-cs-variables-pending hidden role="status">{{ 'environment.variables_pending'|trans }}</p>
+
+    {% if allow_add|default(false) and not disabled and prototype is defined %}
+      <template data-cs-variables-prototype>
+        {%- set entry = prototype -%}
+        {{- block('cs_environment_variable_row') -}}
+      </template>
+      <button type="button" class="btn btn-secondary btn-sm cs-variables-add" data-cs-variable-add>
+        <i class="fa fa-plus" aria-hidden="true"></i> {{ 'environment.new_variable'|trans }}
+      </button>
+    {% endif %}
+
+    {# Its fields have no name: only the rows' fields are submitted. #}
+    <div class="modal fade" tabindex="-1" aria-labelledby="{{ id }}-modal-title" aria-hidden="true" data-cs-variable-modal>
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="{{ id }}-modal-title" data-cs-variable-title>{{ 'environment.new_variable'|trans }}</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-danger py-2" role="alert" data-cs-variable-error hidden></div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ id }}-modal-name">{{ 'environment.variable_name'|trans }}</label>
+              <input type="text" class="form-control font-monospace" id="{{ id }}-modal-name" data-cs-variable-field="name" placeholder="baseUrl" maxlength="64" spellcheck="false" autocomplete="off">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ id }}-modal-value">{{ 'environment.variable_value'|trans }}</label>
+              <input type="text" class="form-control" id="{{ id }}-modal-value" data-cs-variable-field="value" placeholder="https://staging.example.com" maxlength="{{ constant('App\\Entity\\Environment::MAX_VALUE_LENGTH') }}" spellcheck="false" autocomplete="off">
+            </div>
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="{{ id }}-modal-secret" data-cs-variable-field="secret">
+              <label class="form-check-label" for="{{ id }}-modal-secret">{{ 'environment.variable_secret'|trans }}</label>
+              <div class="form-text">{{ 'environment.variable_secret_help'|trans }}</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+            <button type="button" class="btn btn-primary" data-cs-variable-apply>{{ 'environment.variable_apply'|trans }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Leaving the edit page with unsaved changes, see assets/js/admin/environment.js. #}
+    <div class="modal fade" tabindex="-1" aria-labelledby="{{ id }}-leave-title" aria-hidden="true" data-cs-variables-leave>
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="{{ id }}-leave-title">{{ 'environment.leave_title'|trans }}</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-0">{{ 'environment.leave_text'|trans }}</p>
+            <div class="alert alert-danger py-2 mt-3 mb-0" role="alert" data-cs-leave-error hidden>{{ 'environment.leave_failed'|trans }}</div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'environment.leave_stay'|trans }}</button>
+            <button type="button" class="btn btn-outline-danger" data-cs-leave-discard>{{ 'environment.leave_discard'|trans }}</button>
+            <button type="button" class="btn btn-primary" data-cs-leave-save>{{ 'environment.leave_save'|trans }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block cs_environment_variable_row %}
+  {% set data = entry.vars.value is iterable ? entry.vars.value : {} %}
+  {% set name = data.name ?? '' %}
+  {% set secret = data.secret ?? false %}
+  {% set index = entry.vars.name %}
+  <tr data-cs-variable data-index="{{ index }}" data-saved-secret="{{ secret and (data.value ?? '') == '' and name != '' ? '1' : '0' }}">
+    <td>
+      <code class="cs-variable-display" data-cs-variable-show="name">{{ name != '' ? '{{' ~ name ~ '}}' }}</code>
+      <div class="cs-variable-input">{{ form_widget(entry.name, {attr: entry.name.vars.attr|merge({'aria-label': 'environment.variable_name'|trans})}) }}</div>
+    </td>
+    <td class="cs-variable-value">
+      <span class="cs-variable-display" data-cs-variable-show="value">{{ secret ? '••••••' : (data.value ?? '') }}</span>
+      <div class="cs-variable-input">{{ form_widget(entry.value, {attr: entry.value.vars.attr|merge({'aria-label': 'environment.variable_value'|trans})}) }}</div>
+    </td>
+    <td class="cs-variables-secret">
+      <span class="cs-variable-display" data-cs-variable-show="secret">{% if secret %}<span class="badge badge-secondary">{{ 'environment.secret'|trans }}</span>{% endif %}</span>
+      <div class="cs-variable-input">{{ form_widget(entry.secret, {label: false, attr: {'aria-label': 'environment.variable_secret'|trans}}) }}</div>
+    </td>
+    <td class="cs-variables-actions text-end text-nowrap">
+      <button type="button" class="btn btn-link btn-sm" data-cs-variable-edit title="{{ 'environment.edit_variable'|trans }}" aria-label="{{ 'environment.edit_variable'|trans }}">
+        <i class="fa fa-pen" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn btn-link btn-sm text-danger" data-cs-variable-remove title="{{ 'environment.remove_variable'|trans }}" aria-label="{{ 'environment.remove_variable'|trans }}">
+        <i class="fa fa-trash" aria-hidden="true"></i>
+      </button>
+    </td>
+  </tr>
+{% endblock %}
