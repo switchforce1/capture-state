@@ -8,6 +8,8 @@ use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
 use App\Repository\AiConnectorRepository;
 use App\Entity\CaptureSchedule;
+use Doctrine\ORM\QueryBuilder;
+use App\Entity\Environment;
 use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -450,8 +452,8 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield AssociationField::new('source', 'field.source')
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SOURCE])
       ->setColumns(12);
-    // The environments of the accessible collections, through the capture_access filter.
     yield AssociationField::new('environment', 'field.schedule_environment')
+      ->setQueryBuilder($this->environmentChoices(...))
       ->setFormTypeOption('row_attr', ['data-schedule-for' => 'captured'])
       ->setRequired(false)
       ->setHelp('field.schedule_environment_help')
@@ -466,6 +468,15 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SCENARIO])
       ->setHelp('field.schedule_scenario_help')
       ->setColumns(12);
+  }
+
+  /** Environments shared with the user, plus those the schedule already uses, see EnvironmentRepository::offeredTo(). */
+  private function environmentChoices(QueryBuilder $queryBuilder): QueryBuilder
+  {
+    $schedule = $this->getContext()?->getEntity()->getInstance();
+
+    return $this->container->get('doctrine')->getRepository(Environment::class)
+      ->offeredTo($queryBuilder, $this->getUser(), ...($schedule instanceof CaptureSchedule ? [$schedule->getEnvironment(), $schedule->getComparedEnvironment()] : []));
   }
 
   private function comparisonFields(): iterable
@@ -498,6 +509,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setHelp('field.schedule_compared_source_help')
       ->setColumns(12);
     yield AssociationField::new('comparedEnvironment', 'field.schedule_compared_environment')
+      ->setQueryBuilder($this->environmentChoices(...))
       ->setFormTypeOption('row_attr', ['data-schedule-for' => 'captured', 'data-schedule-compared-environment' => ''])
       ->setRequired(false)
       ->setHelp('field.schedule_compared_environment_help')

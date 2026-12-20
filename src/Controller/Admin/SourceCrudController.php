@@ -408,21 +408,22 @@ class SourceCrudController extends AbstractCrudController
             'test_url' => (clone $urls)->setAction('testEndpointAction')->generateUrl(),
             'capture_url' => (clone $urls)->setAction('createSnapshotAction')->generateUrl(),
             'environment' => $environment,
-            'environments' => $source->getSourceGroup()?->getEnvironments()->toArray() ?? [],
+            'environments' => $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->visible($this->getUser()),
         ]);
     }
 
-    /** The environment of the source's collection posted with a capture or a test, if any. */
+    /** The environment posted with a capture or a test, among those the user sees; none for the collection's default. */
     private function chosenEnvironment(Source $source, \Symfony\Component\HttpFoundation\Request $request): ?\App\Entity\Environment
     {
         $id = $request->request->getString('environment');
-        foreach ($source->getSourceGroup()?->getEnvironments() ?? [] as $environment) {
-            if ((string) $environment->getId() === $id) {
-                return $environment;
-            }
+        if (!ctype_digit($id)) {
+            return null;
         }
 
-        return null;
+        $environment = $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->findOneBy(['id' => (int) $id]);
+
+        // One shared with the user, or the collection's default one, which anyone who sees the collection may use.
+        return $environment !== null && ($environment->isSharedWith($this->getUser()) || $environment === $source->getSourceGroup()?->getDefaultEnvironment()) ? $environment : null;
     }
 
     /**

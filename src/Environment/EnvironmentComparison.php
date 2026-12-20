@@ -7,6 +7,7 @@ namespace App\Environment;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\Environment;
+use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Translation\UserRuntimeException;
@@ -14,9 +15,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
 
 /**
- * "Staging against prod" in one go: captures a collection in two of its
- * environments, then compares the captures source by source, the first
- * environment as capture 1. Sources that fail are skipped, as in any collection capture.
+ * "Staging against prod" in one go: captures a collection in two environments,
+ * then compares the captures source by source, the first environment as
+ * capture 1. Sources that fail are skipped, as in any collection capture.
  */
 final class EnvironmentComparison
 {
@@ -32,14 +33,10 @@ final class EnvironmentComparison
    * @return array{comparison: ?SourceGroupComparison, compared: int, failed: int, errors: list<string>}
    *         the collection comparison, null when one of the environments gave no capture
    *
-   * @throws UserRuntimeException when the environments are the same or of two collections
+   * @throws UserRuntimeException when both environments are the same
    */
-  public function compare(Environment $first, Environment $second, string $reason): array
+  public function compare(SourceGroup $group, Environment $first, Environment $second, string $reason): array
   {
-    $group = $first->getSourceGroup();
-    if ($group === null || $second->getSourceGroup() !== $group) {
-      throw new UserRuntimeException('environment.error.other_collection', ['name' => (string) $group?->getName(), 'environment' => (string) $second->getName()]);
-    }
     if ($first === $second) {
       throw new UserRuntimeException('environment.error.same');
     }

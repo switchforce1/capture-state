@@ -1200,7 +1200,7 @@ class DashboardCest
       Assert::assertSame([200, '2025-06-18', 'capture-state'], [$status, $body['result']['protocolVersion'], $body['result']['serverInfo']['name']]);
       Assert::assertSame(202, $call('POST', '/mcp', $token, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])[0]);
       $tools = array_column($mcp($token, 'tools/list')[1]['result']['tools'], null, 'name');
-      Assert::assertCount(24, $tools);
+      Assert::assertCount(25, $tools);
       Assert::assertTrue($tools['get_capture']['annotations']['readOnlyHint']);
       Assert::assertFalse($tools['capture_source']['annotations']['readOnlyHint']);
       $result = $mcp($token, 'tools/call', ['name' => 'get_capture', 'arguments' => ['capture_id' => $snapshot->getId()]])[1]['result'];

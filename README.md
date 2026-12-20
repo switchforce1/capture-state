@@ -199,7 +199,9 @@ Seules les différences restantes comptent : `mainData`, `revertData`, `changed`
 
 ## Environnements, variables et secrets
 
-Une collection de sources peut décrire plusieurs cibles, par exemple `staging` et `prod`, dans **Environnements** (ou **Environnements** depuis la fiche de la collection). Chacun porte des variables, simples ou secrètes ; le premier (champ **Ordre**) est celui par défaut. Une source les utilise sous la forme `{{nom}}` dans son URL, ses en-têtes, ses cookies, sa requête, son corps ou ses options, et un parcours dans les valeurs qu’il saisit, choisit ou visite :
+Un environnement (`staging`, `prod`…) se crée dans **Environnements**. Il ne dépend d’aucune collection : il appartient à l’utilisateur qui le crée et peut être partagé avec une de ses organisations, un de ses groupes, ou les deux (un groupe fixe son organisation), selon les mêmes règles qu’une collection de sources : tous les participants d’une organisation, ou les membres d’un groupe et le propriétaire de son organisation. Seul son créateur change ce partage ; ceux qui le voient peuvent modifier ses variables. Deux environnements peuvent porter le même nom s’ils sont partagés différemment.
+
+Chacun porte des variables, simples ou secrètes. Une source les utilise sous la forme `{{nom}}` dans son URL, ses en-têtes, ses cookies, sa requête, son corps ou ses options, et un parcours dans les valeurs qu’il saisit, choisit ou visite :
 
 ```text
 URL      {{baseUrl}}/orders?tenant={{tenant}}
@@ -207,9 +209,9 @@ En-tête  Authorization: Bearer {{token}}
 Parcours await page.fill('#password', '{{password}}')
 ```
 
-Chaque capture substitue les valeurs de l’environnement choisi, celui par défaut sinon : **Capturer**, **Tester le endpoint** (qui propose de changer d’environnement), une collection de captures, une planification, un scénario, un parcours, l’API (`environment` dans le corps de `POST …/capture`) et le MCP. Une variable absente de l’environnement fait échouer la capture avec son nom ; une collection sans environnement envoie ses sources telles quelles. La capture garde le nom de son environnement, et « la capture précédente », la déduplication et la conservation s’entendent par environnement.
+Une collection choisit son **Environnement par défaut** parmi ceux de l’utilisateur ou partagés avec lui ; quiconque voit la collection capture avec lui. Chaque capture substitue les valeurs de l’environnement choisi, celui par défaut sinon : **Capturer**, **Tester le endpoint** (qui propose de changer d’environnement), une collection de captures, une planification, un scénario, un parcours, l’API (`environment`, nom ou identifiant, dans le corps de `POST …/capture`) et le MCP. Une variable absente de l’environnement fait échouer la capture avec son nom ; sans environnement, les sources partent telles quelles. La capture garde le nom de son environnement, et « la capture précédente », la déduplication et la conservation s’entendent par environnement.
 
-Les secrets sont chiffrés en base (`encrypted_text`, comme les en-têtes des sources), jamais réaffichés : laissés vides, ils gardent leur valeur. Leur valeur est remplacée par `{{nom}}` dans tout ce qui part vers l’IA (fichiers, différences, vérifications, questions), dans les contenus, en-têtes et différences de l’API et du MCP, et dans les étapes d’un parcours. L’API ne donne d’un environnement que ses variables simples et les noms de ses secrets.
+Les secrets sont chiffrés en base (`encrypted_text`, comme les en-têtes des sources), jamais réaffichés : laissés vides, ils gardent leur valeur. Leur valeur est remplacée par `{{nom}}` dans tout ce qui part vers l’IA (fichiers, différences, vérifications, questions), dans les contenus, en-têtes et différences de l’API et du MCP, et dans les étapes d’un parcours. `GET /api/v1/environments` et l’outil MCP `list_environments` ne donnent d’un environnement que ses variables simples et les noms de ses secrets.
 
 **Comparer deux environnements**, sur la fiche de la collection, capture la collection dans les deux puis crée la comparaison de collections, source par source, le premier en référence ; `POST /api/v1/collections/{id}/compare-environments` (`first`, `second`) et l’outil MCP `compare_environments` font de même. Une planification d’une source ou d’une collection peut aussi comparer **Avec un autre environnement** à chaque exécution. Après la mise à jour, appliquez la migration `Version20261231100000` et redémarrez le worker (`docker compose restart worker`).
 

@@ -65,18 +65,13 @@ class SourceGroupCrudController extends AbstractCrudController
             ->setIcon('fa fa-layer-group')
             ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
 
-        $environments = Action::new('groupEnvironments', 'environment.entity.plural')
-            ->setIcon('fa fa-server')
-            ->linkToRoute('admin_environment_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
         $compareEnvironments = Action::new('compareEnvironments', 'environment.action.compare')
             ->setIcon('fa fa-code-compare')
-            ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getId()])
-            ->displayIf(static fn (SourceGroup $group): bool => $group->getEnvironments()->count() >= 2);
+            ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getId()]);
 
         return parent::configureActions($actions)
             ->add(Crud::PAGE_DETAIL, $sources)
             ->add(Crud::PAGE_DETAIL, $captures)
-            ->add(Crud::PAGE_DETAIL, $environments)
             ->add(Crud::PAGE_DETAIL, $compareEnvironments)
             ->add(Crud::PAGE_INDEX, $sources)
             ->add(Crud::PAGE_INDEX, $captures);
@@ -92,7 +87,13 @@ class SourceGroupCrudController extends AbstractCrudController
         $doctrine = $this->container->get('doctrine');
         // Queries, unlike find(), always go through the capture_access filter.
         $group = $doctrine->getRepository(SourceGroup::class)->findOneBy(['id' => $id]) ?? throw $this->createNotFoundException();
-        $environments = $group->getEnvironments()->toArray();
+        // Any environment the user sees, theirs or shared with them, see EnvironmentRepository.
+        $environments = $doctrine->getRepository(Environment::class)->visible($this->getUser());
+        // Its default one first, which anyone who sees the collection may capture with.
+        $default = $group->getDefaultEnvironment();
+        if ($default !== null) {
+            $environments = [$default, ...array_filter($environments, static fn (Environment $environment): bool => $environment !== $default)];
+        }
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('compare_environments_'.$id, $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
@@ -104,7 +105,7 @@ class SourceGroupCrudController extends AbstractCrudController
                 throw $this->createNotFoundException();
             }
             try {
-                ['comparison' => $result, 'compared' => $compared, 'failed' => $failed, 'errors' => $errors] = $comparison->compare($first, $second, (string) $group->getName());
+                ['comparison' => $result, 'compared' => $compared, 'failed' => $failed, 'errors' => $errors] = $comparison->compare($group, $first, $second, (string) $group->getName());
             } catch (UserRuntimeException $exception) {
                 $this->addFlash('danger', $this->errorMessage($exception));
 
@@ -129,9 +130,11 @@ class SourceGroupCrudController extends AbstractCrudController
                 ->generateUrl());
         }
 
+        // The default one as reference, the next one compared.
         return $this->render('admin/environment/compare.html.twig', [
             'group' => $group,
             'environments' => $environments,
+            'selected' => ['first' => $environments[0] ?? null, 'second' => $environments[1] ?? null],
         ]);
     }
 
@@ -168,6 +171,8 @@ class SourceGroupCrudController extends AbstractCrudController
                     ->formatValue(fn (?int $days): string => $days === null
                         ? $this->trans('field.retention_forever')
                         : $this->trans('field.retention_value', ['days' => $days])),
+                AssociationField::new('defaultEnvironment', 'field.default_environment')
+                    ->setSortable(false),
                 TextareaField::new('comparisonRulesText', 'field.comparison_rules')
                     ->setTemplatePath('admin/field/comparison_rules.html.twig'),
                 DateTimeField::new('createdAt', 'field.created_at'),
@@ -184,6 +189,12 @@ class SourceGroupCrudController extends AbstractCrudController
                 ->setRequired(false)
                 ->setHelp('field.retention_days_help')
                 ->setFormTypeOption('attr', ['min' => 1, 'max' => SourceGroup::MAX_RETENTION_DAYS, 'placeholder' => 30]),
+            // Those shared with the user, plus the one already chosen; none sends the sources as they are.
+            AssociationField::new('defaultEnvironment', 'field.default_environment')
+                ->setQueryBuilder(fn (QueryBuilder $queryBuilder): QueryBuilder => $this->container->get('doctrine')->getRepository(Environment::class)
+                    ->offeredTo($queryBuilder, $this->getUser(), $this->getContext()?->getEntity()->getInstance()?->getDefaultEnvironment()))
+                ->setRequired(false)
+                ->setHelp('field.default_environment_help'),
             // Shared by every source of the collection, see App\Comparison\ComparisonRules.
             TextareaField::new('comparisonRulesText', 'field.comparison_rules')
                 ->setRequired(false)

@@ -64,6 +64,12 @@ final class ApiController extends AbstractController
     return self::json200(['data' => $this->actions->compareEnvironments($user, $id, $body['first'] ?? null, $body['second'] ?? null, $body['reason'] ?? null)], 201);
   }
 
+  #[Route('/environments', name: 'environments', methods: ['GET'])]
+  public function environments(Request $request, #[CurrentUser] User $user): JsonResponse
+  {
+    return self::json200($this->reader->environments($user, $request->query->all()));
+  }
+
   #[Route('/sources', name: 'sources', methods: ['GET'])]
   public function sources(Request $request): JsonResponse
   {

@@ -250,12 +250,12 @@ final class CaptureScheduleCest
     ], $schedule->getChecks());
   }
 
-  public function comparesTwoEnvironmentsOfItsCollection(UnitTester $I): void
+  public function comparesTwoEnvironments(UnitTester $I): void
   {
     $group = new SourceGroup()->setName('Shop');
     $staging = new Environment()->setName('staging');
     $prod = new Environment()->setName('prod');
-    $group->addEnvironment($staging)->addEnvironment($prod);
+    $group->setDefaultEnvironment($staging);
     $messages = static function (CaptureSchedule $schedule) use (&$validator): array {
       $schedule->normalize();
 
@@ -274,8 +274,9 @@ final class CaptureScheduleCest
     // Against the default environment, the first one.
     $I->assertSame(['error.schedule_compared_environment_same'], $messages($schedule()->setComparedEnvironment($staging)));
     $I->assertSame([], $messages($schedule()->setComparedEnvironment($prod)));
-    $I->assertSame(['error.schedule_environment_mismatch'], $messages($schedule()->setComparedEnvironment(new Environment()->setName('prod')->setSourceGroup(new SourceGroup()))));
-    $I->assertSame(['error.schedule_environment_mismatch'], $messages($schedule()->setEnvironment(new Environment()->setName('x')->setSourceGroup(new SourceGroup()))->setComparedEnvironment($prod)));
+    // Any two environments, the collection's default left aside.
+    $I->assertSame([], $messages($schedule()->setEnvironment($prod)->setComparedEnvironment($staging)));
+    $I->assertSame(['error.schedule_compared_environment_same'], $messages($schedule()->setEnvironment($prod)->setComparedEnvironment($prod)));
 
     // Another mode forgets the compared environment.
     $other = $schedule()->setComparedEnvironment($prod)->setComparisonMode(CaptureSchedule::COMPARE_PREVIOUS);

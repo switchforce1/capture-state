@@ -418,16 +418,11 @@ class CaptureSchedule
 
       return;
     }
-    $group = $this->getTargetGroup();
-    if ($this->environment !== null && $this->environment->getSourceGroup() !== $group) {
-      $violation('error.schedule_environment_mismatch', 'environment');
-    }
     if ($this->comparisonMode === self::COMPARE_ENVIRONMENT) {
-      $base = $this->environment ?? $group?->getDefaultEnvironment();
+      // Any environment the user sees (the form lists only those); the first one is the collection's default when empty.
+      $base = $this->environment ?? $this->getTargetGroup()?->getDefaultEnvironment();
       if ($this->comparedEnvironment === null) {
         $violation('error.schedule_compared_environment_required', 'comparedEnvironment');
-      } elseif ($this->comparedEnvironment->getSourceGroup() !== $group) {
-        $violation('error.schedule_environment_mismatch', 'comparedEnvironment');
       } elseif ($this->comparedEnvironment === $base) {
         $violation('error.schedule_compared_environment_same', 'comparedEnvironment');
       }

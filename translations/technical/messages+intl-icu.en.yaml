@@ -347,6 +347,7 @@ api:
   error:
     unauthorized: 'Missing, unknown or expired access token.'
     not_found: 'Resource not found ({resource}).'
+    ambiguous_environment: "Several environments you can see are named {name}: give its id instead."
     invalid_parameter: 'Invalid parameter: {parameter}.'
     invalid_json: 'The request body is not valid JSON.'
     rate_limited: 'Too many requests. Try again in {seconds} seconds.'

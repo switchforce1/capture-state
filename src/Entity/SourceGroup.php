@@ -46,10 +46,10 @@ class SourceGroup
     #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: SourceGroupSnapshot::class, orphanRemoval: true)]
     private $sourceGroupSnapshots;
 
-    /** Its environments, the default one first, see Environment. */
-    #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: Environment::class)]
-    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
-    private Collection $environments;
+    /** The environment its captures use when none is chosen, see Environment; none sends its sources as they are. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Environment $defaultEnvironment = null;
 
   #[ORM\ManyToOne]
   private ?User $owner = null;
@@ -115,19 +115,19 @@ class SourceGroup
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
         $this->sourceGroupSnapshots = new ArrayCollection();
-        $this->environments = new ArrayCollection();
     }
 
-    /** @return Collection<int, Environment> */
-    public function getEnvironments(): Collection
-    {
-        return $this->environments;
-    }
-
-    /** The environment used when none is chosen: the first one, or none. */
+    /** The environment used when none is chosen, or none. */
     public function getDefaultEnvironment(): ?Environment
     {
-        return $this->environments->first() ?: null;
+        return $this->defaultEnvironment;
+    }
+
+    public function setDefaultEnvironment(?Environment $environment): self
+    {
+        $this->defaultEnvironment = $environment;
+
+        return $this;
     }
 
     public function getId(): ?int
@@ -207,16 +207,6 @@ class SourceGroup
     public function getSources(): Collection
     {
         return $this->sources;
-    }
-
-    public function addEnvironment(Environment $environment): self
-    {
-        if (!$this->environments->contains($environment)) {
-            $this->environments[] = $environment;
-            $environment->setSourceGroup($this);
-        }
-
-        return $this;
     }
 
     public function addSource(Source $source): self

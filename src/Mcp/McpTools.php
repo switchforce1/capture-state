@@ -120,6 +120,13 @@ final class McpTools
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->collections($arguments),
       ],
+      'list_environments' => [
+        'title' => 'List environments',
+        'description' => 'Environments the user owns or that are shared with them (organization, group): plain variables, secrets by name only. Sources use them as {{name}}; pass an environment\'s name or id to capture_source, capture_collection or compare_environments.',
+        'properties' => ['q' => ['type' => 'string', 'description' => 'Part of the name.']] + $page,
+        'readOnly' => true,
+        'run' => fn (User $user, array $arguments): array => $this->reader->environments($user, $arguments),
+      ],
       'get_collection' => [
         'title' => 'Get a source collection',
         'description' => 'A source collection with its sources.',
@@ -245,7 +252,7 @@ final class McpTools
       'capture_source' => [
         'title' => 'Capture a source',
         'description' => 'Sends the source\'s request now and records the response as a new capture. Limited per user.',
-        'properties' => ['source_id' => $id('Source id.'), 'environment' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name of an environment of the collection whose variables the requests use; its default one otherwise.']],
+        'properties' => ['source_id' => $id('Source id.'), 'environment' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name or id of an environment the user sees (list_environments) whose variables the requests use; the collection\'s default one otherwise.']],
         'required' => ['source_id'],
         'readOnly' => false,
         'openWorld' => true,
@@ -254,7 +261,7 @@ final class McpTools
       'capture_collection' => [
         'title' => 'Capture a collection',
         'description' => 'Captures every source of a collection now into a new capture collection; failing sources are skipped and listed in errors. Limited per user.',
-        'properties' => ['collection_id' => $id('Collection id.'), 'name' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Name of the capture collection; the collection name and the time by default.'], 'environment' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name of an environment of the collection whose variables the requests use; its default one otherwise.']],
+        'properties' => ['collection_id' => $id('Collection id.'), 'name' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Name of the capture collection; the collection name and the time by default.'], 'environment' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name or id of an environment the user sees (list_environments) whose variables the requests use; the collection\'s default one otherwise.']],
         'required' => ['collection_id'],
         'readOnly' => false,
         'openWorld' => true,
@@ -262,11 +269,11 @@ final class McpTools
       ],
       'compare_environments' => [
         'title' => 'Compare two environments',
-        'description' => 'Captures every source of a collection in two of its environments (for instance staging then prod) and compares them source by source, the first as reference. Limited per user.',
+        'description' => 'Captures every source of a collection in two environments (for instance staging then prod) and compares them source by source, the first as reference. Limited per user.',
         'properties' => [
           'collection_id' => $id('Collection id.'),
-          'first' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name of the reference environment.'],
-          'second' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name of the compared environment.'],
+          'first' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name or id of the reference environment.'],
+          'second' => ['type' => 'string', 'maxLength' => 50, 'description' => 'Name or id of the compared environment.'],
           'reason' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Why they are compared.'],
         ],
         'required' => ['collection_id', 'first', 'second'],

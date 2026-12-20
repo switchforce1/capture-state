@@ -47,8 +47,10 @@ entity:
     plural: 'Organizaciones'
 
 field:
+  default_environment_help: "Lo usan las capturas, pruebas, recorridos y planificaciones de la colección cuando no se elige ningún entorno; entre los suyos y los compartidos con usted. Vacío: las fuentes se envían tal cual."
+  default_environment: "Entorno predeterminado"
   schedule_environment: "Entorno"
-  schedule_environment_help: "Sus variables se sustituyen en las peticiones; el predeterminado de la colección si está vacío."
+  schedule_environment_help: "Sus variables se sustituyen en las peticiones; el entorno predeterminado de la colección si está vacío."
   schedule_compared_environment: "Entorno comparado"
   schedule_compared_environment_help: "Cada ejecución captura en ambos entornos y los compara fuente por fuente."
   schedule_notify: "Notificaciones"
@@ -147,7 +149,6 @@ flash:
   analysis_deleted: 'Análisis eliminado del historial.'
 
 error:
-  schedule_environment_mismatch: "El entorno debe pertenecer a la colección planificada."
   schedule_compared_environment_required: "Elija el entorno que comparar."
   schedule_compared_environment_same: "Elija un entorno distinto del primero."
   ai_comparison_question_required: "Escriba su pregunta sobre la comparación."
@@ -309,7 +310,7 @@ guide:
   group_2: 'Cree una segunda captura de la misma colección en otro momento.'
   group_3: 'En <strong>Comparaciones de colecciones</strong>, seleccione las dos colecciones de capturas, guarde la comparación y use <strong>Comparar las capturas</strong> para comparar los resultados fuente por fuente.'
   group_4: 'En la colección de fuentes, <strong>Conservación de las capturas</strong> fija cuántos días se guardan sus capturas; las más antiguas se eliminan cada noche, salvo las que siguen en uso (última captura de cada fuente, capturas comparadas, de referencia, comentadas con la IA o vinculadas a un escenario). Una captura idéntica a la anterior se marca <strong>Sin cambios</strong> y no guarda su contenido una segunda vez.'
-  group_5: "En <strong>Entornos</strong>, dé a la colección un entorno por destino (por ejemplo <code>staging</code> y <code>prod</code>) con sus variables, secretas o no. Escriba <code>'{{'baseUrl'}}'</code> en la URL, las cabeceras, las cookies, el cuerpo o los valores de un recorrido: cada captura pone el valor del entorno elegido, el primero por defecto. Los secretos se cifran, nunca se vuelven a mostrar y se enmascaran en lo que se envía a la IA, a la API y al MCP. <strong>Comparar dos entornos</strong>, en la colección, captura ambos y los compara fuente por fuente; una planificación puede hacer lo mismo en cada ejecución."
+  group_5: "En <strong>Entornos</strong>, cree un entorno por destino (por ejemplo <code>staging</code> y <code>prod</code>) con sus variables, secretas o no. Es suyo y puede compartirse con una organización, uno de sus grupos, o ambos. Escriba <code>'{{'baseUrl'}}'</code> en la URL, las cabeceras, las cookies, el cuerpo o los valores de un recorrido y elija el <strong>Entorno predeterminado</strong> de la colección: cada captura pone el valor del entorno elegido o, si no, el predeterminado. Los secretos se cifran, nunca se vuelven a mostrar y se enmascaran en lo que se envía a la IA, a la API y al MCP. <strong>Comparar dos entornos</strong>, en la colección, captura ambos y los compara fuente por fuente; una planificación puede hacer lo mismo en cada ejecución."
   mcp_title: 'Conectar un asistente de IA (MCP)'
   mcp_intro: 'El servidor MCP permite que un asistente de IA, como Claude Code o Claude Desktop, consulte sus colecciones, fuentes, capturas, comparaciones, planificaciones y notificaciones, y lance capturas o comparaciones cuando usted lo pida. Actúa con sus permisos: solo ve lo que usted ve aquí.'
   mcp_1: 'Cree un token en la página <a href="{url}">Tokens de acceso a la API</a> y cópielo: solo se muestra una vez. En los ejemplos siguientes, sustituya <code>cs_…</code> por ese token.'
@@ -915,18 +916,30 @@ comparison_rules:
     too_many: 'Línea {line}: {max} reglas como máximo.'
     ignore_path: 'Esta ruta no se puede ignorar: compruebe cómo está escrita (por ejemplo data.items[*].id).'
 environment:
+  team_help: "Opcional: lo reserva a los miembros de este grupo (y al propietario de su organización), que fija entonces la organización."
+  organization_help: "Opcional: comparte el entorno con los miembros de la organización. Si no, solo usted lo ve."
   entity:
     singular: "Entorno"
     plural: "Entornos"
   action:
     compare: "Comparar dos entornos"
     new: "Añadir un entorno"
-  name_help: "Por ejemplo staging o prod: letras, cifras, «_», «.» y «-»."
-  position: "Orden"
-  position_help: "El primer entorno de la colección es el predeterminado, para las capturas, las pruebas y los recorridos."
+  name_help: "Por ejemplo staging o prod: letras, cifras, «_», «.» y «-». Dos entornos pueden llamarse igual si se comparten de forma distinta."
   variables: "Variables"
   variables_help: "Escriba '{{'nombre'}}' en la URL, las cabeceras, las cookies, la consulta, el cuerpo o las opciones de una fuente, o en los valores de un recorrido: el valor de este entorno lo sustituye en cada captura. Un valor secreto se cifra y nunca se vuelve a mostrar ni se envía a la IA, a la API o al MCP."
   new_variable: "Añadir una variable"
+  edit_variable: "Modificar la variable"
+  remove_variable: "Quitar la variable"
+  variable_apply: "Aplicar"
+  variable_actions: "Acciones"
+  variable_secret_help: "Cifrada, nunca se vuelve a mostrar ni se envía a la IA, a la API ni al MCP."
+  variables_pending: "Variables modificadas: guarde el entorno para aplicar los cambios."
+  leave_title: "Cambios sin guardar"
+  leave_text: "Los cambios de este entorno, incluidas sus variables, se perderán si sale de la página. ¿Quiere guardarlos?"
+  leave_stay: "Quedarse en la página"
+  leave_discard: "Salir sin guardar"
+  leave_save: "Guardar y salir"
+  leave_failed: "No se pudo guardar: inténtelo de nuevo o quédese en la página."
   variable_name: "Nombre"
   variable_value: "Valor"
   variable_secret: "Secreto"
@@ -938,7 +951,7 @@ environment:
   against: "{first} contra {second}"
   compare_title: "Comparar dos entornos de {name}"
   compare_intro: "{count, plural, =1 {La fuente de la colección se captura} other {Las # fuentes de la colección se capturan}} en el primer entorno y luego en el segundo, y cada fuente se compara consigo misma de un entorno a otro."
-  compare_needs_two: "La colección necesita al menos dos entornos para compararlos."
+  compare_needs_two: "Se necesitan al menos dos entornos, suyos o compartidos con usted, para compararlos."
   compare_first: "Entorno de referencia"
   compare_second: "Entorno comparado"
   compare_submit: "Capturar y comparar"
@@ -947,13 +960,10 @@ environment:
     compared: "{first} contra {second}: {created, plural, =0 {ninguna comparación creada} =1 {1 comparación creada} other {# comparaciones creadas}}{failed, plural, =0 {} =1 {, 1 fuente sin captura en ambos entornos} other {, # fuentes sin captura en ambos entornos}}."
     not_captured: "No se pudo capturar ninguna fuente en uno de los entornos: no se ha comparado nada."
   error:
-    name_taken: "Esta colección ya tiene un entorno con este nombre."
-    collection_required: "Elija la colección del entorno."
     variable_name: "Nombre de variable no válido: letras, cifras, «_», «.» y «-», sin empezar por una cifra."
     variable_twice: "Cada variable solo puede definirse una vez."
     variable_length: "Un valor no puede superar {length} caracteres."
     secret_required: "Dé un valor al nuevo secreto."
     too_many: "Un entorno no puede tener más de {max} variables."
-    other_collection: "El entorno {environment} no pertenece a la colección {name}."
     unknown_variable: "La variable '{{'{variable}'}}' de la fuente {name} no existe en el entorno {environment}."
     same: "Elija dos entornos diferentes."

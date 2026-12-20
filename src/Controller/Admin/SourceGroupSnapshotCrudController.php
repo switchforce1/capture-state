@@ -83,7 +83,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             $sourceGroup = $sourceGroupSnapshot->getSourceGroup();
             $sources = $sourceGroup->getSources();
             // In the environment chosen for it, else the collection's default one.
-            $environment = $sourceGroupSnapshot->getEnvironment()?->getSourceGroup() === $sourceGroup ? $sourceGroupSnapshot->getEnvironment() : $sourceGroup->getDefaultEnvironment();
+            $environment = $sourceGroupSnapshot->getEnvironment() ?? $sourceGroup->getDefaultEnvironment();
             $sourceGroupSnapshot->setEnvironment($environment);
             /** @var Source $source */
             foreach ($sources as $source) {
@@ -126,8 +126,10 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             TextField::new('name', 'field.name'),
             TextField::new('code', 'field.code'),
             AssociationField::new('sourceGroup', 'field.source_group')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
-            // One of the collection's: checked when capturing, the default one otherwise.
+            // One shared with the user; the collection's default one otherwise.
             AssociationField::new('environment', 'environment.entity.singular')
+                ->setQueryBuilder(fn (\Doctrine\ORM\QueryBuilder $queryBuilder): \Doctrine\ORM\QueryBuilder => $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)
+                    ->offeredTo($queryBuilder, $this->getUser(), $this->getContext()?->getEntity()->getInstance()?->getEnvironment()))
                 ->setRequired(false)
                 ->setHelp('environment.capture_help')
                 ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
