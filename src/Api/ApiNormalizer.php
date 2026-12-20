@@ -11,6 +11,7 @@ use App\Entity\Comparison;
 use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
@@ -39,6 +40,12 @@ final class ApiNormalizer
       'updated_at' => self::date($group->getUpdatedAt()),
     ];
     if ($withSources) {
+      $data['folders'] = array_map(static fn (SourceFolder $folder): array => [
+        'id' => $folder->getId(),
+        'name' => $folder->getName(),
+        'parent_id' => $folder->getParent()?->getId(),
+        'path' => (string) $folder,
+      ], $group->getFolders()->toArray());
       $data['sources'] = array_map($this->source(...), $group->getSources()->toArray());
     }
 
@@ -70,6 +77,7 @@ final class ApiNormalizer
       'method' => $source->getMethod(),
       'url' => $source->getUrl(),
       'collection' => self::reference($source->getSourceGroup()),
+      'folder' => $source->getFolder() === null ? null : ['id' => $source->getFolder()->getId(), 'path' => (string) $source->getFolder()],
       'tags' => array_values(array_map(static fn ($tag): string => (string) $tag->getLabel(), $source->getTags()->toArray())),
       // Names only: the values often hold credentials.
       'header_names' => self::headerNames($source),

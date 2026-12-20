@@ -22,6 +22,8 @@ common:
   fold_all: 'Recolher tudo'
 
 menu:
+  fold: "Recolher {name}"
+  unfold: "Expandir {name}"
   home: 'Início'
   configuration: 'Configuração'
   settings: 'Definições'

@@ -1,0 +1,13 @@
+{# A source's collection, then its folder's path (App\Entity\SourceFolder) on the list. #}
+{% set source = entity.instance %}
+{% set group = source.sourceGroup %}
+{% if group %}
+  <a href="{{ path('admin_source_group_detail', {entityId: group.id}) }}">{{ group.name }}</a>
+  {% if source.folder and ea().crud.currentPage == 'index' %}
+    <a class="d-block small text-body-secondary text-decoration-none" href="{{ path('admin_source_group_detail', {entityId: group.id, folder: source.folder.id}) }}#folder-{{ source.folder.id }}">
+      <i class="fa fa-folder" aria-hidden="true"></i> {{ source.folderPath }}
+    </a>
+  {% endif %}
+{% else %}
+  <span class="badge badge-secondary">{{ 'label.null'|trans(domain: 'EasyAdminBundle') }}</span>
+{% endif %}

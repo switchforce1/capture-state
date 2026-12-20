@@ -107,6 +107,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkToDashboard('menu.home', 'fa fa-house');
 
         // The order follows the workflow: configure, capture, compare, then automate.
+        // Each section is a group the sidebar folds, see templates/admin/layout/_main_menu.html.twig.
         yield MenuItem::section('menu.configuration');
         yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');

@@ -2332,3 +2332,34 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-variables-enhanced [data-cs-variable] { cursor: default; }
 .cs-variables-pending { color: var(--bs-warning-text-emphasis, #997404); }
 .cs-variables-empty[hidden], .cs-variables-pending[hidden] { display: none; }
+/* Sidebar: foldable groups, see templates/admin/layout/_main_menu.html.twig. */
+.cs-menu-group-label { gap: .25rem; }
+.cs-menu-group-label .cs-menu-toggle { margin-inline-start: auto; }
+.cs-menu-group.is-folded > .ea-sidebar-group-items { display: none; }
+.cs-menu-toggle {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: .375rem;
+  background: transparent; color: inherit; opacity: .7; cursor: pointer;
+}
+.cs-menu-toggle:hover, .cs-menu-toggle:focus-visible { opacity: 1; background: rgba(127, 127, 127, .15); }
+.cs-menu-chevron { transition: transform .15s ease-in-out; }
+.cs-menu-toggle[aria-expanded="true"] .cs-menu-chevron { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .cs-menu-chevron { transition: none; } }
+
+/* Folders of a collection, see templates/admin/source_group/_folders.html.twig. */
+.cs-folders { display: grid; gap: .75rem; }
+.cs-folders-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.cs-folder-tree { list-style: none; margin: 0; padding: 0; }
+.cs-folder-tree .cs-folder-tree { margin-inline-start: .75rem; padding-inline-start: .75rem; border-inline-start: 1px solid var(--border-color); }
+.cs-folder > details > summary { display: flex; align-items: center; gap: .5rem; padding: .25rem .25rem; border-radius: .375rem; cursor: pointer; list-style: none; }
+.cs-folder > details > summary::-webkit-details-marker { display: none; }
+.cs-folder > details > summary:hover { background: rgba(127, 127, 127, .08); }
+.cs-folder > details:not([open]) > summary .fa-folder-open::before { content: "\f07b"; }
+.cs-folder-name { font-weight: 600; }
+.cs-folder-actions { margin-inline-start: auto; display: inline-flex; gap: .125rem; }
+.cs-folder-actions .btn { padding: .125rem .375rem; }
+.cs-folder.is-current > details > summary { background: rgba(var(--bs-primary-rgb, 13, 110, 253), .1); }
+.cs-folder-source { display: flex; align-items: center; gap: .5rem; padding: .125rem .25rem; border-radius: .375rem; }
+.cs-folder-source.is-current { background: rgba(var(--bs-primary-rgb, 13, 110, 253), .1); }
+.cs-folder-source .cs-folder-action { padding: .125rem .375rem; margin-inline-start: auto; opacity: .75; }
+.cs-folder-empty { padding: .125rem .25rem .25rem 1.75rem; }

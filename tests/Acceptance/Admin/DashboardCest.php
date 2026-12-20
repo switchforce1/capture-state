@@ -221,7 +221,8 @@ class DashboardCest
       Assert::assertSame(200, $owner->getResponse()->getStatusCode());
       Assert::assertCount(1, $sourceSnapshots->filter(sprintf('tr[data-id="%d"]', $snapshot->getId())));
       $groupDetail = $this->get($owner, '/admin/source-group/'.$group->getId());
-      Assert::assertCount(1, $groupDetail->filter(sprintf('.cs-chip a[href$="/admin/source/%d"]', $source->getId())));
+      // Its sources in the folder tree, see templates/admin/source_group/_folders.html.twig.
+      Assert::assertCount(1, $groupDetail->filter(sprintf('#folders #source-%1$d a[href$="/admin/source/%1$d?back=collection"]', $source->getId())));
       $groupSources = $owner->click($groupDetail->selectLink('Voir les sources')->link());
       Assert::assertCount(1, $groupSources->filter(sprintf('tr[data-id="%d"]', $source->getId())));
       $groupSnapshotDetail = $this->get($owner, '/admin/source-group-snapshot/'.$groupSnapshot->getId());

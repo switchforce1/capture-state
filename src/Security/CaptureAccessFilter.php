@@ -10,6 +10,7 @@ use App\Entity\Environment;
 use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
@@ -24,7 +25,7 @@ final class CaptureAccessFilter extends SQLFilter
   {
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
-      Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      Source::class, SourceGroupSnapshot::class, SourceFolder::class => $this->accessibleGroup("$alias.source_group_id"),
       Environment::class => $this->environmentAccess($alias),
       // Its runs and screenshots are outside the filter: they are reached through the journey.
       WebJourney::class => $this->accessibleSource("$alias.source_id"),
