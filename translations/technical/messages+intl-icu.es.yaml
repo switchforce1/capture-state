@@ -347,6 +347,7 @@ api:
   error:
     unauthorized: 'Token de acceso ausente, desconocido o caducado.'
     not_found: 'Recurso no encontrado ({resource}).'
+    ambiguous_environment: "Varios entornos visibles se llaman {name}: indique su identificador."
     invalid_parameter: 'Parámetro no válido: {parameter}.'
     invalid_json: 'El cuerpo de la petición no es un JSON válido.'
     rate_limited: 'Demasiadas peticiones. Inténtelo de nuevo en {seconds} segundos.'

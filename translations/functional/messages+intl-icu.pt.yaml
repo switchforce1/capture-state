@@ -47,8 +47,17 @@ entity:
     plural: 'Organizações'
 
 field:
+  default_environment_help: "Usado pelas capturas, testes, percursos e planificações da coleção quando nenhum ambiente é escolhido; entre os seus e os partilhados consigo. Vazio: as fontes são enviadas tal como estão."
+  default_environment: "Ambiente padrão"
+  schedule_environment: "Ambiente"
+  schedule_environment_help: "As suas variáveis são substituídas nos pedidos; o ambiente padrão da coleção se vazio."
+  schedule_compared_environment: "Ambiente comparado"
+  schedule_compared_environment_help: "Cada execução captura nos dois ambientes e compara-os fonte a fonte."
   schedule_notify: "Notificações"
   schedule_notify_help: "O relatório de cada execução chega às suas notificações (sino no topo da página)."
+  comparison_rules: 'Regras de comparação'
+  comparison_rules_help: 'Uma regra por linha, somada às da coleção: <code>ignore caminho</code> (curingas <code>*</code> para um nível, <code>**</code> para vários, <code>[*]</code> para os elementos de uma lista, <code>@headers.nome</code> para um cabeçalho), <code>number caminho 1%</code> ou <code>number caminho 0.5</code>, <code>date caminho 5m</code> (s, m, h, d) e <code>unordered caminho chave</code> para comparar uma lista sem ter em conta a ordem, pela sua chave de identidade opcional. Só contam as diferenças restantes.'
+  comparison_rules_group_help: 'Aplicam-se a todas as fontes da coleção. Uma regra por linha: <code>ignore caminho</code> (curingas <code>*</code>, <code>**</code>, <code>[*]</code>, <code>@headers.nome</code>), <code>number caminho 1%</code>, <code>date caminho 5m</code>, <code>unordered caminho chave</code>. Só contam as diferenças restantes.'
   schedule_channels: 'Canais de notificação'
   schedule_channels_help: 'Os relatórios também são enviados para estes canais, de acordo com a definição acima. Os canais gerem-se em <a href="{url}">Canais de notificação</a>.'
   schedule_channels_none: 'Nenhum canal: adicione um e-mail, Slack, Teams, Discord ou um webhook em <a href="{url}">Canais de notificação</a>.'
@@ -140,6 +149,8 @@ flash:
   analysis_deleted: 'Análise removida do histórico.'
 
 error:
+  schedule_compared_environment_required: "Escolha o ambiente a comparar."
+  schedule_compared_environment_same: "Escolha um ambiente diferente do primeiro."
   ai_comparison_question_required: "Escreva a sua pergunta sobre a comparação."
   ai_question_rate_limited: "Demasiadas perguntas enviadas à IA em pouco tempo. Tente novamente dentro de alguns minutos."
   ai_question_required: 'Escreva a sua pergunta sobre a captura.'
@@ -288,6 +299,7 @@ guide:
   source_1: 'Em <strong>Fontes</strong>, utilize <strong>Capturar</strong> na fonte a capturar. Consulte a resposta guardada em <strong>Capturas de fontes</strong>, ou através de <strong>Ver as capturas</strong> a partir da fonte.'
   source_2: 'Repita a captura noutro momento e crie uma entrada em <strong>Comparações de fontes</strong>. Escolha a captura de referência em primeiro lugar e a nova captura em segundo lugar.'
   source_3: 'Na página de detalhe, clique em <strong>Recalcular a comparação</strong> para calcular as diferenças nos dois sentidos.'
+  source_4: 'Uma diferença esperada (carimbo temporal, identificador de pedido, lista ordenada de outra forma)? Em <strong>Caminhos alterados</strong>, clique em <strong>Ignorar este campo</strong> para a ignorar na fonte ou em toda a sua coleção. As <strong>regras de comparação</strong> do formulário da fonte ou da coleção também aceitam curingas (<code>items[*].updatedAt</code>), tolerâncias (<code>number preco 1%</code>, <code>date data 5m</code>) e listas comparadas sem ordem (<code>unordered items id</code>). As planificações, notificações e análises IA só têm em conta as diferenças restantes.'
   ai_title: 'Utilizar a IA numa comparação'
   ai_1: 'Configure um conector ativo no menu, secção <strong>Definições</strong>, em <a href="{url}">Conectores de IA</a>.'
   ai_2: 'Na ficha da comparação, utilize <strong>Comparar com uma IA</strong> para enviar as duas capturas completas, ou <strong>Analisar os resultados da comparação</strong> para enviar as diferenças calculadas pelo Capture State. Neste segundo modo, as capturas idênticas são assinaladas sem chamar o fornecedor.'
@@ -298,6 +310,7 @@ guide:
   group_2: 'Crie uma segunda captura da mesma coleção noutro momento.'
   group_3: 'Em <strong>Comparações de coleções</strong>, selecione as duas coleções de capturas, guarde a comparação e utilize <strong>Comparar as capturas</strong> para comparar os resultados fonte a fonte.'
   group_4: 'Na coleção de fontes, <strong>Conservação das capturas</strong> define durante quantos dias as suas capturas são guardadas; as mais antigas são eliminadas todas as noites, exceto as que continuam em uso (última captura de cada fonte, capturas comparadas, de referência, discutidas com a IA ou ligadas a um cenário). Uma captura idêntica à anterior é marcada como <strong>Inalterada</strong> e não guarda o seu conteúdo uma segunda vez.'
+  group_5: "Em <strong>Ambientes</strong>, crie um ambiente por destino (por exemplo <code>staging</code> e <code>prod</code>) com as suas variáveis, secretas ou não. É seu e pode ser partilhado com uma organização, um dos seus grupos, ou ambos. Escreva <code>'{{'baseUrl'}}'</code> na URL, nos cabeçalhos, nos cookies, no corpo ou nos valores de um percurso e escolha o <strong>Ambiente padrão</strong> da coleção: cada captura coloca o valor do ambiente escolhido ou, caso contrário, o padrão. Os segredos são cifrados, nunca voltam a ser mostrados e são mascarados no que é enviado à IA, à API e ao MCP. <strong>Comparar dois ambientes</strong>, na coleção, captura ambos e compara-os fonte a fonte; uma planificação pode fazer o mesmo em cada execução."
   mcp_title: 'Conectar um assistente de IA (MCP)'
   mcp_intro: 'O servidor MCP permite que um assistente de IA, como o Claude Code ou o Claude Desktop, consulte as suas coleções, fontes, capturas, comparações, planejamentos e notificações, e inicie capturas ou comparações quando você pedir. Ele age com as suas permissões: só vê o que você vê aqui.'
   mcp_1: 'Crie um token na página <a href="{url}">Tokens de acesso à API</a> e copie-o: ele só é exibido uma vez. Nos exemplos abaixo, substitua <code>cs_…</code> por esse token.'
@@ -411,11 +424,15 @@ detail:
   comparison_compute_later: 'Mais tarde'
 
 schedule:
+  compared_environment_missing: "Ambiente eliminado"
+  compared_environment_deleted: "O ambiente comparado foi eliminado."
+  compared_environment_not_captured: "Não foi possível capturar nada no ambiente comparado."
   channels_none: 'Nenhum'
   channel_disabled: '{name} (desativado)'
   notify:
     always: "Em cada execução"
     problems: "Apenas em caso de problema"
+    changes: 'Em caso de problema ou de diferença significativa'
     never: "Nunca"
   check:
     rule_number: 'Regra {number}'
@@ -505,6 +522,7 @@ schedule:
     previous: 'Com a captura anterior'
     reference: 'Com uma captura de referência'
     source: 'Com outra fonte'
+    environment: "Com outro ambiente"
     journey: "Não se aplica a um percurso"
     scenario: "Não se aplica a um cenário"
   reference_placeholder: 'Escolher uma captura'
@@ -525,6 +543,7 @@ schedule:
     failed: 'Falhou'
   summary_captures: '{count, plural, =0 {Nenhuma captura} one {# captura} other {# capturas}}'
   summary_comparisons: '{count, plural, =0 {nenhuma comparação} one {# comparação} other {# comparações}}'
+  summary_changed: '{count, plural, =0 {nenhuma com diferenças} one {# com diferenças} other {# com diferenças}}'
   summary_comparisons_failed: '{count, plural, one {# comparação falhou} other {# comparações falharam}}'
   mode:
     quarter_hour: 'A cada 15 minutos'
@@ -869,3 +888,82 @@ channel:
     more: '{count, plural, one {e mais #.} other {e mais #.}}'
     subject_daily: 'Capture State · Resumo do dia: {runs, plural, one {# execução} other {# execuções}}, {problems, plural, =0 {nenhum problema} one {# problema} other {# problemas}}'
     subject_weekly: 'Capture State · Resumo da semana: {runs, plural, one {# execução} other {# execuções}}, {problems, plural, =0 {nenhum problema} one {# problema} other {# problemas}}'
+
+comparison_rules:
+  none: 'Nenhuma regra'
+  changed_title: 'Caminhos alterados'
+  ignored_count: '{count, plural, one {# diferença descartada pelas regras de comparação.} other {# diferenças descartadas pelas regras de comparação.}}'
+  no_changed_path: 'Nenhuma diferença significativa.'
+  more_paths: 'Só são listados os {max} primeiros caminhos.'
+  ignore_field: 'Ignorar este campo'
+  ignore_title: 'Ignorar este campo nas comparações'
+  path: 'Caminho a ignorar'
+  path_help: 'As posições nas listas são substituídas por <code>[*]</code>. Caminho exato: {exact}.'
+  scope: 'Adicionar a regra a'
+  scope_source: 'a fonte «{name}»'
+  scope_collection: 'a coleção «{name}», para todas as suas fontes'
+  ignore_text: 'Esta comparação é recalculada de imediato; as outras sê-lo-ão no próximo cálculo. A regra altera-se ou retira-se no formulário da fonte ou da coleção.'
+  ignore_submit: 'Ignorar'
+  ignored_source: 'O caminho {path} passa a ser ignorado para a fonte «{name}»; a comparação foi recalculada.'
+  ignored_collection: 'O caminho {path} passa a ser ignorado para a coleção «{name}»; a comparação foi recalculada.'
+  error:
+    path: 'Linha {line}: caminho inválido (por exemplo data.items[*].id ou @headers.x-request-id).'
+    ignore: 'Linha {line}: escreva «ignore caminho».'
+    number: 'Linha {line}: escreva «number caminho 1%» ou «number caminho 0.5».'
+    date: 'Linha {line}: escreva «date caminho 5m» (s, m, h ou d).'
+    unordered: 'Linha {line}: escreva «unordered caminho» ou «unordered caminho chave».'
+    kind: 'Linha {line}: a regra deve começar por ignore, number, date ou unordered.'
+    too_many: 'Linha {line}: {max} regras no máximo.'
+    ignore_path: 'Este caminho não pode ser ignorado: verifique como está escrito (por exemplo data.items[*].id).'
+environment:
+  team_help: "Opcional: reserva-o aos membros deste grupo (e ao proprietário da sua organização), que define então a organização."
+  organization_help: "Opcional: partilha o ambiente com os membros da organização. Caso contrário, só você o vê."
+  entity:
+    singular: "Ambiente"
+    plural: "Ambientes"
+  action:
+    compare: "Comparar dois ambientes"
+    new: "Adicionar um ambiente"
+  name_help: "Por exemplo staging ou prod: letras, algarismos, «_», «.» e «-». Dois ambientes podem ter o mesmo nome se forem partilhados de forma diferente."
+  variables: "Variáveis"
+  variables_help: "Escreva '{{'nome'}}' na URL, nos cabeçalhos, nos cookies, na consulta, no corpo ou nas opções de uma fonte, ou nos valores de um percurso: o valor deste ambiente substitui-o em cada captura. Um valor secreto é cifrado, nunca volta a ser mostrado nem é enviado à IA, à API ou ao MCP."
+  new_variable: "Adicionar uma variável"
+  edit_variable: "Editar a variável"
+  remove_variable: "Remover a variável"
+  variable_apply: "Aplicar"
+  variable_actions: "Ações"
+  variable_secret_help: "Cifrada, nunca reexibida nem enviada à IA, à API ou ao MCP."
+  variables_pending: "Variáveis alteradas: salve o ambiente para aplicar as alterações."
+  leave_title: "Alterações não salvas"
+  leave_text: "As alterações deste ambiente, incluindo as variáveis, serão perdidas se você sair da página. Deseja salvá-las?"
+  leave_stay: "Ficar na página"
+  leave_discard: "Sair sem salvar"
+  leave_save: "Salvar e sair"
+  leave_failed: "Falha ao salvar: tente novamente ou fique na página."
+  variable_name: "Nome"
+  variable_value: "Valor"
+  variable_secret: "Secreto"
+  secret_kept: "Valor guardado, deixe vazio para o manter"
+  no_variable: "Nenhuma variável"
+  variable_count: "{count, plural, =1 {1 variável} other {# variáveis}}{secrets, plural, =0 {} =1 {, das quais 1 secreta} other {, das quais # secretas}}"
+  secret: "secreto"
+  capture_help: "As variáveis deste ambiente são substituídas nos pedidos; caso contrário, o ambiente padrão da coleção."
+  against: "{first} contra {second}"
+  compare_title: "Comparar dois ambientes de {name}"
+  compare_intro: "{count, plural, =1 {A fonte da coleção é capturada} other {As # fontes da coleção são capturadas}} no primeiro ambiente, depois no segundo, e cada fonte é comparada consigo mesma de um ambiente para o outro."
+  compare_needs_two: "São precisos pelo menos dois ambientes, seus ou partilhados consigo, para os comparar."
+  compare_first: "Ambiente de referência"
+  compare_second: "Ambiente comparado"
+  compare_submit: "Capturar e comparar"
+  compare_help: "São guardadas duas coleções de capturas, uma por ambiente, e a comparação de coleções. As fontes em falha são ignoradas."
+  flash:
+    compared: "{first} contra {second}: {created, plural, =0 {nenhuma comparação criada} =1 {1 comparação criada} other {# comparações criadas}}{failed, plural, =0 {} =1 {, 1 fonte sem captura nos dois ambientes} other {, # fontes sem captura nos dois ambientes}}."
+    not_captured: "Nenhuma fonte pôde ser capturada num dos ambientes: nada foi comparado."
+  error:
+    variable_name: "Nome de variável inválido: letras, algarismos, «_», «.» e «-», sem começar por um algarismo."
+    variable_twice: "Cada variável só pode ser definida uma vez."
+    variable_length: "Um valor não pode exceder {length} caracteres."
+    secret_required: "Dê um valor ao novo segredo."
+    too_many: "Um ambiente não pode ter mais de {max} variáveis."
+    unknown_variable: "A variável '{{'{variable}'}}' da fonte {name} não existe no ambiente {environment}."
+    same: "Escolha dois ambientes diferentes."

@@ -17,5 +17,16 @@
   {% else %}
     <a href="{{ path('admin_source_detail', {entityId: schedule.comparedSource.id}) }}">{{ schedule.comparedSource.label }}</a>
   {% endif %}
+{%- elseif schedule.comparesEnvironments %} :
+  {{ schedule.environment.name ?? schedule.targetGroup.defaultEnvironment.name ?? '—' }}
+  {{ 'environment.against'|trans }}
+  {% if schedule.comparedEnvironment is null %}
+    <span class="badge badge-warning">{{ 'schedule.compared_environment_missing'|trans }}</span>
+  {% else %}
+    {{ schedule.comparedEnvironment.name }}
+  {% endif %}
+{%- endif %}
+{%- if not schedule.comparesEnvironments and schedule.environment %}
+  <span class="badge badge-secondary">{{ schedule.environment.name }}</span>
 {%- endif %}
 {%- endif %}

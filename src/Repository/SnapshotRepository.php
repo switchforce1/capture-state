@@ -44,21 +44,31 @@ class SnapshotRepository extends ServiceEntityRepository
     }
 
     /** The last capture of a source, the one a new capture follows. */
-    public function findLatestOf(Source $source): ?Snapshot
+    /** @param string|false|null $environment the environment's name, null for none, false for any */
+    public function findLatestOf(Source $source, string|false|null $environment = false): ?Snapshot
     {
-        return $this->createQueryBuilder('snapshot')
+        $query = $this->createQueryBuilder('snapshot')
             ->andWhere('snapshot.source = :source')
-            ->setParameter('source', $source)
+            ->setParameter('source', $source);
+        self::sameEnvironment($query, $environment);
+
+        return $query
             ->orderBy('snapshot.id', 'DESC')
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
     }
 
-    /** The capture of the same source just before $current, taken alone or with its collection. */
+    /**
+     * The capture of the same source just before $current, taken alone or with its
+     * collection, in the same environment: staging is compared with staging.
+     */
     public function findPrevious(Snapshot $current): ?Snapshot
     {
-        return $this->createQueryBuilder('snapshot')
+        $query = $this->createQueryBuilder('snapshot');
+        self::sameEnvironment($query, $current->getEnvironmentName());
+
+        return $query
             ->andWhere('snapshot.source = :source')
             ->andWhere('snapshot.id < :current')
             ->setParameter('source', $current->getSource())
@@ -132,4 +142,14 @@ class SnapshotRepository extends ServiceEntityRepository
 //            ->getOneOrNullResult()
 //        ;
 //    }
+
+    /** @param string|false|null $environment the environment's name, null for none, false for any */
+    public static function sameEnvironment(\Doctrine\ORM\QueryBuilder $query, string|false|null $environment, string $alias = 'snapshot'): void
+    {
+        if ($environment === null) {
+            $query->andWhere("$alias.environmentName IS NULL");
+        } elseif ($environment !== false) {
+            $query->andWhere("$alias.environmentName = :environmentName")->setParameter('environmentName', $environment);
+        }
+    }
 }

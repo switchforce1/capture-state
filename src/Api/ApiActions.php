@@ -8,9 +8,11 @@ use App\Builder\SnapshotBuilder;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\CaptureSchedule;
+use App\Entity\Environment;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
+use App\Environment\EnvironmentComparison;
 use App\Repository\NotificationRepository;
 use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\LaunchOutcome;
@@ -39,16 +41,18 @@ final class ApiActions
     private readonly TranslatorInterface $translator,
     #[Autowire(service: 'limiter.api_action')]
     private readonly RateLimiterFactoryInterface $limiter,
+    private readonly ?EnvironmentComparison $environmentComparison = null,
   ) {
   }
 
   /** Captures one source, like Capture in the admin. */
-  public function captureSource(User $user, mixed $sourceId): array
+  public function captureSource(User $user, mixed $sourceId, mixed $environment = null): array
   {
     $source = $this->reader->findSource($sourceId);
+    $chosen = $this->environment($user, $environment);
     $this->consume($user);
     try {
-      $snapshot = $this->snapshotBuilder->buildSnapshot($source);
+      $snapshot = $this->snapshotBuilder->buildSnapshot($source, null, $chosen);
     } catch (\RuntimeException $exception) {
       throw new ApiException(422, 'capture_failed', 'api.error.capture_failed', details: [$this->message($exception)]);
     }
@@ -62,12 +66,13 @@ final class ApiActions
   }
 
   /** Captures every source of a collection into a new capture collection; failing sources are skipped. */
-  public function captureCollection(User $user, mixed $collectionId, mixed $name = null): array
+  public function captureCollection(User $user, mixed $collectionId, mixed $name = null, mixed $environment = null): array
   {
     $group = $this->reader->findCollection($collectionId);
+    $chosen = $this->environment($user, $environment);
     $name = self::text($name, 'name') ?? sprintf('%s · %s', $group->getName(), (new \DateTimeImmutable())->format('Y-m-d H:i'));
     $this->consume($user);
-    $groupSnapshot = (new SourceGroupSnapshot())->setSourceGroup($group)->setName($name);
+    $groupSnapshot = (new SourceGroupSnapshot())->setSourceGroup($group)->setName($name)->setEnvironment($chosen);
     ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture($groupSnapshot);
     if ($snapshots === []) {
       throw new ApiException(502, 'capture_failed', 'api.error.capture_failed', details: $errors);
@@ -79,6 +84,37 @@ final class ApiActions
     $this->entityManager->flush();
 
     return ['collection_capture' => $this->normalizer->collectionCapture($groupSnapshot, withCaptures: true), 'errors' => $errors];
+  }
+
+  /**
+   * Captures a collection in two environments and compares them source by source,
+   * the first one as reference: "staging against prod" in one call.
+   */
+  public function compareEnvironments(User $user, mixed $collectionId, mixed $first, mixed $second, mixed $reason = null): array
+  {
+    $group = $this->reader->findCollection($collectionId);
+    $firstEnvironment = $this->environment($user, $first, 'first') ?? throw ApiException::invalid('first');
+    $secondEnvironment = $this->environment($user, $second, 'second') ?? throw ApiException::invalid('second');
+    if ($firstEnvironment === $secondEnvironment) {
+      throw ApiException::invalid('second');
+    }
+    $reason = self::text($reason, 'reason') ?? (string) $group->getName();
+    $this->consume($user);
+    try {
+      $result = ($this->environmentComparison ?? throw new \LogicException('No environment comparison.'))->compare($group, $firstEnvironment, $secondEnvironment, $reason);
+    } catch (\RuntimeException $exception) {
+      throw new ApiException(422, 'capture_failed', 'api.error.capture_failed', details: [$this->message($exception)]);
+    }
+    if ($result['comparison'] === null) {
+      throw new ApiException(502, 'capture_failed', 'api.error.capture_failed', details: $result['errors']);
+    }
+
+    return [
+      'collection_comparison' => $this->normalizer->collectionComparison($result['comparison']),
+      'compared' => $result['compared'],
+      'failed' => $result['failed'],
+      'errors' => $result['errors'],
+    ];
   }
 
   /** Compares two captures, the first being the reference. */
@@ -165,6 +201,12 @@ final class ApiActions
   private function message(\Throwable $exception): string
   {
     return $exception instanceof TranslatableInterface ? $exception->trans($this->translator) : $exception->getMessage();
+  }
+
+  /** An environment the user sees, by id or name; null when none is asked, for the collection's default one. */
+  private function environment(User $user, mixed $value, string $parameter = 'environment'): ?Environment
+  {
+    return $value === null || $value === '' ? null : $this->reader->findEnvironment($user, $value, $parameter);
   }
 
   private static function text(mixed $value, string $parameter): ?string

@@ -2312,3 +2312,23 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 @media (max-width: 767.98px) {
   .cs-channel-form { grid-template-columns: minmax(0, 1fr); }
 }
+.cs-comparison-rules { padding: .5rem .75rem; border-radius: .5rem; background: rgba(127, 127, 127, .1); white-space: pre-wrap; }
+/* Variables of an environment, see templates/form/environment.html.twig. */
+.cs-variables { display: grid; gap: .5rem; }
+.cs-variables-table { table-layout: fixed; }
+.cs-variables-table td { vertical-align: middle; }
+.cs-variables-table th:first-child { width: 30%; }
+.cs-variables-table td { overflow-wrap: anywhere; }
+.cs-variables-table .cs-variables-secret { width: 6rem; }
+.cs-variables-table .cs-variables-actions { width: 6rem; }
+.cs-variables-table .cs-variable-input .form-check { margin: 0; min-height: 0; }
+.cs-variables .cs-variable-display,
+.cs-variables .cs-variables-actions,
+.cs-variables .cs-variables-add { display: none; }
+.cs-variables-enhanced .cs-variable-display { display: inline; }
+.cs-variables-enhanced .cs-variables-actions { display: table-cell; }
+.cs-variables-enhanced .cs-variables-add { display: inline-block; justify-self: start; }
+.cs-variables-enhanced .cs-variable-input { display: none; }
+.cs-variables-enhanced [data-cs-variable] { cursor: default; }
+.cs-variables-pending { color: var(--bs-warning-text-emphasis, #997404); }
+.cs-variables-empty[hidden], .cs-variables-pending[hidden] { display: none; }

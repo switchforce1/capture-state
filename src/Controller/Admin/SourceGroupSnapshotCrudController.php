@@ -82,10 +82,13 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
         } else {
             $sourceGroup = $sourceGroupSnapshot->getSourceGroup();
             $sources = $sourceGroup->getSources();
+            // In the environment chosen for it, else the collection's default one.
+            $environment = $sourceGroupSnapshot->getEnvironment() ?? $sourceGroup->getDefaultEnvironment();
+            $sourceGroupSnapshot->setEnvironment($environment);
             /** @var Source $source */
             foreach ($sources as $source) {
                 /** @var Snapshot $snapshot */
-                $snapshot = $snapshotBuilder->buildSnapshot($source);
+                $snapshot = $snapshotBuilder->buildSnapshot($source, null, $environment);
                 if (!empty($snapshot)) {
                     $snapshot->setSourceGroupSnapshot($sourceGroupSnapshot);
                     $this->persistEntity(
@@ -115,6 +118,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
                 TextField::new('name', 'field.name'),
                 TextField::new('code', 'field.code'),
                 AssociationField::new('sourceGroup', 'field.source_group')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+                TextField::new('environmentName', 'environment.entity.singular'),
                 AssociationField::new('snapshots', 'field.snapshots'),
             ];
         }
@@ -122,6 +126,13 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             TextField::new('name', 'field.name'),
             TextField::new('code', 'field.code'),
             AssociationField::new('sourceGroup', 'field.source_group')->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
+            // One shared with the user; the collection's default one otherwise.
+            AssociationField::new('environment', 'environment.entity.singular')
+                ->setQueryBuilder(fn (\Doctrine\ORM\QueryBuilder $queryBuilder): \Doctrine\ORM\QueryBuilder => $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)
+                    ->offeredTo($queryBuilder, $this->getUser(), $this->getContext()?->getEntity()->getInstance()?->getEnvironment()))
+                ->setRequired(false)
+                ->setHelp('environment.capture_help')
+                ->setFormTypeOption('disabled', $pageName === Crud::PAGE_EDIT),
         ];
     }
 }

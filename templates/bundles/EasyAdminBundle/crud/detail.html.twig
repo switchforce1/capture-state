@@ -68,6 +68,9 @@
           {% for field in cs_compare %}
             {{ include('admin/crud/detail/_field.html.twig', {entity: entity, field: field}, with_context: false) }}
           {% endfor %}
+          {% if changed_paths is defined and not comparison_pending|default(false) %}
+            {{ include('admin/comparison/_changed_paths.html.twig', {comparison: entity.instance, paths: changed_paths}, with_context: false) }}
+          {% endif %}
         </div>
       </details>
     {% endif %}

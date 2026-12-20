@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace App\Builder;
 
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Environment\EnvironmentResolver;
+use App\Environment\SourceRequest;
 use App\Factory\SnapshotFactory;
 use App\Formatter\ResponseHeaders;
 use App\Formatter\SourceContentNormalizer;
@@ -21,6 +24,7 @@ class SnapshotBuilder
     private SourceContentNormalizer $normalizer;
     private ResponseHeaders $responseHeaders;
     private SnapshotDeduplicator $deduplicator;
+    private EnvironmentResolver $environments;
 
     public function __construct(
         HttpClientInterface $client,
@@ -28,7 +32,9 @@ class SnapshotBuilder
         ?SourceContentNormalizer $normalizer = null,
         ?ResponseHeaders $responseHeaders = null,
         ?SnapshotDeduplicator $deduplicator = null,
+        ?EnvironmentResolver $environments = null,
     ) {
+        $this->environments = $environments ?? new EnvironmentResolver();
         $this->client = $client;
         $this->snapshotFactory = $snapshotFactory;
         $this->normalizer = $normalizer ?? new SourceContentNormalizer();
@@ -40,26 +46,30 @@ class SnapshotBuilder
     /**
      * @param string|null $sessionCookies a Cookie header value added after the source's own cookies: the browser
      *                                    session of a scenario, see App\Scenario\SessionCookies
+     * @param Environment|null $environment the environment of the source's collection whose variables
+     *                                      the request uses; null for the collection's default one
      */
-    public function buildSnapshot(Source $source, ?string $sessionCookies = null): ?Snapshot
+    public function buildSnapshot(Source $source, ?string $sessionCookies = null, ?Environment $environment = null): ?Snapshot
     {
         if (empty($source)) {
             throw new \Exception('Unable to build snapshot without any source specified');
         }
-        if (!filter_var($source->getUrl(), FILTER_VALIDATE_URL)) {
+        $request = $this->environments->request($source, $environment);
+        if (!filter_var($request->url, FILTER_VALIDATE_URL)) {
             throw new UserRuntimeException('error.invalid_url', [
                 'name' => (string) $source->getLabel(),
+                // As written: the substituted URL may hold a secret.
                 'url' => (string) $source->getUrl(),
             ]);
         }
-        $snapshot = $this->snapshotFactory->create($source);
+        $snapshot = $this->snapshotFactory->create($source)->setEnvironment($request->environment);
 
-        $method = $source->getMethod() ?? Request::METHOD_GET;
+        $method = $request->method ?: Request::METHOD_GET;
         try {
             $response = $this->client->request(
                 $method,
-                $source->getUrl(),
-                $this->buildRequestOptions($source, $sessionCookies),
+                $request->url,
+                $this->buildRequestOptions($source, $request, $sessionCookies),
             );
             // Every answer is kept, an error status included: comparing it with
             // an earlier capture shows when an endpoint starts or stops failing.
@@ -72,12 +82,13 @@ class SnapshotBuilder
                 throw new UserRuntimeException('error.private_network', [
                     'name' => (string) $source->getLabel(),
                     'host' => $blocked['host'],
-                    'url' => $blocked['url'],
+                    'url' => EnvironmentResolver::mask($blocked['url'], $request->environment),
                 ], $exception);
             }
             throw new UserRuntimeException('error.fetch_failed', [
                 'name' => (string) $source->getLabel(),
-                'details' => $exception->getMessage(),
+                // The client's message may quote the URL, and with it a secret.
+                'details' => EnvironmentResolver::mask($exception->getMessage(), $request->environment),
             ], $exception);
         }
 
@@ -96,16 +107,16 @@ class SnapshotBuilder
     /**
      * @return array<string, mixed>
      */
-    private function buildRequestOptions(Source $source, ?string $sessionCookies = null): array
+    private function buildRequestOptions(Source $source, SourceRequest $request, ?string $sessionCookies = null): array
     {
         $options = ['timeout' => -1];
-        $options = array_merge($options, $this->decodeObject($source->getOptions(), 'options'));
+        $options = array_merge($options, $this->decodeObject($request->options, 'options'));
         // A proxy would reach the host itself, out of reach of the private network check.
         if (array_key_exists('proxy', $options)) {
             throw new UserRuntimeException('error.option_forbidden', ['option' => 'proxy']);
         }
 
-        $headers = $this->decodeObject($source->getHeaders(), 'headers');
+        $headers = $this->decodeObject($request->headers, 'headers');
         if ($headers !== []) {
             $options['headers'] = array_merge($options['headers'] ?? [], $headers);
         }
@@ -121,7 +132,7 @@ class SnapshotBuilder
             $options['headers']['Accept'] = $source->getType()->acceptHeader();
         }
 
-        $cookies = $this->decodeObject($source->getCookies(), 'cookies');
+        $cookies = $this->decodeObject($request->cookies, 'cookies');
         if ($cookies !== []) {
             $cookieHeader = implode('; ', array_map(
                 static fn (string $name, mixed $value): string => sprintf('%s=%s', $name, (string) $value),
@@ -138,13 +149,13 @@ class SnapshotBuilder
                 : $sessionCookies;
         }
 
-        $query = $this->decodeObject($source->getQuery(), 'query');
+        $query = $this->decodeObject($request->query, 'query');
         if ($query !== []) {
             $options['query'] = $query;
         }
 
-        if ($source->getBody() !== null && trim($source->getBody()) !== '') {
-            $options['body'] = $source->getBody();
+        if ($request->body !== null && trim($request->body) !== '') {
+            $options['body'] = $request->body;
         }
 
         return $options;

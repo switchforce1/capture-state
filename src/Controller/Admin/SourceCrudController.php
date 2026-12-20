@@ -237,6 +237,16 @@ class SourceCrudController extends AbstractCrudController
             ->setColumns(12)
             ->setHelp(new TranslatableMessage('field.options_help', ['example' => '{"auth_bearer":"token"}']))
             ->setFormTypeOption('attr.placeholder', '{"auth_bearer":"token"}');
+        // Added to those of the collection, see App\Comparison\ComparisonRules.
+        yield FormField::addFieldset('field.comparison_rules', 'fa fa-filter');
+        yield TextareaField::new('comparisonRulesText', 'field.comparison_rules')
+            ->setRequired(false)
+            ->setNumOfRows(5)
+            ->setHelp('field.comparison_rules_help')
+            ->setFormTypeOption('attr', ['placeholder' => "ignore data.meta.generatedAt\nnumber items[*].price 1%\ndate **.updatedAt 5m\nunordered items id", 'spellcheck' => 'false', 'class' => 'font-monospace'])
+            ->hideOnIndex()
+            ->setTemplatePath('admin/field/comparison_rules.html.twig')
+            ->setColumns(12);
     }
 
     public function configureActions(Actions $actions): Actions
@@ -329,7 +339,7 @@ class SourceCrudController extends AbstractCrudController
             ->find($id) ?? throw $this->createNotFoundException();
 
         try {
-            $snapshot = $snapshotBuilder->buildSnapshot($source);
+            $snapshot = $snapshotBuilder->buildSnapshot($source, null, $this->chosenEnvironment($source, $adminContext->getRequest()));
             if ($snapshot === null) {
                 throw new UserRuntimeException('error.no_snapshot');
             }
@@ -374,8 +384,9 @@ class SourceCrudController extends AbstractCrudController
 
         $preview = null;
         $error = null;
+        $environment = $this->chosenEnvironment($source, $adminContext->getRequest()) ?? $source->getSourceGroup()?->getDefaultEnvironment();
         try {
-            $preview = $snapshotBuilder->buildSnapshot($source)
+            $preview = $snapshotBuilder->buildSnapshot($source, null, $environment)
                 ?? throw new UserRuntimeException('error.no_snapshot');
         } catch (\Throwable $exception) {
             $error = $this->errorMessage($exception);
@@ -396,7 +407,23 @@ class SourceCrudController extends AbstractCrudController
             'edit_url' => (clone $urls)->setAction(Action::EDIT)->generateUrl(),
             'test_url' => (clone $urls)->setAction('testEndpointAction')->generateUrl(),
             'capture_url' => (clone $urls)->setAction('createSnapshotAction')->generateUrl(),
+            'environment' => $environment,
+            'environments' => $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->visible($this->getUser()),
         ]);
+    }
+
+    /** The environment posted with a capture or a test, among those the user sees; none for the collection's default. */
+    private function chosenEnvironment(Source $source, \Symfony\Component\HttpFoundation\Request $request): ?\App\Entity\Environment
+    {
+        $id = $request->request->getString('environment');
+        if (!ctype_digit($id)) {
+            return null;
+        }
+
+        $environment = $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->findOneBy(['id' => (int) $id]);
+
+        // One shared with the user, or the collection's default one, which anyone who sees the collection may use.
+        return $environment !== null && ($environment->isSharedWith($this->getUser()) || $environment === $source->getSourceGroup()?->getDefaultEnvironment()) ? $environment : null;
     }
 
     /**

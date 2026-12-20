@@ -47,6 +47,10 @@ class Comparison
     #[ORM\Column(type: 'text', nullable: true)]
     private $revertData;
 
+    /** Differences set aside by the comparison rules when it was computed, see ComparisonRules. */
+    #[ORM\Column(type: 'integer', nullable: true)]
+    private ?int $ignoredDifferences = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -184,5 +188,26 @@ class Comparison
         $this->revertData = $revertData;
 
         return $this;
+    }
+
+    public function getIgnoredDifferences(): ?int
+    {
+        return $this->ignoredDifferences;
+    }
+
+    public function setIgnoredDifferences(?int $count): self
+    {
+        $this->ignoredDifferences = $count;
+
+        return $this;
+    }
+
+    /**
+     * Whether a significant difference is left once the rules are applied: what
+     * schedules, notifications, analyses and the API rely on.
+     */
+    public function isChanged(): bool
+    {
+        return !in_array(trim((string) $this->mainData), ['', '[]', '{}'], true);
     }
 }

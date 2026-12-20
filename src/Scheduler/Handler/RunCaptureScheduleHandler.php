@@ -11,6 +11,7 @@ use App\Builder\SourceGroupComparisonBuilder;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
 use App\Entity\Comparison;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
@@ -62,8 +63,12 @@ final class RunCaptureScheduleHandler
   ) {
   }
 
+  /** The capture of the other environment, for a schedule comparing two of them. */
+  private SourceGroupSnapshot|Snapshot|null $comparedCapture = null;
+
   public function __invoke(RunCaptureSchedule $message): void
   {
+    $this->comparedCapture = null;
     $schedule = $this->entityManager->find(CaptureSchedule::class, $message->scheduleId);
     if (!$schedule instanceof CaptureSchedule) {
       return;
@@ -115,6 +120,9 @@ final class RunCaptureScheduleHandler
       $comparisons = [];
       if ($schedule->getComparisonMode() !== CaptureSchedule::COMPARE_NONE) {
         [$comparisonCount, $comparison, $comparisons] = $this->compare($schedule, $capture, $snapshots, $errors);
+        // Only what is left once the comparison rules are applied counts as a change.
+        $changed = count(array_filter($comparisons, static fn (Comparison $item): bool => $item->isChanged()));
+        $run->setChangedComparisons($changed);
       }
 
       $checks = $this->checker->check($schedule, $snapshots);
@@ -133,7 +141,7 @@ final class RunCaptureScheduleHandler
         $errors === [] => CaptureSchedule::STATUS_SUCCESS,
         default => CaptureSchedule::STATUS_PARTIAL,
       };
-      $summary = $this->summary(count($snapshots), $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)]);
+      $summary = $this->summary(count($snapshots), $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)], $run->getChangedComparisons());
       $this->finish($run, $status, $summary, $capture, $comparison);
     } catch (\Throwable $exception) {
       $this->logger->error('Capture schedule {id} failed: {message}', [
@@ -267,13 +275,34 @@ final class RunCaptureScheduleHandler
     return $message;
   }
 
-  /** @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>} */
+  /**
+   * Captures the collection in the schedule's environment and, to compare two
+   * environments, in the other one right after; the run keeps the first capture.
+   *
+   * @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>}
+   */
   private function captureCollection(CaptureSchedule $schedule, \DateTimeImmutable $now): array
+  {
+    [$groupSnapshot, $snapshots, $errors] = $this->captureCollectionIn($schedule, $now, $schedule->getEnvironment());
+    if ($schedule->comparesEnvironments() && $schedule->getComparedEnvironment() !== null) {
+      [$other, $otherSnapshots, $otherErrors] = $this->captureCollectionIn($schedule, $now, $schedule->getComparedEnvironment());
+      $this->comparedCapture = $other;
+      array_push($snapshots, ...$otherSnapshots);
+      array_push($errors, ...$otherErrors);
+      $groupSnapshot ??= $other;
+    }
+
+    return [$groupSnapshot, $snapshots, $errors];
+  }
+
+  /** @return array{?SourceGroupSnapshot, list<Snapshot>, list<string>} */
+  private function captureCollectionIn(CaptureSchedule $schedule, \DateTimeImmutable $now, ?Environment $environment): array
   {
     $groupSnapshot = new SourceGroupSnapshot()
       ->setSourceGroup($schedule->getSourceGroup())
-      ->setName(sprintf('%s · %s', $schedule->getName(), $now->format('Y-m-d H:i')));
+      ->setEnvironment($environment);
     ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture($groupSnapshot);
+    $groupSnapshot->setName(implode(' · ', array_filter([$schedule->getName(), $groupSnapshot->getEnvironmentName(), $now->format('Y-m-d H:i')])));
     if ($snapshots === []) {
       return [null, [], $errors];
     }
@@ -298,7 +327,14 @@ final class RunCaptureScheduleHandler
     ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->captureSources(array_filter([
       $schedule->getSource(),
       $schedule->comparesSources() ? $schedule->getComparedSource() : null,
-    ]));
+    ]), $schedule->getEnvironment());
+    // The same source in the other environment, compared with the first capture.
+    if ($schedule->comparesEnvironments() && $schedule->getComparedEnvironment() !== null && $schedule->getSource() !== null) {
+      ['snapshots' => $other, 'errors' => $otherErrors] = $this->captureBuilder->captureSources([$schedule->getSource()], $schedule->getComparedEnvironment());
+      $this->comparedCapture = $other[0] ?? null;
+      array_push($snapshots, ...$other);
+      array_push($errors, ...$otherErrors);
+    }
     foreach ($snapshots as $snapshot) {
       $this->entityManager->persist($snapshot);
     }
@@ -318,7 +354,14 @@ final class RunCaptureScheduleHandler
    */
   private function compare(CaptureSchedule $schedule, SourceGroupSnapshot|Snapshot $current, array $snapshots, array &$errors): array
   {
-    if ($schedule->comparesSources()) {
+    if ($schedule->comparesEnvironments()) {
+      // The schedule's environment first, as in "staging against prod".
+      $other = $this->comparedCapture;
+      [$base, $current] = $other !== null && $other !== $current ? [$current, $other] : [null, $current];
+      if ($base === null) {
+        $errors[] = $this->translator->trans($schedule->getComparedEnvironment() === null ? 'schedule.compared_environment_deleted' : 'schedule.compared_environment_not_captured');
+      }
+    } elseif ($schedule->comparesSources()) {
       [$base, $current] = count($snapshots) === 2 ? $snapshots : [null, $current];
       if ($base === null) {
         $errors[] = $this->translator->trans($schedule->getComparedSource() === null ? 'schedule.compared_source_deleted' : 'schedule.compared_source_not_captured');
@@ -366,11 +409,14 @@ final class RunCaptureScheduleHandler
    * @param list<string>   $errors
    * @param array{int, int}|null $checks passed and total
    */
-  private function summary(int $captured, array $errors, ?int $compared, ?int $analysed = null, ?array $checks = null): string
+  private function summary(int $captured, array $errors, ?int $compared, ?int $analysed = null, ?array $checks = null, ?int $changed = null): string
   {
     $summary = $this->translator->trans('schedule.summary_captures', ['count' => $captured]);
     if ($compared !== null) {
       $summary .= ', '.$this->translator->trans('schedule.summary_comparisons', ['count' => $compared]);
+      if ($compared > 0 && $changed !== null) {
+        $summary .= ' ('.$this->translator->trans('schedule.summary_changed', ['count' => $changed]).')';
+      }
     }
     if ($analysed !== null) {
       $summary .= ', '.$this->translator->trans('schedule.summary_analyses', ['count' => $analysed]);

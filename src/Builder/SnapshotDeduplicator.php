@@ -44,7 +44,7 @@ class SnapshotDeduplicator
     }
     $snapshot->setContentHash(self::hash($source->getType(), $raw));
 
-    $previous = $source->getId() === null || $this->snapshots === null ? null : $this->snapshots->findLatestOf($source);
+    $previous = $source->getId() === null || $this->snapshots === null ? null : $this->snapshots->findLatestOf($source, $snapshot->getEnvironmentName());
     if ($previous === null || $previous === $snapshot) {
       return $snapshot;
     }
