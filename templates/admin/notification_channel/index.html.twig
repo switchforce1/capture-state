@@ -66,10 +66,10 @@
     {% if edit %}
       <section class="cs-api-token-section" aria-labelledby="cs-channel-edit-title">
         <h2 class="h5" id="cs-channel-edit-title">{{ 'channel.edit_title'|trans({name: edit.name}) }}</h2>
-        <form method="post" action="{{ path('admin_notification_channels_update', {id: edit.id}) }}" class="cs-api-token-form cs-channel-form">
+        <form method="post" action="{{ path('admin_notification_channels_update', {id: edit.id}) }}" class="cs-channel-form">
           <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
           {{ _self.fields(edit, types, digests, connectors) }}
-          <div class="cs-api-token-submit">
+          <div class="cs-channel-submit">
             <a class="btn btn-secondary" href="{{ path('admin_notification_channels_index') }}">{{ 'common.cancel'|trans }}</a>
             <button type="submit" class="btn btn-primary">{{ 'channel.save'|trans }}</button>
           </div>
@@ -81,10 +81,10 @@
         {% if channels|length >= max %}
           <p class="cs-empty">{{ 'channel.limit_reached'|trans({max: max}) }}</p>
         {% else %}
-          <form method="post" action="{{ path('admin_notification_channels_create') }}" class="cs-api-token-form cs-channel-form">
+          <form method="post" action="{{ path('admin_notification_channels_create') }}" class="cs-channel-form">
             <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
             {{ _self.fields(null, types, digests, connectors) }}
-            <div class="cs-api-token-submit">
+            <div class="cs-channel-submit">
               <button type="submit" class="btn btn-primary"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'channel.create'|trans }}</button>
             </div>
           </form>
@@ -98,7 +98,7 @@
         <p class="cs-empty">{{ 'channel.empty'|trans }}</p>
       {% else %}
         <div class="table-responsive">
-          <table class="table datagrid cs-channel-table">
+          <table class="table datagrid cs-api-token-table cs-channel-table">
             <thead>
               <tr>
                 <th scope="col">{{ 'channel.name'|trans }}</th>
@@ -117,23 +117,28 @@
                     {% if not channel.enabled %}<span class="badge badge-secondary">{{ 'channel.disabled'|trans }}</span>{% endif %}
                   </td>
                   <td>{{ ('channel.types.' ~ channel.type)|trans }}</td>
-                  <td><code>{{ channel.target_hint }}</code></td>
+                  <td><code class="cs-channel-hint">{{ channel.target_hint }}</code></td>
                   <td>{{ channel.type == 'email' ? ('channel.digests.' ~ channel.digest)|trans : '—' }}</td>
                   <td>
                     {% if channel.last_sent_at %}<time datetime="{{ channel.last_sent_at|date('c') }}">{{ channel.last_sent_at|format_datetime('medium', 'short') }}</time>{% else %}{{ 'channel.never_sent'|trans }}{% endif %}
                     {% if channel.last_error %}<div class="text-danger small cs-channel-error">{{ 'channel.last_error'|trans({error: channel.last_error}) }}</div>{% endif %}
                   </td>
-                  <td class="text-end text-nowrap">
-                    <form method="post" action="{{ path('admin_notification_channels_test', {id: channel.id}) }}" class="d-inline">
+                  <td class="cs-channel-actions-cell">
+                    <div class="cs-channel-actions">
+                    <form method="post" action="{{ path('admin_notification_channels_test', {id: channel.id}) }}">
                       <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
                       <button type="submit" class="btn btn-sm btn-link"><i class="fa fa-paper-plane" aria-hidden="true"></i> {{ 'channel.test'|trans }}</button>
                     </form>
                     <a class="btn btn-sm btn-link" href="{{ path('admin_notification_channels_index', {edit: channel.id}) }}"><i class="fa fa-pen" aria-hidden="true"></i> {{ 'channel.edit'|trans }}</a>
                     {% if channel.type == 'webhook' %}
                       <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#cs-channel-secret-{{ channel.id }}"><i class="fa fa-key" aria-hidden="true"></i> {{ 'channel.new_secret'|trans }}</button>
-                      {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-secret-' ~ channel.id, action: path('admin_notification_channels_secret', {id: channel.id}), title: 'channel.new_secret_title'|trans({name: channel.name}), text: 'channel.new_secret_text'|trans, button: 'channel.new_secret'|trans, danger: false} %}
                     {% endif %}
                     <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-channel-delete-{{ channel.id }}"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'channel.delete'|trans }}</button>
+                    </div>
+                    {# The modals stay outside the row of buttons. #}
+                    {% if channel.type == 'webhook' %}
+                      {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-secret-' ~ channel.id, action: path('admin_notification_channels_secret', {id: channel.id}), title: 'channel.new_secret_title'|trans({name: channel.name}), text: 'channel.new_secret_text'|trans, button: 'channel.new_secret'|trans, danger: false} %}
+                    {% endif %}
                     {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-delete-' ~ channel.id, action: path('admin_notification_channels_delete', {id: channel.id}), title: 'channel.delete_title'|trans({name: channel.name}), text: 'channel.delete_text'|trans, button: 'channel.delete'|trans, danger: true} %}
                   </td>
                 </tr>
