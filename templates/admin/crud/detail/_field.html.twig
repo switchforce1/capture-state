@@ -4,8 +4,9 @@
    and the snapshot styles rely on them. #}
 {% set is_to_many = field.customOptions.get('associationType') == 'toMany' %}
 {% set is_compare = 'compare-' in field.cssClass %}
-{% set is_wide = is_to_many
-  or field.fieldFqcn in [
+{# Long text takes a whole row only when it holds something. #}
+{% set is_wide = is_to_many or 'cs-detail-wide' in field.cssClass
+  or (field.value is not empty and field.value is not same as(false)) and field.fieldFqcn in [
     'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\TextareaField',
     'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\TextEditorField',
     'EasyCorp\\Bundle\\EasyAdminBundle\\Field\\CodeEditorField',

@@ -9,11 +9,15 @@ import { initSourceTest } from './admin/source-test';
 import { initJourney } from './admin/journey';
 import { initScenario } from './admin/scenario';
 import { initEnvironment } from './admin/environment';
+import { initFolders } from './admin/folders';
+import { initSourceFolder } from './admin/source-folder';
+import { initSidebar } from './admin/sidebar';
 import { initNotifications } from './admin/notifications';
 import { formatRawData } from './admin/raw-data';
 import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
+initSidebar();
 initDashboard();
 initDatatable();
 initSchedule();
@@ -22,6 +26,8 @@ initSourceTest();
 initJourney();
 initScenario();
 initEnvironment();
+initFolders();
+initSourceFolder();
 initNotifications();
 
 formatRawData();

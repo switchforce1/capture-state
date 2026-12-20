@@ -5,6 +5,8 @@ namespace Tests\Unit\Api;
 use App\Api\ApiNormalizer;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Entity\SourceFolder;
+use App\Entity\SourceGroup;
 use Tests\Support\UnitTester;
 
 final class ApiNormalizerCest
@@ -18,6 +20,23 @@ final class ApiNormalizerCest
 
     $I->assertSame(['Authorization', 'Accept'], $data['header_names']);
     $I->assertStringNotContainsString('secret', json_encode($data));
+    $I->assertNull($data['folder']);
+  }
+
+  public function describesTheFoldersOfACollection(UnitTester $I): void
+  {
+    $group = (new SourceGroup())->setName('Shop');
+    $api = new SourceFolder($group, 'API');
+    $v2 = new SourceFolder($group, 'v2', $api);
+    $source = (new Source())->setLabel('Orders')->setUrl('https://example.test/orders');
+    $group->addSource($source);
+    $source->setFolder($v2);
+    $normalizer = new ApiNormalizer();
+
+    $I->assertSame(['id' => null, 'path' => 'API / v2'], $normalizer->source($source)['folder']);
+    $folders = $normalizer->collection($group, true)['folders'];
+    $I->assertSame(['API', 'API / v2'], array_column($folders, 'path'));
+    $I->assertSame(['API', 'v2'], array_column($folders, 'name'));
   }
 
   public function returnsTheContentInParts(UnitTester $I): void

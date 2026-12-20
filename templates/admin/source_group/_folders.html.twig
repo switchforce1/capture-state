@@ -1,0 +1,179 @@
+{# The folders and sources of a collection as a tree (App\Entity\SourceFolder, up to
+   three levels), on its detail page. The modals are filled from the button that opens
+   them by assets/js/admin/folders.js; App\Folder\SourceFolders checks every change. #}
+{% import _self as tree %}
+{% set group = entity.instance %}
+{% set token = csrf_token('source_folders_' ~ group.id) %}
+{% set current = app.request.query.get('source') ? null : app.request.query.get('folder') %}
+{# The source just added or changed from here, see SourceCrudController::collectionBack(). #}
+{% set current_source = app.request.query.get('source') %}
+{% set max_depth = constant('App\\Entity\\SourceFolder::MAX_DEPTH') %}
+
+{% macro sources(sources, group, current_source) %}
+  {% for source in sources %}
+    <li class="cs-folder-source{{ current_source == source.id ? ' is-current' }}" id="source-{{ source.id }}">
+      <i class="fa fa-dot-circle text-body-secondary" aria-hidden="true"></i>
+      <a href="{{ path('admin_source_detail', {entityId: source.id, back: 'collection'}) }}">{{ source.label }}</a>
+      <span class="badge badge-secondary">{{ source.typeLabel }}</span>
+      <button type="button" class="btn btn-link btn-sm cs-folder-action" data-bs-toggle="modal" data-bs-target="#cs-source-move"
+              data-cs-action="{{ path('admin_source_group_source_move', {id: group.id, source: source.id}) }}"
+              data-cs-name="{{ source.label }}" data-cs-folder="{{ source.folder ? source.folder.id }}"
+              title="{{ 'folder.action.move_source'|trans }}" aria-label="{{ 'folder.action.move_source'|trans }} : {{ source.label }}">
+        <i class="fa fa-folder-tree" aria-hidden="true"></i>
+      </button>
+    </li>
+  {% endfor %}
+{% endmacro %}
+
+{% macro folder(folder, group, current, max_depth, current_source) %}
+  {% import _self as tree %}
+  {% set children = folder.children|sort((a, b) => a.name|lower <=> b.name|lower) %}
+  {% set sources = folder.sources|sort((a, b) => a.label|lower <=> b.label|lower) %}
+  <li class="cs-folder{{ current == folder.id ? ' is-current' }}" id="folder-{{ folder.id }}">
+    <details open>
+      <summary>
+        <i class="fa fa-folder-open" aria-hidden="true"></i>
+        <span class="cs-folder-name">{{ folder.name }}</span>
+        <span class="text-body-secondary small">{{ 'folder.source_count'|trans({count: folder.countSources}) }}</span>
+        <span class="cs-folder-actions">
+          {% if folder.depth < max_depth %}
+            <button type="button" class="btn btn-link btn-sm" data-bs-toggle="modal" data-bs-target="#cs-folder-form"
+                    data-cs-mode="create" data-cs-action="{{ path('admin_source_group_folder_create', {id: group.id}) }}" data-cs-parent="{{ folder.id }}"
+                    title="{{ 'folder.action.new_subfolder'|trans }}" aria-label="{{ 'folder.action.new_subfolder'|trans }} : {{ folder.name }}">
+              <i class="fa fa-folder-plus" aria-hidden="true"></i>
+            </button>
+          {% endif %}
+          <a class="btn btn-link btn-sm" href="{{ path('admin_source_new', {folder: folder.id}) }}"
+             title="{{ 'folder.action.new_source_here'|trans }}" aria-label="{{ 'folder.action.new_source_here'|trans }} : {{ folder.name }}">
+            <i class="fa fa-plus" aria-hidden="true"></i>
+          </a>
+          <button type="button" class="btn btn-link btn-sm" data-bs-toggle="modal" data-bs-target="#cs-folder-form"
+                  data-cs-mode="edit" data-cs-action="{{ path('admin_source_group_folder_update', {id: group.id, folder: folder.id}) }}"
+                  data-cs-id="{{ folder.id }}" data-cs-name="{{ folder.name }}" data-cs-parent="{{ folder.parent ? folder.parent.id }}" data-cs-height="{{ folder.height }}"
+                  title="{{ 'folder.action.edit'|trans }}" aria-label="{{ 'folder.action.edit'|trans }} : {{ folder.name }}">
+            <i class="fa fa-pen" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-link btn-sm text-danger" data-bs-toggle="modal" data-bs-target="#cs-folder-delete"
+                  data-cs-action="{{ path('admin_source_group_folder_delete', {id: group.id, folder: folder.id}) }}" data-cs-name="{{ folder.name }}"
+                  title="{{ 'folder.action.delete'|trans }}" aria-label="{{ 'folder.action.delete'|trans }} : {{ folder.name }}">
+            <i class="fa fa-trash" aria-hidden="true"></i>
+          </button>
+        </span>
+      </summary>
+      {% if children is not empty or sources is not empty %}
+        <ul class="cs-folder-tree">
+          {% for child in children %}{{ tree.folder(child, group, current, max_depth, current_source) }}{% endfor %}
+          {{ tree.sources(sources, group, current_source) }}
+        </ul>
+      {% else %}
+        <p class="cs-folder-empty text-body-secondary small mb-0">{{ 'folder.empty'|trans }}</p>
+      {% endif %}
+    </details>
+  </li>
+{% endmacro %}
+
+{# Every folder in tree order, indented: the choices of a parent or of a destination. #}
+{% macro options(folders, prefix) %}
+  {% import _self as tree %}
+  {% for folder in folders|sort((a, b) => a.name|lower <=> b.name|lower) %}
+    <option value="{{ folder.id }}" data-depth="{{ folder.depth }}" data-lineage="{{ folder.lineage|map(f => f.id)|join(' ') }}">{{ prefix ~ folder.name }}</option>
+    {{ tree.options(folder.children, prefix ~ '    ') }}
+  {% endfor %}
+{% endmacro %}
+
+<div class="cs-folders" id="folders" data-cs-folders data-max-depth="{{ max_depth }}">
+  <div class="cs-folders-toolbar">
+    <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cs-folder-form"
+            data-cs-mode="create" data-cs-action="{{ path('admin_source_group_folder_create', {id: group.id}) }}" data-cs-parent="">
+      <i class="fa fa-folder-plus" aria-hidden="true"></i> {{ 'folder.action.new'|trans }}
+    </button>
+    <a class="btn btn-link btn-sm" href="{{ path('admin_source_new', {sourceGroup: group.id}) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'folder.action.new_source'|trans }}</a>
+  </div>
+
+  {% if group.folders is empty and group.sources is empty %}
+    <p class="text-body-secondary mb-0">{{ 'folder.no_source'|trans }}</p>
+  {% else %}
+    <ul class="cs-folder-tree cs-folder-root">
+      {% for folder in group.rootFolders %}{{ tree.folder(folder, group, current, max_depth, current_source) }}{% endfor %}
+      {{ tree.sources(group.rootSources, group, current_source) }}
+    </ul>
+  {% endif %}
+  <p class="form-text mb-0">{{ 'folder.help'|trans({max: max_depth}) }}</p>
+
+  {# Create or edit a folder: name and parent. #}
+  <div class="modal fade" id="cs-folder-form" tabindex="-1" aria-labelledby="cs-folder-form-title" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="{{ path('admin_source_group_folder_create', {id: group.id}) }}">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="cs-folder-form-title" data-title-create="{{ 'folder.action.new'|trans }}" data-title-edit="{{ 'folder.action.edit'|trans }}">{{ 'folder.action.new'|trans }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="cs-folder-name">{{ 'field.name'|trans }}</label>
+            <input type="text" class="form-control" id="cs-folder-name" name="name" required maxlength="{{ constant('App\\Entity\\SourceFolder::MAX_NAME_LENGTH') }}" pattern="[^/]+" autocomplete="off" placeholder="{{ 'folder.name_placeholder'|trans }}">
+            <div class="form-text">{{ 'folder.name_help'|trans }}</div>
+          </div>
+          <div>
+            <label class="form-label" for="cs-folder-parent">{{ 'folder.parent'|trans }}</label>
+            <select class="form-select" id="cs-folder-parent" name="parent">
+              <option value="">{{ 'folder.root'|trans({name: group.name}) }}</option>
+              {{ tree.options(group.rootFolders, '') }}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+          <button type="submit" class="btn btn-primary">{{ 'folder.save'|trans }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# Move a source to a folder or to the root. #}
+  <div class="modal fade" id="cs-source-move" tabindex="-1" aria-labelledby="cs-source-move-title" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="cs-source-move-title">{{ 'folder.action.move_source'|trans }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+        </div>
+        <div class="modal-body">
+          <p data-cs-move-name class="fw-semibold"></p>
+          <label class="form-label" for="cs-source-folder">{{ 'folder.destination'|trans }}</label>
+          <select class="form-select" id="cs-source-folder" name="folder">
+            <option value="">{{ 'folder.root'|trans({name: group.name}) }}</option>
+            {{ tree.options(group.rootFolders, '') }}
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+          <button type="submit" class="btn btn-primary">{{ 'folder.move'|trans }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# Delete a folder: its contents go up one level. #}
+  <div class="modal fade" id="cs-folder-delete" tabindex="-1" aria-labelledby="cs-folder-delete-title" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="cs-folder-delete-title">{{ 'folder.action.delete'|trans }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+        </div>
+        <div class="modal-body">
+          <p class="fw-semibold" data-cs-delete-name></p>
+          <p class="mb-0">{{ 'folder.delete_confirm'|trans }}</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.cancel'|trans }}</button>
+          <button type="submit" class="btn btn-danger"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'folder.action.delete'|trans }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

@@ -46,6 +46,11 @@ class SourceGroup
     #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: SourceGroupSnapshot::class, orphanRemoval: true)]
     private $sourceGroupSnapshots;
 
+    /** @var Collection<int, SourceFolder> every folder, at any depth, see SourceFolder */
+    #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: SourceFolder::class)]
+    #[ORM\OrderBy(['name' => 'ASC'])]
+    private Collection $folders;
+
     /** The environment its captures use when none is chosen, see Environment; none sends its sources as they are. */
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
@@ -115,6 +120,46 @@ class SourceGroup
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
         $this->sourceGroupSnapshots = new ArrayCollection();
+        $this->folders = new ArrayCollection();
+    }
+
+    /** @return Collection<int, SourceFolder> every folder, at any depth */
+    public function getFolders(): Collection
+    {
+        return $this->folders;
+    }
+
+    /** @return list<SourceFolder> the folders at its root, by name */
+    public function getRootFolders(): array
+    {
+        return array_values(array_filter($this->folders->toArray(), static fn (SourceFolder $folder): bool => $folder->getParent() === null));
+    }
+
+    /** @return list<Source> the sources outside any folder, by name */
+    public function getRootSources(): array
+    {
+        $sources = array_values(array_filter($this->sources->toArray(), static fn (Source $source): bool => $source->getFolder() === null));
+        usort($sources, static fn (Source $a, Source $b): int => strnatcasecmp((string) $a->getLabel(), (string) $b->getLabel()));
+
+        return $sources;
+    }
+
+    /** @internal SourceFolder's constructor */
+    public function addFolder(SourceFolder $folder): self
+    {
+        if (!$this->folders->contains($folder)) {
+            $this->folders->add($folder);
+        }
+
+        return $this;
+    }
+
+    /** @internal App\Folder\SourceFolders::delete() */
+    public function removeFolder(SourceFolder $folder): self
+    {
+        $this->folders->removeElement($folder);
+
+        return $this;
     }
 
     /** The environment used when none is chosen, or none. */

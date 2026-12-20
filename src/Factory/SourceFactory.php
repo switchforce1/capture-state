@@ -24,6 +24,8 @@ final class SourceFactory
             ->setComparisonRules($source->getComparisonRules())
             ->setSourceGroup($source->getSourceGroup());
 
+        $duplicate->setFolder($source->getFolder());
+
         foreach ($source->getTags() as $tag) {
             $duplicate->addTag($tag);
         }

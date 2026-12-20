@@ -47,6 +47,9 @@ entity:
     plural: 'Organizations'
 
 field:
+  folder: "Folder"
+  folder_help: "Optional: puts the source in a folder of its collection (up to 3 levels). Folders are managed on the collection’s page."
+  folder_root: "At the root of the collection"
   default_environment_help: "Used by the collection’s captures, tests, journeys and schedules when no environment is chosen; among yours and those shared with you. Empty: sources are sent as they are."
   default_environment: "Default environment"
   schedule_environment: "Environment"
@@ -311,6 +314,7 @@ guide:
   group_3: 'In <strong>Collection comparisons</strong>, select both capture collections, save the comparison, then use <strong>Compare the captures</strong> to compare the results source by source.'
   group_4: 'In the source collection, <strong>Capture retention</strong> sets how many days its captures are kept; older ones are deleted every night, except those still in use (last capture of each source, captures that are compared, used as a reference, discussed with the AI or linked from a scenario). A capture identical to the previous one is marked <strong>Unchanged</strong> and does not store its content a second time.'
   group_5: "In <strong>Environments</strong>, create one environment per target (for instance <code>staging</code> and <code>prod</code>) with its variables, secret or not. It is yours and can be shared with an organization, one of its groups, or both. Write <code>'{{'baseUrl'}}'</code> in the URL, headers, cookies, body or a journey’s values, then choose the collection’s <strong>Default environment</strong>: each capture puts in the value of the chosen environment, the default one otherwise. Secrets are encrypted, never shown again, and masked in what is sent to the AI, the API and the MCP server. <strong>Compare two environments</strong>, on the collection, captures both and compares them source by source; a schedule can do the same on each run."
+  group_6: "On a collection’s page, organize its sources in <strong>folders</strong> and subfolders (3 levels at most): <strong>New folder</strong>, then the filing icon of each source, or the source’s <strong>Folder</strong> field. Deleting a folder moves its contents up one level. Each section of the sidebar folds with its arrow."
   mcp_title: 'Connect an AI assistant (MCP)'
   mcp_intro: 'The MCP server lets an AI assistant, such as Claude Code or Claude Desktop, browse your collections, sources, captures, comparisons, schedules and notifications, and start captures or comparisons when you ask. It acts with your rights: it only sees what you see here.'
   mcp_1: 'Create a token on the <a href="{url}">API access tokens</a> page and copy it: it is shown only once. In the examples below, replace <code>cs_…</code> with that token.'
@@ -965,5 +969,41 @@ environment:
     variable_length: "A value cannot exceed {length} characters."
     secret_required: "Give the new secret a value."
     too_many: "An environment cannot have more than {max} variables."
+    no_environment: "The source {name} uses the variable '{{'{variable}'}}', but no environment applies: choose its collection’s default environment, or an environment for this capture."
     unknown_variable: "The variable '{{'{variable}'}}' of the source {name} does not exist in the environment {environment}."
     same: "Choose two different environments."
+folder:
+  section: "Folders and sources"
+  action:
+    new: "New folder"
+    new_subfolder: "New subfolder"
+    edit: "Rename or move the folder"
+    delete: "Delete the folder"
+    move_source: "File the source"
+    new_source: "Add a source"
+    new_source_here: "Add a source to this folder"
+  source_count: "{count, plural, =0 {empty} =1 {1 source} other {# sources}}"
+  empty: "No source or subfolder."
+  no_source: "No source in this collection."
+  help: "Folders organize the sources up to {max} levels; captures, comparisons and schedules still apply to the whole collection or to one source."
+  name_placeholder: "For example API v2"
+  name_help: "Unique in its parent folder, without “/”."
+  parent: "Parent folder"
+  root: "Root of {name}"
+  destination: "File in"
+  save: "Save"
+  move: "File"
+  delete_confirm: "Its sources and subfolders move up one level; no source is deleted."
+  flash:
+    created: "Folder “{name}” created."
+    updated: "Folder “{name}” saved."
+    deleted: "Folder “{name}” deleted, its contents moved up one level."
+    source_moved: "Source “{name}” filed."
+  error:
+    too_many: "A collection cannot have more than {max} folders."
+    too_deep: "Folders cannot go deeper than {max} levels."
+    inside_itself: "A folder cannot go inside itself or one of its subfolders."
+    other_collection: "This folder belongs to another collection."
+    name: "Give the folder a name of at most {max} characters."
+    slash: "A folder name cannot contain “/”."
+    name_taken: "A folder “{name}” already exists there."

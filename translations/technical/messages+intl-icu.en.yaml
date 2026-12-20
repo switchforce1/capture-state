@@ -22,6 +22,8 @@ common:
   fold_all: 'Fold all'
 
 menu:
+  fold: "Fold {name}"
+  unfold: "Unfold {name}"
   home: 'Home'
   configuration: 'Configuration'
   settings: 'Settings'

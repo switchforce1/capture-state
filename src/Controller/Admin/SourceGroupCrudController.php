@@ -3,7 +3,10 @@
 namespace App\Controller\Admin;
 
 use App\Entity\Environment;
+use App\Entity\Source;
+use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
+use App\Folder\SourceFolders;
 use App\Environment\EnvironmentComparison;
 use App\Translation\UserRuntimeException;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -24,6 +27,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
@@ -138,6 +143,112 @@ class SourceGroupCrudController extends AbstractCrudController
         ]);
     }
 
+    #[AdminRoute('/{id}/folders', name: 'folder_create', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+    public function createFolder(Request $request, int $id, SourceFolders $folders): Response
+    {
+        $group = $this->folderGroup($request, $id);
+
+        return $this->changeFolders($group, function () use ($request, $group, $folders): ?SourceFolder {
+            return $folders->create($group, $request->request->getString('name'), $this->requestedFolder($group, $request->request->getString('parent')));
+        }, 'folder.flash.created');
+    }
+
+    #[AdminRoute('/{id}/folders/{folder}/update', name: 'folder_update', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'folder' => '\d+']])]
+    public function updateFolder(Request $request, int $id, int $folder, SourceFolders $folders): Response
+    {
+        $group = $this->folderGroup($request, $id);
+        $updated = $this->requestedFolder($group, (string) $folder) ?? throw $this->createNotFoundException();
+
+        return $this->changeFolders($group, function () use ($request, $group, $folders, $updated): SourceFolder {
+            $folders->update($updated, $request->request->getString('name'), $this->requestedFolder($group, $request->request->getString('parent')));
+
+            return $updated;
+        }, 'folder.flash.updated');
+    }
+
+    #[AdminRoute('/{id}/folders/{folder}/delete', name: 'folder_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'folder' => '\d+']])]
+    public function deleteFolder(Request $request, int $id, int $folder, SourceFolders $folders): Response
+    {
+        $group = $this->folderGroup($request, $id);
+        $deleted = $this->requestedFolder($group, (string) $folder) ?? throw $this->createNotFoundException();
+        $parent = $deleted->getParent();
+
+        return $this->changeFolders($group, static function () use ($folders, $deleted, $parent): ?SourceFolder {
+            $folders->delete($deleted);
+
+            return $parent;
+        }, 'folder.flash.deleted', ['name' => $deleted->getName()]);
+    }
+
+    #[AdminRoute('/{id}/sources/{source}/move', name: 'source_move', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'source' => '\d+']])]
+    public function moveSource(Request $request, int $id, int $source, SourceFolders $folders): Response
+    {
+        $group = $this->folderGroup($request, $id);
+        $moved = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $source, 'sourceGroup' => $group])
+            ?? throw $this->createNotFoundException();
+
+        return $this->changeFolders($group, function () use ($request, $group, $folders, $moved): ?SourceFolder {
+            $folder = $this->requestedFolder($group, $request->request->getString('folder'));
+            $folders->moveSource($moved, $folder);
+
+            return $folder;
+        }, 'folder.flash.source_moved', ['name' => (string) $moved->getLabel()]);
+    }
+
+    /** The collection, through the capture_access filter, after the form's token. */
+    private function folderGroup(Request $request, int $id): SourceGroup
+    {
+        if (!$this->isCsrfTokenValid('source_folders_'.$id, $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return $this->container->get('doctrine')->getRepository(SourceGroup::class)->findOneBy(['id' => $id])
+            ?? throw $this->createNotFoundException();
+    }
+
+    /** A folder of this collection, or null for an empty value (its root). */
+    private function requestedFolder(SourceGroup $group, string $id): ?SourceFolder
+    {
+        if ($id === '') {
+            return null;
+        }
+
+        return $this->container->get('doctrine')->getRepository(SourceFolder::class)->findOneBy(['id' => (int) $id, 'sourceGroup' => $group])
+            ?? throw $this->createNotFoundException();
+    }
+
+    /**
+     * Runs the change, then goes back to the collection, on the folder it returns.
+     *
+     * @param callable(): ?SourceFolder $change
+     * @param array<string, mixed>      $parameters
+     */
+    private function changeFolders(SourceGroup $group, callable $change, string $success, array $parameters = []): Response
+    {
+        $folder = null;
+        try {
+            $folder = $change();
+            $this->flash('success', $success, $parameters + ['name' => (string) $folder?->getName()]);
+        } catch (UserRuntimeException $exception) {
+            $this->addFlash('danger', $this->errorMessage($exception));
+        }
+
+        return $this->redirect($this->container->get(AdminUrlGenerator::class)
+            ->setController(self::class)
+            ->setAction(Action::DETAIL)
+            ->setEntityId($group->getId())
+            ->set('folder', $folder?->getId())
+            ->generateUrl().($folder === null ? '#folders' : '#folder-'.$folder->getId()));
+    }
+
+    private function retentionField(): IntegerField
+    {
+        return IntegerField::new('retentionDays', 'field.retention_days')
+            ->formatValue(fn (?int $days): string => $days === null
+                ? $this->trans('field.retention_forever')
+                : $this->trans('field.retention_value', ['days' => $days]));
+    }
+
     public function configureFilters(Filters $filters): Filters
     {
         return $filters
@@ -157,27 +268,47 @@ class SourceGroupCrudController extends AbstractCrudController
 
     public function configureFields(string $pageName): iterable
     {
-        if (in_array($pageName, [Crud::PAGE_INDEX, Crud::PAGE_DETAIL])) {
+        if ($pageName === Crud::PAGE_INDEX) {
             return [
                 TextField::new('name', 'field.name'),
-                $pageName === Crud::PAGE_DETAIL
-                    ? TextEditorField::new('description', 'field.description')->setTemplatePath('admin/field/source_group_description.html.twig')
-                    : TextField::new('description', 'field.description')->formatValue(
-                        static fn (?string $value): ?string => $value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-                    ),
-                TextField::new('teamName', 'field.team')->onlyOnIndex()->setSortable(false),
-                TextField::new('organizationName', 'field.organization')->onlyOnIndex()->setSortable(false),
-                IntegerField::new('retentionDays', 'field.retention_days')
-                    ->formatValue(fn (?int $days): string => $days === null
-                        ? $this->trans('field.retention_forever')
-                        : $this->trans('field.retention_value', ['days' => $days])),
-                AssociationField::new('defaultEnvironment', 'field.default_environment')
-                    ->setSortable(false),
+                TextField::new('description', 'field.description')->formatValue(
+                    static fn (?string $value): ?string => $value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                ),
+                TextField::new('teamName', 'field.team')->setSortable(false),
+                TextField::new('organizationName', 'field.organization')->setSortable(false),
+                $this->retentionField(),
+                AssociationField::new('defaultEnvironment', 'field.default_environment')->setSortable(false),
                 TextareaField::new('comparisonRulesText', 'field.comparison_rules')
                     ->setTemplatePath('admin/field/comparison_rules.html.twig'),
                 DateTimeField::new('createdAt', 'field.created_at'),
                 DateTimeField::new('updatedAt', 'field.updated_at'),
                 AssociationField::new('sources', 'field.sources'),
+            ];
+        }
+        if ($pageName === Crud::PAGE_DETAIL) {
+            // Short values first, on as few rows as possible; then the long ones, when filled in.
+            $group = $this->getContext()?->getEntity()->getInstance();
+            $fields = [
+                TextField::new('name', 'field.name'),
+                $this->retentionField(),
+                AssociationField::new('defaultEnvironment', 'field.default_environment'),
+                DateTimeField::new('createdAt', 'field.created_at'),
+                DateTimeField::new('updatedAt', 'field.updated_at'),
+                TextareaField::new('comparisonRulesText', 'field.comparison_rules')
+                    ->setTemplatePath('admin/field/comparison_rules.html.twig'),
+            ];
+            if (!$group instanceof SourceGroup || trim(strip_tags((string) $group->getDescription())) !== '') {
+                $fields[] = TextEditorField::new('description', 'field.description')->setTemplatePath('admin/field/source_group_description.html.twig');
+            }
+
+            return [
+                ...$fields,
+                // Its folders and sources as a tree, in their own section, see SourceFolder.
+                FormField::addFieldset('folder.section', 'fa fa-folder-tree'),
+                Field::new('rootFolders', false)
+                    ->setSortable(false)
+                    ->addCssClass('cs-detail-wide')
+                    ->setTemplatePath('admin/source_group/_folders.html.twig'),
             ];
         }
         return [
