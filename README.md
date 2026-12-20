@@ -122,6 +122,31 @@ Les utilisateurs planifient la capture d’une collection de sources ou d’une 
 
 Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, vérifications, erreurs) arrive dans les **notifications** du propriétaire de la planification : la cloche en haut de l’administration affiche le nombre de notifications non lues, mis à jour chaque minute, et les dernières reçues ; la page **Notifications** (aussi dans le menu du compte) les liste toutes. Ouvrir une notification la marque comme lue et mène à l’exécution concernée. Les notifications sont conservées jusqu’à leur suppression (500 au plus par utilisateur, les plus anciennes déjà lues partant d’abord). Chaque planification choisit, à sa dernière étape, d’envoyer le rapport à chaque exécution (par défaut), seulement en cas de problème, ou jamais. Après la mise à jour, redémarrez le worker (`docker compose restart worker`) pour qu’il envoie les rapports, et appliquez la migration `Version20261220100000` (`doctrine:migrations:migrate`).
 
+### Canaux de notification
+
+La page **Canaux de notification** (menu du compte et **Paramètres**) envoie aussi ces rapports hors de l’application. Chaque utilisateur y ajoute jusqu’à 20 canaux : une adresse e-mail (envoyée par le Mailer, expéditeur `PASSWORD_RESET_FROM`), un webhook entrant Slack (`https://hooks.slack.com/…`), Microsoft Teams (carte adaptative, URL en https), Discord (`https://discord.com/api/webhooks/…`) ou un webhook HTTP signé, vers votre propre service. **Tester** envoie aussitôt un message de test (10 tests par utilisateur en 10 minutes) ; la liste affiche le dernier envoi et la dernière erreur. À la dernière étape d’une planification, cochez les canaux qui reçoivent ses rapports : le réglage « à chaque exécution / en cas de problème / jamais » vaut pour la cloche comme pour les canaux.
+
+L’adresse d’un canal (e-mail ou URL, qui contient souvent un jeton) et le secret d’un webhook sont chiffrés avec `AI_CONNECTOR_KEY` dans la table `notification_channel` (migration `Version20261229100000`) ; l’interface n’en montre qu’un aperçu masqué. Les envois passent par le même client HTTP que les captures (voir [Réseau interne et captures](#réseau-interne-et-captures)) : pas d’adresse interne, pas de redirection, 10 secondes au plus. Chaque envoi est un message `SendChannelAlert` sur la file `async`, traité par le worker : un canal en erreur ne fait jamais échouer l’exécution, l’erreur est seulement notée sur le canal.
+
+Un webhook signé reçoit un `POST` JSON `{"event", "id", "created_at", "data"}` (`schedule_run.finished` avec la planification et l’exécution, `channel.test` pour un test) et ces en-têtes :
+
+| En-tête | Valeur |
+| --- | --- |
+| `X-Capture-State-Event` | le type d’événement |
+| `X-Capture-State-Delivery` | l’identifiant unique de l’envoi (le champ `id`) |
+| `X-Capture-State-Timestamp` | l’horodatage Unix de l’envoi |
+| `X-Capture-State-Signature` | `sha256=` suivi du HMAC-SHA256 hexadécimal de `<horodatage>.<corps brut>`, avec le secret du canal |
+
+Le secret (`whsec_…`) n’est affiché qu’une fois, à la création ou avec **Nouveau secret**. Côté récepteur, recalculez la signature sur le corps brut, comparez-la en temps constant, refusez un horodatage de plus de 5 minutes et ignorez un identifiant déjà reçu :
+
+```php
+$expected = 'sha256='.hash_hmac('sha256', $_SERVER['HTTP_X_CAPTURE_STATE_TIMESTAMP'].'.'.file_get_contents('php://input'), $secret);
+$valid = hash_equals($expected, $_SERVER['HTTP_X_CAPTURE_STATE_SIGNATURE'] ?? '')
+  && abs(time() - (int) $_SERVER['HTTP_X_CAPTURE_STATE_TIMESTAMP']) <= 300;
+```
+
+Un canal e-mail peut aussi envoyer un **résumé** quotidien (chaque jour à 7 h UTC) ou hebdomadaire (le lundi à 7 h 05 UTC) des exécutions de toutes les planifications de son propriétaire depuis le résumé précédent : nombre d’exécutions par statut et liste des exécutions à examiner, avec leur lien. Rien n’est envoyé sur une période sans exécution. Avec un connecteur IA choisi sur le canal, le résumé commence par une courte synthèse ; seuls les noms, statuts et messages des exécutions sont envoyés au fournisseur. Les résumés sont planifiés par `CaptureScheduleProvider` : après la mise à jour, appliquez la migration et redémarrez le worker (`docker compose restart worker`).
+
 Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
 
 ### En local avec Docker

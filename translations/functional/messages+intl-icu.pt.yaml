@@ -49,6 +49,9 @@ entity:
 field:
   schedule_notify: "Notificações"
   schedule_notify_help: "O relatório de cada execução chega às suas notificações (sino no topo da página)."
+  schedule_channels: 'Canais de notificação'
+  schedule_channels_help: 'Os relatórios também são enviados para estes canais, de acordo com a definição acima. Os canais gerem-se em <a href="{url}">Canais de notificação</a>.'
+  schedule_channels_none: 'Nenhum canal: adicione um e-mail, Slack, Teams, Discord ou um webhook em <a href="{url}">Canais de notificação</a>.'
   http_status: 'Código HTTP'
   snapshot_checks: 'Verificações'
   snapshot_unchanged: 'Alteração'
@@ -273,6 +276,7 @@ guide:
   schedule_1: 'Em <strong>Agendamentos</strong>, crie um agendamento: escolha uma coleção ou uma única fonte, a frequência (por exemplo todos os dias às 8:00, com no máximo 4 execuções por hora) e o fuso horário.'
   schedule_2: 'Escolha a <strong>comparação</strong> a criar após cada captura: com a captura anterior, com uma captura de referência que se mantém (uma coleção de capturas para uma coleção de fontes, uma captura simples para uma fonte) ou, para uma fonte, com outra fonte capturada em cada execução. Adicione <strong>verificações</strong> sobre o conteúdo, o código HTTP ou os cabeçalhos, por caminho, em JavaScript (executado isolado) ou em linguagem natural para a IA à sua escolha, e, se necessário, uma <strong>análise de IA</strong> de cada comparação.'
   schedule_3: '<strong>Executar agora</strong> inicia o agendamento sem esperar. A lista mostra o último estado; o detalhe conserva o histórico de execuções.'
+  schedule_4: 'Em <strong>Canais de notificação</strong> (menu da conta), adicione um e-mail, Slack, Microsoft Teams, Discord ou um webhook assinado e clique em <strong>Testar</strong>. No último passo de uma planificação, assinale os canais que recebem os seus relatórios, de acordo com a definição de notificações. Um canal de e-mail também pode enviar um resumo diário ou semanal, com uma síntese IA opcional.'
   title: 'Guia de utilização'
   sharing: 'Para partilhar dados, abra <a href="{url}">Organizações</a>, crie uma organização e depois um grupo, e adicione os membros pelo endereço de e-mail. Depois associe a sua coleção de fontes para dar aos membros acesso às respetivas fontes, capturas e comparações.'
   setup_title: 'Configurar uma fonte'
@@ -407,6 +411,8 @@ detail:
   comparison_compute_later: 'Mais tarde'
 
 schedule:
+  channels_none: 'Nenhum'
+  channel_disabled: '{name} (desativado)'
   notify:
     always: "Em cada execução"
     problems: "Apenas em caso de problema"
@@ -782,3 +788,84 @@ scenario:
     source_deleted: "A fonte desta etapa foi eliminada."
     capture_failed: "A fonte não respondeu."
     too_long: "O cenário ultrapassou 30 minutos: as etapas restantes não foram executadas."
+
+channel:
+  title: 'Canais de notificação'
+  intro: 'Os relatórios das suas planificações chegam ao sino; um canal também os envia por e-mail, para o Slack, Microsoft Teams, Discord ou para um webhook assinado. Cada planificação escolhe os seus canais no último passo, de acordo com a sua definição de notificações.'
+  new: 'Novo canal'
+  create: 'Adicionar o canal'
+  list: 'Os seus canais'
+  empty: 'Ainda não há nenhum canal.'
+  name: 'Nome'
+  name_placeholder: 'Equipa API'
+  type: 'Tipo'
+  target: 'Endereço'
+  target_placeholder: 'equipa@example.com ou https://hooks.slack.com/services/…'
+  target_help: 'Um endereço de e-mail, ou o URL do webhook de entrada do Slack, Teams ou Discord, ou do seu próprio serviço. É cifrado e deixa de ser mostrado por inteiro.'
+  target_keep: 'Deixe vazio para manter o endereço guardado.'
+  digest: 'Resumo por e-mail'
+  digest_help: 'Apenas canais de e-mail: um resumo das execuções das suas planificações, todas as manhãs ou todas as segundas-feiras.'
+  digest_ai: 'Síntese IA do resumo'
+  digest_ai_none: 'Sem síntese'
+  digest_ai_help: 'Opcional: um dos seus conectores IA escreve algumas frases sobre o período. Só lhe são enviados os nomes, estados e mensagens das execuções; a chamada pode ser faturada.'
+  enabled: 'Canal ativo'
+  disabled: 'Desativado'
+  save: 'Guardar'
+  edit: 'Editar'
+  edit_title: 'Editar o canal «{name}»'
+  test: 'Testar'
+  delete: 'Eliminar'
+  delete_title: 'Eliminar o canal «{name}»?'
+  delete_text: 'As planificações que o usam deixarão de lhe enviar os seus relatórios.'
+  new_secret: 'Novo segredo'
+  new_secret_title: 'Gerar um novo segredo para «{name}»?'
+  new_secret_text: 'O segredo anterior deixa de ser válido de imediato: atualize o serviço que recebe o webhook.'
+  secret: 'Segredo de assinatura'
+  secret_title: 'Segredo do webhook «{name}»'
+  secret_text: 'Copie-o agora: não voltará a ser mostrado. O serviço que recebe o webhook usa-o para verificar a assinatura.'
+  last_sent_at: 'Último envio'
+  never_sent: 'Nunca'
+  last_error: 'Último erro: {error}'
+  limit_reached: 'Atingiu o limite de {max} canais.'
+  name_invalid: 'Dê ao canal um nome com 100 caracteres no máximo.'
+  type_invalid: 'Escolha um tipo de canal.'
+  target_required: 'Indique o endereço do canal.'
+  url_invalid: 'O URL do webhook não é válido.'
+  url_https: 'O URL deste serviço deve começar por https://.'
+  url_slack: 'Um URL de webhook do Slack começa por https://hooks.slack.com/.'
+  url_discord: 'Um URL de webhook do Discord começa por https://discord.com/api/webhooks/.'
+  created: 'Canal «{name}» adicionado. Teste-o para verificar que recebe as mensagens.'
+  updated: 'Canal «{name}» guardado.'
+  deleted: 'Canal eliminado.'
+  test_sent: 'Mensagem de teste enviada para «{name}».'
+  test_failed: 'O canal «{name}» não recebeu a mensagem de teste: {error}'
+  test_limited: 'Demasiados testes em pouco tempo: tente novamente dentro de alguns minutos.'
+  webhook_title: 'Verificar um webhook assinado'
+  webhook_intro: 'Um webhook recebe um POST JSON (event, id, created_at, data). O cabeçalho {signature} vale «sha256=» seguido do HMAC-SHA256 em hexadecimal de «carimbo_temporal.corpo», calculado com o segredo do canal; {timestamp} dá o carimbo temporal Unix assinado.'
+  webhook_replay: 'Recuse uma assinatura diferente, ou um carimbo temporal com mais de 5 minutos, e ignore um id já recebido.'
+  types:
+    email: 'E-mail'
+    slack: 'Slack'
+    teams: 'Microsoft Teams'
+    discord: 'Discord'
+    webhook: 'Webhook assinado'
+  digests:
+    none: 'Nenhum'
+    daily: 'Diário'
+    weekly: 'Semanal'
+  error:
+    delivery: 'envio recusado ({details})'
+    private_network: 'o endereço «{host}» pertence à rede interna'
+  message:
+    run_subject: 'Capture State · {name}: {status}'
+    open: 'Abrir no Capture State'
+    test_subject: 'Capture State · Mensagem de teste'
+    test_text: 'O canal «{name}» recebe corretamente as notificações do Capture State.'
+  summary:
+    period: 'Execuções de {since} a {until}:'
+    synthesis: 'Síntese da IA:'
+    no_problem: 'Nenhum problema no período.'
+    problems: '{count, plural, one {# execução a analisar:} other {# execuções a analisar:}}'
+    more: '{count, plural, one {e mais #.} other {e mais #.}}'
+    subject_daily: 'Capture State · Resumo do dia: {runs, plural, one {# execução} other {# execuções}}, {problems, plural, =0 {nenhum problema} one {# problema} other {# problemas}}'
+    subject_weekly: 'Capture State · Resumo da semana: {runs, plural, one {# execução} other {# execuções}}, {problems, plural, =0 {nenhum problema} one {# problema} other {# problemas}}'

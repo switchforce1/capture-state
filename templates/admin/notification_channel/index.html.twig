@@ -1,0 +1,159 @@
+{# Notification channels of the user. See NotificationChannelController. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'channel.title'|trans }}{% endblock %}
+
+{% macro fields(channel, types, digests, connectors) %}
+  {% set editing = channel is not null %}
+  {% set prefix = editing ? 'cs-channel-' ~ channel.id : 'cs-channel-new' %}
+  <div>
+    <label class="form-label" for="{{ prefix }}-name">{{ 'channel.name'|trans }}</label>
+    <input id="{{ prefix }}-name" class="form-control" type="text" name="name" required maxlength="100" value="{{ editing ? channel.name }}" placeholder="{{ 'channel.name_placeholder'|trans }}">
+  </div>
+  <div>
+    <label class="form-label" for="{{ prefix }}-type">{{ 'channel.type'|trans }}</label>
+    {% if editing %}
+      <input id="{{ prefix }}-type" class="form-control" type="text" readonly value="{{ ('channel.types.' ~ channel.type)|trans }}">
+    {% else %}
+      <select id="{{ prefix }}-type" class="form-select" name="type">
+        {% for type in types %}<option value="{{ type }}">{{ ('channel.types.' ~ type)|trans }}</option>{% endfor %}
+      </select>
+    {% endif %}
+  </div>
+  <div class="cs-channel-target">
+    <label class="form-label" for="{{ prefix }}-target">{{ 'channel.target'|trans }}</label>
+    <input id="{{ prefix }}-target" class="form-control" type="text" name="target" maxlength="2000" autocomplete="off"{{ editing ? '' : ' required' }}
+      placeholder="{{ editing ? channel.target_hint : 'channel.target_placeholder'|trans }}">
+    <div class="form-text">{{ (editing ? 'channel.target_keep' : 'channel.target_help')|trans }}</div>
+  </div>
+  <div>
+    <label class="form-label" for="{{ prefix }}-digest">{{ 'channel.digest'|trans }}</label>
+    <select id="{{ prefix }}-digest" class="form-select" name="digest">
+      {% for digest in digests %}<option value="{{ digest }}"{{ editing and channel.digest == digest ? ' selected' }}>{{ ('channel.digests.' ~ digest)|trans }}</option>{% endfor %}
+    </select>
+    <div class="form-text">{{ 'channel.digest_help'|trans }}</div>
+  </div>
+  <div>
+    <label class="form-label" for="{{ prefix }}-ai">{{ 'channel.digest_ai'|trans }}</label>
+    <select id="{{ prefix }}-ai" class="form-select" name="ai_connector">
+      <option value="">{{ 'channel.digest_ai_none'|trans }}</option>
+      {% for id, connector in connectors %}
+        <option value="{{ id }}"{{ editing and channel.digest_ai_connector_id == id ? ' selected' }}>{{ connector.name }} · {{ connector.model }}</option>
+      {% endfor %}
+    </select>
+    <div class="form-text">{{ 'channel.digest_ai_help'|trans }}</div>
+  </div>
+  {% if editing %}
+    <div class="form-check">
+      <input id="{{ prefix }}-enabled" class="form-check-input" type="checkbox" name="enabled" value="1"{{ channel.enabled ? ' checked' }}>
+      <label class="form-check-label" for="{{ prefix }}-enabled">{{ 'channel.enabled'|trans }}</label>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% block main %}
+  <div class="cs-api-tokens cs-channels">
+    <p class="text-body-secondary">{{ 'channel.intro'|trans }}</p>
+
+    {% if secret %}
+      <div class="alert alert-success cs-channel-secret" role="status">
+        <h2 class="h5">{{ 'channel.secret_title'|trans({name: secret.name}) }}</h2>
+        <p>{{ 'channel.secret_text'|trans }}</p>
+        <label class="form-label" for="cs-channel-secret-value">{{ 'channel.secret'|trans }}</label>
+        <input id="cs-channel-secret-value" class="form-control font-monospace" type="text" readonly value="{{ secret.secret }}" data-cs-channel-secret>
+      </div>
+    {% endif %}
+
+    {% if edit %}
+      <section class="cs-api-token-section" aria-labelledby="cs-channel-edit-title">
+        <h2 class="h5" id="cs-channel-edit-title">{{ 'channel.edit_title'|trans({name: edit.name}) }}</h2>
+        <form method="post" action="{{ path('admin_notification_channels_update', {id: edit.id}) }}" class="cs-channel-form">
+          <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
+          {{ _self.fields(edit, types, digests, connectors) }}
+          <div class="cs-channel-submit">
+            <a class="btn btn-secondary" href="{{ path('admin_notification_channels_index') }}">{{ 'common.cancel'|trans }}</a>
+            <button type="submit" class="btn btn-primary">{{ 'channel.save'|trans }}</button>
+          </div>
+        </form>
+      </section>
+    {% else %}
+      <section class="cs-api-token-section" aria-labelledby="cs-channel-new-title">
+        <h2 class="h5" id="cs-channel-new-title">{{ 'channel.new'|trans }}</h2>
+        {% if channels|length >= max %}
+          <p class="cs-empty">{{ 'channel.limit_reached'|trans({max: max}) }}</p>
+        {% else %}
+          <form method="post" action="{{ path('admin_notification_channels_create') }}" class="cs-channel-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
+            {{ _self.fields(null, types, digests, connectors) }}
+            <div class="cs-channel-submit">
+              <button type="submit" class="btn btn-primary"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'channel.create'|trans }}</button>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="cs-api-token-section" aria-labelledby="cs-channel-list-title">
+      <h2 class="h5" id="cs-channel-list-title">{{ 'channel.list'|trans }}</h2>
+      {% if channels is empty %}
+        <p class="cs-empty">{{ 'channel.empty'|trans }}</p>
+      {% else %}
+        <div class="table-responsive">
+          <table class="table datagrid cs-api-token-table cs-channel-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'channel.name'|trans }}</th>
+                <th scope="col">{{ 'channel.type'|trans }}</th>
+                <th scope="col">{{ 'channel.target'|trans }}</th>
+                <th scope="col">{{ 'channel.digest'|trans }}</th>
+                <th scope="col">{{ 'channel.last_sent_at'|trans }}</th>
+                <th scope="col"><span class="visually-hidden">{{ 'api_token.actions'|trans }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for channel in channels %}
+                <tr id="channel-{{ channel.id }}"{{ secret and secret.id == channel.id ? ' class="is-new"' }}>
+                  <td>
+                    {{ channel.name }}
+                    {% if not channel.enabled %}<span class="badge badge-secondary">{{ 'channel.disabled'|trans }}</span>{% endif %}
+                  </td>
+                  <td>{{ ('channel.types.' ~ channel.type)|trans }}</td>
+                  <td><code class="cs-channel-hint">{{ channel.target_hint }}</code></td>
+                  <td>{{ channel.type == 'email' ? ('channel.digests.' ~ channel.digest)|trans : '—' }}</td>
+                  <td>
+                    {% if channel.last_sent_at %}<time datetime="{{ channel.last_sent_at|date('c') }}">{{ channel.last_sent_at|format_datetime('medium', 'short') }}</time>{% else %}{{ 'channel.never_sent'|trans }}{% endif %}
+                    {% if channel.last_error %}<div class="text-danger small cs-channel-error">{{ 'channel.last_error'|trans({error: channel.last_error}) }}</div>{% endif %}
+                  </td>
+                  <td class="cs-channel-actions-cell">
+                    <div class="cs-channel-actions">
+                    <form method="post" action="{{ path('admin_notification_channels_test', {id: channel.id}) }}">
+                      <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
+                      <button type="submit" class="btn btn-sm btn-link"><i class="fa fa-paper-plane" aria-hidden="true"></i> {{ 'channel.test'|trans }}</button>
+                    </form>
+                    <a class="btn btn-sm btn-link" href="{{ path('admin_notification_channels_index', {edit: channel.id}) }}"><i class="fa fa-pen" aria-hidden="true"></i> {{ 'channel.edit'|trans }}</a>
+                    {% if channel.type == 'webhook' %}
+                      <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#cs-channel-secret-{{ channel.id }}"><i class="fa fa-key" aria-hidden="true"></i> {{ 'channel.new_secret'|trans }}</button>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-channel-delete-{{ channel.id }}"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'channel.delete'|trans }}</button>
+                    </div>
+                    {# The modals stay outside the row of buttons. #}
+                    {% if channel.type == 'webhook' %}
+                      {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-secret-' ~ channel.id, action: path('admin_notification_channels_secret', {id: channel.id}), title: 'channel.new_secret_title'|trans({name: channel.name}), text: 'channel.new_secret_text'|trans, button: 'channel.new_secret'|trans, danger: false} %}
+                    {% endif %}
+                    {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-delete-' ~ channel.id, action: path('admin_notification_channels_delete', {id: channel.id}), title: 'channel.delete_title'|trans({name: channel.name}), text: 'channel.delete_text'|trans, button: 'channel.delete'|trans, danger: true} %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="cs-api-token-section" aria-labelledby="cs-channel-webhook-title">
+      <h2 class="h5" id="cs-channel-webhook-title">{{ 'channel.webhook_title'|trans }}</h2>
+      <p>{{ 'channel.webhook_intro'|trans({signature: signature_header, timestamp: timestamp_header}) }}</p>
+      <pre class="cs-api-token-code"><code>expected = "sha256=" + hex(hmac_sha256(secret, timestamp + "." + body))</code></pre>
+      <p class="text-body-secondary mb-0">{{ 'channel.webhook_replay'|trans }}</p>
+    </section>
+  </div>
+{% endblock %}

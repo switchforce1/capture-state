@@ -167,6 +167,15 @@ class CaptureSchedule
   private string $notify = self::NOTIFY_ALWAYS;
 
   /**
+   * The owner's notification channels the reports also go to, as notify asks, see
+   * App\Repository\NotificationChannelRepository: ids only, the table is outside the mapping.
+   *
+   * @var list<int>|null
+   */
+  #[ORM\Column(type: 'json', nullable: true)]
+  private ?array $channelIds = null;
+
+  /**
    * Verifications run on each capture, see App\Check\CheckRule.
    *
    * @var list<array{kind: string, target: ?string, path: ?string, operator: ?string, value: ?string, connector: ?int}>
@@ -718,6 +727,21 @@ class CaptureSchedule
   public function setNotify(string $notify): self
   {
     $this->notify = $notify;
+
+    return $this;
+  }
+
+  /** @return list<int> */
+  public function getChannelIds(): array
+  {
+    return $this->channelIds ?? [];
+  }
+
+  /** @param list<int|string>|null $channelIds */
+  public function setChannelIds(?array $channelIds): self
+  {
+    $ids = array_values(array_unique(array_map('intval', $channelIds ?? [])));
+    $this->channelIds = $ids === [] ? null : $ids;
 
     return $this;
   }
