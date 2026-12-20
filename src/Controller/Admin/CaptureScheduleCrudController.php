@@ -21,6 +21,7 @@ use App\Form\ReferenceCaptureType;
 use App\Formatter\CronFormatter;
 use App\Formatter\DateTimeFormatter;
 use App\Repository\CaptureScheduleRunRepository;
+use App\Repository\NotificationChannelRepository;
 use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\LaunchOutcome;
 use App\Translation\TranslatesMessages;
@@ -63,6 +64,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
     private readonly CaptureScheduleRunRepository $runs,
     private readonly CronFormatter $cronFormatter,
     private readonly AiConnectorRepository $connectors,
+    private readonly NotificationChannelRepository $channels,
   ) {
   }
 
@@ -292,6 +294,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
       yield TextField::new('owner.userIdentifier', 'field.owner');
       yield TextField::new('notify', 'field.schedule_notify')
         ->formatValue(fn (mixed $value): string => $this->trans('schedule.notify.'.$value));
+      yield Field::new('channelIds', 'field.schedule_channels')
+        ->formatValue(function (mixed $value, ?CaptureSchedule $schedule): string {
+          $names = array_column(array_intersect_key($this->channelChoices($schedule?->getOwner()), array_flip($schedule?->getChannelIds() ?? [])), 'name');
+
+          return $names === [] ? $this->trans('schedule.channels_none') : implode(', ', $names);
+        });
       yield DateTimeField::new('createdAt', 'field.created_at');
     }
   }
@@ -343,6 +351,25 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setRequired(true)
       ->setHelp('field.schedule_notify_help')
       ->setColumns(12);
+    // The owner's channels, which the reports also go to; only names leave the server.
+    $channels = [];
+    foreach ($this->channelChoices($this->owner()) as $id => $channel) {
+      $label = sprintf('%s · %s', $channel['name'], $this->trans('channel.types.'.$channel['type']));
+      $channels[(int) $channel['enabled'] === 1 ? $label : $this->trans('schedule.channel_disabled', ['name' => $label])] = $id;
+    }
+    yield ChoiceField::new('channelIds', 'field.schedule_channels')
+      ->setChoices($channels)
+      ->allowMultipleChoices()
+      ->renderExpanded()
+      ->setRequired(false)
+      ->setHelp($this->trans($channels === [] ? 'field.schedule_channels_none' : 'field.schedule_channels_help', ['url' => $this->generateUrl('admin_notification_channels_index')]))
+      ->setColumns(12);
+  }
+
+  /** @return array<int, array<string, mixed>> */
+  private function channelChoices(?User $owner): array
+  {
+    return $owner?->getId() === null ? [] : $this->channels->listFor($owner->getId());
   }
 
   /** The schedule's owner, whose connectors the runs use. */

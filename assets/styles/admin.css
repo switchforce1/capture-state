@@ -2292,3 +2292,23 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 @media (max-width: 767.98px) {
   .cs-api-token-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Notification channels (admin/notification_channel/index.html.twig), on the tokens page's layout. */
+.cs-channels { max-width: 1100px; }
+.cs-channel-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; align-items: start; }
+.cs-channel-form .cs-channel-target,
+.cs-channel-form .form-check,
+.cs-channel-submit { grid-column: 1 / -1; }
+.cs-channel-submit { display: flex; justify-content: flex-end; gap: .5rem; }
+.cs-channel-hint { word-break: break-all; }
+.cs-channel-error { max-width: 22rem; overflow-wrap: anywhere; }
+.cs-channel-actions-cell { width: 1%; }
+.cs-channel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .125rem; min-width: 9rem; }
+@media (min-width: 1200px) {
+  .cs-channel-actions { flex-wrap: nowrap; }
+}
+.cs-channel-actions form { margin: 0; }
+.cs-channel-actions .btn { white-space: nowrap; }
+@media (max-width: 767.98px) {
+  .cs-channel-form { grid-template-columns: minmax(0, 1fr); }
+}
