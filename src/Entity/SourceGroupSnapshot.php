@@ -29,6 +29,14 @@ class SourceGroupSnapshot
     #[ORM\OneToMany(mappedBy: 'sourceGroupSnapshot', targetEntity: Snapshot::class)]
     private $snapshots;
 
+
+    /** The environment the capture was taken in, null once deleted or without one; its name stays. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Environment $environment = null;
+
+    #[ORM\Column(length: 50, nullable: true)]
+    private ?string $environmentName = null;
     public function __construct()
     {
         $this->code = (string) Uuid::v4();
@@ -109,5 +117,24 @@ class SourceGroupSnapshot
     public function __toString(): string
     {
         return $this->getSourceGroup()->getName() . ': => ' . $this->getName(). ' -> ' . $this->getCode();
+    }
+
+    public function getEnvironment(): ?Environment
+    {
+        return $this->environment;
+    }
+
+    public function getEnvironmentName(): ?string
+    {
+        return $this->environmentName;
+    }
+
+    /** Records the environment, and its name for when it is deleted. */
+    public function setEnvironment(?Environment $environment): self
+    {
+        $this->environment = $environment;
+        $this->environmentName = $environment?->getName();
+
+        return $this;
     }
 }

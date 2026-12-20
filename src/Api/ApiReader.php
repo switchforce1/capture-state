@@ -6,6 +6,7 @@ namespace App\Api;
 
 use App\Entity\CaptureSchedule;
 use App\Entity\Comparison;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
@@ -13,6 +14,7 @@ use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
 use App\Repository\CaptureScheduleRunRepository;
+use App\Repository\EnvironmentRepository;
 use App\Repository\NotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -56,6 +58,43 @@ final class ApiReader
     $this->search($query, 'g.name', $params);
 
     return $this->paginate($query, $params, fn (SourceGroup $group): array => $this->normalizer->collection($group));
+  }
+
+  /**
+   * Environments the user owns or that are shared with them: plain variables, and secrets by name only.
+   *
+   * @param array<string, mixed> $params page, per_page, q
+   */
+  public function environments(User $user, array $params): array
+  {
+    $query = $this->environmentRepository()->sharedWith($this->query(Environment::class, 'e'), $user)->orderBy('e.name', 'ASC')->addOrderBy('e.id', 'ASC');
+    $this->search($query, 'e.name', $params);
+
+    return $this->paginate($query, $params, $this->normalizer->environment(...));
+  }
+
+  /**
+   * An environment by id, or by name when only one the user sees bears it.
+   *
+   * @throws ApiException when none matches, or several by that name
+   */
+  public function findEnvironment(User $user, mixed $value, string $parameter = 'environment'): Environment
+  {
+    $query = $this->environmentRepository()->sharedWith($this->query(Environment::class, 'e'), $user)->orderBy('e.id', 'ASC')->setMaxResults(2);
+    if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+      $query->andWhere('e.id = :environment_id')->setParameter('environment_id', (int) $value);
+    } elseif (is_string($value) && trim($value) !== '') {
+      $query->andWhere('e.name = :environment_name')->setParameter('environment_name', trim($value));
+    } else {
+      throw ApiException::invalid($parameter);
+    }
+    $matches = $query->getQuery()->getResult();
+
+    return match (count($matches)) {
+      0 => throw ApiException::notFound('environment'),
+      1 => $matches[0],
+      default => throw new ApiException(422, 'ambiguous_environment', 'api.error.ambiguous_environment', ['name' => trim($value)]),
+    };
   }
 
   /** @return array<string, mixed> */
@@ -300,5 +339,13 @@ final class ApiReader
       'data' => array_values(array_map($normalize, $items)),
       'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total],
     ];
+  }
+
+  private function environmentRepository(): EnvironmentRepository
+  {
+    $repository = $this->entityManager->getRepository(Environment::class);
+    \assert($repository instanceof EnvironmentRepository);
+
+    return $repository;
   }
 }

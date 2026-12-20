@@ -37,6 +37,8 @@ class CaptureSchedule
   public const COMPARE_REFERENCE = 'reference';
   /** With another source, captured by the same run. Only for a source. */
   public const COMPARE_SOURCE = 'source';
+  /** The same collection or source in another environment, captured by the same run. */
+  public const COMPARE_ENVIRONMENT = 'environment';
 
   public const AI_DIFF = 'diff';
   public const AI_CAPTURES = 'captures';
@@ -44,6 +46,8 @@ class CaptureSchedule
   /** When the owner gets a notification of a run, see App\Notification\ScheduleRunNotifier. */
   public const NOTIFY_ALWAYS = 'always';
   public const NOTIFY_PROBLEMS = 'problems';
+  /** A problem, or a significant difference found by a comparison (see Comparison::isChanged()). */
+  public const NOTIFY_CHANGES = 'changes';
   public const NOTIFY_NEVER = 'never';
 
   public const STATUS_QUEUED = 'queued';
@@ -109,7 +113,7 @@ class CaptureSchedule
   private bool $enabled = true;
 
   #[ORM\Column(length: 16)]
-  #[Assert\Choice(choices: [self::COMPARE_NONE, self::COMPARE_PREVIOUS, self::COMPARE_REFERENCE, self::COMPARE_SOURCE])]
+  #[Assert\Choice(choices: [self::COMPARE_NONE, self::COMPARE_PREVIOUS, self::COMPARE_REFERENCE, self::COMPARE_SOURCE, self::COMPARE_ENVIRONMENT])]
   private string $comparisonMode = self::COMPARE_PREVIOUS;
 
   #[ORM\ManyToOne]
@@ -124,6 +128,16 @@ class CaptureSchedule
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?Source $comparedSource = null;
+
+  /** The environment captured, one of the target's collection; null for its default one. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Environment $environment = null;
+
+  /** The other environment of COMPARE_ENVIRONMENT; null once deleted. */
+  #[ORM\ManyToOne]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?Environment $comparedEnvironment = null;
 
   #[ORM\Column(nullable: true)]
   private ?\DateTimeImmutable $nextRunAt = null;
@@ -163,7 +177,7 @@ class CaptureSchedule
 
   /** Notifications of the runs for the owner: every run, only those with a problem, or none. */
   #[ORM\Column(length: 16, options: ['default' => self::NOTIFY_ALWAYS])]
-  #[Assert\Choice(choices: [self::NOTIFY_ALWAYS, self::NOTIFY_PROBLEMS, self::NOTIFY_NEVER])]
+  #[Assert\Choice(choices: [self::NOTIFY_ALWAYS, self::NOTIFY_PROBLEMS, self::NOTIFY_CHANGES, self::NOTIFY_NEVER])]
   private string $notify = self::NOTIFY_ALWAYS;
 
   /**
@@ -232,6 +246,12 @@ class CaptureSchedule
     if (!$this->comparesSources()) {
       $this->comparedSource = null;
     }
+    if ($this->isTestTarget()) {
+      $this->environment = null;
+    }
+    if (!$this->comparesEnvironments()) {
+      $this->comparedEnvironment = null;
+    }
     if ($this->comparisonMode === self::COMPARE_NONE) {
       $this->aiAnalysis = false;
     }
@@ -272,6 +292,22 @@ class CaptureSchedule
   public function comparesSources(): bool
   {
     return $this->isSourceTarget() && $this->comparisonMode === self::COMPARE_SOURCE;
+  }
+
+  /** Whether each run captures its target in two environments and compares them. */
+  public function comparesEnvironments(): bool
+  {
+    return ($this->isSourceTarget() || $this->isCollectionTarget()) && $this->comparisonMode === self::COMPARE_ENVIRONMENT;
+  }
+
+  /** The collection whose environments the target uses. */
+  public function getTargetGroup(): ?SourceGroup
+  {
+    return match ($this->targetType) {
+      self::TARGET_SOURCE => $this->source?->getSourceGroup(),
+      self::TARGET_COLLECTION => $this->sourceGroup,
+      default => null,
+    };
   }
 
   /** The capture to compare with, when the user chose one and it still exists. */
@@ -379,6 +415,17 @@ class CaptureSchedule
       $this->isSourceTarget()
         ? $violation('error.schedule_source_required', 'source')
         : $violation('error.schedule_collection_required', 'sourceGroup');
+
+      return;
+    }
+    if ($this->comparisonMode === self::COMPARE_ENVIRONMENT) {
+      // Any environment the user sees (the form lists only those); the first one is the collection's default when empty.
+      $base = $this->environment ?? $this->getTargetGroup()?->getDefaultEnvironment();
+      if ($this->comparedEnvironment === null) {
+        $violation('error.schedule_compared_environment_required', 'comparedEnvironment');
+      } elseif ($this->comparedEnvironment === $base) {
+        $violation('error.schedule_compared_environment_same', 'comparedEnvironment');
+      }
 
       return;
     }
@@ -658,6 +705,30 @@ class CaptureSchedule
     return $this;
   }
 
+  public function getEnvironment(): ?Environment
+  {
+    return $this->environment;
+  }
+
+  public function setEnvironment(?Environment $environment): self
+  {
+    $this->environment = $environment;
+
+    return $this;
+  }
+
+  public function getComparedEnvironment(): ?Environment
+  {
+    return $this->comparedEnvironment;
+  }
+
+  public function setComparedEnvironment(?Environment $environment): self
+  {
+    $this->comparedEnvironment = $environment;
+
+    return $this;
+  }
+
   public function getNextRunAt(): ?\DateTimeImmutable
   {
     return $this->nextRunAt;
@@ -746,12 +817,16 @@ class CaptureSchedule
     return $this;
   }
 
-  /** Whether a run that ended with this status gives the owner a notification. */
-  public function notifiesOf(string $status): bool
+  /**
+   * Whether a run that ended with this status gives the owner a notification;
+   * $changes counts its comparisons with a significant difference.
+   */
+  public function notifiesOf(string $status, int $changes = 0): bool
   {
     return match ($this->notify) {
       self::NOTIFY_NEVER => false,
       self::NOTIFY_PROBLEMS => $status !== self::STATUS_SUCCESS,
+      self::NOTIFY_CHANGES => $status !== self::STATUS_SUCCESS || $changes > 0,
       default => true,
     };
   }

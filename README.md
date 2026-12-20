@@ -177,6 +177,44 @@ journalctl -u capture-state-worker -f
 
 À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance le worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
 
+## Règles de comparaison
+
+Un horodatage, un identifiant de requête ou une liste triée autrement créent une différence à chaque exécution. Les **règles de comparaison** les écartent : elles se saisissent dans le formulaire d’une collection de sources (pour toutes ses sources) ou d’une source (en plus de celles de sa collection), une règle par ligne (mots-clés anglais ou français, `#` pour un commentaire) :
+
+```text
+ignore meta.generatedAt          # un chemin, ou ignorer
+ignore items[*].updatedAt        # [*] ou * : un niveau, ** : plusieurs
+ignore @headers.x-request-id     # un en-tête comparé ; @status pour le code HTTP
+number items[*].price 1%         # ou number total 0.5 (écart absolu), ou nombre
+date **.updatedAt 5m             # s, m, h ou d ; dates ISO ou secondes Unix
+unordered items id               # liste sans ordre, appariée par sa clé ; ou sans-ordre
+unordered tags                   # sans clé : les éléments égaux s’apparient où qu’ils soient
+```
+
+Les chemins visent le contenu ; `name[n]` équivaut à `name.n`, ce qui couvre aussi les arbres HTML et XML (`html[1].body[1].div[*]`). Une liste comparée par clé affiche ses éléments sous `[id=42]`, et sans clé sous `[-n]` (absent de la seconde capture) ou `[+n]` (ajouté). Une règle illisible est refusée avec sa ligne ; une règle stockée devenue illisible est ignorée plutôt que de faire échouer une comparaison.
+
+Sur une comparaison, **Chemins modifiés** liste les chemins qui diffèrent encore ; **Ignorer ce champ** propose le chemin avec ses positions de liste remplacées par `[*]`, et l’ajoute aux règles de la source ou de sa collection, puis recalcule cette comparaison. Les autres comparaisons prennent les règles en compte à leur prochain calcul (**Recalculer la comparaison**). La fiche indique le nombre de différences écartées (`ignored_differences` dans l’API).
+
+Seules les différences restantes comptent : `mainData`, `revertData`, `changed` dans l’API et le MCP, les analyses IA automatiques et les questions à l’IA. Le rapport d’une planification indique combien de comparaisons gardent des différences, et le réglage de notification **En cas de problème ou de différence significative** n’alerte que dans ces cas. Après la mise à jour, appliquez la migration `Version20261230100000` et redémarrez le worker (`docker compose restart worker`).
+
+## Environnements, variables et secrets
+
+Un environnement (`staging`, `prod`…) se crée dans **Environnements**. Il ne dépend d’aucune collection : il appartient à l’utilisateur qui le crée et peut être partagé avec une de ses organisations, un de ses groupes, ou les deux (un groupe fixe son organisation), selon les mêmes règles qu’une collection de sources : tous les participants d’une organisation, ou les membres d’un groupe et le propriétaire de son organisation. Seul son créateur change ce partage ; ceux qui le voient peuvent modifier ses variables. Deux environnements peuvent porter le même nom s’ils sont partagés différemment.
+
+Chacun porte des variables, simples ou secrètes. Une source les utilise sous la forme `{{nom}}` dans son URL, ses en-têtes, ses cookies, sa requête, son corps ou ses options, et un parcours dans les valeurs qu’il saisit, choisit ou visite :
+
+```text
+URL      {{baseUrl}}/orders?tenant={{tenant}}
+En-tête  Authorization: Bearer {{token}}
+Parcours await page.fill('#password', '{{password}}')
+```
+
+Une collection choisit son **Environnement par défaut** parmi ceux de l’utilisateur ou partagés avec lui ; quiconque voit la collection capture avec lui. Chaque capture substitue les valeurs de l’environnement choisi, celui par défaut sinon : **Capturer**, **Tester le endpoint** (qui propose de changer d’environnement), une collection de captures, une planification, un scénario, un parcours, l’API (`environment`, nom ou identifiant, dans le corps de `POST …/capture`) et le MCP. Une variable absente de l’environnement fait échouer la capture avec son nom ; sans environnement, les sources partent telles quelles. La capture garde le nom de son environnement, et « la capture précédente », la déduplication et la conservation s’entendent par environnement.
+
+Les secrets sont chiffrés en base (`encrypted_text`, comme les en-têtes des sources), jamais réaffichés : laissés vides, ils gardent leur valeur. Leur valeur est remplacée par `{{nom}}` dans tout ce qui part vers l’IA (fichiers, différences, vérifications, questions), dans les contenus, en-têtes et différences de l’API et du MCP, et dans les étapes d’un parcours. `GET /api/v1/environments` et l’outil MCP `list_environments` ne donnent d’un environnement que ses variables simples et les noms de ses secrets.
+
+**Comparer deux environnements**, sur la fiche de la collection, capture la collection dans les deux puis crée la comparaison de collections, source par source, le premier en référence ; `POST /api/v1/collections/{id}/compare-environments` (`first`, `second`) et l’outil MCP `compare_environments` font de même. Une planification d’une source ou d’une collection peut aussi comparer **Avec un autre environnement** à chaque exécution. Après la mise à jour, appliquez la migration `Version20261231100000` et redémarrez le worker (`docker compose restart worker`).
+
 ## Vérifications des captures
 
 Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP** ou un **en-tête** de la réponse, de trois façons :

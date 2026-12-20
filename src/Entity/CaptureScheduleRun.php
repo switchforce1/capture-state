@@ -67,6 +67,10 @@ class CaptureScheduleRun
   #[ORM\Column(nullable: true)]
   private ?int $aiAnalyses = null;
 
+  /** Comparisons of this run with a significant difference, see Comparison::isChanged(). */
+  #[ORM\Column(nullable: true)]
+  private ?int $changedComparisons = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -222,5 +226,17 @@ class CaptureScheduleRun
   public function getGroupComparison(): ?SourceGroupComparison
   {
     return $this->groupComparison;
+  }
+
+  public function getChangedComparisons(): ?int
+  {
+    return $this->changedComparisons;
+  }
+
+  public function setChangedComparisons(?int $count): self
+  {
+    $this->changedComparisons = $count;
+
+    return $this;
   }
 }

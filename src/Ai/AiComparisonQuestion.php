@@ -86,7 +86,7 @@ final class AiComparisonQuestion
     $files = $this->builder->captureFiles($comparison);
     $differences = $comparison->getMainData();
     if ($differences !== null && $differences !== '[]') {
-      $files[] = new AiFile('differences.json', 'application/json', $differences);
+      $files[] = new AiFile('differences.json', 'application/json', ComparisonBuilder::masked($comparison, $differences));
     }
 
     return $files;

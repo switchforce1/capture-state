@@ -6,6 +6,7 @@ namespace App\Security;
 
 use App\Entity\CaptureSchedule;
 use App\Entity\Comparison;
+use App\Entity\Environment;
 use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -24,6 +25,7 @@ final class CaptureAccessFilter extends SQLFilter
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
       Source::class, SourceGroupSnapshot::class => $this->accessibleGroup("$alias.source_group_id"),
+      Environment::class => $this->environmentAccess($alias),
       // Its runs and screenshots are outside the filter: they are reached through the journey.
       WebJourney::class => $this->accessibleSource("$alias.source_id"),
       // A schedule targets a collection, a single source or a journey, the others are null.
@@ -92,6 +94,22 @@ final class CaptureAccessFilter extends SQLFilter
   {
     return "EXISTS (SELECT 1 FROM source_group access_group WHERE access_group.id = $groupId AND ("
       .$this->sourceGroupAccess('access_group').'))';
+  }
+
+  /**
+   * An environment: shared with the user like a collection (its owner, organization
+   * and group), or used by what they see (the default of a collection, a capture,
+   * a collection capture, a schedule), so that following those never fails. Only
+   * shared ones are offered, listed or edited: see EnvironmentRepository::sharedWith().
+   */
+  private function environmentAccess(string $alias): string
+  {
+    return '('.$this->sourceGroupAccess($alias)
+      ." OR EXISTS (SELECT 1 FROM source_group env_group WHERE env_group.default_environment_id = $alias.id AND ".$this->sourceGroupAccess('env_group').')'
+      ." OR EXISTS (SELECT 1 FROM source_group_snapshot env_group_snapshot WHERE env_group_snapshot.environment_id = $alias.id AND ".$this->accessibleGroup('env_group_snapshot.source_group_id').')'
+      ." OR EXISTS (SELECT 1 FROM snapshot env_snapshot WHERE env_snapshot.environment_id = $alias.id AND ".$this->accessibleSource('env_snapshot.source_id').')'
+      ." OR EXISTS (SELECT 1 FROM capture_schedule env_schedule WHERE (env_schedule.environment_id = $alias.id OR env_schedule.compared_environment_id = $alias.id) AND ("
+      .$this->accessibleGroup('env_schedule.source_group_id').' OR '.$this->accessibleSource('env_schedule.source_id').')))';
   }
 
   private function accessibleSource(string $sourceId): string

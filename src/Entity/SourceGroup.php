@@ -12,6 +12,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\HasLifecycleCallbacks]
 class SourceGroup
 {
+    use HasComparisonRules;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -43,6 +45,11 @@ class SourceGroup
 
     #[ORM\OneToMany(mappedBy: 'sourceGroup', targetEntity: SourceGroupSnapshot::class, orphanRemoval: true)]
     private $sourceGroupSnapshots;
+
+    /** The environment its captures use when none is chosen, see Environment; none sends its sources as they are. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Environment $defaultEnvironment = null;
 
   #[ORM\ManyToOne]
   private ?User $owner = null;
@@ -108,6 +115,19 @@ class SourceGroup
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
         $this->sourceGroupSnapshots = new ArrayCollection();
+    }
+
+    /** The environment used when none is chosen, or none. */
+    public function getDefaultEnvironment(): ?Environment
+    {
+        return $this->defaultEnvironment;
+    }
+
+    public function setDefaultEnvironment(?Environment $environment): self
+    {
+        $this->defaultEnvironment = $environment;
+
+        return $this;
     }
 
     public function getId(): ?int

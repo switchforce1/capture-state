@@ -51,7 +51,23 @@ final class ApiController extends AbstractController
   #[Route('/collections/{id}/capture', name: 'collection_capture_create', requirements: self::ID, methods: ['POST'])]
   public function captureCollection(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
   {
-    return self::json200(['data' => $this->actions->captureCollection($user, $id, self::body($request)['name'] ?? null)], 201);
+    $body = self::body($request);
+
+    return self::json200(['data' => $this->actions->captureCollection($user, $id, $body['name'] ?? null, $body['environment'] ?? null)], 201);
+  }
+
+  #[Route('/collections/{id}/compare-environments', name: 'collection_compare_environments', requirements: self::ID, methods: ['POST'])]
+  public function compareEnvironments(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
+  {
+    $body = self::body($request);
+
+    return self::json200(['data' => $this->actions->compareEnvironments($user, $id, $body['first'] ?? null, $body['second'] ?? null, $body['reason'] ?? null)], 201);
+  }
+
+  #[Route('/environments', name: 'environments', methods: ['GET'])]
+  public function environments(Request $request, #[CurrentUser] User $user): JsonResponse
+  {
+    return self::json200($this->reader->environments($user, $request->query->all()));
   }
 
   #[Route('/sources', name: 'sources', methods: ['GET'])]
@@ -67,9 +83,9 @@ final class ApiController extends AbstractController
   }
 
   #[Route('/sources/{id}/capture', name: 'source_capture', requirements: self::ID, methods: ['POST'])]
-  public function captureSource(#[CurrentUser] User $user, string $id): JsonResponse
+  public function captureSource(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
   {
-    return self::json200(['data' => $this->actions->captureSource($user, $id)], 201);
+    return self::json200(['data' => $this->actions->captureSource($user, $id, self::body($request)['environment'] ?? null)], 201);
   }
 
   #[Route('/captures', name: 'captures', methods: ['GET'])]

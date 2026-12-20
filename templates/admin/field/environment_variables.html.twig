@@ -1,0 +1,20 @@
+{# Variables of an environment: plain values, secrets by name only, see App\Entity\Environment. #}
+{% set environment = entity.instance %}
+{% set plain = environment.variables %}
+{% set secrets = environment.secretNames %}
+{% if plain is empty and secrets is empty %}
+  <span class="text-body-secondary">{{ 'environment.no_variable'|trans }}</span>
+{% elseif ea().crud.currentPage == 'index' %}
+  {{ 'environment.variable_count'|trans({count: plain|length, secrets: secrets|length}) }}
+{% else %}
+  <dl class="cs-environment-variables mb-0">
+    {% for name, value in plain %}
+      <dt><code>{{ '{{' ~ name ~ '}}' }}</code></dt>
+      <dd>{{ value }}</dd>
+    {% endfor %}
+    {% for name in secrets %}
+      <dt><code>{{ '{{' ~ name ~ '}}' }}</code></dt>
+      <dd><span class="badge badge-secondary">{{ 'environment.secret'|trans }}</span> <span aria-hidden="true">••••••</span></dd>
+    {% endfor %}
+  </dl>
+{% endif %}

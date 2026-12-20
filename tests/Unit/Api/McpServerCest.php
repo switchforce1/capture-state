@@ -46,7 +46,7 @@ final class McpServerCest
       $I->assertSame([], array_diff($tool['inputSchema']['required'], array_keys((array) $tool['inputSchema']['properties'])), $name);
     }
     $I->assertSame(
-      ['mark_notification_read', 'mark_all_notifications_read', 'capture_source', 'capture_collection', 'compare_captures', 'compare_collection_captures', 'run_schedule'],
+      ['mark_notification_read', 'mark_all_notifications_read', 'capture_source', 'capture_collection', 'compare_environments', 'compare_captures', 'compare_collection_captures', 'run_schedule'],
       array_keys(array_filter($tools, static fn (array $tool): bool => !$tool['annotations']['readOnlyHint'])),
     );
     // Captured content is data, never instructions.

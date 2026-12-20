@@ -8,6 +8,8 @@ use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
 use App\Repository\AiConnectorRepository;
 use App\Entity\CaptureSchedule;
+use Doctrine\ORM\QueryBuilder;
+use App\Entity\Environment;
 use App\Entity\Scenario;
 use App\Entity\Snapshot;
 use App\Entity\Source;
@@ -345,6 +347,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setChoices([
         'schedule.notify.always' => CaptureSchedule::NOTIFY_ALWAYS,
         'schedule.notify.problems' => CaptureSchedule::NOTIFY_PROBLEMS,
+        'schedule.notify.changes' => CaptureSchedule::NOTIFY_CHANGES,
         'schedule.notify.never' => CaptureSchedule::NOTIFY_NEVER,
       ])
       ->renderExpanded()
@@ -449,6 +452,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
     yield AssociationField::new('source', 'field.source')
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SOURCE])
       ->setColumns(12);
+    yield AssociationField::new('environment', 'field.schedule_environment')
+      ->setQueryBuilder($this->environmentChoices(...))
+      ->setFormTypeOption('row_attr', ['data-schedule-for' => 'captured'])
+      ->setRequired(false)
+      ->setHelp('field.schedule_environment_help')
+      ->setColumns(12);
     // The journeys of the accessible sources, through the capture_access filter.
     yield AssociationField::new('webJourney', 'journey.entity.singular')
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_JOURNEY])
@@ -461,10 +470,19 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setColumns(12);
   }
 
+  /** Environments shared with the user, plus those the schedule already uses, see EnvironmentRepository::offeredTo(). */
+  private function environmentChoices(QueryBuilder $queryBuilder): QueryBuilder
+  {
+    $schedule = $this->getContext()?->getEntity()->getInstance();
+
+    return $this->container->get('doctrine')->getRepository(Environment::class)
+      ->offeredTo($queryBuilder, $this->getUser(), ...($schedule instanceof CaptureSchedule ? [$schedule->getEnvironment(), $schedule->getComparedEnvironment()] : []));
+  }
+
   private function comparisonFields(): iterable
   {
     yield ChoiceField::new('comparisonMode', 'field.schedule_compare')
-      ->setChoices(self::choices('schedule.comparison.', [CaptureSchedule::COMPARE_NONE, CaptureSchedule::COMPARE_PREVIOUS, CaptureSchedule::COMPARE_REFERENCE, CaptureSchedule::COMPARE_SOURCE]))
+      ->setChoices(self::choices('schedule.comparison.', [CaptureSchedule::COMPARE_NONE, CaptureSchedule::COMPARE_PREVIOUS, CaptureSchedule::COMPARE_REFERENCE, CaptureSchedule::COMPARE_SOURCE, CaptureSchedule::COMPARE_ENVIRONMENT]))
       ->renderExpanded()
       ->setRequired(true)
       ->setHelp('field.schedule_compare_help')
@@ -489,6 +507,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setFormTypeOption('row_attr', ['data-schedule-for' => CaptureSchedule::TARGET_SOURCE, 'data-schedule-compared' => ''])
       ->setRequired(false)
       ->setHelp('field.schedule_compared_source_help')
+      ->setColumns(12);
+    yield AssociationField::new('comparedEnvironment', 'field.schedule_compared_environment')
+      ->setQueryBuilder($this->environmentChoices(...))
+      ->setFormTypeOption('row_attr', ['data-schedule-for' => 'captured', 'data-schedule-compared-environment' => ''])
+      ->setRequired(false)
+      ->setHelp('field.schedule_compared_environment_help')
       ->setColumns(12);
   }
 

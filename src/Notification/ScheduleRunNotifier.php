@@ -33,7 +33,7 @@ final class ScheduleRunNotifier
   {
     $schedule = $run->getSchedule();
     $owner = $schedule->getOwner();
-    if ($owner?->getId() === null || !$schedule->notifiesOf($run->getStatus()) || in_array($run->getStatus(), [CaptureSchedule::STATUS_QUEUED, CaptureSchedule::STATUS_RUNNING], true)) {
+    if ($owner?->getId() === null || !$schedule->notifiesOf($run->getStatus(), $run->getChangedComparisons() ?? 0) || in_array($run->getStatus(), [CaptureSchedule::STATUS_QUEUED, CaptureSchedule::STATUS_RUNNING], true)) {
       return false;
     }
 

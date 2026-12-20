@@ -71,7 +71,11 @@ class SourceGroupSnapshotRepository extends ServiceEntityRepository
      */
     public function findPreviousWithSnapshots(SourceGroupSnapshot $current): ?SourceGroupSnapshot
     {
-        return $this->createQueryBuilder('groupSnapshot')
+        $query = $this->createQueryBuilder('groupSnapshot');
+        // In the same environment: staging is compared with staging.
+        SnapshotRepository::sameEnvironment($query, $current->getEnvironmentName(), 'groupSnapshot');
+
+        return $query
             ->andWhere('groupSnapshot.sourceGroup = :group')
             ->andWhere('groupSnapshot.id < :current')
             ->andWhere('EXISTS (SELECT snapshot.id FROM App\\Entity\\Snapshot snapshot WHERE snapshot.sourceGroupSnapshot = groupSnapshot)')

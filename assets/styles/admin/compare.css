@@ -154,3 +154,39 @@
         margin: 0 0 1rem;
     }
 }
+/* Changed paths, each one can be ignored (admin/comparison/_changed_paths.html.twig). */
+.cs-changed-paths {
+    margin-top: 1.25rem;
+}
+
+.cs-changed-path-list {
+    display: grid;
+    max-width: 52rem;
+    gap: .125rem;
+    max-height: 22rem;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+}
+
+.cs-changed-path-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .125rem .5rem;
+    border-radius: .375rem;
+}
+
+.cs-changed-path-list li:hover {
+    background: rgba(127, 127, 127, .08);
+}
+
+.cs-changed-path-list code {
+    overflow-wrap: anywhere;
+}
+
+.cs-changed-path-list .btn {
+    flex: none;
+}

@@ -83,6 +83,14 @@ class Snapshot
     /**
      * Snapshot constructor.
      */
+
+    /** The environment the capture was taken in, null once deleted or without one; its name stays. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Environment $environment = null;
+
+    #[ORM\Column(length: 50, nullable: true)]
+    private ?string $environmentName = null;
     public function __construct()
     {
         $this->uuid = Uuid::v4()->toRfc4122();
@@ -281,4 +289,23 @@ class Snapshot
     }
 
 
+
+    public function getEnvironment(): ?Environment
+    {
+        return $this->environment;
+    }
+
+    public function getEnvironmentName(): ?string
+    {
+        return $this->environmentName;
+    }
+
+    /** Records the environment, and its name for when it is deleted. */
+    public function setEnvironment(?Environment $environment): self
+    {
+        $this->environment = $environment;
+        $this->environmentName = $environment?->getName();
+
+        return $this;
+    }
 }

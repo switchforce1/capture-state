@@ -158,5 +158,15 @@ document.querySelectorAll('[data-copy-snapshot]').forEach((button) => {
     });
 });
 
+// "Ignore this field": the modal opens on the path of the button, its list indexes as [*].
+const ignoreModal = document.getElementById('cs-ignore-path');
+ignoreModal?.addEventListener('show.bs.modal', (event) => {
+    const button = event.relatedTarget;
+    const input = ignoreModal.querySelector('[data-cs-ignore-input]');
+    input.value = button?.dataset.csIgnorePath ?? '';
+    ignoreModal.querySelector('[data-cs-ignore-exact-text]').textContent = button?.dataset.csIgnoreExact ?? '';
+});
+ignoreModal?.addEventListener('shown.bs.modal', () => ignoreModal.querySelector('[data-cs-ignore-input]').focus());
+
 initComparisonForm();
 showComputePrompt();
