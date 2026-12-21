@@ -326,6 +326,15 @@ Une source de type **Page web** (code `WEB_PAGE`, capturée comme du HTML) peut 
 
 Un parcours se **planifie** comme une capture : **Planifier** sur sa fiche ouvre l’assistant des planifications avec la cible « Un parcours web ». Les étapes Comparaison, Vérifications et Analyse IA ne s’appliquent pas : le parcours vérifie lui-même la page. Chaque exécution teste le parcours comme son propriétaire, dans la langue où la planification a été enregistrée ; le test rejoint l’historique du parcours, marqué du nom de la planification, et l’exécution renvoie vers lui. Un parcours réussi donne « Réussie », un parcours en échec « Vérifications échouées », une erreur (site injoignable, délai dépassé, connecteur IA indisponible) « Échec ». Si un test lancé à la main est en cours, l’exécution planifiée est ignorée. Le rapport arrive dans les notifications comme pour les captures (migration `Version20261224100000`).
 
+### Convertir un parcours en JavaScript
+
+Un parcours en langage naturel coûte un appel à l’IA par étape à chaque test. Après un test réussi, **Convertir en JavaScript** (dans l’historique du parcours) montre le code tiré des actions de l’IA, puis remplace la description par ce code : les tests suivants ne font plus appel à l’IA.
+
+- Pour chaque action sur un élément, le runner enregistre un sélecteur stable : attribut de test (`data-testid`…), identifiant non généré, `name`, libellé, lien, texte exact (`:text-is()`), sinon le chemin depuis le plus proche ancêtre identifié. Jamais le numéro d’élément que voit l’IA.
+- Les valeurs saisies sont celles de l’IA, `{{variables}}` comprises ; les étapes échouées sont écartées et les raisons de l’IA deviennent des commentaires.
+- Le code est recalculé sur le serveur au moment de la conversion, jamais repris du navigateur, et s’exécute dans le même bac à sable que tout parcours en JavaScript. Les tests enregistrés avant cette version n’ont pas de sélecteurs : relancez-en un avant de convertir.
+- La description est conservée (`goal`). Avec **Auto-réparation par l’IA**, proposée aussi dans le formulaire d’un parcours en JavaScript, une action qui ne trouve plus son élément demande au connecteur du parcours l’élément qui le remplace sur la page (au plus 3 fois par test). L’action est rejouée avec la valeur du code ; l’étape porte le badge « Réparé par l’IA » avec l’ancien et le nouveau sélecteur, et le test le nombre de réparations : mettez alors le code à jour. Migration `Version20270107100000`.
+
 ### Régression visuelle
 
 Dans le formulaire d’un parcours, **Régression visuelle** compare les copies d’écran de chaque test, étape par étape, avec celles d’un test précédent :

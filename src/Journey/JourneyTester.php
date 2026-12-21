@@ -65,6 +65,9 @@ final class JourneyTester
     try {
       $decide = null;
       $verdict = null;
+      if (!$journey->isAi() && $journey->isSelfHeal()) {
+        $decide = $this->repairer($run, $journey);
+      }
       if ($journey->isAi()) {
         $connector = $this->connector($journey);
         $decide = function (array $page) use ($run, $journey, $connector, $handed, &$verdict): array {
@@ -197,8 +200,45 @@ final class JourneyTester
       'url' => $text($step['url'] ?? null, 500),
       'title' => $text($step['title'] ?? null, 200),
       'screenshot' => $kept,
+      // How to find the element again, and what the AI typed: see JourneyScriptConverter.
+      'selector' => $text($step['selector'] ?? null, 500),
+      'input' => $text($step['input'] ?? null, 1000),
+      // The selector the script gave, when the AI chose another element.
+      'healed' => $text($step['healed'] ?? null, 200),
     ]);
     $this->entityManager->flush();
+  }
+
+  /**
+   * In JavaScript with self-repair: asks the AI for the element to use in place of the one an action did not
+   * find. A connector that is missing or fails leaves the step failed, as without repair.
+   *
+   * @return callable(array<string, mixed>): array<string, mixed>
+   */
+  private function repairer(WebJourneyRun $run, WebJourney $journey): callable
+  {
+    return function (array $page) use ($run, $journey): array {
+      if (!is_array($page['heal'] ?? null)) {
+        return ['action' => 'end'];
+      }
+      try {
+        $connector = $this->connector($journey);
+
+        return $this->agent->repair(
+          $connector['provider'],
+          $connector['model'],
+          $connector['key'],
+          (string) ($journey->getGoal() ?? $journey->getName()),
+          $page['heal'],
+          $page,
+          $run->getLocale(),
+        );
+      } catch (\Throwable $exception) {
+        $this->logger->warning('Repair of web journey run {id} failed: {message}', ['id' => $run->getId(), 'message' => $exception->getMessage()]);
+
+        return ['action' => 'end'];
+      }
+    };
   }
 
   /** @return array{provider: AiProvider, model: string, key: string} */

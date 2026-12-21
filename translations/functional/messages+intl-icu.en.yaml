@@ -683,6 +683,8 @@ journey:
     singular: "Journey"
     plural: "Journeys"
   field:
+    self_heal: "Self-repair by AI"
+    self_heal_help: "When an action no longer finds its element, the connector’s AI picks the one that replaces it on the page, at most {count} times per test. Each repair is flagged in the history."
     mode: "Journey format"
     name_placeholder: "Sign in, then add to cart"
     source_help: "A source of type “Web page”: the journey starts at its URL, with its cookies, headers and query parameters."
@@ -805,6 +807,29 @@ journey:
       reference_set: "This test is now the reference for the next comparisons."
       reference_cleared: "The next tests will be compared with the latest passed test."
       reference_unusable: "Only a finished test with screenshots can be the reference."
+  convert:
+    action: "Convert to JavaScript"
+    title: "Convert “{name}” to JavaScript"
+    intro: "Here is the code taken from the AI’s actions during test #{id}. It replays the journey without calling the AI, with a stable selector for each element."
+    sandbox: "The code runs in the same sandbox as any JavaScript journey; you can edit it afterwards."
+    warning: "The journey switches to JavaScript mode with this code. Its description is kept for self-repair."
+    apply: "Replace the description with this code"
+    header: "Converted from test #{id} ({date}), journey in plain language."
+    verdict: "AI verdict: {note}"
+    flash:
+      already_script: "“{name}” is already in JavaScript."
+      converted: "“{name}” is now in JavaScript: its tests no longer call the AI."
+      converted_self_heal: "“{name}” is now in JavaScript, with self-repair by AI."
+    error:
+      not_convertible: "Only a passed test of a journey in plain language can be converted."
+      no_action: "This test has no action to convert."
+      no_selector: "Step {index} has no recorded selector: run the test again, then convert the new one."
+      too_long: "The resulting code exceeds the maximum size of a journey."
+  heal:
+    run_badge: "{count, plural, one {# repair} other {# repairs}}"
+    run_title: "Some actions were repaired by the AI: check them, then update the code."
+    step_badge: "Repaired by AI"
+    step_detail: "Element not found:"
 
 scenario:
   entity:

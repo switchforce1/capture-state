@@ -1,6 +1,7 @@
 // Web journeys (WebJourneyCrudController).
-// - Form: the AI connector only for a description in plain language, and the
-//   field's example follows the mode.
+// - Form: the AI connector for a description in plain language, or for code
+//   whose self-repair is on (offered in JavaScript only), and the field's
+//   example follows the mode.
 // - Detail page: while a test waits or runs, its steps and screenshots appear
 //   as they come; the block is fetched again until no badge is live. Each
 //   screenshot opens enlarged in a viewer that goes through the test's others,
@@ -13,11 +14,16 @@ const REFRESH_DELAY = 1500;
 const initForm = (form) => {
     const script = form.querySelector('[data-cs-journey-script]');
     const connector = form.querySelector('[data-cs-journey-ai]');
+    const selfHealRow = form.querySelector('[data-cs-journey-script-only]');
+    const selfHeal = form.querySelector('[data-cs-journey-self-heal]');
     const update = () => {
         const mode = form.querySelector('[data-cs-journey-mode] input:checked, input[name$="[mode]"]:checked')?.value;
         const ai = mode === 'ai';
+        if (selfHealRow) {
+            selfHealRow.hidden = ai;
+        }
         if (connector) {
-            connector.hidden = !ai;
+            connector.hidden = !ai && !(selfHeal && selfHeal.checked);
         }
         if (script) {
             script.placeholder = (ai ? script.dataset.placeholderAi : script.dataset.placeholderScript) ?? '';
@@ -26,7 +32,7 @@ const initForm = (form) => {
         }
     };
     form.addEventListener('change', (event) => {
-        if (event.target.matches('input[name$="[mode]"]')) {
+        if (event.target.matches('input[name$="[mode]"], [data-cs-journey-self-heal]')) {
             update();
         }
     });
