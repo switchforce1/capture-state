@@ -8,6 +8,7 @@ use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
+use App\Journey\Visual\VisualCheck;
 use App\Repository\AiConnectorRepository;
 use App\Repository\WebJourneyRunRepository;
 use App\Repository\WebJourneyScreenshotRepository;
@@ -40,6 +41,7 @@ final class JourneyTester
     private readonly ClockInterface $clock,
     private readonly LoggerInterface $logger,
     private readonly TranslatorInterface $translator,
+    private readonly ?VisualCheck $visual = null,
   ) {
   }
 
@@ -148,6 +150,12 @@ final class JourneyTester
         };
         $error = $result['error'];
       }
+      if ($status === WebJourneyRun::STATUS_PASSED || $status === WebJourneyRun::STATUS_FAILED) {
+        // A passed test may fail on its screenshots, when its journey asks so.
+        if ($this->compareScreenshots($run) && $status === WebJourneyRun::STATUS_PASSED) {
+          [$status, $error] = [WebJourneyRun::STATUS_FAILED, 'journey.error.visual_regression'];
+        }
+      }
       $this->finish($run, $status, $error);
     } catch (UserMessageException|UserRuntimeException $exception) {
       // Translated now: the parameters of the message are not kept.
@@ -155,6 +163,19 @@ final class JourneyTester
     } catch (\Throwable $exception) {
       $this->logger->error('Web journey run {id} failed: {message}', ['id' => $run->getId(), 'message' => $exception->getMessage(), 'exception' => $exception]);
       $this->finish($run, WebJourneyRun::STATUS_ERROR, 'journey.error.unexpected');
+    }
+  }
+
+  /** See VisualCheck; a comparison that fails never fails the test. */
+  private function compareScreenshots(WebJourneyRun $run): bool
+  {
+    try {
+      return $this->visual?->check($run) ?? false;
+    } catch (\Throwable $exception) {
+      $run->setVisual(null);
+      $this->logger->error('Visual check of web journey run {id} failed: {message}', ['id' => $run->getId(), 'message' => $exception->getMessage(), 'exception' => $exception]);
+
+      return false;
     }
   }
 

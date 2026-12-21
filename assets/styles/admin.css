@@ -1678,6 +1678,49 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   .cs-journey-step-shot img { transition: none; }
 }
 
+/* Visual regression of journeys: summary, per-step badge and the before / after slider. */
+.cs-journey-visual { margin-block: .5rem; }
+.cs-journey-visual.is-exceeded { color: var(--bs-warning-text-emphasis, #997404); }
+.cs-journey-reference { margin-block: .5rem; }
+.cs-journey-step-visual { margin: .25rem 0 0; }
+.cs-journey-compare-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--cs-form-radius);
+  background: var(--bs-body-bg, #fff);
+}
+.cs-journey-compare-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cs-journey-compare-after {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 var(--cs-compare));
+}
+.cs-journey-compare-frame::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--cs-compare);
+  width: 2px;
+  background: var(--bs-primary, #0d6efd);
+  pointer-events: none;
+}
+.cs-journey-compare-label {
+  position: absolute;
+  inset-block-start: .5rem;
+  padding: .1rem .5rem;
+  border-radius: var(--cs-form-radius);
+  background: rgb(0 0 0 / .6);
+  color: #fff;
+  font-size: .8rem;
+}
+.cs-journey-compare-label.is-before { inset-inline-start: .5rem; }
+.cs-journey-compare-label.is-after { inset-inline-end: .5rem; }
+
 /* Screenshot viewer: the image whole, fitted to the window, between its arrows. */
 .cs-journey-viewer .modal-header {
   align-items: flex-start;

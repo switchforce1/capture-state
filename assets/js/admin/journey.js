@@ -5,6 +5,8 @@
 //   as they come; the block is fetched again until no badge is live. Each
 //   screenshot opens enlarged in a viewer that goes through the test's others,
 //   and a test that waits or runs can be stopped after a confirmation.
+// - Visual regression: a step's "before / after" opens both screenshots in a
+//   modal, the new one uncovered by a slider, the highlight of the changes on demand.
 
 const REFRESH_DELAY = 1500;
 
@@ -137,7 +139,51 @@ const initStop = (modal) => {
     });
 };
 
+// Before / after of a step (templates/admin/journey/_visual_compare.html.twig), opened by the
+// links of the refreshed block, hence bound by delegation; without Bootstrap, the link opens the
+// earlier screenshot.
+const initCompare = (modal) => {
+    const frame = modal.querySelector('.cs-journey-compare-frame');
+    const before = modal.querySelector('[data-cs-journey-compare-before]');
+    const after = modal.querySelector('[data-cs-journey-compare-after]');
+    const title = modal.querySelector('[data-cs-journey-compare-title]');
+    const slider = modal.querySelector('[data-cs-journey-compare-slider]');
+    const highlight = modal.querySelector('[data-cs-journey-compare-highlight]');
+    let link = null;
+    document.body.append(modal);
+
+    const place = () => frame.style.setProperty('--cs-compare', `${slider.value}%`);
+    const showAfter = () => {
+        after.src = highlight.checked && link?.dataset.diff ? link.dataset.diff : (link?.dataset.after ?? 'data:,');
+    };
+
+    document.addEventListener('click', (event) => {
+        const target = event.target.closest('[data-cs-journey-compare]');
+        if (!target || !window.bootstrap?.Modal || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+            return;
+        }
+        event.preventDefault();
+        link = target;
+        title.textContent = target.dataset.title ?? '';
+        before.src = target.dataset.before;
+        highlight.checked = false;
+        highlight.disabled = !target.dataset.diff;
+        slider.value = '50';
+        place();
+        showAfter();
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    });
+    slider.addEventListener('input', place);
+    highlight.addEventListener('change', showAfter);
+    modal.addEventListener('hidden.bs.modal', () => {
+        before.src = 'data:,';
+        after.src = 'data:,';
+        link = null;
+    });
+};
+
 export const initJourney = () => {
+    document.querySelectorAll('[data-cs-journey-compare-modal]').forEach(initCompare);
     document.querySelectorAll('[data-cs-journey-viewer]').forEach(initViewer);
     document.querySelectorAll('[data-cs-journey-stop-modal]').forEach(initStop);
     document.querySelectorAll('[data-cs-journey-script]').forEach((script) => {

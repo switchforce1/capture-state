@@ -298,6 +298,17 @@ Une source de type **Page web** (code `WEB_PAGE`, capturée comme du HTML) peut 
 
 Un parcours se **planifie** comme une capture : **Planifier** sur sa fiche ouvre l’assistant des planifications avec la cible « Un parcours web ». Les étapes Comparaison, Vérifications et Analyse IA ne s’appliquent pas : le parcours vérifie lui-même la page. Chaque exécution teste le parcours comme son propriétaire, dans la langue où la planification a été enregistrée ; le test rejoint l’historique du parcours, marqué du nom de la planification, et l’exécution renvoie vers lui. Un parcours réussi donne « Réussie », un parcours en échec « Vérifications échouées », une erreur (site injoignable, délai dépassé, connecteur IA indisponible) « Échec ». Si un test lancé à la main est en cours, l’exécution planifiée est ignorée. Le rapport arrive dans les notifications comme pour les captures (migration `Version20261224100000`).
 
+### Régression visuelle
+
+Dans le formulaire d’un parcours, **Régression visuelle** compare les copies d’écran de chaque test, étape par étape, avec celles d’un test précédent :
+
+- **Comparaison** : désactivée (par défaut), comparer et afficher l’écart, ou faire échouer le test au-delà du seuil.
+- **Seuil de tolérance** : la part des pixels d’une copie d’écran, en %, qui peut changer sans compter comme une régression (1 % par défaut).
+
+Le test est comparé avec le test de **référence** choisi sur la page du parcours (bouton **Définir comme référence**, qui accepte un changement visuel) ou, sans référence, avec le dernier test réussi. Seules les étapes de même rang et de même action sont comparées. Deux pixels diffèrent quand leur écart de couleur perçu dépasse le seuil de pixelmatch (0,1), ce qui ignore le bruit de la compression JPEG. Une page de taille différente compte comme entièrement changée.
+
+L’historique montre l’écart maximal et celui de chaque étape. **Avant / après** ouvre les deux copies d’écran superposées avec un curseur, et le surlignage des pixels modifiés en rouge. Un test qui dépasse le seuil en mode « échec » échoue avec « Régression visuelle », y compris dans les planifications et les scénarios. Le test de référence n’est jamais supprimé par la limite d’historique.
+
 ### Scénarios
 
 Un **scénario** (**Automatisation → Scénarios**) enchaîne, dans l’ordre, jusqu’à 20 étapes : tester un parcours web, ou capturer une source (de tout type). Il appartient à une collection, dont les membres le voient s’ils ont aussi accès à la source de chaque étape. **Lancer le scénario** met une exécution en file d’attente pour le worker ; la fiche affiche chaque étape quand elle se termine, avec son statut, sa durée, et un lien vers le test du parcours (qui rejoint aussi l’historique du parcours) ou vers la capture. Une étape échoue quand son parcours échoue, ou quand sa capture n’obtient pas de réponse ou un code HTTP de 400 ou plus. Les 20 dernières exécutions sont conservées.

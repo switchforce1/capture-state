@@ -28,6 +28,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
@@ -182,6 +184,9 @@ class WebJourneyCrudController extends AbstractCrudController
     if ($pageName === Crud::PAGE_NEW || $pageName === Crud::PAGE_EDIT) {
       yield from $this->connectorField();
     }
+    if ($pageName !== Crud::PAGE_INDEX) {
+      yield from $this->visualFields($pageName);
+    }
     if ($pageName === Crud::PAGE_DETAIL) {
       $journey = $this->getContext()?->getEntity()->getInstance();
       if ($journey instanceof WebJourney && $journey->isAi()) {
@@ -261,6 +266,52 @@ class WebJourneyCrudController extends AbstractCrudController
     return $response->setPrivate()->setMaxAge(3600);
   }
 
+  /** The highlight of the pixels of a step that changed since the compared test, see VisualCheck. */
+  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/diff', name: 'screenshot_diff', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+', 'step' => '\d+']])]
+  public function screenshotDiff(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, int $runId, int $step): Response
+  {
+    $journey = $this->journey($adminContext);
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+    $image = $screenshots->findDiff((int) $run->getId(), $step) ?? throw $this->createNotFoundException();
+
+    $response = new Response($image, Response::HTTP_OK, [
+      'Content-Type' => 'image/jpeg',
+      'X-Content-Type-Options' => 'nosniff',
+      'Content-Security-Policy' => "default-src 'none'",
+    ]);
+
+    // Computed once, when the test ended.
+    return $response->setPrivate()->setMaxAge(3600);
+  }
+
+  /**
+   * Makes a finished test with screenshots the one the next tests are compared with,
+   * or goes back to the latest passed test when it already is: accepting a visual change.
+   */
+  #[AdminRoute('/{id}/runs/{runId}/reference', name: 'reference', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[IsCsrfTokenValid('journey_reference')]
+  public function setReference(AdminContext $adminContext, EntityManagerInterface $entityManager, int $runId): Response
+  {
+    $journey = $this->journey($adminContext);
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+
+    if ($journey->getReferenceRun() === $run) {
+      $journey->setReferenceRun(null);
+      $this->flash('success', 'journey.visual.flash.reference_cleared');
+    } elseif ($run->isActive() || !$run->hasScreenshots()) {
+      $this->flash('warning', 'journey.visual.flash.reference_unusable');
+    } else {
+      $journey->setReferenceRun($run);
+      $this->flash('success', 'journey.visual.flash.reference_set');
+    }
+    $entityManager->flush();
+
+    return $this->redirect(
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(),
+      Response::HTTP_SEE_OTHER,
+    );
+  }
+
   /** Loaded through the capture_access filter: only the journeys of accessible sources. */
   private function journey(AdminContext $adminContext): WebJourney
   {
@@ -268,6 +319,29 @@ class WebJourneyCrudController extends AbstractCrudController
     $journey = $id === null ? null : $this->container->get('doctrine')->getRepository(WebJourney::class)->find($id);
 
     return $journey instanceof WebJourney ? $journey : throw $this->createNotFoundException();
+  }
+
+  /** Visual regression, see VisualCheck: whether and how the screenshots are compared, and the threshold. */
+  private function visualFields(string $pageName): iterable
+  {
+    if ($pageName !== Crud::PAGE_DETAIL) {
+      yield FormField::addFieldset('journey.visual.title')
+        ->setIcon('fa fa-images')
+        ->setHelp('journey.visual.help');
+    }
+    yield ChoiceField::new('visualCheck', 'journey.visual.field.check')
+      ->setChoices([
+        'journey.visual.check.off' => WebJourney::VISUAL_OFF,
+        'journey.visual.check.report' => WebJourney::VISUAL_REPORT,
+        'journey.visual.check.fail' => WebJourney::VISUAL_FAIL,
+      ])
+      ->renderExpanded()
+      ->setColumns(12);
+    yield NumberField::new('visualThreshold', 'journey.visual.field.threshold')
+      ->setNumDecimals(2)
+      ->setFormTypeOptions(['html5' => true, 'attr' => ['min' => 0, 'max' => 100, 'step' => 0.01]])
+      ->setHelp('journey.visual.field.threshold_help')
+      ->setColumns(4);
   }
 
   /** @return array<string, string> */
