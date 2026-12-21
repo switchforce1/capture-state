@@ -2,6 +2,7 @@
 {% set source = comparison.snapshot1.source %}
 <section class="cs-changed-paths" aria-labelledby="cs-changed-paths-title">
   <h4 class="h6" id="cs-changed-paths-title">{{ 'comparison_rules.changed_title'|trans }}</h4>
+  {{ include('admin/comparison/_breaking_badge.html.twig', {comparison: comparison, detailed: true}, with_context: false) }}
   {% if comparison.ignoredDifferences %}
     <p class="text-body-secondary small mb-2" data-cs-ignored>{{ 'comparison_rules.ignored_count'|trans({count: comparison.ignoredDifferences}) }}</p>
   {% endif %}

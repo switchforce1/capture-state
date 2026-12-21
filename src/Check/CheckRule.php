@@ -15,6 +15,9 @@ namespace App\Check;
  * - kind "ai" asks an AI connector whether the capture meets the rule written
  *   in value; connector is one of the owner's connectors, or null for the
  *   schedule's connector.
+ * - kind "schema" checks that the content conforms to the JSON Schema in value,
+ *   or, when value is null, to the response schema of the captured source
+ *   (Source::$responseSchema, from an OpenAPI import), see JsonSchemaChecker.
  *
  * A path names a value in the captured data: keys separated by dots, with [n]
  * for a list item (from 0 in JSON) or for the n-th element of that name in
@@ -27,7 +30,8 @@ final class CheckRule
   public const KIND_PATH = 'path';
   public const KIND_AI = 'ai';
   public const KIND_JS = 'js';
-  public const KINDS = [self::KIND_PATH, self::KIND_JS, self::KIND_AI];
+  public const KIND_SCHEMA = 'schema';
+  public const KINDS = [self::KIND_PATH, self::KIND_SCHEMA, self::KIND_JS, self::KIND_AI];
 
   public const TARGET_CONTENT = 'content';
   public const TARGET_STATUS = 'status';
@@ -64,6 +68,10 @@ final class CheckRule
 
       return array_replace($empty, ['value' => $text('value'), 'connector' => ctype_digit((string) $connector) ? (int) $connector : null]);
     }
+    if ($kind === self::KIND_SCHEMA) {
+      // Null: the schema of each captured source.
+      return array_replace($empty, ['value' => $text('value')]);
+    }
     if ($kind === self::KIND_JS) {
       // The code keeps its indentation: only blank lines around it go.
       $code = isset($rule['value']) && is_string($rule['value']) ? trim(str_replace("\r\n", "\n", $rule['value']), "\n\r") : '';
@@ -99,6 +107,9 @@ final class CheckRule
    */
   public static function problem(array $rule): ?string
   {
+    if ($rule['kind'] === self::KIND_SCHEMA) {
+      return $rule['value'] === null ? null : JsonSchemaChecker::problem($rule['value']);
+    }
     if ($rule['kind'] === self::KIND_JS) {
       return match (true) {
         $rule['value'] === null => 'error.check_js_code_required',

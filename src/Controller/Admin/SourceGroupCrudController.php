@@ -7,6 +7,8 @@ use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
 use App\Folder\SourceFolders;
+use App\Import\CollectionImporter;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use App\Environment\EnvironmentComparison;
 use App\Translation\UserRuntimeException;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -74,12 +76,92 @@ class SourceGroupCrudController extends AbstractCrudController
             ->setIcon('fa fa-code-compare')
             ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getId()]);
 
+        // A collection from an OpenAPI document or a Postman collection, see CollectionImporter.
+        $import = Action::new('importCollection', 'import.action')
+            ->setIcon('fa fa-file-import')
+            ->linkToRoute('admin_source_group_import')
+            ->createAsGlobalAction();
+
         return parent::configureActions($actions)
+            ->add(Crud::PAGE_INDEX, $import)
             ->add(Crud::PAGE_DETAIL, $sources)
             ->add(Crud::PAGE_DETAIL, $captures)
             ->add(Crud::PAGE_DETAIL, $compareEnvironments)
             ->add(Crud::PAGE_INDEX, $sources)
             ->add(Crud::PAGE_INDEX, $captures);
+    }
+
+    /**
+     * Creates a collection from an OpenAPI 3 document or a Postman collection v2.1,
+     * sent as a file or pasted: its folders, its sources and its default
+     * environment, see App\Import\CollectionImporter.
+     */
+    #[AdminRoute('/import', name: 'import', options: ['methods' => ['GET', 'POST']])]
+    public function importCollection(Request $request, CollectionImporter $importer): Response
+    {
+        $values = [
+            'name' => trim($request->request->getString('name')),
+            'base_url' => trim($request->request->getString('base_url')),
+            'unsafe' => $request->request->getBoolean('unsafe'),
+        ];
+        $error = null;
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('import_collection', $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException();
+            }
+            try {
+                $content = $this->importedContent($request);
+                if ($values['base_url'] !== '' && (filter_var($values['base_url'], FILTER_VALIDATE_URL) === false || preg_match('~^https?://~i', $values['base_url']) !== 1)) {
+                    throw new UserRuntimeException('import.error.base_url_invalid');
+                }
+                $imported = $importer->read($content, $values['unsafe'], $values['base_url'] ?: null);
+                /** @var User $user */
+                $user = $this->getUser();
+                $group = $importer->create($imported, $user, $values['name']);
+                $this->flash($imported->skipped > 0 ? 'warning' : 'success', 'import.flash.imported', [
+                    'format' => $imported->format === 'openapi' ? 'OpenAPI' : 'Postman',
+                    'count' => $group->getSources()->count(),
+                    'skipped' => $imported->skipped,
+                ]);
+                if ($group->getDefaultEnvironment() !== null) {
+                    $this->flash('info', 'import.flash.environment', ['name' => (string) $group->getDefaultEnvironment()->getName()]);
+                }
+
+                return $this->redirect($this->container->get(AdminUrlGenerator::class)
+                    ->setController(self::class)
+                    ->setAction(Action::DETAIL)
+                    ->setEntityId($group->getId())
+                    ->generateUrl());
+            } catch (UserRuntimeException $exception) {
+                $error = $this->errorMessage($exception);
+            }
+        }
+
+        return $this->render('admin/source_group/import.html.twig', [
+            'values' => $values,
+            'error' => $error,
+            'max_megabytes' => CollectionImporter::MAX_BYTES / 1_000_000,
+            'max_sources' => CollectionImporter::MAX_SOURCES,
+        ], new Response(status: $error === null ? 200 : 422));
+    }
+
+    /** The uploaded file, else the pasted text. */
+    private function importedContent(Request $request): string
+    {
+        $file = $request->files->get('file');
+        if ($file instanceof UploadedFile) {
+            if (!$file->isValid() || $file->getSize() > CollectionImporter::MAX_BYTES) {
+                throw new UserRuntimeException('import.error.too_large', ['max' => CollectionImporter::MAX_BYTES / 1_000_000]);
+            }
+
+            return (string) file_get_contents($file->getPathname());
+        }
+        $content = $request->request->getString('content');
+        if (trim($content) === '') {
+            throw new UserRuntimeException('import.error.no_file');
+        }
+
+        return $content;
     }
 
     /**
