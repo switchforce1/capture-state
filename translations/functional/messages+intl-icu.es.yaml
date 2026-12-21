@@ -683,6 +683,8 @@ journey:
     singular: "Recorrido"
     plural: "Recorridos"
   field:
+    self_heal: "Autorreparación por IA"
+    self_heal_help: "Cuando una acción ya no encuentra su elemento, la IA del conector elige el que lo sustituye en la página, como máximo {count} veces por prueba. Cada reparación se indica en el historial."
     mode: "Formato del recorrido"
     name_placeholder: "Iniciar sesión y añadir al carrito"
     source_help: "Una fuente de tipo «Página web»: el recorrido empieza en su dirección, con sus cookies, sus cabeceras y sus parámetros de consulta."
@@ -805,6 +807,29 @@ journey:
       reference_set: "Esta prueba es ahora la referencia de las próximas comparaciones."
       reference_cleared: "Las próximas pruebas se compararán con la última prueba superada."
       reference_unusable: "Solo una prueba terminada con capturas de pantalla puede servir de referencia."
+  convert:
+    action: "Convertir a JavaScript"
+    title: "Convertir «{name}» a JavaScript"
+    intro: "Este es el código obtenido de las acciones de la IA durante la prueba n.º {id}. Reproduce el recorrido sin llamar a la IA, con un selector estable para cada elemento."
+    sandbox: "El código se ejecuta en el mismo entorno aislado que cualquier recorrido en JavaScript; podrá modificarlo después."
+    warning: "El recorrido pasa al modo JavaScript con este código. Su descripción se conserva para la autorreparación."
+    apply: "Sustituir la descripción por este código"
+    header: "Convertido de la prueba n.º {id} ({date}), recorrido en lenguaje natural."
+    verdict: "Veredicto de la IA: {note}"
+    flash:
+      already_script: "«{name}» ya está en JavaScript."
+      converted: "«{name}» está ahora en JavaScript: sus pruebas ya no llaman a la IA."
+      converted_self_heal: "«{name}» está ahora en JavaScript, con autorreparación por IA."
+    error:
+      not_convertible: "Solo se puede convertir una prueba superada de un recorrido en lenguaje natural."
+      no_action: "Esta prueba no contiene ninguna acción que convertir."
+      no_selector: "El paso {index} no tiene selector registrado: vuelva a lanzar la prueba y convierta la nueva."
+      too_long: "El código obtenido supera el tamaño máximo de un recorrido."
+  heal:
+    run_badge: "{count, plural, one {# reparación} other {# reparaciones}}"
+    run_title: "La IA ha reparado acciones: revíselas y actualice el código."
+    step_badge: "Reparado por la IA"
+    step_detail: "Elemento no encontrado:"
 
 scenario:
   entity:

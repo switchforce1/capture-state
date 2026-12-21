@@ -8,6 +8,8 @@ use App\Entity\Source;
 use App\Entity\SourceType;
 use App\Entity\User;
 use App\Entity\WebJourney;
+use App\Journey\JourneyRunner;
+use App\Journey\JourneyScriptConverter;
 use App\Journey\JourneyTester;
 use App\Journey\JourneyLauncher;
 use App\Journey\LaunchOutcome;
@@ -15,6 +17,7 @@ use App\Repository\AiConnectorRepository;
 use App\Repository\WebJourneyRunRepository;
 use App\Repository\WebJourneyScreenshotRepository;
 use App\Translation\TranslatesMessages;
+use App\Translation\UserMessageException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -26,6 +29,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
@@ -183,13 +187,25 @@ class WebJourneyCrudController extends AbstractCrudController
       ->setColumns(12);
     if ($pageName === Crud::PAGE_NEW || $pageName === Crud::PAGE_EDIT) {
       yield from $this->connectorField();
+      // In JavaScript: the AI of the connector above repairs an action whose element is no longer found.
+      yield BooleanField::new('selfHeal', 'journey.field.self_heal')
+        ->setFormTypeOption('row_attr', ['data-cs-journey-script-only' => ''])
+        ->setFormTypeOption('attr', ['data-cs-journey-self-heal' => ''])
+        ->setHelp($this->trans('journey.field.self_heal_help', ['count' => JourneyRunner::MAX_HEALS]))
+        ->setColumns(12);
+    }
+    if ($pageName === Crud::PAGE_DETAIL) {
+      $journey = $this->getContext()?->getEntity()->getInstance();
+      if ($journey instanceof WebJourney && !$journey->isAi()) {
+        yield BooleanField::new('selfHeal', 'journey.field.self_heal')->renderAsSwitch(false);
+      }
     }
     if ($pageName !== Crud::PAGE_INDEX) {
       yield from $this->visualFields($pageName);
     }
     if ($pageName === Crud::PAGE_DETAIL) {
       $journey = $this->getContext()?->getEntity()->getInstance();
-      if ($journey instanceof WebJourney && $journey->isAi()) {
+      if ($journey instanceof WebJourney && ($journey->isAi() || $journey->isSelfHeal())) {
         // Virtual, with its value: the id is an integer, which a TextField refuses; the connector's name is shown instead.
         yield TextField::new('aiConnectorName', 'journey.field.connector')
           ->setVirtual(true)
@@ -310,6 +326,67 @@ class WebJourneyCrudController extends AbstractCrudController
       $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(),
       Response::HTTP_SEE_OTHER,
     );
+  }
+
+  /**
+   * The code a passed test in plain language becomes, see JourneyScriptConverter: shown before the
+   * journey changes, with the choice of self-repair.
+   */
+  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+']])]
+  public function convertRun(AdminContext $adminContext, JourneyScriptConverter $converter, int $runId): Response
+  {
+    $journey = $this->journey($adminContext);
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+    try {
+      $script = $converter->convert($run, $adminContext->getRequest()->getLocale());
+    } catch (UserMessageException $exception) {
+      $this->addFlash('warning', $this->errorMessage($exception));
+
+      return $this->redirect($this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(), Response::HTTP_SEE_OTHER);
+    }
+
+    return $this->render('admin/journey/convert.html.twig', [
+      'journey' => $journey,
+      'run' => $run,
+      'script' => $script,
+      'max_heals' => JourneyRunner::MAX_HEALS,
+    ]);
+  }
+
+  /**
+   * Replaces the description by the code of the test, computed again here: never code posted by the
+   * browser. The description stays as the journey's goal, for the AI that repairs.
+   */
+  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert_apply', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[IsCsrfTokenValid('journey_convert')]
+  public function applyConversion(AdminContext $adminContext, JourneyScriptConverter $converter, EntityManagerInterface $entityManager, int $runId): Response
+  {
+    $journey = $this->journey($adminContext);
+    $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
+    $detail = $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]);
+    if (!$journey->isAi()) {
+      $this->flash('info', 'journey.convert.flash.already_script', ['name' => (string) $journey->getName()]);
+
+      return $this->redirect($detail, Response::HTTP_SEE_OTHER);
+    }
+    try {
+      $script = $converter->convert($run, $adminContext->getRequest()->getLocale());
+    } catch (UserMessageException $exception) {
+      $this->addFlash('warning', $this->errorMessage($exception));
+
+      return $this->redirect($detail.'#run-'.$run->getId(), Response::HTTP_SEE_OTHER);
+    }
+    $selfHeal = $adminContext->getRequest()->request->getBoolean('self_heal');
+    $journey->setGoal($journey->getScript())
+      ->setScript($script)
+      ->setMode(WebJourney::MODE_SCRIPT)
+      ->setSelfHeal($selfHeal && $journey->getAiConnectorId() !== null)
+      ->normalize()
+      ->touch();
+    $entityManager->flush();
+    $this->flash('success', $journey->isSelfHeal() ? 'journey.convert.flash.converted_self_heal' : 'journey.convert.flash.converted', ['name' => (string) $journey->getName()]);
+
+    return $this->redirect($detail, Response::HTTP_SEE_OTHER);
   }
 
   /** Loaded through the capture_access filter: only the journeys of accessible sources. */
