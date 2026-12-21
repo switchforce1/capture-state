@@ -351,6 +351,8 @@ api:
     not_found: 'Resource not found ({resource}).'
     ambiguous_environment: "Several environments you can see are named {name}: give its id instead."
     invalid_parameter: 'Invalid parameter: {parameter}.'
+    missing_parameter: 'Missing parameter: {parameter}.'
+    validation_failed: 'The data is not valid.'
     invalid_json: 'The request body is not valid JSON.'
     rate_limited: 'Too many requests. Try again in {seconds} seconds.'
     capture_failed: 'The capture failed.'

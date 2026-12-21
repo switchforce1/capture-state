@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Api\ApiActions;
 use App\Api\ApiException;
 use App\Api\ApiReader;
+use App\Api\ApiWriter;
 use App\Entity\User;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,6 +28,7 @@ final class ApiController extends AbstractController
   public function __construct(
     private readonly ApiReader $reader,
     private readonly ApiActions $actions,
+    private readonly ApiWriter $writer,
   ) {
   }
 
@@ -40,6 +42,46 @@ final class ApiController extends AbstractController
   public function collections(Request $request): JsonResponse
   {
     return self::json200($this->reader->collections($request->query->all()));
+  }
+
+  /** Creates a collection owned by the user; see ApiWriter for the fields. */
+  #[Route('/collections', name: 'collection_create', methods: ['POST'])]
+  public function createCollection(Request $request, #[CurrentUser] User $user): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->createCollection($user, self::body($request))], 201);
+  }
+
+  /** Changes the fields given, null clearing an optional one. */
+  #[Route('/collections/{id}', name: 'collection_update', requirements: self::ID, methods: ['PATCH'])]
+  public function updateCollection(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->updateCollection($user, $id, self::body($request))]);
+  }
+
+  /** Creates a source in a collection the user sees; its request is accepted, never returned. */
+  #[Route('/sources', name: 'source_create', methods: ['POST'])]
+  public function createSource(Request $request, #[CurrentUser] User $user): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->createSource($user, self::body($request))], 201);
+  }
+
+  #[Route('/sources/{id}', name: 'source_update', requirements: self::ID, methods: ['PATCH'])]
+  public function updateSource(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->updateSource($user, $id, self::body($request))]);
+  }
+
+  /** Creates a schedule owned by the user, validated like the admin's wizard. */
+  #[Route('/schedules', name: 'schedule_create', methods: ['POST'])]
+  public function createSchedule(Request $request, #[CurrentUser] User $user): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->createSchedule($user, self::body($request))], 201);
+  }
+
+  #[Route('/schedules/{id}', name: 'schedule_update', requirements: self::ID, methods: ['PATCH'])]
+  public function updateSchedule(Request $request, #[CurrentUser] User $user, string $id): JsonResponse
+  {
+    return self::json200(['data' => $this->writer->updateSchedule($user, $id, self::body($request))]);
   }
 
   #[Route('/collections/{id}', name: 'collection', requirements: self::ID, methods: ['GET'])]
