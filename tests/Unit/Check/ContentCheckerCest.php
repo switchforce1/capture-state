@@ -110,6 +110,24 @@ final class ContentCheckerCest
     $I->assertTrue($checker->checkCapture(CheckRule::normalize(['target' => 'status', 'operator' => 'missing']), $unknown)['passed'], 'Captures taken before statuses were recorded have none.');
   }
 
+  public function checksTheResponseTimeAndSize(UnitTester $I): void
+  {
+    $checker = new ContentChecker();
+    $capture = new CheckedCapture(200, [], self::DATA, durationMs: 420, size: 2048);
+    $result = fn (array $rule): array => $checker->checkCapture(CheckRule::normalize($rule), $capture);
+
+    $I->assertSame(['passed' => true, 'actual' => '420'], $result(['target' => 'duration', 'operator' => 'lte', 'value' => '500']));
+    $I->assertSame(['passed' => false, 'actual' => '420'], $result(['target' => 'duration', 'operator' => 'lte', 'value' => '300']));
+    $I->assertTrue($result(['target' => 'size', 'operator' => 'gte', 'value' => '1024'])['passed']);
+    $I->assertFalse($result(['target' => 'size', 'operator' => 'lte', 'value' => '1000'])['passed']);
+    // No path for a measure, whatever the form sent.
+    $I->assertNull(CheckRule::normalize(['target' => 'duration', 'path' => 'data', 'operator' => 'lte', 'value' => '500'])['path']);
+    $I->assertNull(CheckRule::problem(CheckRule::normalize(['target' => 'duration', 'operator' => 'lte', 'value' => '500'])));
+    $I->assertSame('error.check_number_required', CheckRule::problem(CheckRule::normalize(['target' => 'duration', 'operator' => 'lte', 'value' => 'fast'])));
+    // Captures taken before they were measured have neither.
+    $I->assertFalse($checker->checkCapture(CheckRule::normalize(['target' => 'duration', 'operator' => 'lte', 'value' => '500']), new CheckedCapture(200, [], null))['passed']);
+  }
+
   public function keepsPrivateHeadersFromTheAi(UnitTester $I): void
   {
     $capture = new CheckedCapture(200, ['set-cookie' => ['session=secret'], 'content-type' => ['text/html']], ['a' => 1]);

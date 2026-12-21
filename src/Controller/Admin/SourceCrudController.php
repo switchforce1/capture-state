@@ -19,6 +19,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use App\Builder\SourceTimelineBuilder;
 use App\Repository\SourceRepository;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
@@ -58,8 +59,10 @@ class SourceCrudController extends AbstractCrudController
         return Source::class;
     }
 
-    public function __construct(private readonly SourceRepository $sourceRepository)
-    {
+    public function __construct(
+        private readonly SourceRepository $sourceRepository,
+        private readonly SourceTimelineBuilder $timelineBuilder,
+    ) {
     }
 
     public function configureCrud(Crud $crud): Crud
@@ -110,6 +113,10 @@ class SourceCrudController extends AbstractCrudController
                 $field?->setValue($count);
                 $field?->setFormattedValue($count);
             }
+        }
+        // Response times, statuses and changes of the latest captures, see templates/admin/source/_timeline.html.twig.
+        if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL && ($detailed = $responseParameters->get('entity')?->getInstance()) instanceof Source) {
+            $responseParameters->set('source_timeline', $this->timelineBuilder->build($detailed));
         }
         // Reached from a collection's folders: the back link goes there, see templates/admin/crud/_back_link.html.twig.
         $entity = $responseParameters->get('entity');

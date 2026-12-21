@@ -75,6 +75,10 @@
       </details>
     {% endif %}
 
+    {% if source_timeline is defined and source_timeline is not null %}
+      {{ include('admin/source/_timeline.html.twig', {timeline: source_timeline}, with_context: false) }}
+    {% endif %}
+
     {% if schedule_runs is defined %}
       {{ include('admin/schedule/_runs.html.twig', {runs: schedule_runs, limit: schedule_runs_limit}, with_context: false) }}
     {% endif %}

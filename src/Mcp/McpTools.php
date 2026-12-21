@@ -159,7 +159,7 @@ final class McpTools
       ],
       'get_capture' => [
         'title' => 'Get a capture',
-        'description' => 'A capture with its HTTP status, response headers, check results and exact content, read in parts with offset and max_length.'.self::UNTRUSTED,
+        'description' => 'A capture with its HTTP status, response time (ms), size (bytes), response headers, check results and exact content, read in parts with offset and max_length.'.self::UNTRUSTED,
         'properties' => ['capture_id' => $id('Capture id.')] + $slice,
         'required' => ['capture_id'],
         'readOnly' => true,

@@ -1,0 +1,73 @@
+{# Timeline of a source's latest captures, built by App\Builder\SourceTimelineBuilder: response
+   time as a line, each capture as a point colored by its HTTP status (a link to the capture),
+   and a mark where the content changed. The table below gives the same figures. #}
+{% set chart = timeline %}
+<section class="cs-detail-section cs-timeline" id="source-timeline" aria-labelledby="source-timeline-title">
+  <h3 class="cs-org-section-title" id="source-timeline-title"><i class="fa fa-chart-line" aria-hidden="true"></i> {{ 'timeline.title'|trans({count: chart.stats.captures}) }}</h3>
+  <ul class="cs-timeline-stats">
+    <li><span>{{ 'timeline.availability'|trans }}</span> <strong>{{ chart.stats.rate is null ? '—' : chart.stats.rate|format_number({fraction_digit: 1}) ~ ' %' }}</strong></li>
+    <li><span>{{ 'timeline.average'|trans }}</span> <strong>{{ chart.stats.average is null ? '—' : 'timeline.ms'|trans({value: chart.stats.average}) }}</strong></li>
+    <li><span>{{ 'timeline.p95'|trans }}</span> <strong>{{ chart.stats.p95 is null ? '—' : 'timeline.ms'|trans({value: chart.stats.p95}) }}</strong></li>
+    <li><span>{{ 'timeline.last_size'|trans }}</span> <strong>{{ chart.stats.last_size is null ? '—' : 'timeline.bytes'|trans({value: chart.stats.last_size}) }}</strong></li>
+    <li><span>{{ 'timeline.changes'|trans }}</span> <strong>{{ chart.stats.changes }}</strong></li>
+  </ul>
+  {% set width = constant('App\\Builder\\SourceTimelineBuilder::WIDTH') %}
+  {% set height = constant('App\\Builder\\SourceTimelineBuilder::HEIGHT') %}
+  {% set left = constant('App\\Builder\\SourceTimelineBuilder::LEFT') %}
+  {% set top = constant('App\\Builder\\SourceTimelineBuilder::TOP') %}
+  {% set bottom = height - constant('App\\Builder\\SourceTimelineBuilder::BOTTOM') %}
+  <svg class="cs-timeline-chart" viewBox="0 0 {{ width }} {{ height }}" role="img" aria-labelledby="source-timeline-title source-timeline-desc" preserveAspectRatio="none">
+    <desc id="source-timeline-desc">{{ 'timeline.description'|trans }}</desc>
+    {% for tick in chart.ticks %}
+      <line class="cs-timeline-grid" x1="{{ left }}" x2="{{ width - 10 }}" y1="{{ tick.y }}" y2="{{ tick.y }}"></line>
+      <text class="cs-timeline-axis" x="{{ left - 6 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.value }}</text>
+    {% endfor %}
+    <text class="cs-timeline-axis" x="{{ left }}" y="{{ height - 6 }}">{{ (chart.points|first).at|format_datetime('short', 'short') }}</text>
+    <text class="cs-timeline-axis" x="{{ width - 10 }}" y="{{ height - 6 }}" text-anchor="end">{{ (chart.points|last).at|format_datetime('short', 'short') }}</text>
+    {% for point in chart.points|filter(point => point.changed) %}
+      <line class="cs-timeline-change" x1="{{ point.x }}" x2="{{ point.x }}" y1="{{ top }}" y2="{{ bottom }}"><title>{{ 'timeline.changed'|trans }}</title></line>
+    {% endfor %}
+    {% if chart.line %}<polyline class="cs-timeline-line" points="{{ chart.line }}"></polyline>{% endif %}
+    {% for point in chart.points %}
+      <a href="{{ path('admin_snapshot_detail', {entityId: point.id}) }}">
+        <circle class="cs-timeline-point is-{{ point.tone }}" cx="{{ point.x }}" cy="{{ point.y ?? bottom }}" r="{{ point.y is null ? 3 : 4 }}">
+          <title>{{ point.at|format_datetime('medium', 'short') }} · {{ point.status ?? '—' }}{% if point.duration is not null %} · {{ 'timeline.ms'|trans({value: point.duration}) }}{% endif %}{% if point.changed %} · {{ 'timeline.changed'|trans }}{% endif %}</title>
+        </circle>
+      </a>
+    {% endfor %}
+  </svg>
+  <ul class="cs-legend cs-timeline-legend">
+    <li><span class="cs-swatch cs-timeline-swatch is-success"></span>2xx</li>
+    <li><span class="cs-swatch cs-timeline-swatch is-info"></span>3xx</li>
+    <li><span class="cs-swatch cs-timeline-swatch is-warning"></span>4xx</li>
+    <li><span class="cs-swatch cs-timeline-swatch is-error"></span>5xx</li>
+    <li><span class="cs-timeline-swatch-change" aria-hidden="true"></span>{{ 'timeline.changed'|trans }}</li>
+  </ul>
+  <details class="cs-timeline-table">
+    <summary>{{ 'timeline.table'|trans }}</summary>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'field.captured_at'|trans }}</th>
+            <th scope="col">{{ 'field.http_status'|trans }}</th>
+            <th scope="col">{{ 'timeline.duration'|trans }}</th>
+            <th scope="col">{{ 'timeline.size'|trans }}</th>
+            <th scope="col">{{ 'timeline.content'|trans }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for point in chart.points|reverse %}
+            <tr>
+              <th scope="row"><a href="{{ path('admin_snapshot_detail', {entityId: point.id}) }}">{{ point.at|format_datetime('medium', 'short') }}</a>{% if point.environment %} <span class="badge badge-secondary">{{ point.environment }}</span>{% endif %}</th>
+              <td>{{ point.status ?? '—' }}</td>
+              <td>{{ point.duration is null ? '—' : 'timeline.ms'|trans({value: point.duration}) }}</td>
+              <td>{{ point.size is null ? '—' : 'timeline.bytes'|trans({value: point.size}) }}</td>
+              <td>{{ point.changed ? 'timeline.changed'|trans : '' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
