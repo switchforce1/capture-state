@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notification\Channel;
 
 use App\Ai\AiComparison;
+use App\Ai\AiUsage;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Entity\CaptureSchedule;
@@ -48,6 +49,7 @@ final class DigestSender
     private readonly ?AiConnectorRepository $connectors = null,
     private readonly ?ConnectorVault $vault = null,
     private readonly ?AiComparison $ai = null,
+    private readonly ?AiUsage $usage = null,
   ) {
   }
 
@@ -172,7 +174,9 @@ final class DigestSender
       ], array_slice($runs, -200)),
     ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     try {
-      return trim($this->ai->complete(AiProvider::from($item['provider']), $item['model'], $this->vault->open($item['sealed_key']), $content, self::AI_PROMPT));
+      $complete = fn (): string => $this->ai->complete(AiProvider::from($item['provider']), $item['model'], $this->vault->open($item['sealed_key']), $content, self::AI_PROMPT);
+
+      return trim($this->usage === null ? $complete() : $this->usage->within((int) $owner->getId(), $connectorId, AiUsage::FEATURE_DIGEST, null, $complete));
     } catch (\Throwable $exception) {
       $this->logger->warning('AI synthesis of the digest of channel {channel} failed: {error}', ['channel' => $channel['id'], 'error' => $exception->getMessage()]);
 
