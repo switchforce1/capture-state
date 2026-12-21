@@ -161,8 +161,11 @@ final class ApiActions
     $schedule = $this->reader->findSchedule($scheduleId);
     $this->consume($user);
 
-    return match ($this->launcher->launch($schedule, manual: true)) {
-      LaunchOutcome::Queued => ['status' => CaptureSchedule::STATUS_QUEUED, 'schedule' => $this->reader->schedule($schedule->getId())],
+    [$outcome, $run] = $this->launcher->launchRun($schedule, manual: true);
+
+    return match ($outcome) {
+      // The run's id, to follow it with GET /runs/{id}.
+      LaunchOutcome::Queued => ['status' => CaptureSchedule::STATUS_QUEUED, 'run' => $this->reader->run($run->getId()), 'schedule' => $this->reader->schedule($schedule->getId())],
       LaunchOutcome::AlreadyActive => throw new ApiException(409, 'schedule_already_active', 'flash.schedule_already_active', ['name' => $schedule->getName()]),
       LaunchOutcome::LimitReached => throw new ApiException(429, 'schedule_limit_reached', 'flash.schedule_limit_reached', [
         'name' => $schedule->getName(),
