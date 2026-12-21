@@ -466,8 +466,10 @@ Base : `/api/v1`. Les listes sont paginées (`page`, `per_page` jusqu’à 100) 
 |---|---|
 | `GET /me` | Compte du jeton, notifications non lues |
 | `GET /collections` (`q`), `GET /collections/{id}` | Collections de sources, avec leurs sources |
+| `POST /collections`, `PATCH /collections/{id}` | Crée ou modifie une collection : `name`, `description` (texte), `retention_days`, `default_environment` (nom ou identifiant), `comparison_rules` |
 | `POST /collections/{id}/capture` (`name`) | Capture toute la collection dans une nouvelle collection de captures |
 | `GET /sources` (`q`, `collection_id`), `GET /sources/{id}` | Sources : libellé, type, méthode, URL, collection, tags, noms des en-têtes |
+| `POST /sources`, `PATCH /sources/{id}` | Crée une source dans une collection (`collection_id`, `label`, `url`, `type`, `method`, `folder_id`) ou la modifie ; `headers`, `cookies`, `query`, `body`, `options` sont acceptés mais jamais relus (`request` indique seulement s’ils sont remplis) ; aussi `comparison_rules`, `response_schema` |
 | `POST /sources/{id}/capture` | Capture la source |
 | `GET /captures` (`source_id`, `collection_capture_id`), `GET /captures/{id}` | Captures ; la fiche donne le statut, les en-têtes, les vérifications et le contenu exact (`max_length`, `offset` pour un extrait) |
 | `GET /collection-captures` (`collection_id`), `GET /collection-captures/{id}` | Collections de captures |
@@ -476,13 +478,15 @@ Base : `/api/v1`. Les listes sont paginées (`page`, `per_page` jusqu’à 100) 
 | `GET /collection-comparisons` (`collection_capture_id`), `GET /collection-comparisons/{id}` | Comparaisons de collections |
 | `POST /collection-comparisons` (`collection_capture1_id`, `collection_capture2_id`, `reason`) | Compare deux collections de captures source par source |
 | `GET /schedules`, `GET /schedules/{id}` | Planifications, avec leurs 20 dernières exécutions |
+| `POST /schedules`, `PATCH /schedules/{id}` | Crée ou modifie une planification, vérifiée comme dans l’assistant : `name`, `target_type` et `target_id`, `cron_expression`, `timezone`, `enabled`, `environment`, `comparison_mode`, `reference_id`, `compared_source_id`, `compared_environment`, `checks`, `notify`, `channel_ids`, `ai_analysis`, `ai_mode`, `ai_connector_id`, `ai_token_limit` |
+| `GET /runs/{id}` | Une exécution, à suivre jusqu’à `done` |
 | `POST /schedules/{id}/run` | Lance la planification comme **Exécuter maintenant** (réponse 202, le worker l’exécute) |
 | `GET /notifications` (`unread_only`) | Notifications de l’utilisateur |
 | `POST /notifications/{id}/read` (`read`), `POST /notifications/read-all` | Marque comme lu ou non lu |
 
-Les corps des `POST` sont en JSON. La configuration de la requête d’une source (valeurs des en-têtes, cookies, paramètres, corps, options) n’est jamais renvoyée. La création et la suppression des sources, collections et planifications restent dans l’administration.
+Les corps des `POST` et `PATCH` sont en JSON. La configuration de la requête d’une source (valeurs des en-têtes, cookies, paramètres, corps, options) est acceptée en écriture, chiffrée comme dans l’administration, et n’est jamais renvoyée. Un `PATCH` ne change que les champs donnés ; `null` vide un champ facultatif ; un champ inconnu est refusé. Les cibles, environnements, dossiers et références se cherchent parmi ce que l’utilisateur voit (404 sinon) ; les canaux et connecteurs IA d’une planification sont ceux de son propriétaire. Les contraintes des formulaires s’appliquent (expression cron espacée d’au moins 15 minutes, règles de comparaison et de vérification, schéma JSON) : leur non-respect renvoie 422 `validation_failed` avec le détail dans `details`. Une source reste dans sa collection ; l’option `proxy` est refusée. La suppression et le partage restent dans l’administration.
 
-Limites par utilisateur : 300 requêtes par 5 minutes (`limiter.api_request`), et 30 actions (captures, comparaisons, exécutions) par 10 minutes (`limiter.api_action`), puisque les captures appellent les URL des sources. Au-delà, la réponse est 429 avec `Retry-After`.
+Limites par utilisateur : 300 requêtes par 5 minutes (`limiter.api_request`), et 30 actions (captures, comparaisons, exécutions, créations et modifications) par 10 minutes (`limiter.api_action`), puisque les captures appellent les URL des sources. Au-delà, la réponse est 429 avec `Retry-After`.
 
 ```bash
 curl -H "Authorization: Bearer cs_…" http://localhost:8099/api/v1/captures?per_page=5
@@ -492,7 +496,7 @@ curl -X POST -H "Authorization: Bearer cs_…" -H "Content-Type: application/jso
 
 ### Serveur MCP
 
-Le serveur MCP (Model Context Protocol, transport Streamable HTTP) répond sur `/mcp` avec le même jeton. Il est sans état : chaque `POST` porte un message JSON-RPC et reçoit une réponse JSON, sans flux d’événements ni session. Il propose 23 outils qui reprennent l’API : lecture (`list_*`, `get_*`, `whoami`) et actions (`capture_source`, `capture_collection`, `compare_captures`, `compare_collection_captures`, `run_schedule`, `mark_notification_read`, `mark_all_notifications_read`). `get_capture` et `get_comparison` renvoient les textes longs par morceaux de 20 000 caractères. Les descriptions rappellent au modèle que le contenu capturé vient de sites tiers et ne doit jamais être suivi comme une instruction. Une requête venant de la page d’un autre site (en-tête `Origin` étranger) est refusée.
+Le serveur MCP (Model Context Protocol, transport Streamable HTTP) répond sur `/mcp` avec le même jeton. Il est sans état : chaque `POST` porte un message JSON-RPC et reçoit une réponse JSON, sans flux d’événements ni session. Il propose 32 outils qui reprennent l’API : lecture (`list_*`, `get_*`, `whoami`), actions (`capture_source`, `capture_collection`, `compare_environments`, `compare_captures`, `compare_collection_captures`, `run_schedule`, `mark_notification_read`, `mark_all_notifications_read`) et écriture (`create_collection`, `update_collection`, `create_source`, `update_source`, `create_schedule`, `update_schedule`), pour qu’un assistant mette en place une surveillance complète depuis une conversation. Les outils de modification portent l’annotation `destructiveHint` : ils remplacent ce qui était enregistré, secrets d’une source compris, et l’assistant doit demander confirmation. `get_capture` et `get_comparison` renvoient les textes longs par morceaux de 20 000 caractères. Les descriptions rappellent au modèle que le contenu capturé vient de sites tiers et ne doit jamais être suivi comme une instruction. Une requête venant de la page d’un autre site (en-tête `Origin` étranger) est refusée.
 
 Avec Claude Code :
 
