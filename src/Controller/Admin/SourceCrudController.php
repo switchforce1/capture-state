@@ -91,6 +91,16 @@ class SourceCrudController extends AbstractCrudController
             $source->setSourceGroup($group);
             $source->setFolder($folder);
         }
+        // The source a monitoring request described, see CaptureScheduleCrudController::planWithAi(): saved only by the user.
+        if ($query?->getString('label') !== '') {
+            $source->setLabel(mb_substr($query->getString('label'), 0, 255));
+        }
+        if (preg_match('#^https?://#i', (string) $query?->getString('url'))) {
+            $source->setUrl(mb_substr($query->getString('url'), 0, 2000));
+        }
+        if (in_array($query?->getString('type'), [SourceType::JSON_URL->value, SourceType::HTML_URL->value, SourceType::XML_URL->value], true)) {
+            $source->setTypeCode($query->getString('type'));
+        }
 
         return $source;
     }

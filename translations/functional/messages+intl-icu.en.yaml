@@ -1174,3 +1174,31 @@ check_suggestion:
     added: "{count, plural, =0 {No new rule: the schedule “{name}” already had them.} one {# rule added to the schedule “{name}”.} other {# rules added to the schedule “{name}”.}}"
   error:
     none: "The AI suggested no usable rule for this capture. Try again or choose another connector."
+
+schedule_plan:
+  action: "Create with AI"
+  title: "Create a schedule with AI"
+  intro: "Describe the monitoring you want: what to capture, when, what to check and whom to notify. The AI prepares the schedule and its rules, then the wizard opens filled in: nothing is saved before you validate it."
+  scope: "The AI receives your request and the names of what you can choose: sources (name, method, URL, type, collection), collections, environments and notification channels. Never a source’s request configuration, variable values or a channel’s address."
+  request: "Your request"
+  placeholder: "Watch the staging products API every morning and tell me on Slack if a price becomes zero."
+  submit: "Prepare the schedule"
+  prepared: "Schedule prepared by the AI"
+  review: "Check each step of the wizard: it is saved only when you create it."
+  no_source: "None of your sources matches the request. The AI suggests creating this one first, then asking again:"
+  create_source: "Create this source"
+  flash:
+    new_source: "No source matches: first create the one the AI suggests."
+  warning:
+    target: "What the AI chose to capture is not among your sources or collections: choose it in the wizard."
+    environment: "The suggested environment is not one of yours: it was ignored."
+    cron: "The suggested frequency is not a valid cron expression: choose it in the wizard."
+    cron_too_often: "The suggested frequency runs more than once every 15 minutes: choose another."
+    timezone: "The suggested time zone is unknown: yours is used."
+    channels: "Some suggested channels are not among your active channels: they were ignored."
+    check: "Some suggested checks were not valid: they were ignored."
+  error:
+    request_required: "Describe the monitoring to prepare."
+    request_too_long: "The request has at most {limit} characters."
+    unreadable: "The AI’s answer does not match the expected format. Try again, possibly with another connector."
+    no_target: "The AI found no source or collection to capture for this request. Make it more precise, for example with the source’s name."
