@@ -291,6 +291,7 @@ guide:
   schedule_2: 'Choisissez la <strong>comparaison</strong> à créer après chaque capture : avec la capture précédente, avec une capture de référence qui reste la même (une collection de captures pour une collection de sources, une capture simple pour une source) ou, pour une source, avec une autre source capturée à chaque exécution. Ajoutez des <strong>vérifications</strong> sur le contenu, le code HTTP ou les en-têtes, par chemin, en JavaScript (exécuté isolé) ou en langage naturel pour l’IA de votre choix, et, si besoin, une <strong>analyse IA</strong> de chaque comparaison.'
   schedule_3: '<strong>Exécuter maintenant</strong> lance la planification sans attendre. La liste affiche le dernier statut ; le détail conserve l’historique des exécutions.'
   schedule_4: 'Dans <strong>Canaux de notification</strong> (menu du compte), ajoutez un e-mail, Slack, Microsoft Teams, Discord ou un webhook signé, puis cliquez sur <strong>Tester</strong>. À la dernière étape d’une planification, cochez les canaux qui reçoivent ses rapports, selon le réglage des notifications. Un canal e-mail peut aussi envoyer un résumé quotidien ou hebdomadaire, avec une synthèse IA facultative.'
+  schedule_5: 'Dans <strong>Scénarios</strong>, enchaînez des parcours et des captures. Une étape nommée (par exemple <code>connexion</code>) transmet des valeurs aux suivantes : <code>jeton = data.access_token</code> lit le contenu de sa capture, <code>header:Location</code> un en-tête, <code>text:#jeton</code> la dernière page d’un parcours. Les étapes suivantes les utilisent dans l’URL, les en-têtes ou le corps : <code>Authorization: Bearer ''{{''steps.connexion.jeton''}}''</code>. Ces valeurs ne vivent que le temps de l’exécution : elles ne sont ni enregistrées ni envoyées à l’IA.'
   title: 'Guide d’utilisation'
   sharing: 'Pour partager des données, ouvrez <a href="{url}">Organisations</a>, créez une organisation puis un groupe et ajoutez ses membres par adresse e-mail. Rattachez ensuite votre collection de sources pour donner aux membres accès à ses sources, captures et comparaisons.'
   setup_title: 'Configurer une source'
@@ -762,6 +763,12 @@ scenario:
     step_kind: "Type d’étape"
     journey: "Parcours"
     source: "Source à capturer"
+    step_name: "Nom de l’étape"
+    step_name_help: "Facultatif : nécessaire pour transmettre des valeurs aux étapes suivantes (lettres, chiffres, _ et -)."
+    extractions: "Valeurs transmises aux étapes suivantes"
+    extractions_help: "Une par ligne, « nom = origine ». Les étapes suivantes les utilisent avec <code>'{{'steps.connexion.jeton'}}'</code> dans l’URL, les en-têtes, le corps ou les valeurs saisies. Elles ne vivent que le temps de l’exécution, ne sont ni enregistrées ni envoyées à l’IA. {origins}"
+    extractions_help_capture: "Origines : un chemin du contenu (<code>data.access_token</code>), <code>header:Location</code> ou <code>status</code>."
+    extractions_help_journey: "Origines, sur la dernière page : <code>text:#jeton</code>, <code>value:input[name=id]</code>, <code>attr:a.suivant@href</code> ou <code>url</code> ; un script en transmet aussi avec <code>keep(\"nom\", valeur)</code>."
   kind:
     journey: "Tester un parcours"
     capture: "Capturer une source"
@@ -778,6 +785,7 @@ scenario:
   step_count: "{count, plural, =0 {aucune étape} one {# étape} other {# étapes}}"
   journey_deleted: "Parcours supprimé"
   capture_deleted: "Source supprimée"
+  values_handed: "{count, plural, one {Valeur transmise :} other {Valeurs transmises :}}"
   status:
     queued: "En attente"
     running: "En cours"
@@ -811,6 +819,16 @@ scenario:
     source_deleted: "La source de cette étape a été supprimée."
     capture_failed: "La source n’a pas répondu."
     too_long: "Le scénario a dépassé 30 minutes : les étapes restantes n’ont pas été exécutées."
+    step_name_invalid: "Le nom d’une étape commence par une lettre ou _, puis lettres, chiffres, _ ou -, 24 caractères au plus."
+    step_name_taken: "Une autre étape du scénario porte déjà ce nom."
+    step_name_required: "Nommez l’étape pour transmettre ses valeurs."
+    extraction_invalid: "Ligne {line} : écrivez « nom = origine », par exemple « jeton = data.access_token »."
+    extraction_duplicate: "Ligne {line} : cette valeur est déjà définie."
+    extraction_capture: "Ligne {line} : une capture lit un chemin du contenu, « header:Nom » ou « status »."
+    extraction_journey: "Ligne {line} : un parcours lit « text:sélecteur », « value:sélecteur », « attr:sélecteur@attribut » ou « url »."
+    too_many_extractions: "Une étape transmet au plus {max} valeurs."
+    value_missing: "{count, plural, one {Valeur introuvable : {variables}.} other {Valeurs introuvables : {variables}.}} Les étapes suivantes en ont besoin."
+    unknown_value: "La source {name} utilise '{{'{variable}'}}', qu’aucune étape précédente du scénario n’a transmise."
 
 channel:
   title: 'Canaux de notification'

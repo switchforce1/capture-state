@@ -291,6 +291,7 @@ guide:
   schedule_2: 'Choose the <strong>comparison</strong> to create after each capture: with the previous capture, with a reference capture that stays the same (a capture collection for a source collection, a single capture for a source) or, for a source, with another source captured by each run. Add <strong>verifications</strong> on the content, the HTTP status or the headers, by path, in JavaScript (run isolated) or in plain language for the AI of your choice, and, if needed, an <strong>AI analysis</strong> of each comparison.'
   schedule_3: '<strong>Run now</strong> starts the schedule right away. The list shows the last status; the detail page keeps the run history.'
   schedule_4: 'In <strong>Notification channels</strong> (account menu), add an e-mail, Slack, Microsoft Teams, Discord or a signed webhook, then click <strong>Test</strong>. At the last step of a schedule, tick the channels that receive its reports, following the notification setting. An e-mail channel can also send a daily or weekly digest, with an optional AI synthesis.'
+  schedule_5: 'In <strong>Scenarios</strong>, chain journeys and captures. A named step (for example <code>login</code>) hands values on to the next ones: <code>token = data.access_token</code> reads its capture’s content, <code>header:Location</code> a header, <code>text:#token</code> a journey’s last page. The next steps use them in the URL, headers or body: <code>Authorization: Bearer ''{{''steps.login.token''}}''</code>. These values only live for the length of the run: they are never stored nor sent to the AI.'
   title: 'User guide'
   sharing: 'To share data, open <a href="{url}">Organizations</a>, create an organization and then a group, and add its members by email address. Then attach your source collection to give the members access to its sources, captures and comparisons.'
   setup_title: 'Configure a source'
@@ -762,6 +763,12 @@ scenario:
     step_kind: "Kind of step"
     journey: "Journey"
     source: "Source to capture"
+    step_name: "Step name"
+    step_name_help: "Optional: needed to hand values on to the next steps (letters, digits, _ and -)."
+    extractions: "Values handed on to the next steps"
+    extractions_help: "One per line, “name = origin”. The next steps use them as <code>'{{'steps.login.token'}}'</code> in the URL, headers, body or typed values. They only live for the length of the run, and are never stored nor sent to the AI. {origins}"
+    extractions_help_capture: "Origins: a content path (<code>data.access_token</code>), <code>header:Location</code> or <code>status</code>."
+    extractions_help_journey: "Origins, on the last page: <code>text:#token</code>, <code>value:input[name=id]</code>, <code>attr:a.next@href</code> or <code>url</code>; a script also hands some on with <code>keep(\"name\", value)</code>."
   kind:
     journey: "Test a journey"
     capture: "Capture a source"
@@ -778,6 +785,7 @@ scenario:
   step_count: "{count, plural, =0 {no step} one {# step} other {# steps}}"
   journey_deleted: "Journey deleted"
   capture_deleted: "Source deleted"
+  values_handed: "{count, plural, one {Value handed on:} other {Values handed on:}}"
   status:
     queued: "Waiting"
     running: "Running"
@@ -811,6 +819,16 @@ scenario:
     source_deleted: "The source of this step was deleted."
     capture_failed: "The source did not answer."
     too_long: "The scenario went over 30 minutes: the remaining steps were not run."
+    step_name_invalid: "A step name starts with a letter or _, then letters, digits, _ or -, 24 characters at most."
+    step_name_taken: "Another step of the scenario already has this name."
+    step_name_required: "Name the step to hand its values on."
+    extraction_invalid: "Line {line}: write “name = origin”, for example “token = data.access_token”."
+    extraction_duplicate: "Line {line}: this value is already defined."
+    extraction_capture: "Line {line}: a capture reads a content path, “header:Name” or “status”."
+    extraction_journey: "Line {line}: a journey reads “text:selector”, “value:selector”, “attr:selector@attribute” or “url”."
+    too_many_extractions: "A step hands on {max} values at most."
+    value_missing: "{count, plural, one {Value not found: {variables}.} other {Values not found: {variables}.}} The next steps need them."
+    unknown_value: "The source {name} uses '{{'{variable}'}}', which no previous step of the scenario handed on."
 
 channel:
   title: 'Notification channels'

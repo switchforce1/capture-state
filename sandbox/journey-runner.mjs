@@ -14,12 +14,15 @@
 //
 // Input on stdin, one JSON object per line:
 //   first line: {mode, browserUrl, startUrl, script, cookies: {name: value}, headers: {name: value},
-//                variables: {name: value}, secrets: [value], timeoutMs, actionTimeoutMs, memoryBytes, maxSteps}
+//                variables: {name: value}, secrets: [value], timeoutMs, actionTimeoutMs, memoryBytes, maxSteps,
+//                storageState, exportStorage, extract: [{name, from: "text"|"value"|"attr"|"url", path}]}
 //   then, in agent mode, one action per line: {action, id, value, key, url, direction, note} or {action: "end"}
 // Output on stdout, one JSON event per line:
 //   {type: "step", index, action, target, value, note, passed, error, url, title, screenshot}
 //   {type: "observe", url, title, text, elements: [{id, tag, ...}]}   (agent mode)
-//   {type: "end", status: "passed"|"failed"|"error", error}
+//   {type: "end", status: "passed"|"failed"|"error", error, storage, values: {name: value}}
+// The values (read on the last page as `extract` asks, or handed on by the script's keep(name, value))
+// go to the next steps of a scenario, in memory only: like the session, they are not masked.
 import { createInterface } from 'node:readline';
 import { newQuickJSAsyncWASMModuleFromVariant, shouldInterruptAfterDeadline } from 'quickjs-emscripten-core';
 import variant from '@jitl/quickjs-wasmfile-release-asyncify';
@@ -31,6 +34,9 @@ const MAX_WAIT_MS = 10000;
 const MAX_PAGE_TEXT = 6000;
 const MAX_ELEMENTS = 120;
 const VIEWPORT = { width: 1280, height: 720 };
+/** The values a journey hands on to the next steps of its scenario: how many, and how long each. */
+const MAX_KEPT = 10;
+const MAX_VALUE = 4096;
 /** Actions that change the page: each one is a step, with a screenshot. */
 const STEP_ACTIONS = ['goto', 'click', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'waitFor', 'wait', 'scroll', 'back'];
 
@@ -64,6 +70,7 @@ const page = Object.freeze({
   url: () => __call("url", []),
   title: () => __call("title", []),
 });
+const keep = (name, value) => __call("keep", [String(name), String(value)]);
 const step = (label) => __call("step", [String(label)]);
 const assert = (condition, message) => {
   if (!condition) {
@@ -107,8 +114,11 @@ const mask = (value) => {
 
 const emit = (event) => {
   // The screenshot is an image, and the session goes on to the next step of a scenario as it is.
-  const { screenshot, storage, ...rest } = event;
+  const { screenshot, storage, values, ...rest } = event;
   const masked = mask(rest);
+  if (values !== undefined) {
+    masked.values = values;
+  }
   if (screenshot !== undefined) {
     masked.screenshot = screenshot;
   }
@@ -141,6 +151,35 @@ class Journey {
     this.index = 0;
     /** Whether the last failure is already a step. */
     this.recorded = false;
+    /** The values handed on by keep(), by name. */
+    this.kept = {};
+  }
+
+  /** The values the scenario asks for, read on the page as it is now, then those kept. */
+  async extract(extractions) {
+    const values = {};
+    for (const { name, from, path } of Array.isArray(extractions) ? extractions : []) {
+      try {
+        let value = null;
+        if (from === 'url') {
+          value = this.page.url();
+        } else {
+          const at = String(path).lastIndexOf('@');
+          const selector = from === 'attr' ? String(path).slice(0, at) : String(path);
+          // An element missing is not waited for: the journey has ended.
+          if ((await this.page.locator(selector).count()) > 0) {
+            value = await this.read(from, from === 'attr' ? [selector, String(path).slice(at + 1)] : [selector]);
+          }
+        }
+        if (value !== null && value !== undefined) {
+          values[String(name)] = String(value).slice(0, MAX_VALUE);
+        }
+      } catch {
+        // Missing: the scenario reports it.
+      }
+    }
+
+    return { ...this.kept, ...values };
   }
 
   /** Same origin as the source or another web page: no file, data or browser URL. */
@@ -279,6 +318,18 @@ class Journey {
 
   /** One call of the user's code: a step, a marker or a reading. */
   async call(action, args) {
+    if (action === 'keep') {
+      const name = String(args[0] ?? '');
+      if (!/^[A-Za-z_][A-Za-z0-9_-]{0,23}$/.test(name)) {
+        throw new Error(`invalid_value_name: ${shorten(name, 40)}`);
+      }
+      if (Object.keys(this.kept).length >= MAX_KEPT && !Object.hasOwn(this.kept, name)) {
+        throw new Error('too_many_values');
+      }
+      this.kept[name] = String(args[1] ?? '').slice(0, MAX_VALUE);
+
+      return null;
+    }
     if (action === 'step') {
       this.checkSteps();
       await this.step('step', String(args[0] ?? ''), null, true, null);
@@ -387,10 +438,10 @@ const runScript = async (journey, config, deadline) => {
     action.dispose();
 
     const source = `${PRELUDE}
-(function (page, step, assert, expectText, console) {
+(function (page, step, assert, expectText, console, keep) {
 "use strict";
 ${config.script}
-}).call(undefined, page, step, assert, expectText, console);`;
+}).call(undefined, page, step, assert, expectText, console, keep);`;
     const result = await vm.evalCodeAsync(source, 'journey.js', { type: 'global', strict: true });
     if (result.error) {
       const error = vm.dump(result.error);
@@ -483,6 +534,8 @@ const main = async () => {
   let error = null;
   let context = null;
   let storage = null;
+  let journey = null;
+  let values = {};
   try {
     // In a scenario with a shared session, the cookies and local storage left by the previous journey.
     const contextOptions = { viewport: VIEWPORT, acceptDownloads: false, serviceWorkers: 'block' };
@@ -511,7 +564,7 @@ const main = async () => {
     }
     const page = await context.newPage();
     page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
-    const journey = new Journey(page, config);
+    journey = new Journey(page, config);
 
     try {
       await journey.call('goto', [startUrl.href]);
@@ -537,6 +590,9 @@ const main = async () => {
     error = errorMessage(failure);
   } finally {
     clearTimeout(timer);
+    if (journey !== null) {
+      values = await journey.extract(config.extract).catch(() => ({ ...journey.kept }));
+    }
     if (config.exportStorage === true && context !== null) {
       storage = await context.storageState().catch(() => null);
       // Too big to pass on: the next step starts without it.
@@ -547,7 +603,7 @@ const main = async () => {
     await browser.close().catch(() => {});
   }
 
-  emit({ type: 'end', status, error, ...(config.exportStorage === true ? { storage } : {}) });
+  emit({ type: 'end', status, error, values, ...(config.exportStorage === true ? { storage } : {}) });
 };
 
 main().then(() => process.exit(0)).catch((failure) => {

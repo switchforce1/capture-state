@@ -589,6 +589,12 @@ class DashboardCest
       $values['Scenario']['steps'][1] = ['kind' => 'capture', 'source' => (string) $jsonSource->getId(), 'journey' => (string) $journeyId];
       $values['Scenario']['onFailure'] = 'continue';
       $values['Scenario']['sharedSession'] = '1';
+      // A value handed on to the next steps needs a named step and a readable origin.
+      $values['Scenario']['steps'][1] += ['name' => '', 'extractionsText' => "first = items[0].id\nlink = text:#a"];
+      $invalid = $owner->request('POST', $form->getUri(), $values)->filter('.cs-scenario-step')->eq(1)->text();
+      Assert::assertStringContainsString('Ligne 2 : une capture lit un chemin du contenu', $invalid);
+      Assert::assertStringContainsString('Nommez l’étape pour transmettre ses valeurs.', $invalid);
+      $values['Scenario']['steps'][1] = ['name' => 'orders', 'extractionsText' => 'first = items[0].id'] + $values['Scenario']['steps'][1];
       $owner->request('POST', $form->getUri(), $values);
       $scenario = $connection->fetchAssociative('SELECT * FROM scenario WHERE name = ?', ["$marker-scenario"]);
       Assert::assertSame(['continue', true], [$scenario['on_failure'], (bool) $scenario['shared_session']]);
@@ -598,11 +604,18 @@ class DashboardCest
           $connection->fetchAllAssociative('SELECT * FROM scenario_step WHERE scenario_id = ? ORDER BY position', [$scenario['id']])),
         'What a step\'s kind does not use is dropped.',
       );
+      Assert::assertSame(
+        [[null, []], ['orders', [['name' => 'first', 'from' => 'content', 'path' => 'items[0].id']]]],
+        array_map(static fn (array $step): array => [$step['name'], json_decode($step['extractions'], true)],
+          $connection->fetchAllAssociative('SELECT name, extractions FROM scenario_step WHERE scenario_id = ? ORDER BY position', [$scenario['id']])),
+      );
 
       $path = '/admin/scenario/'.$scenario['id'];
       $detail = $this->get($owner, $path);
       Assert::assertCount(1, $detail->filter(sprintf('.cs-scenario-steps a[href$="/admin/web-journey/%d"]', $journeyId)));
       Assert::assertCount(1, $detail->filter(sprintf('.cs-scenario-steps a[href$="/admin/source/%d"]', $jsonSource->getId())));
+      Assert::assertStringContainsString('Valeur transmise : {{steps.orders.first}}', $detail->filter('.cs-scenario-steps')->text());
+      Assert::assertSame('first = items[0].id', $this->get($owner, $path.'/edit')->filter('textarea[name="Scenario[steps][1][extractionsText]"]')->text());
       Assert::assertStringContainsString('chaque étape dépend des précédentes', $detail->filter('.cs-detail-fields')->text());
       Assert::assertStringContainsString('Aucune exécution pour le moment', $detail->filter('[data-cs-scenario-runs]')->text());
       $this->get($outsider, $path, 404);
@@ -627,7 +640,7 @@ class DashboardCest
         'status' => 'failed', 'started_at' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'finished_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
         'steps' => json_encode([
           ['position' => 1, 'kind' => 'journey', 'label' => "$marker-journey", 'status' => 'failed', 'message' => 'journey.error.navigation_refused', 'journey_id' => $journeyId, 'journey_run_id' => 1, 'snapshot_id' => null, 'status_code' => null, 'duration' => 4],
-          ['position' => 2, 'kind' => 'capture', 'label' => $jsonSource->getLabel(), 'status' => 'passed', 'message' => null, 'journey_id' => null, 'journey_run_id' => null, 'snapshot_id' => $snapshotId, 'status_code' => 200, 'duration' => 1],
+          ['position' => 2, 'kind' => 'capture', 'label' => $jsonSource->getLabel(), 'status' => 'passed', 'message' => null, 'journey_id' => null, 'journey_run_id' => null, 'snapshot_id' => $snapshotId, 'status_code' => 200, 'duration' => 1, 'values' => ['steps.orders.first']],
         ]),
       ], ['scenario_id' => $scenario['id']]);
       $run = $this->get($owner, $path)->filter('[data-cs-scenario-runs] li[id^="run-"]');
@@ -636,6 +649,7 @@ class DashboardCest
       Assert::assertStringContainsString('Seules les adresses http et https peuvent être ouvertes.', $run->text());
       Assert::assertCount(1, $run->filter(sprintf('a[href$="/admin/web-journey/%d#run-1"]', $journeyId)));
       Assert::assertCount(1, $run->filter(sprintf('a[href$="/admin/snapshot/%d"]', $snapshotId)));
+      Assert::assertStringContainsString('Valeur transmise : {{steps.orders.first}}', $run->text());
 
       // Scheduled like a journey.
       $newSchedule = $this->get($owner, '/admin/capture-schedule/new?scenario='.$scenario['id']);

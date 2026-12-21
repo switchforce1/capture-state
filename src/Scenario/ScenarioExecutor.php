@@ -25,7 +25,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * A journey is tested like with its own button, its test kept in its history;
  * a source is captured like with **Capture**. With a shared session, each
  * journey starts with the browser session the previous one left, and each
- * capture sends that session's cookies for its URL. Used by RunScenarioHandler
+ * capture sends that session's cookies for its URL. A named step hands values
+ * on to the next ones, {{steps.<step>.<name>}} (see StepExtractions): kept in
+ * memory for the run only, never stored, masked in what is recorded. Used by RunScenarioHandler
  * for the runs started by hand and by RunCaptureScheduleHandler for the planned
  * ones. A failure is recorded rather than thrown: a retry would run it again.
  */
@@ -55,6 +57,8 @@ final class ScenarioExecutor
     $this->entityManager->flush();
     // Only in memory, for the length of the run: never stored nor sent to the AI.
     $session = $run->isSharedSession() ? [] : null;
+    // Like the session: the values handed on, by variable, for the length of the run.
+    $handed = [];
     $stopped = false;
     $failed = false;
     $error = null;
@@ -70,8 +74,8 @@ final class ScenarioExecutor
         }
         $result = match (true) {
           $stopped => ['status' => ScenarioRun::STEP_SKIPPED],
-          $step->isJourney() => $this->testJourney($run, $step, $session),
-          default => $this->capture($run, $step, $session),
+          $step->isJourney() => $this->testJourney($run, $step, $session, $handed),
+          default => $this->capture($run, $step, $session, $handed),
         };
         $run->addStep($result + [
           'position' => $step->getPosition(),
@@ -82,6 +86,8 @@ final class ScenarioExecutor
           'journey_run_id' => null,
           'snapshot_id' => null,
           'status_code' => null,
+          // Their names only.
+          'values' => [],
           'duration' => $stopped ? null : max(0, $this->clock->now()->getTimestamp() - $started->getTimestamp()),
         ]);
         $this->entityManager->flush();
@@ -110,10 +116,11 @@ final class ScenarioExecutor
 
   /**
    * @param array<string, mixed>|null $session
+   * @param array<string, string>     $handed  the values handed on so far, with this step's once it ends
    *
-   * @return array{status: string, message?: ?string, journey_run_id?: int}
+   * @return array{status: string, message?: ?string, journey_run_id?: int, values?: list<string>}
    */
-  private function testJourney(ScenarioRun $run, ScenarioStep $step, ?array &$session): array
+  private function testJourney(ScenarioRun $run, ScenarioStep $step, ?array &$session, array &$handed): array
   {
     $journey = $step->getJourney();
     if ($journey === null) {
@@ -129,9 +136,10 @@ final class ScenarioExecutor
       ->setSchedule($run->getSchedule());
     $this->entityManager->persist($test);
     $this->entityManager->flush();
-    $this->tester->test($test, $session);
-
-    return [
+    $extractions = $step->getName() === null ? [] : $step->getExtractions();
+    $read = [];
+    $this->tester->test($test, $session, $handed, $extractions, $read);
+    $result = [
       'status' => match ($test->getStatus()) {
         WebJourneyRun::STATUS_PASSED => ScenarioRun::STATUS_PASSED,
         WebJourneyRun::STATUS_FAILED => ScenarioRun::STATUS_FAILED,
@@ -140,23 +148,29 @@ final class ScenarioExecutor
       'message' => JourneyTester::reason($test),
       'journey_run_id' => (int) $test->getId(),
     ];
+    if ($step->getName() === null || $result['status'] !== ScenarioRun::STATUS_PASSED) {
+      return $result;
+    }
+
+    return $this->hand($run, $result, $handed, StepExtractions::fromJourney($step->getName(), $extractions, $read ?? []));
   }
 
   /**
    * A capture fails without an answer or with an error status (400 and above): the scenario expected the page.
    *
    * @param array<string, mixed>|null $session
+   * @param array<string, string>     $handed  the values handed on so far, with this step's once it ends
    *
-   * @return array{status: string, message?: ?string, snapshot_id?: int, status_code?: ?int}
+   * @return array{status: string, message?: ?string, snapshot_id?: int, status_code?: ?int, values?: list<string>}
    */
-  private function capture(ScenarioRun $run, ScenarioStep $step, ?array $session): array
+  private function capture(ScenarioRun $run, ScenarioStep $step, ?array $session, array &$handed): array
   {
     $source = $step->getSource();
     if ($source === null) {
       return ['status' => ScenarioRun::STATUS_ERROR, 'message' => 'scenario.error.source_deleted'];
     }
     try {
-      $snapshot = $this->snapshotBuilder->buildSnapshot($source, SessionCookies::header($session, (string) $source->getUrl(), $this->clock->now()));
+      $snapshot = $this->snapshotBuilder->buildSnapshot($source, SessionCookies::header($session, (string) $source->getUrl(), $this->clock->now()), null, $handed);
     } catch (UserMessageException|UserRuntimeException $exception) {
       // Translated now: the parameters of the message are not kept.
       return ['status' => ScenarioRun::STATUS_ERROR, 'message' => $exception->trans($this->translator, $run->getLocale())];
@@ -167,11 +181,40 @@ final class ScenarioExecutor
     $this->entityManager->persist($snapshot);
     $this->entityManager->flush();
     $code = $snapshot->getStatusCode();
-
-    return [
+    $result = [
       'status' => $code !== null && $code >= 400 ? ScenarioRun::STATUS_FAILED : ScenarioRun::STATUS_PASSED,
       'snapshot_id' => (int) $snapshot->getId(),
       'status_code' => $code,
     ];
+    if ($step->getName() === null || $result['status'] !== ScenarioRun::STATUS_PASSED) {
+      return $result;
+    }
+
+    return $this->hand($run, $result, $handed, StepExtractions::fromCapture($step->getName(), $step->getExtractions(), $snapshot));
+  }
+
+  /**
+   * Adds a step's values to those handed on; a value not found fails the step, the next ones expect it.
+   *
+   * @template T of array{status: string, message?: ?string}
+   *
+   * @param T                                          $result
+   * @param array<string, string>                      $handed
+   * @param array{array<string, string>, list<string>} $found  the values, and the variables not found
+   *
+   * @return T&array{values: list<string>}
+   */
+  private function hand(ScenarioRun $run, array $result, array &$handed, array $found): array
+  {
+    [$values, $missing] = $found;
+    $handed = $values + $handed;
+    $result['values'] = array_keys($values);
+    if ($missing !== []) {
+      $result['status'] = ScenarioRun::STATUS_FAILED;
+      // Translated now: the parameters of the message are not kept.
+      $result['message'] = $this->translator->trans('scenario.error.value_missing', ['variables' => implode(', ', $missing), 'count' => count($missing)], 'messages', $run->getLocale());
+    }
+
+    return $result;
   }
 }

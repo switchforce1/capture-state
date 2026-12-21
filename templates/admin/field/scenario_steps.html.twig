@@ -15,6 +15,10 @@
         {% else %}
           <span class="badge badge-warning">{{ ('scenario.' ~ step.kind ~ '_deleted')|trans }}</span>
         {% endif %}
+        {% if step.variables is not empty %}
+          <div class="cs-scenario-values"><i class="fa fa-share" aria-hidden="true"></i> {{ 'scenario.values_handed'|trans({count: step.variables|length}) }}
+            {% for variable in step.variables %}<code>{{ '{{' ~ variable ~ '}}' }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+        {% endif %}
       </li>
     {% endfor %}
   </ol>
