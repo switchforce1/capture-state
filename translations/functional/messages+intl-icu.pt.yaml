@@ -213,6 +213,11 @@ error:
   identical_captures: 'As duas capturas são idênticas.'
 
 dashboard:
+  availability_title: "Disponibilidade em {days} dias"
+  availability_empty: "Nenhuma captura com código HTTP neste período."
+  availability_collections: "Coleções menos disponíveis"
+  availability_sources: "Fontes menos disponíveis"
+  availability_detail: "{available} respostas bem-sucedidas em {captures} capturas"
   intro: 'Configure as suas fontes, capture as respostas e compare duas capturas para ver o que mudou.'
   steps: 'Etapas do percurso'
   configure: 'Configurar'
@@ -465,6 +470,8 @@ schedule:
       content: 'Conteúdo'
       status: 'Código HTTP'
       header: 'Cabeçalho'
+      duration: 'Tempo de resposta (ms)'
+      size: 'Tamanho da resposta (bytes)'
     header_name: 'Nome do cabeçalho'
     js_code: 'Código JavaScript'
     js_placeholder: 'assert(status === 200, "Código HTTP inesperado"); return content.items.length > 0;'
@@ -1127,3 +1134,19 @@ import:
     base_url_required: 'O documento não indica nenhum URL de servidor absoluto: indique o URL base.'
     base_url_invalid: 'O URL base deve começar por http:// ou https://.'
     empty: 'Este ficheiro não contém nenhum pedido a importar.'
+
+timeline:
+  title: "{count, plural, one {Cronologia da última captura} other {Cronologia das # últimas capturas}}"
+  availability: "Disponibilidade"
+  average: "Tempo de resposta médio"
+  p95: "Percentil 95"
+  last_size: "Último tamanho"
+  changes: "Alterações de conteúdo"
+  ms: "{value, number} ms"
+  bytes: "{value, number} bytes"
+  description: "Tempo de resposta de cada captura, em milissegundos; a cor de um ponto indica o seu código HTTP, uma linha vertical marca uma alteração de conteúdo."
+  changed: "Conteúdo alterado"
+  table: "Ver os valores"
+  duration: "Tempo de resposta"
+  size: "Tamanho"
+  content: "Conteúdo"

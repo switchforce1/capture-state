@@ -25,6 +25,7 @@ use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
 use App\Controller\Admin\TagCrudController;
 use App\Entity\Comparison;
+use App\Builder\AvailabilityBuilder;
 use App\Builder\DashboardStatsBuilder;
 use App\Translation\Locales;
 use App\Entity\Snapshot;
@@ -39,6 +40,7 @@ class DashboardController extends AbstractDashboardController
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly DashboardStatsBuilder $statsBuilder,
+        private readonly AvailabilityBuilder $availabilityBuilder,
     ) {
     }
 
@@ -59,6 +61,7 @@ class DashboardController extends AbstractDashboardController
             'recentSnapshots' => $doctrine->getRepository(Snapshot::class)->findBy([], ['createdAt' => 'DESC'], 5),
             'recentComparisons' => $doctrine->getRepository(Comparison::class)->findBy([], ['createdAt' => 'DESC'], 5),
             'stats' => $this->statsBuilder->build(),
+            'availability' => $this->availabilityBuilder->build(),
         ]);
     }
 

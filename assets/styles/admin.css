@@ -2422,3 +2422,52 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-folder-source.is-current { background: rgba(var(--bs-primary-rgb, 13, 110, 253), .1); }
 .cs-folder-source .cs-folder-action { padding: .125rem .375rem; margin-inline-start: auto; opacity: .75; }
 .cs-folder-empty { padding: .125rem .25rem .25rem 1.75rem; }
+
+/* Timeline of a source (templates/admin/source/_timeline.html.twig) and availability on the dashboard. */
+.cs-timeline-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  list-style: none;
+}
+.cs-timeline-stats span { color: var(--bs-secondary-color, #6c757d); font-size: .85rem; }
+.cs-timeline-chart {
+  display: block;
+  width: 100%;
+  height: 14rem;
+  overflow: visible;
+}
+.cs-timeline-grid { stroke: var(--border-color); stroke-width: 1; }
+.cs-timeline-axis { fill: var(--bs-secondary-color, #6c757d); font-size: 11px; }
+.cs-timeline-line {
+  fill: none;
+  stroke: var(--bs-primary, #0d6efd);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.cs-timeline-change {
+  stroke: var(--bs-secondary-color, #6c757d);
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.cs-timeline-point { stroke: var(--bs-body-bg, #fff); stroke-width: 1; }
+.cs-timeline-point.is-success, .cs-timeline-swatch.is-success { fill: #198754; background: #198754; }
+.cs-timeline-point.is-info, .cs-timeline-swatch.is-info { fill: #0dcaf0; background: #0dcaf0; }
+.cs-timeline-point.is-warning, .cs-timeline-swatch.is-warning { fill: #fd7e14; background: #fd7e14; }
+.cs-timeline-point.is-error, .cs-timeline-swatch.is-error { fill: #dc3545; background: #dc3545; }
+.cs-timeline-point.is-none { fill: var(--bs-secondary-color, #6c757d); }
+.cs-timeline-legend { margin-top: .5rem; }
+.cs-timeline-swatch-change {
+  display: inline-block;
+  width: 0;
+  height: .9rem;
+  margin-inline-end: .35rem;
+  border-inline-start: 1px dashed var(--bs-secondary-color, #6c757d);
+  vertical-align: middle;
+}
+.cs-timeline-table { margin-top: .75rem; }
+.cs-availability-subtitle { margin: .75rem 0 .25rem; font-size: .9rem; font-weight: 600; }
+.cs-availability-table { margin: 0; }
+.cs-availability-table td { text-align: end; white-space: nowrap; }

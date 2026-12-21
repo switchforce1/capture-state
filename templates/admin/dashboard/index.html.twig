@@ -115,6 +115,36 @@
           </ol>
         {% endif %}
       </section>
+
+      {# Least available first, see App\Builder\AvailabilityBuilder. #}
+      <section class="cs-recent cs-availability" aria-labelledby="cs-availability-title">
+        <header>
+          <h2 id="cs-availability-title">{{ 'dashboard.availability_title'|trans({days: constant('App\\Builder\\AvailabilityBuilder::DAYS')}) }}</h2>
+        </header>
+        {% if availability.sources is empty %}
+          <p class="cs-empty">{{ 'dashboard.availability_empty'|trans }}</p>
+        {% else %}
+          {% for group in [{key: 'collections', title: 'dashboard.availability_collections', route: 'admin_source_group_detail', name: 'name'}, {key: 'sources', title: 'dashboard.availability_sources', route: 'admin_source_detail', name: 'label'}] %}
+            {% if availability[group.key] is not empty %}
+              <h3 class="cs-availability-subtitle">{{ group.title|trans }}</h3>
+              <table class="table table-sm cs-availability-table">
+                <thead class="visually-hidden">
+                  <tr><th scope="col">{{ 'field.name'|trans }}</th><th scope="col">{{ 'timeline.availability'|trans }}</th><th scope="col">{{ 'timeline.average'|trans }}</th></tr>
+                </thead>
+                <tbody>
+                  {% for item in availability[group.key] %}
+                    <tr>
+                      <th scope="row"><a href="{{ path(group.route, {entityId: item.id}) }}">{{ attribute(item, group.name) }}</a></th>
+                      <td><span class="badge {{ item.rate >= 99 ? 'badge-success' : (item.rate >= 90 ? 'badge-warning' : 'badge-danger') }}" title="{{ 'dashboard.availability_detail'|trans({available: item.available, captures: item.captures}) }}">{{ item.rate|format_number({fraction_digit: 1}) }} %</span></td>
+                      <td class="text-body-secondary">{{ item.average is null ? '—' : 'timeline.ms'|trans({value: item.average}) }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </section>
     </div>
 
     <ol class="cs-steps" aria-label="{{ 'dashboard.steps'|trans }}">

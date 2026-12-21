@@ -102,6 +102,9 @@ final class ApiNormalizer
       'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getId(),
       'environment' => $snapshot->getEnvironmentName(),
       'status_code' => $snapshot->getStatusCode(),
+      // Null for captures taken before they were recorded.
+      'duration_ms' => $snapshot->getDurationMs(),
+      'size' => $snapshot->getSize(),
       // The same response as the previous capture of the source; null when it was not checked.
       'unchanged' => $snapshot->isUnchanged(),
       'failed_checks' => $snapshot->getFailedChecks(),

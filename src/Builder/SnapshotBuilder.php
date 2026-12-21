@@ -66,6 +66,7 @@ class SnapshotBuilder
         $snapshot = $this->snapshotFactory->create($source)->setEnvironment($request->environment);
 
         $method = $request->method ?: Request::METHOD_GET;
+        $started = hrtime(true);
         try {
             $response = $this->client->request(
                 $method,
@@ -77,6 +78,9 @@ class SnapshotBuilder
             $rawContent = $response->getContent(false);
             $statusCode = $response->getStatusCode();
             $headers = $response->getHeaders(false);
+            // From the request to the last byte, as the client measured it, else as measured here.
+            $total = $response->getInfo('total_time');
+            $durationMs = (int) round(is_float($total) || is_int($total) ? $total * 1000 : (hrtime(true) - $started) / 1e6);
         } catch (ExceptionInterface $exception) {
             // The internal network, refused by CaptureHttpClient, at the source's URL or after a redirect.
             if (null !== $blocked = CaptureHttpClient::blockedTarget($exception)) {
@@ -99,6 +103,8 @@ class SnapshotBuilder
             ->setRawData($rawContent)
             ->setStatusCode($statusCode)
             ->setResponseHeaders($this->responseHeaders->normalize($headers))
+            ->setDurationMs(max(0, $durationMs))
+            ->setSize(strlen($rawContent))
         ;
 
         // The same response as the capture before shares its content instead of storing it again.

@@ -250,9 +250,9 @@ Les secrets sont chiffrés en base (`encrypted_text`, comme les en-têtes des so
 
 ## Vérifications des captures
 
-Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP** ou un **en-tête** de la réponse, de trois façons :
+Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP**, un **en-tête**, le **temps de réponse** ou la **taille** de la réponse, de plusieurs façons :
 
-- **Règle sur un chemin** : un chemin dans le contenu (`data.items[0].status`), le code HTTP ou le nom d’un en-tête, une condition (existe, est égal à, contient, correspond à l’expression, ≥, ≤…) et une valeur.
+- **Règle sur un chemin** : un chemin dans le contenu (`data.items[0].status`), le code HTTP, le temps de réponse (ms), la taille (octets) ou le nom d’un en-tête, une condition (existe, est égal à, contient, correspond à l’expression, ≥, ≤…) et une valeur. Par exemple « Temps de réponse (ms) ≤ 500 ».
 - **Règle en JavaScript** : le corps d’une fonction qui reçoit `status`, `headers` (nom en minuscules ⇒ liste de valeurs), `content`, `capture` et `header(nom)`. La règle échoue si le code lève une erreur, si `assert(condition, message)` échoue ou s’il renvoie `false`. Exemple :
 
   ```js
@@ -276,6 +276,13 @@ Le code des utilisateurs s’exécute dans [QuickJS](https://github.com/justjake
 - le processus démarre avec un environnement vide : aucun secret de l’application (base, `AI_CONNECTOR_KEY`, clés IA) ne lui est accessible ; une capture de plus de 2 Mo n’est pas transmise.
 
 Le worker a donc besoin de Node.js 24 et des dépendances npm de production (`npm ci --omit=dev` suffit) dans le répertoire de l’application. L’image Docker `php` les fournit déjà. `JS_SANDBOX_NODE` permet d’indiquer le chemin de `node` s’il n’est pas dans le `PATH`.
+
+## Temps de réponse et disponibilité
+
+Chaque capture enregistre son **temps de réponse** (de la requête au dernier octet, en millisecondes, mesuré par le client HTTP) et la **taille** de son contenu en octets. L’API (`duration_ms`, `size`) et l’outil MCP `get_capture` les donnent aussi. Les captures prises avant cette mesure n’en ont pas.
+
+- **Chronologie** : la fiche d’une source montre ses 100 dernières captures sur un graphique. La ligne donne le temps de réponse, la couleur de chaque point son code HTTP (2xx, 3xx, 4xx, 5xx), et un trait vertical marque un changement de contenu par rapport à la capture précédente du même environnement. Elle indique aussi la disponibilité, le temps moyen, le 95e centile, la dernière taille et le nombre de changements. Chaque point mène à sa capture, et un tableau reprend les mêmes valeurs.
+- **Disponibilité** : le tableau de bord liste les collections et les sources les moins disponibles sur 7 jours, avec leur temps de réponse moyen. La disponibilité est la part des captures dont le code HTTP est inférieur à 400. Une capture qui n’a obtenu aucune réponse (hôte injoignable, délai dépassé) n’est pas enregistrée et ne compte donc pas.
 
 ## Parcours web
 
