@@ -71,6 +71,10 @@ class CaptureScheduleRun
   #[ORM\Column(nullable: true)]
   private ?int $changedComparisons = null;
 
+  /** Breaking changes of this run's comparisons (JSON contents), see Comparison::getBreakingChanges(). */
+  #[ORM\Column(nullable: true)]
+  private ?int $breakingChanges = null;
+
   public function __construct(
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -238,5 +242,32 @@ class CaptureScheduleRun
     $this->changedComparisons = $count;
 
     return $this;
+  }
+
+  public function getBreakingChanges(): ?int
+  {
+    return $this->breakingChanges;
+  }
+
+  public function setBreakingChanges(?int $count): self
+  {
+    $this->breakingChanges = $count;
+
+    return $this;
+  }
+
+  /**
+   * What a pipeline makes of the run, see the API's GET /runs/{id}: pending while it waits or runs;
+   * failed when it failed, was cancelled, failed its checks or missed sources; changed when a comparison
+   * kept a significant difference; passed otherwise.
+   */
+  public function getOutcome(): string
+  {
+    return match (true) {
+      in_array($this->status, [CaptureSchedule::STATUS_QUEUED, CaptureSchedule::STATUS_RUNNING], true) => 'pending',
+      $this->status !== CaptureSchedule::STATUS_SUCCESS => 'failed',
+      ($this->changedComparisons ?? 0) > 0 => 'changed',
+      default => 'passed',
+    };
   }
 }

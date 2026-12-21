@@ -177,6 +177,13 @@ final class ApiController extends AbstractController
     return self::json200(['data' => $this->reader->schedule($id)]);
   }
 
+  /** A run of a schedule, to follow until `done`: what a pipeline polls, see ci/github-action. */
+  #[Route('/runs/{id}', name: 'run', requirements: self::ID, methods: ['GET'])]
+  public function run(string $id): JsonResponse
+  {
+    return self::json200(['data' => $this->reader->run($id)]);
+  }
+
   /** Queues a run, like Run now; the worker runs it and its report arrives as a notification. */
   #[Route('/schedules/{id}/run', name: 'schedule_run', requirements: self::ID, methods: ['POST'])]
   public function runSchedule(#[CurrentUser] User $user, string $id): JsonResponse

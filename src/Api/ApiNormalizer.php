@@ -255,6 +255,36 @@ final class ApiNormalizer
       'scenario_run' => $run->getScenarioRun() === null ? null : ['id' => $run->getScenarioRun()->getId(), 'status' => $run->getScenarioRun()->getStatus()] + $run->getScenarioRun()->getTally(),
       'failed_checks' => $run->getFailedChecks(),
       'ai_analyses' => $run->getAiAnalyses(),
+      'changed_comparisons' => $run->getChangedComparisons(),
+      'breaking_changes' => $run->getBreakingChanges(),
+      'outcome' => $run->getOutcome(),
+    ];
+  }
+
+  /**
+   * One run as a pipeline follows it: its schedule, its outcome and the checks that failed.
+   *
+   * @return array<string, mixed>
+   */
+  public function runDetail(CaptureScheduleRun $run, string $url): array
+  {
+    $failed = array_values(array_filter($run->getCheckResults(), static fn (array $result): bool => !$result['passed']));
+
+    return [
+      'schedule' => ['id' => $run->getSchedule()->getId(), 'name' => $run->getSchedule()->getName()],
+      ...$this->run($run),
+      'done' => $run->getOutcome() !== 'pending',
+      'url' => $url,
+      'failed_check_details' => array_map(static fn (array $result): array => [
+        'source' => $result['source'] ?? null,
+        'kind' => $result['rule']['kind'] ?? 'path',
+        'target' => $result['rule']['target'] ?? null,
+        'path' => $result['rule']['path'] ?? null,
+        'operator' => $result['rule']['operator'] ?? null,
+        'value' => isset($result['rule']['value']) ? mb_substr((string) $result['rule']['value'], 0, 200) : null,
+        'actual' => isset($result['actual']) ? mb_substr((string) $result['actual'], 0, 200) : null,
+        'reason' => $result['reason'] ?? null,
+      ], array_slice($failed, 0, 50)),
     ];
   }
 
