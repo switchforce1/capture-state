@@ -148,6 +148,7 @@ flash:
   snapshot_created_http_error: 'Capture created, but the source answered with HTTP status {status}.'
   group_snapshot_not_empty: 'This capture collection already contains source captures. Create a new capture collection.'
   group_snapshots_created: 'Collection captures created.'
+  group_snapshots_partial: '{created, plural, =0 {No capture created} one {# capture created} other {# captures created}}; {failed, plural, one {# source failed} other {# sources failed}} (see the messages above).'
   comparisons_created: 'Comparisons created: {created}. Unreadable captures: {failed}.'
   comparison_refreshed: 'Comparison recomputed.'
   comparison_unreadable: 'Comparison failed: the capture content cannot be read.'
