@@ -19,11 +19,17 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
  * link-local and reserved addresses, after DNS resolution and after each redirect. CAPTURE_ALLOWED_HOSTS
  * (comma separated) lets some through, for local development: an IP or a CIDR subnet is allowed as is,
  * a host name by the addresses it resolves to when the request is sent.
+ *
+ * A request may also carry the network exceptions of an organization in its "extra" option
+ * (EXCEPTIONS): they let through what NetworkExceptions accepts, within the ranges the operator
+ * opened in CAPTURE_ORGANIZATION_RANGES.
  */
 final class CaptureHttpClient implements HttpClientInterface
 {
   /** What NoPrivateNetworkHttpClient says when it refuses an address. */
   private const BLOCKED = '/^(?:Host|IP) "(?<host>[^"]*)" is blocked for "(?<url>[^"]*)"\.$/';
+  /** Key of the "extra" option holding the organization's exceptions, see NetworkExceptions. */
+  public const string EXCEPTIONS = 'capture_state_network_exceptions';
 
   /** @var list<string> */
   private array $allowedIps = [];
@@ -39,6 +45,7 @@ final class CaptureHttpClient implements HttpClientInterface
     private HttpClientInterface $client,
     string $allowedHosts = '',
     ?\Closure $resolve = null,
+    private readonly NetworkExceptions $exceptions = new NetworkExceptions(),
   ) {
     foreach (preg_split('/[\s,]+/', strtolower($allowedHosts), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
       $address = trim($entry, '[]');
@@ -82,7 +89,10 @@ final class CaptureHttpClient implements HttpClientInterface
       $options['resolve'][$host] = $addresses[0];
     }
 
-    return $this->guarded()->request($method, $url, $options);
+    $exceptions = $options['extra'][self::EXCEPTIONS] ?? [];
+    unset($options['extra'][self::EXCEPTIONS]);
+
+    return $this->guarded(is_array($exceptions) ? $exceptions : [])->request($method, $url, $options);
   }
 
   public function stream(ResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
@@ -98,12 +108,14 @@ final class CaptureHttpClient implements HttpClientInterface
     return $clone;
   }
 
-  private function guarded(): NoPrivateNetworkHttpClient
+  /** @param list<string> $exceptions the organization's, see NetworkExceptions */
+  private function guarded(array $exceptions = []): NoPrivateNetworkHttpClient
   {
     $allowList = $this->allowedIps;
     foreach ($this->allowedNames as $name) {
       array_push($allowList, ...($this->resolve)($name));
     }
+    array_push($allowList, ...$this->exceptions->allowList($exceptions, $this->resolve));
 
     return new NoPrivateNetworkHttpClient($this->client, null, array_values(array_unique($allowList)));
   }

@@ -29,6 +29,15 @@ class Organization
   #[ORM\OrderBy(['name' => 'ASC'])]
   private Collection $teams;
 
+  /**
+   * Internal hosts, IPs or CIDR subnets that the captures of its collections and the
+   * webhooks of its members may reach, within the operator's ranges, see App\Http\NetworkExceptions.
+   *
+   * @var list<string>|null
+   */
+  #[ORM\Column(type: 'json', nullable: true)]
+  private ?array $networkExceptions = null;
+
   /** @var Collection<int, SourceGroup> */
   #[ORM\OneToMany(mappedBy: 'organization', targetEntity: SourceGroup::class)]
   #[ORM\OrderBy(['name' => 'ASC'])]
@@ -82,6 +91,18 @@ class Organization
   public function getSourceGroups(): Collection
   {
     return $this->sourceGroups;
+  }
+
+  /** @return list<string> */
+  public function getNetworkExceptions(): array
+  {
+    return array_values(array_filter($this->networkExceptions ?? [], 'is_string'));
+  }
+
+  /** @param list<string> $entries checked by NetworkExceptions::problem() first */
+  public function setNetworkExceptions(array $entries): void
+  {
+    $this->networkExceptions = $entries === [] ? null : array_values($entries);
   }
 
   public function isManagedBy(User $user): bool

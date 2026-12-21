@@ -37,4 +37,34 @@ class OrganizationRepository extends ServiceEntityRepository
       ))
       ->setParameter('participant', $user);
   }
+
+  /**
+   * The network exceptions of every organization the user owns or belongs to, directly
+   * or through a team: what the webhooks of their notification channels may reach.
+   *
+   * @return list<string>
+   */
+  public function networkExceptionsOf(int $userId): array
+  {
+    $rows = $this->getEntityManager()->getConnection()->fetchFirstColumn(
+      'SELECT o.network_exceptions FROM organization o
+       WHERE o.network_exceptions IS NOT NULL AND (
+         o.owner_id = :user
+         OR EXISTS (SELECT 1 FROM organization_member m WHERE m.organization_id = o.id AND m.user_id = :user)
+         OR EXISTS (SELECT 1 FROM team t JOIN team_member tm ON tm.team_id = t.id WHERE t.organization_id = o.id AND tm.user_id = :user)
+       ) ORDER BY o.id',
+      ['user' => $userId],
+    );
+    $entries = [];
+    foreach ($rows as $row) {
+      $decoded = json_decode((string) $row, true);
+      foreach (is_array($decoded) ? $decoded : [] as $entry) {
+        if (is_string($entry)) {
+          $entries[] = $entry;
+        }
+      }
+    }
+
+    return array_values(array_unique($entries));
+  }
 }

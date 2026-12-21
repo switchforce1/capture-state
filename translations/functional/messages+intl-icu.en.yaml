@@ -631,6 +631,8 @@ snapshot_capture:
   choose: 'Choose a source'
   no_collection: 'No collection'
   no_sources: 'No source to capture. <a href="{url}">Create a source</a> first.'
+  default_environment: 'The collection’s default environment'
+  unknown_environment: 'This environment does not exist or is not shared with you.'
 
 ai_question:
   scope: "The AI only answers questions about this capture and its source."
@@ -1042,6 +1044,24 @@ folder:
     name: "Give the folder a name of at most {max} characters."
     slash: "A folder name cannot contain “/”."
     name_taken: "A folder “{name}” already exists there."
+network_exception:
+  title: 'Network exceptions'
+  intro: 'Internal network addresses that the captures of the organization’s collections and the webhooks of its members may reach despite the internal network protection.'
+  ranges: 'Ranges opened by the operator: {ranges}. Loopback, link-local and cloud metadata stay refused anyway.'
+  disabled: 'The operator opened no range (CAPTURE_ORGANIZATION_RANGES): these exceptions do not apply.'
+  inactive: 'inactive: outside the opened ranges'
+  none: 'No exception.'
+  label: 'Hosts, IPs or CIDR subnets'
+  help: 'One entry per line, {max} at most. An IP or subnet must lie within an opened range; a host name is checked at each request, and only its addresses within a range go through.'
+  save: 'Save the exceptions'
+  flash:
+    saved: '{count, plural, =0 {Network exceptions removed.} one {# network exception saved.} other {# network exceptions saved.}}'
+  error:
+    disabled: 'The operator opened no address range: organizations cannot add network exceptions.'
+    format: '“{entry}” is neither a valid host name, nor an IP, nor a CIDR subnet.'
+    blocked: '“{entry}” touches loopback, link-local or cloud metadata, which are always refused.'
+    outside: '“{entry}” is outside the ranges opened by the operator: {ranges}.'
+    too_many: 'An organization has {max} network exceptions at most.'
 comparison:
   breaking_badge: '{count, plural, one {# breaking change} other {# breaking changes}}'
   breaking_help: 'Field removed or type changed in the JSON content: a client of the API may stop working.'
