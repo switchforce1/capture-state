@@ -313,6 +313,20 @@ final class ApiReader
    *
    * @return T
    */
+  /**
+   * One entity by id through the capture_access filter, for the writes of ApiWriter.
+   *
+   * @template T of object
+   *
+   * @param class-string<T> $class
+   *
+   * @return T
+   */
+  public function entity(string $class, mixed $id, string $resource): object
+  {
+    return $this->find($class, $id, $resource);
+  }
+
   private function find(string $class, mixed $id, string $resource): object
   {
     // A query, unlike find(), always goes through the capture_access filter.

@@ -351,6 +351,8 @@ api:
     not_found: 'Ressource introuvable ({resource}).'
     ambiguous_environment: "Plusieurs environnements visibles s’appellent {name} : désignez-le par son identifiant."
     invalid_parameter: 'Paramètre invalide : {parameter}.'
+    missing_parameter: 'Paramètre manquant : {parameter}.'
+    validation_failed: 'Les données ne sont pas valides.'
     invalid_json: 'Le corps de la requête n’est pas un JSON valide.'
     rate_limited: 'Trop de requêtes. Réessayez dans {seconds} secondes.'
     capture_failed: 'La capture a échoué.'

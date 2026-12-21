@@ -36,6 +36,8 @@ final class ApiNormalizer
       'team' => $group->getTeamName(),
       'source_count' => $group->getSources()->count(),
       'default_environment' => $group->getDefaultEnvironment() === null ? null : ['id' => $group->getDefaultEnvironment()->getId(), 'name' => $group->getDefaultEnvironment()->getName()],
+      'retention_days' => $group->getRetentionDays(),
+      'comparison_rules' => $group->getComparisonRulesText(),
       'created_at' => self::date($group->getCreatedAt()),
       'updated_at' => self::date($group->getUpdatedAt()),
     ];
@@ -81,6 +83,15 @@ final class ApiNormalizer
       'tags' => array_values(array_map(static fn ($tag): string => (string) $tag->getLabel(), $source->getTags()->toArray())),
       // Names only: the values often hold credentials.
       'header_names' => self::headerNames($source),
+      // Written through the API, never read back: only whether each part is set.
+      'request' => [
+        'cookies' => trim((string) $source->getCookies()) !== '',
+        'query' => trim((string) $source->getQuery()) !== '',
+        'body' => trim((string) $source->getBody()) !== '',
+        'options' => trim((string) $source->getOptions()) !== '',
+      ],
+      'comparison_rules' => $source->getComparisonRulesText(),
+      'response_schema' => $source->getResponseSchema() !== null,
       'created_at' => self::date($source->getCreatedAt()),
       'updated_at' => self::date($source->getUpdatedAt()),
     ];
@@ -221,9 +232,17 @@ final class ApiNormalizer
       'timezone' => $schedule->getTimezone(),
       'comparison_mode' => $schedule->getComparisonMode(),
       'compared_source' => $schedule->getComparedSource() === null ? null : ['id' => $schedule->getComparedSource()->getId(), 'label' => $schedule->getComparedSource()->getLabel()],
+      'reference_id' => $schedule->getReferenceSnapshot()?->getId() ?? $schedule->getReferenceGroupSnapshot()?->getId(),
+      'environment' => $schedule->getEnvironment() === null ? null : ['id' => $schedule->getEnvironment()->getId(), 'name' => $schedule->getEnvironment()->getName()],
+      'compared_environment' => $schedule->getComparedEnvironment() === null ? null : ['id' => $schedule->getComparedEnvironment()->getId(), 'name' => $schedule->getComparedEnvironment()->getName()],
       'ai_analysis' => $schedule->isAiAnalysis(),
+      'ai_mode' => $schedule->getAiMode(),
+      'ai_connector_id' => $schedule->getAiConnectorId(),
+      'ai_token_limit' => $schedule->getAiTokenLimit(),
       'check_count' => count($schedule->getChecks()),
+      'checks' => $schedule->getChecks(),
       'notify' => $schedule->getNotify(),
+      'channel_ids' => $schedule->getChannelIds(),
       'next_run_at' => self::date($schedule->getNextRunAt()),
       'last_run_at' => self::date($schedule->getLastRunAt()),
       'last_status' => $schedule->getLastStatus(),

@@ -351,6 +351,8 @@ api:
     not_found: 'Recurso não encontrado ({resource}).'
     ambiguous_environment: "Vários ambientes visíveis chamam-se {name}: indique o seu identificador."
     invalid_parameter: 'Parâmetro inválido: {parameter}.'
+    missing_parameter: 'Parâmetro em falta: {parameter}.'
+    validation_failed: 'Os dados não são válidos.'
     invalid_json: 'O corpo da requisição não é um JSON válido.'
     rate_limited: 'Requisições demais. Tente novamente em {seconds} segundos.'
     capture_failed: 'A captura falhou.'
