@@ -1,0 +1,29 @@
+{# Before / after of a step's screenshot, outside the refreshed block of _runs.html.twig:
+   assets/js/admin/journey.js fills it from the clicked link. The earlier screenshot lies under
+   the new one, which the slider uncovers; the highlight shows the changed pixels in red. #}
+<div class="modal fade cs-journey-compare" id="journey-compare" tabindex="-1" aria-labelledby="journey-compare-title" aria-hidden="true" data-cs-journey-compare-modal>
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="journey-compare-title" data-cs-journey-compare-title>{{ 'journey.visual.compare'|trans }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="cs-journey-compare-frame" style="--cs-compare: 50%">
+          <img class="cs-journey-compare-before" src="data:," alt="{{ 'journey.visual.before'|trans }}" data-cs-journey-compare-before>
+          <img class="cs-journey-compare-after" src="data:," alt="{{ 'journey.visual.after'|trans }}" data-cs-journey-compare-after>
+          <span class="cs-journey-compare-label is-before" aria-hidden="true">{{ 'journey.visual.before'|trans }}</span>
+          <span class="cs-journey-compare-label is-after" aria-hidden="true">{{ 'journey.visual.after'|trans }}</span>
+        </div>
+        <input type="range" class="form-range mt-2" min="0" max="100" value="50" aria-label="{{ 'journey.visual.slider'|trans }}" data-cs-journey-compare-slider>
+      </div>
+      <div class="modal-footer">
+        <div class="form-check form-switch me-auto">
+          <input class="form-check-input" type="checkbox" role="switch" id="journey-compare-highlight" data-cs-journey-compare-highlight>
+          <label class="form-check-label" for="journey-compare-highlight">{{ 'journey.visual.highlight'|trans }}</label>
+        </div>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ 'common.close'|trans }}</button>
+      </div>
+    </div>
+  </div>
+</div>

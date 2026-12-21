@@ -730,6 +730,7 @@ journey:
     error: "Error"
     stopped: "Stopped"
   error:
+    visual_regression: "Visual regression: a screenshot changed beyond the tolerance threshold."
     source_required: "The journey no longer has a source."
     source_not_web_page: "A journey only applies to a source of type “Web page”."
     connector_required: "Choose the AI connector that will follow the description."
@@ -765,6 +766,38 @@ journey:
   stop_requested: "Stop requested…"
   stop_title: "Stop this test?"
   stop_confirm: "The browser closes after the current action. The steps and screenshots already recorded stay in the history; what was done on the site is not undone."
+  visual:
+    title: "Visual regression"
+    help: "Compares the screenshots of each test, step by step, with those of the reference test or, failing that, of the latest passed test."
+    field:
+      check: "Screenshot comparison"
+      threshold: "Tolerance threshold (%)"
+      threshold_help: "Share of a screenshot’s pixels that may change without counting as a regression."
+    check:
+      off: "Off"
+      report: "Compare and show the difference"
+      fail: "Fail the test beyond the threshold"
+    summary: "Compared with the test of {date}: largest difference {max}% (threshold {threshold}%)."
+    exceeded: "Threshold exceeded"
+    within: "Within the threshold"
+    ratio: "{ratio}% of pixels changed"
+    reason:
+      no_step: "Not compared: step missing from the compared test"
+      size: "Different page size"
+      unreadable: "Unreadable image"
+    reference: "Reference"
+    set_reference: "Use as reference"
+    clear_reference: "Stop using as reference"
+    compare: "Before / after"
+    compare_title: "Step {index}: before / after"
+    before: "Before"
+    after: "After"
+    highlight: "Highlight the differences"
+    slider: "Slider position"
+    flash:
+      reference_set: "This test is now the reference for the next comparisons."
+      reference_cleared: "The next tests will be compared with the latest passed test."
+      reference_unusable: "Only a finished test with screenshots can be the reference."
 
 scenario:
   entity:

@@ -11,9 +11,13 @@
       {% for run in runs %}
         <li id="run-{{ run.id }}">
           <details class="cs-journey-run"{% if loop.first %} open{% endif %}>
+            {% set is_reference = run.journey.referenceRun is not null and run.journey.referenceRun.id == run.id %}
+            {% set visual = run.visual %}
             <summary class="cs-runs-head">
               <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'medium') }}</time>
               {{ include('admin/journey/_status.html.twig', {status: run.status}, with_context: false) }}
+              {% if is_reference %}<span class="badge badge-info"><i class="fa fa-thumbtack" aria-hidden="true"></i> {{ 'journey.visual.reference'|trans }}</span>{% endif %}
+              {% if visual %}<span class="badge {{ visual.failed ? 'badge-warning' : 'badge-secondary' }}"><i class="fa fa-images" aria-hidden="true"></i> {{ visual.max|format_number({fraction_digit: 2}) }} %</span>{% endif %}
               <span class="cs-runs-meta">
                 {{ ('journey.mode.' ~ run.mode)|trans }}
                 · {{ 'journey.step_count'|trans({count: run.steps|length}) }}
@@ -37,6 +41,23 @@
             {% if run.error %}
               <p class="cs-runs-summary text-danger">{{ include('admin/journey/_error.html.twig', {error: run.error}, with_context: false) }}</p>
             {% endif %}
+            {% if visual %}
+              {# The comparison of its screenshots, see App\Journey\Visual\VisualCheck. #}
+              <p class="cs-journey-visual {{ visual.failed ? 'is-exceeded' : 'is-within' }}">
+                <i class="fa fa-images" aria-hidden="true"></i>
+                {{ 'journey.visual.summary'|trans({date: visual.baseline_at|format_datetime('medium', 'short'), max: visual.max|format_number({fraction_digit: 2}), threshold: visual.threshold|format_number({fraction_digit: 2})}) }}
+                <a href="#run-{{ visual.baseline }}">#{{ visual.baseline }}</a>
+                · <strong>{{ (visual.failed ? 'journey.visual.exceeded' : 'journey.visual.within')|trans }}</strong>
+              </p>
+            {% endif %}
+            {% if not run.active and run.hasScreenshots %}
+              <form method="post" action="{{ path('admin_web_journey_reference', {id: run.journey.id, runId: run.id}) }}" class="cs-journey-reference">
+                <input type="hidden" name="_token" value="{{ csrf_token('journey_reference') }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                  <i class="fa {{ is_reference ? 'fa-thumbtack-slash' : 'fa-thumbtack' }}" aria-hidden="true"></i> {{ (is_reference ? 'journey.visual.clear_reference' : 'journey.visual.set_reference')|trans }}
+                </button>
+              </form>
+            {% endif %}
             {% if run.status == 'queued' %}
               <p class="text-body-secondary mb-0">{{ 'journey.waiting'|trans }}</p>
             {% endif %}
@@ -53,6 +74,25 @@
                       {% if step.note %}<p class="cs-journey-step-note">{{ step.note }}</p>{% endif %}
                       {% if step.error %}<p class="cs-journey-step-error">{{ include('admin/journey/_error.html.twig', {error: step.error}, with_context: false) }}</p>{% endif %}
                       {% if step.url %}<p class="cs-journey-step-url" title="{{ step.title }}">{{ step.url }}</p>{% endif %}
+                      {% set visual_step = visual ? run.visualStep(step.index) : null %}
+                      {% if visual_step %}
+                        <p class="cs-journey-step-visual">
+                          {% if visual_step.compared %}
+                            <span class="badge {{ visual_step.ratio > visual.threshold ? 'badge-warning' : 'badge-secondary' }}">{{ 'journey.visual.ratio'|trans({ratio: visual_step.ratio|format_number({fraction_digit: 3})}) }}</span>
+                          {% else %}
+                            <span class="badge {{ visual_step.reason == 'size' ? 'badge-warning' : 'badge-light' }}">{{ ('journey.visual.reason.' ~ visual_step.reason)|trans }}</span>
+                          {% endif %}
+                          {% if visual_step.compared or visual_step.reason == 'size' %}
+                            {# Opens the slider of _visual_compare.html.twig; without script, the earlier screenshot. #}
+                            {% set before = path('admin_web_journey_screenshot', {id: run.journey.id, runId: visual.baseline, step: step.index}) %}
+                            <a class="btn btn-sm btn-link p-0 ms-1" href="{{ before }}" target="_blank" rel="noopener" data-cs-journey-compare
+                               data-before="{{ before }}"
+                               data-after="{{ path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) }}"
+                               {% if visual_step.diff %}data-diff="{{ path('admin_web_journey_screenshot_diff', {id: run.journey.id, runId: run.id, step: step.index}) }}"{% endif %}
+                               data-title="{{ 'journey.visual.compare_title'|trans({index: step.index}) }}"><i class="fa fa-left-right" aria-hidden="true"></i> {{ 'journey.visual.compare'|trans }}</a>
+                          {% endif %}
+                        </p>
+                      {% endif %}
                     </div>
                     {% if step.screenshot %}
                       {% set image = path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) %}

@@ -83,21 +83,53 @@ class WebJourneyRunRepository extends ServiceEntityRepository
       ->fetchOne('SELECT 1 FROM web_journey_run WHERE id = ? AND stop_requested_at IS NOT NULL', [$id], [ParameterType::INTEGER]) !== false;
   }
 
-  /** Deletes the runs of the journey after the $keep newest, their screenshots with them. */
+  /**
+   * Deletes the runs of the journey after the $keep newest, their screenshots with them.
+   * The reference test (WebJourney::getReferenceRun()) stays, whatever its age, and counts in $keep.
+   */
   public function prune(WebJourney $journey, int $keep): void
   {
-    $ids = $this->createQueryBuilder('run')
+    $reference = $journey->getReferenceRun()?->getId();
+    $query = $this->createQueryBuilder('run')
       ->select('run.id')
       ->andWhere('run.journey = :journey')
       ->setParameter('journey', $journey)
       ->orderBy('run.queuedAt', 'DESC')
       ->addOrderBy('run.id', 'DESC')
-      ->setFirstResult($keep)
-      ->setMaxResults(1000)
-      ->getQuery()
-      ->getSingleColumnResult();
+      ->setFirstResult(max(0, $reference === null ? $keep : $keep - 1))
+      ->setMaxResults(1000);
+    if ($reference !== null) {
+      $query->andWhere('run.id <> :reference')->setParameter('reference', $reference);
+    }
+    $ids = $query->getQuery()->getSingleColumnResult();
     if ($ids !== []) {
       $this->createQueryBuilder('run')->delete()->where('run.id IN (:ids)')->setParameter('ids', $ids)->getQuery()->execute();
     }
+  }
+
+  /** The latest passed test of the journey before this one that has screenshots: what it is compared with by default. */
+  public function latestPassedBefore(WebJourneyRun $run): ?WebJourneyRun
+  {
+    $candidates = $this->createQueryBuilder('run')
+      ->andWhere('run.journey = :journey')
+      ->andWhere('run.status = :passed')
+      ->andWhere('run.id <> :run')
+      ->andWhere('run.queuedAt <= :queuedAt')
+      ->setParameter('journey', $run->getJourney())
+      ->setParameter('passed', WebJourneyRun::STATUS_PASSED)
+      ->setParameter('run', $run->getId())
+      ->setParameter('queuedAt', $run->getQueuedAt())
+      ->orderBy('run.queuedAt', 'DESC')
+      ->addOrderBy('run.id', 'DESC')
+      ->setMaxResults(20)
+      ->getQuery()
+      ->getResult();
+    foreach ($candidates as $candidate) {
+      if ($candidate->hasScreenshots()) {
+        return $candidate;
+      }
+    }
+
+    return null;
   }
 }
