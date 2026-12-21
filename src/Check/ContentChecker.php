@@ -29,6 +29,8 @@ final class ContentChecker
 
     return match ($rule['target'] ?? CheckRule::TARGET_CONTENT) {
       CheckRule::TARGET_STATUS => $this->compare($rule, $capture->status !== null, $capture->status),
+      CheckRule::TARGET_DURATION => $this->compare($rule, $capture->durationMs !== null, $capture->durationMs),
+      CheckRule::TARGET_SIZE => $this->compare($rule, $capture->size !== null, $capture->size),
       CheckRule::TARGET_HEADER => $this->compare($rule, $capture->header((string) $rule['path']) !== null, $capture->header((string) $rule['path'])),
       default => $this->check($rule, $capture->content),
     };

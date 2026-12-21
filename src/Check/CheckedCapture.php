@@ -8,7 +8,8 @@ use App\Entity\Snapshot;
 
 /**
  * What the verifications of a capture see: its HTTP status, its response
- * headers (lowercase name => values) and its parsed content. The raw content
+ * headers (lowercase name => values) and its parsed content; its response time
+ * and size for the path rules on them. The raw content
  * and the response schema of its source serve the JSON Schema rules only.
  */
 final readonly class CheckedCapture
@@ -25,6 +26,8 @@ final readonly class CheckedCapture
     public mixed $content,
     public ?string $raw = null,
     public ?string $schema = null,
+    public ?int $durationMs = null,
+    public ?int $size = null,
   ) {
   }
 
@@ -36,6 +39,8 @@ final readonly class CheckedCapture
       $snapshot->getData(),
       $snapshot->getRawData(),
       $snapshot->getSource()?->getResponseSchema(),
+      $snapshot->getDurationMs(),
+      $snapshot->getSize(),
     );
   }
 

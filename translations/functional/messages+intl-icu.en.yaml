@@ -213,6 +213,11 @@ error:
   identical_captures: 'Both captures are identical.'
 
 dashboard:
+  availability_title: "Availability over {days} days"
+  availability_empty: "No capture with an HTTP status over this period."
+  availability_collections: "Least available collections"
+  availability_sources: "Least available sources"
+  availability_detail: "{available} successful responses out of {captures} captures"
   intro: 'Configure your sources, capture their responses, then compare two captures to see what changed.'
   steps: 'Workflow steps'
   configure: 'Configure'
@@ -465,6 +470,8 @@ schedule:
       content: 'Content'
       status: 'HTTP status'
       header: 'Header'
+      duration: 'Response time (ms)'
+      size: 'Response size (bytes)'
     header_name: 'Header name'
     js_code: 'JavaScript code'
     js_placeholder: 'assert(status === 200, "Unexpected HTTP status"); return content.items.length > 0;'
@@ -1127,3 +1134,19 @@ import:
     base_url_required: 'The document gives no absolute server URL: enter the base URL.'
     base_url_invalid: 'The base URL must start with http:// or https://.'
     empty: 'This file holds no request to import.'
+
+timeline:
+  title: "{count, plural, one {Timeline of the latest capture} other {Timeline of the latest # captures}}"
+  availability: "Availability"
+  average: "Average response time"
+  p95: "95th percentile"
+  last_size: "Latest size"
+  changes: "Content changes"
+  ms: "{value, number} ms"
+  bytes: "{value, number} bytes"
+  description: "Response time of each capture, in milliseconds; a point’s color gives its HTTP status, a vertical line marks a content change."
+  changed: "Content changed"
+  table: "Show the values"
+  duration: "Response time"
+  size: "Size"
+  content: "Content"

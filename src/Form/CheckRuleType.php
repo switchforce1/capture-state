@@ -45,6 +45,8 @@ final class CheckRuleType extends AbstractType
           'schedule.check.target.content' => CheckRule::TARGET_CONTENT,
           'schedule.check.target.status' => CheckRule::TARGET_STATUS,
           'schedule.check.target.header' => CheckRule::TARGET_HEADER,
+          'schedule.check.target.duration' => CheckRule::TARGET_DURATION,
+          'schedule.check.target.size' => CheckRule::TARGET_SIZE,
         ],
         'required' => false,
         'placeholder' => false,

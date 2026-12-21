@@ -284,6 +284,8 @@ const initWizard = (wizard) => {
             } else {
                 const subject = {
                     status: messages.statusText,
+                    duration: messages.durationText,
+                    size: messages.sizeText,
                     header: `${messages.headerText} ${rule.path}`,
                 }[rule.target] ?? rule.path;
                 item.textContent = [subject, rule.operatorText, unary(rule.operator) ? '' : `« ${rule.value} »`].filter(Boolean).join(' ');
@@ -424,10 +426,10 @@ const initChecks = (form, messages) => {
             item.querySelectorAll('[data-check-for]').forEach((row) => {
                 row.hidden = row.dataset.checkFor !== rule.kind;
             });
-            // The status has no path; a header is named in the path field.
+            // The status, the response time and the size have no path; a header is named in the path field.
             const pathRow = item.querySelector('[data-check-path]');
             if (pathRow) {
-                pathRow.hidden = rule.kind !== 'path' || rule.target === 'status';
+                pathRow.hidden = rule.kind !== 'path' || ['status', 'duration', 'size'].indexOf(rule.target) !== -1;
                 const header = rule.target === 'header';
                 setText(pathRow.querySelector('label'), header ? messages.headerLabel : messages.pathLabel);
                 const help = pathRow.querySelector('.form-help, .form-text');
