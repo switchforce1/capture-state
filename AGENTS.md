@@ -30,6 +30,8 @@ Read this guide before editing. Capture State uses Symfony 8.2, PHP 8.5, Doctrin
 
 ## Workflow and checks
 
+Never work on a GitHub issue labelled `Not-ready`, even when it is the next open one: check the labels when picking an issue (`gh issue list --state open --json number,title,labels`) and skip those; if only `Not-ready` issues are left, say so instead of starting one.
+
 Before editing, inspect the related domain code, controller action, and tests. Include the mapping and `src/Migrations` for persistence changes (tables written by DBAL repositories, such as the AI and notification tables, are outside the mapping: never run `doctrine:schema:update`, validate with `--skip-sync`), and the `admin_compare` asset for comparison UI changes. Preserve unrelated worktree changes.
 
 Run the smallest applicable check, then `git diff --check`.
