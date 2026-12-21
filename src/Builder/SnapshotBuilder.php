@@ -48,13 +48,14 @@ class SnapshotBuilder
      *                                    session of a scenario, see App\Scenario\SessionCookies
      * @param Environment|null $environment the environment of the source's collection whose variables
      *                                      the request uses; null for the collection's default one
+     * @param array<string, string> $handed values handed on by the previous steps of a scenario, by variable
      */
-    public function buildSnapshot(Source $source, ?string $sessionCookies = null, ?Environment $environment = null): ?Snapshot
+    public function buildSnapshot(Source $source, ?string $sessionCookies = null, ?Environment $environment = null, array $handed = []): ?Snapshot
     {
         if (empty($source)) {
             throw new \Exception('Unable to build snapshot without any source specified');
         }
-        $request = $this->environments->request($source, $environment);
+        $request = $this->environments->request($source, $environment, $handed);
         if (!filter_var($request->url, FILTER_VALIDATE_URL)) {
             throw new UserRuntimeException('error.invalid_url', [
                 'name' => (string) $source->getLabel(),
@@ -82,13 +83,13 @@ class SnapshotBuilder
                 throw new UserRuntimeException('error.private_network', [
                     'name' => (string) $source->getLabel(),
                     'host' => $blocked['host'],
-                    'url' => EnvironmentResolver::mask($blocked['url'], $request->environment),
+                    'url' => EnvironmentResolver::mask($blocked['url'], $request->environment, $request->handed),
                 ], $exception);
             }
             throw new UserRuntimeException('error.fetch_failed', [
                 'name' => (string) $source->getLabel(),
                 // The client's message may quote the URL, and with it a secret.
-                'details' => EnvironmentResolver::mask($exception->getMessage(), $request->environment),
+                'details' => EnvironmentResolver::mask($exception->getMessage(), $request->environment, $request->handed),
             ], $exception);
         }
 

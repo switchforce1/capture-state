@@ -291,6 +291,7 @@ guide:
   schedule_2: 'Elija la <strong>comparación</strong> que se creará después de cada captura: con la captura anterior, con una captura de referencia que no cambia (una colección de capturas para una colección de fuentes, una captura simple para una fuente) o, para una fuente, con otra fuente capturada en cada ejecución. Añada <strong>verificaciones</strong> sobre el contenido, el código HTTP o las cabeceras, por ruta, en JavaScript (ejecutado aislado) o en lenguaje natural para la IA que elija, y, si lo necesita, un <strong>análisis de IA</strong> de cada comparación.'
   schedule_3: '<strong>Ejecutar ahora</strong> lanza la programación sin esperar. La lista muestra el último estado; el detalle conserva el historial de ejecuciones.'
   schedule_4: 'En <strong>Canales de notificación</strong> (menú de la cuenta), añada un correo, Slack, Microsoft Teams, Discord o un webhook firmado y haga clic en <strong>Probar</strong>. En el último paso de una planificación, marque los canales que reciben sus informes, según el ajuste de notificaciones. Un canal de correo también puede enviar un resumen diario o semanal, con una síntesis IA opcional.'
+  schedule_5: 'En <strong>Escenarios</strong>, encadene recorridos y capturas. Un paso con nombre (por ejemplo <code>login</code>) transmite valores a los siguientes: <code>token = data.access_token</code> lee el contenido de su captura, <code>header:Location</code> una cabecera, <code>text:#token</code> la última página de un recorrido. Los pasos siguientes los usan en la URL, las cabeceras o el cuerpo: <code>Authorization: Bearer ''{{''steps.login.token''}}''</code>. Estos valores solo existen durante la ejecución: nunca se guardan ni se envían a la IA.'
   title: 'Guía de uso'
   sharing: 'Para compartir datos, abra <a href="{url}">Organizaciones</a>, cree una organización y luego un grupo, y añada sus miembros por correo electrónico. Después vincule su colección de fuentes para dar a los miembros acceso a sus fuentes, capturas y comparaciones.'
   setup_title: 'Configurar una fuente'
@@ -762,6 +763,12 @@ scenario:
     step_kind: "Tipo de paso"
     journey: "Recorrido"
     source: "Fuente que capturar"
+    step_name: "Nombre del paso"
+    step_name_help: "Opcional: necesario para transmitir valores a los pasos siguientes (letras, cifras, _ y -)."
+    extractions: "Valores transmitidos a los pasos siguientes"
+    extractions_help: "Uno por línea, «nombre = origen». Los pasos siguientes los usan como <code>'{{'steps.login.token'}}'</code> en la URL, las cabeceras, el cuerpo o los valores escritos. Solo existen durante la ejecución, nunca se guardan ni se envían a la IA. {origins}"
+    extractions_help_capture: "Orígenes: una ruta del contenido (<code>data.access_token</code>), <code>header:Location</code> o <code>status</code>."
+    extractions_help_journey: "Orígenes, en la última página: <code>text:#token</code>, <code>value:input[name=id]</code>, <code>attr:a.siguiente@href</code> o <code>url</code>; un script también los transmite con <code>keep(\"nombre\", valor)</code>."
   kind:
     journey: "Probar un recorrido"
     capture: "Capturar una fuente"
@@ -778,6 +785,7 @@ scenario:
   step_count: "{count, plural, =0 {ningún paso} one {# paso} other {# pasos}}"
   journey_deleted: "Recorrido eliminado"
   capture_deleted: "Fuente eliminada"
+  values_handed: "{count, plural, one {Valor transmitido:} other {Valores transmitidos:}}"
   status:
     queued: "En espera"
     running: "En curso"
@@ -811,6 +819,16 @@ scenario:
     source_deleted: "La fuente de este paso se ha eliminado."
     capture_failed: "La fuente no respondió."
     too_long: "El escenario superó los 30 minutos: los pasos restantes no se ejecutaron."
+    step_name_invalid: "El nombre de un paso empieza por una letra o _, seguido de letras, cifras, _ o -, 24 caracteres como máximo."
+    step_name_taken: "Otro paso del escenario ya tiene este nombre."
+    step_name_required: "Ponga nombre al paso para transmitir sus valores."
+    extraction_invalid: "Línea {line}: escriba «nombre = origen», por ejemplo «token = data.access_token»."
+    extraction_duplicate: "Línea {line}: este valor ya está definido."
+    extraction_capture: "Línea {line}: una captura lee una ruta del contenido, «header:Nombre» o «status»."
+    extraction_journey: "Línea {line}: un recorrido lee «text:selector», «value:selector», «attr:selector@atributo» o «url»."
+    too_many_extractions: "Un paso transmite {max} valores como máximo."
+    value_missing: "{count, plural, one {Valor no encontrado: {variables}.} other {Valores no encontrados: {variables}.}} Los pasos siguientes los necesitan."
+    unknown_value: "La fuente {name} usa '{{'{variable}'}}', que ningún paso anterior del escenario ha transmitido."
 
 channel:
   title: 'Canales de notificación'

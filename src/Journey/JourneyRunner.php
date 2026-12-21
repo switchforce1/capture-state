@@ -76,17 +76,23 @@ final class JourneyRunner
    * @param (callable(): bool)|null $shouldStop whether a user asked to stop the journey: the runner is then closed,
    *                                     with the browser page, and 'stopped' returned
    *
-   * @return array{status: string, error: ?string, session?: ?array<string, mixed>} passed, failed, error or stopped; the
-   *         error is a translation key or the journey's error; the session when one was given
+   * @param array<string, string> $handed in a scenario, the values the previous steps handed on, by variable:
+   *                                      usable like the environment's and masked like its secrets
+   * @param list<array{name: string, from: string, path: ?string}> $extractions in a scenario, what the runner
+   *                                      reads on the last page, returned in 'values' with what keep() handed on
+   *
+   * @return array{status: string, error: ?string, session?: ?array<string, mixed>, values?: array<string, string>} passed,
+   *         failed, error or stopped; the error is a translation key or the journey's error; the session when one was
+   *         given; the values read, by name, when the journey ended
    *
    * @throws UserRuntimeException when the source cannot be opened
    */
-  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null, ?callable $shouldStop = null): array
+  public function run(WebJourney $journey, callable $onStep, ?callable $decide = null, ?array $session = null, ?callable $shouldStop = null, array $handed = [], array $extractions = []): array
   {
     $source = $journey->getSource() ?? throw new UserRuntimeException('journey.error.source_required');
     // In the default environment of the source's collection: its variables in the URL, cookies and headers,
     // and in the values the journey types ({{name}}), substituted by the runner.
-    $request = $this->environments->request($source);
+    $request = $this->environments->request($source, null, $handed);
     $agent = $journey->isAi();
     $timeoutMs = $agent ? self::AGENT_TIMEOUT_MS : self::SCRIPT_TIMEOUT_MS;
     $config = [
@@ -97,8 +103,14 @@ final class JourneyRunner
       'cookies' => (object) $this->decodeObject($request->cookies, 'cookies'),
       'headers' => (object) $this->headers($request),
       // Only through stdin: the runner masks the secrets in all it sends back.
-      'variables' => (object) ($request->environment?->values() ?? []),
-      'secrets' => array_values($request->environment?->getSecrets() ?? []),
+      'variables' => (object) ($handed + ($request->environment?->values() ?? [])),
+      // The values handed on are masked too: they are never recorded.
+      'secrets' => array_values(array_merge($request->environment?->getSecrets() ?? [], $handed)),
+      'extract' => array_map(static fn (array $extraction): array => [
+        'name' => $extraction['name'],
+        'from' => $extraction['from'],
+        'path' => $extraction['path'],
+      ], $extractions),
       'timeoutMs' => $timeoutMs,
       'actionTimeoutMs' => self::ACTION_TIMEOUT_MS,
       'memoryBytes' => self::MEMORY_BYTES,
@@ -196,6 +208,9 @@ final class JourneyRunner
 
     $status = in_array($end['status'] ?? null, ['passed', 'failed', 'error'], true) ? $end['status'] : 'error';
     $result = ['status' => $status, 'error' => self::error(is_string($end['error'] ?? null) ? $end['error'] : null)];
+    if (is_array($end['values'] ?? null)) {
+      $result['values'] = array_filter($end['values'], static fn (mixed $value, mixed $name): bool => is_string($name) && is_scalar($value), ARRAY_FILTER_USE_BOTH);
+    }
     if ($session !== null) {
       // Lost with a timeout or a crash: the next step starts with the session it had.
       $result['session'] = self::isSession($end['storage'] ?? null) ? $end['storage'] : $session;
