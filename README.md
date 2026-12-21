@@ -133,6 +133,17 @@ Les utilisateurs planifient la capture d’une collection de sources ou d’une 
 
 Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, vérifications, erreurs) arrive dans les **notifications** du propriétaire de la planification : la cloche en haut de l’administration affiche le nombre de notifications non lues, mis à jour chaque minute, et les dernières reçues ; la page **Notifications** (aussi dans le menu du compte) les liste toutes. Ouvrir une notification la marque comme lue et mène à l’exécution concernée. Les notifications sont conservées jusqu’à leur suppression (500 au plus par utilisateur, les plus anciennes déjà lues partant d’abord). Chaque planification choisit, à sa dernière étape, d’envoyer le rapport à chaque exécution (par défaut), seulement en cas de problème, ou jamais. Après la mise à jour, redémarrez le worker (`docker compose restart worker`) pour qu’il envoie les rapports, et appliquez la migration `Version20261220100000` (`doctrine:migrations:migrate`).
 
+### Planification préparée par l’IA
+
+**Créer avec l’IA**, sur la liste des planifications, part d’une demande en langage naturel, par exemple « Surveille l’API produits de recette tous les matins et préviens-moi sur Slack si un prix devient nul ». Un connecteur IA de l’utilisateur prépare la cible, l’environnement, la fréquence, la comparaison, les vérifications et les canaux à prévenir, puis l’assistant de planification s’ouvre prérempli.
+
+- Rien n’est enregistré avant que l’utilisateur passe les étapes de l’assistant et crée la planification.
+- L’IA reçoit la demande et les noms de ce que l’utilisateur peut choisir : ses sources (nom, méthode, URL, type, collection), ses collections, ses environnements et ses canaux actifs. Jamais la configuration de requête d’une source, les valeurs des variables ni l’adresse d’un canal.
+- Sa réponse doit respecter un schéma JSON fermé (`AiSchedulePlanner::SCHEMA` : champs et valeurs permis, rien d’autre), sinon elle est refusée. Ensuite chaque partie est vérifiée : identifiants parmi ceux proposés, expression cron valide et au plus une exécution toutes les 15 minutes, fuseau connu, règles validées par `CheckRule` (chemins et schémas JSON seulement). Ce qui ne passe pas est écarté et signalé au-dessus de l’assistant.
+- À l’ouverture de l’assistant, la cible, l’environnement et les canaux sont relus avec les droits de l’utilisateur.
+- Si aucune source ne correspond, la page propose de créer celle que décrit la demande (formulaire de source prérempli, adresse http(s) seulement), puis de reformuler la demande.
+- Les demandes comptent dans la même limite que les questions à l’IA (20 en 10 minutes).
+
 ### Canaux de notification
 
 La page **Canaux de notification** (menu du compte et **Paramètres**) envoie aussi ces rapports hors de l’application. Chaque utilisateur y ajoute jusqu’à 20 canaux : une adresse e-mail (envoyée par le Mailer, expéditeur `PASSWORD_RESET_FROM`), un webhook entrant Slack (`https://hooks.slack.com/…`), Microsoft Teams (carte adaptative, URL en https), Discord (`https://discord.com/api/webhooks/…`) ou un webhook HTTP signé, vers votre propre service. **Tester** envoie aussitôt un message de test (10 tests par utilisateur en 10 minutes) ; la liste affiche le dernier envoi et la dernière erreur. À la dernière étape d’une planification, cochez les canaux qui reçoivent ses rapports : le réglage « à chaque exécution / en cas de problème / jamais » vaut pour la cloche comme pour les canaux.
