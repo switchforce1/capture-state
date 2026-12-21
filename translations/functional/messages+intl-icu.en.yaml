@@ -1150,3 +1150,27 @@ timeline:
   duration: "Response time"
   size: "Size"
   content: "Content"
+
+check_suggestion:
+  action: "Suggest checks"
+  title: "Checks suggested by the AI"
+  intro: "The AI suggests up to {max} verification rules for the captures of the source “{source}”: paths in the content, HTTP status, headers or JSON schema. Once added to a schedule, they are checked on each capture, without AI."
+  scope: "As for the conversation on this capture, the AI receives the capture (content, HTTP status and stable headers) and the description of the source, never its request headers, cookies, body or options. Only rules that are valid and true for this capture are kept."
+  no_connector: "No active AI connector. <a href=\"{url}\">Add a connector</a> first."
+  connector: "AI connector"
+  ask: "Suggest checks"
+  ask_again: "Suggest again"
+  list_title: "{count, plural, one {# suggested rule} other {# suggested rules}}"
+  show_schema: "Show the schema"
+  no_schedule: "No schedule captures this source. <a href=\"{url}\">Create a schedule</a> to add these rules to it."
+  schedule: "Schedule"
+  rule_count: "{count, plural, =0 {no rule} one {# rule} other {# rules}}"
+  add: "Add to the schedule"
+  add_help: "The ticked rules are added after the schedule’s own, without duplicates."
+  flash:
+    suggested: "{count, plural, one {# rule suggested.} other {# rules suggested.}}"
+    none_chosen: "Tick at least one rule."
+    no_schedule: "Choose a schedule that captures this source."
+    added: "{count, plural, =0 {No new rule: the schedule “{name}” already had them.} one {# rule added to the schedule “{name}”.} other {# rules added to the schedule “{name}”.}}"
+  error:
+    none: "The AI suggested no usable rule for this capture. Try again or choose another connector."
