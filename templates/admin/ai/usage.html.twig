@@ -1,0 +1,77 @@
+{# The user's AI consumption (AiUsageController): by month and connector, then the chosen month by feature and schedule. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'ai_usage.title'|trans }}{% endblock %}
+{% block main %}
+  <p>{{ 'ai_usage.intro'|trans({months: history}) }}</p>
+  {% if months is empty %}
+    <p class="cs-empty">{{ 'ai_usage.empty'|trans }}</p>
+  {% else %}
+    <div class="table-responsive">
+      <table class="table datagrid cs-ai-usage">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'ai_usage.month'|trans }}</th>
+            <th scope="col">{{ 'ai_usage.connector'|trans }}</th>
+            <th scope="col" class="text-end">{{ 'ai_usage.calls'|trans }}</th>
+            <th scope="col" class="text-end">{{ 'ai_usage.input'|trans }}</th>
+            <th scope="col" class="text-end">{{ 'ai_usage.output'|trans }}</th>
+            <th scope="col" class="text-end">{{ 'ai_usage.total'|trans }}</th>
+          </tr>
+        </thead>
+        {% for key, data in months %}
+          <tbody class="{{ key == month ? 'is-selected' : '' }}">
+            {% for row in data.rows %}
+              <tr>
+                {% if loop.first %}
+                  <th scope="rowgroup" rowspan="{{ data.rows|length }}">
+                    <a href="{{ path('admin_ai_usage_index', {month: key}) }}#ai-usage-details">{{ (key ~ '-01')|format_date(pattern: 'LLLL y') }}</a>
+                    <div class="small text-body-secondary">{{ 'ai_usage.month_total'|trans({calls: data.calls, tokens: data.tokens}) }}</div>
+                  </th>
+                {% endif %}
+                <td>{{ row.name ?? 'ai_usage.connector_deleted'|trans }} <span class="text-body-secondary small">· {{ row.label }} · {{ row.model }}</span></td>
+                <td class="text-end">{{ row.calls|format_number }}</td>
+                <td class="text-end">{{ row.input|format_number }}</td>
+                <td class="text-end">{{ row.output|format_number }}</td>
+                <td class="text-end"><strong>{{ (row.input + row.output)|format_number }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        {% endfor %}
+      </table>
+    </div>
+
+    <section id="ai-usage-details" class="cs-detail-section mt-4">
+      <h2 class="h5">{{ 'ai_usage.details_title'|trans({month: (month ~ '-01')|format_date(pattern: 'LLLL y')}) }}</h2>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h3 class="h6">{{ 'ai_usage.by_feature'|trans }}</h3>
+          <table class="table table-sm">
+            <tbody>
+              {% for item in details.features %}
+                <tr><th scope="row">{{ ('ai_usage.feature.' ~ item.feature)|trans }}</th><td class="text-end">{{ 'ai_usage.calls_count'|trans({count: item.calls}) }}</td><td class="text-end">{{ item.tokens|format_number }}</td></tr>
+              {% else %}
+                <tr><td class="text-body-secondary">{{ 'ai_usage.none'|trans }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="col-md-6">
+          <h3 class="h6">{{ 'ai_usage.by_schedule'|trans }}</h3>
+          <table class="table table-sm">
+            <tbody>
+              {% for item in details.schedules %}
+                <tr>
+                  <th scope="row">{% if item.name is not null %}<a href="{{ path('admin_capture_schedule_detail', {entityId: item.schedule_id}) }}">{{ item.name }}</a>{% else %}{{ 'ai_usage.schedule_deleted'|trans }}{% endif %}</th>
+                  <td class="text-end">{{ 'ai_usage.calls_count'|trans({count: item.calls}) }}</td><td class="text-end">{{ item.tokens|format_number }}</td>
+                </tr>
+              {% else %}
+                <tr><td class="text-body-secondary">{{ 'ai_usage.none'|trans }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="small text-body-secondary">{{ 'ai_usage.limit_help'|trans }}</p>
+    </section>
+  {% endif %}
+{% endblock %}

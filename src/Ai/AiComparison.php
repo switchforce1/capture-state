@@ -56,7 +56,8 @@ final class AiComparison
     return strtr($prompt, ['en français' => 'en '.$language, '« Synthèse »' => '« '.$heading.' »']);
   }
 
-  public function __construct(private readonly HttpClientInterface $client)
+  /** @param AiUsage|null $usage records each call's tokens and enforces the schedules' ceilings; null in some tests */
+  public function __construct(private readonly HttpClientInterface $client, private readonly ?AiUsage $usage = null)
   {
   }
 
@@ -126,13 +127,14 @@ final class AiComparison
    *
    * @param list<AiFile> $files
    *
-   * @throws UserMessageException when the provider refuses or answers nothing
+   * @throws UserMessageException when the provider refuses or answers nothing, or the schedule making the call reached its ceiling
    */
   public function complete(AiProvider $provider, string $model, #[\SensitiveParameter] string $key, string $content, string $prompt, array $files = []): string
   {
     if (self::payloadSize($content, $files) > self::MAX_PAYLOAD_BYTES) {
       throw new UserMessageException('error.payload_too_large', ['limit' => self::MAX_PAYLOAD_BYTES]);
     }
+    $this->usage?->guard();
     $messages = [['role' => 'user', 'content' => $this->userContent($provider, $content, $files)]];
     if ($provider === AiProvider::Claude) {
       $headers = ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
@@ -183,6 +185,16 @@ final class AiComparison
     } catch (ExceptionInterface) {
       throw new UserMessageException('error.ai_unreadable');
     }
+    // Counted by the provider, the answer's text aside: Claude's cached input tokens count too.
+    $usage = is_array($result['usage'] ?? null) ? $result['usage'] : [];
+    $this->usage?->record(
+      $provider,
+      $model,
+      $provider === AiProvider::Claude
+        ? (int) ($usage['input_tokens'] ?? 0) + (int) ($usage['cache_creation_input_tokens'] ?? 0) + (int) ($usage['cache_read_input_tokens'] ?? 0)
+        : (int) ($usage['prompt_tokens'] ?? 0),
+      (int) ($provider === AiProvider::Claude ? ($usage['output_tokens'] ?? 0) : ($usage['completion_tokens'] ?? 0)),
+    );
     $text = $provider === AiProvider::Claude
       ? implode("\n", array_column(array_filter($result['content'] ?? [], static fn ($block) => ($block['type'] ?? '') === 'text'), 'text'))
       : ($result['choices'][0]['message']['content'] ?? null);

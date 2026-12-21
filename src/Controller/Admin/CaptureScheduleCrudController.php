@@ -6,6 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Ai\AiProvider;
 use App\Ai\AiSchedulePlanner;
+use App\Ai\AiUsage;
 use App\Ai\ConnectorVault;
 use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
@@ -26,6 +27,7 @@ use App\Form\CronFrequencyType;
 use App\Form\ReferenceCaptureType;
 use App\Formatter\CronFormatter;
 use App\Formatter\DateTimeFormatter;
+use App\Repository\AiUsageRepository;
 use App\Repository\CaptureScheduleRunRepository;
 use App\Repository\NotificationChannelRepository;
 use App\Scheduler\CaptureScheduleLauncher;
@@ -48,6 +50,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TimezoneField;
@@ -79,6 +82,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
     private readonly AiConnectorRepository $connectors,
     private readonly NotificationChannelRepository $channels,
     private readonly PlannedScheduleFactory $plannedSchedules,
+    private readonly AiUsageRepository $usage,
   ) {
   }
 
@@ -242,6 +246,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
     Request $request,
     AiSchedulePlanner $planner,
     ConnectorVault $vault,
+    AiUsage $usage,
     #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
   ): Response {
     /** @var User $user */
@@ -260,10 +265,11 @@ class CaptureScheduleCrudController extends AbstractCrudController
       if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
         throw new UserMessageException('error.ai_question_rate_limited');
       }
-      $plan = $planner->plan(
+      $inventory = $planner->inventory($user);
+      $plan = $usage->within((int) $user->getId(), $selected, AiUsage::FEATURE_PLANNING, null, static fn (): array => $planner->plan(
         AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
-        $text, $planner->inventory($user), new CaptureSchedule()->getTimezone(), $request->getLocale(),
-      );
+        $text, $inventory, new CaptureSchedule()->getTimezone(), $request->getLocale(),
+      ));
       if ($plan['target_type'] === null) {
         // Nothing to capture yet: the source it describes, to create first.
         $session->set(self::PLAN_DRAFT, ['request' => $text, 'connector' => $selected, 'new_source' => $plan['new_source'], 'explanation' => $plan['explanation']]);
@@ -423,6 +429,13 @@ class CaptureScheduleCrudController extends AbstractCrudController
 
           return $names === [] ? $this->trans('schedule.channels_none') : implode(', ', $names);
         });
+      // Its AI calls this month against its ceiling, see App\Ai\AiUsage.
+      yield IntegerField::new('aiTokenLimit', 'ai_usage.field.schedule_limit')
+        ->formatValue(function (mixed $value, ?CaptureSchedule $schedule): string {
+          $used = $schedule?->getId() === null ? 0 : $this->usage->scheduleTokensThisMonth($schedule->getId());
+
+          return $this->trans($value === null ? 'ai_usage.schedule_used' : 'ai_usage.schedule_used_limit', ['used' => $used, 'limit' => (int) $value]);
+        });
       yield DateTimeField::new('createdAt', 'field.created_at');
     }
   }
@@ -488,6 +501,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setRequired(false)
       ->setHelp($this->trans($channels === [] ? 'field.schedule_channels_none' : 'field.schedule_channels_help', ['url' => $this->generateUrl('admin_notification_channels_index')]))
       ->setColumns(12);
+    // Here rather than in the AI step, which a journey or a scenario skips although their AI calls count too.
+    yield IntegerField::new('aiTokenLimit', 'ai_usage.field.schedule_limit')
+      ->setRequired(false)
+      ->setFormTypeOptions(['attr' => ['min' => 1000, 'step' => 1000, 'placeholder' => 'ai_usage.field.schedule_limit_placeholder']])
+      ->setHelp($this->trans('ai_usage.field.schedule_limit_help', ['url' => $this->generateUrl('admin_ai_usage_index')]))
+      ->setColumns(6);
   }
 
   /** @return array<int, array<string, mixed>> */

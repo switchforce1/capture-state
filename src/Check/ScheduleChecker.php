@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Check;
 
+use App\Ai\AiUsage;
 use App\Ai\AiContentVerifier;
 use App\Ai\ScheduleConnectorResolver;
 use App\Entity\CaptureSchedule;
@@ -28,6 +29,7 @@ final class ScheduleChecker
     private readonly AiContentVerifier $verifier,
     private readonly ScheduleConnectorResolver $connectors,
     private readonly TranslatorInterface $translator,
+    private readonly ?AiUsage $usage = null,
   ) {
   }
 
@@ -132,7 +134,7 @@ final class ScheduleChecker
       $error = is_string($connector) ? $connector : null;
       if (is_array($connector)) {
         try {
-          $verdicts = $this->verifier->verify(
+          $verify = fn (): array => $this->verifier->verify(
             $connector['provider'],
             $connector['model'],
             $connector['key'],
@@ -145,6 +147,10 @@ final class ScheduleChecker
             ), true, 512, JSON_THROW_ON_ERROR),
             $schedule->getAiLocale(),
           );
+          // Counted for the owner and the schedule, whose ceiling may refuse it, see AiUsage.
+          $verdicts = $this->usage === null || $schedule->getOwner() === null
+            ? $verify()
+            : $this->usage->within((int) $schedule->getOwner()->getId(), $connector['id'] ?? null, AiUsage::FEATURE_CHECK, $schedule, $verify);
           $answers += array_combine(array_keys($group), $verdicts);
           continue;
         } catch (UserMessageException $exception) {
