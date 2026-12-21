@@ -26,8 +26,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\HasLifecycleCallbacks]
 class Environment implements \Stringable
 {
-  /** A variable name: letters, digits, _, - and dots, a letter or _ first. */
-  public const string NAME_PATTERN = '[A-Za-z_][A-Za-z0-9_.-]{0,63}';
+  /** A variable name: letters, digits, _, - and dots, a letter or _ first; also the HTML pattern of the form, so \- escaped as its v flag requires. */
+  public const string NAME_PATTERN = '[A-Za-z_][A-Za-z0-9_.\-]{0,63}';
   public const int MAX_VARIABLES = 50;
   public const int MAX_VALUE_LENGTH = 4000;
 

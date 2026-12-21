@@ -22,7 +22,8 @@ use App\Entity\Snapshot;
  */
 final class StepExtractions
 {
-  public const string NAME_PATTERN = '[A-Za-z_][A-Za-z0-9_-]{0,23}';
+  /** Also the HTML pattern of the form: \- escaped, as its v flag requires. */
+  public const string NAME_PATTERN = '[A-Za-z_][A-Za-z0-9_\-]{0,23}';
   public const int MAX_PER_STEP = 10;
   public const int MAX_PATH_LENGTH = 300;
   /** A longer value is cut: tokens and identifiers are shorter. */
