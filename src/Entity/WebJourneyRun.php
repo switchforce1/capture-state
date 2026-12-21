@@ -62,6 +62,15 @@ class WebJourneyRun
   #[ORM\Column(type: 'json')]
   private array $steps = [];
 
+  /**
+   * The comparison of its screenshots with those of an earlier test, see App\Journey\Visual\VisualCheck;
+   * null when the journey does not compare them, or nothing could be compared.
+   *
+   * @var array{baseline: int, baseline_at: string, threshold: float, mode: string, max: float, failed: bool, steps: list<array{index: int, compared: bool, reason: ?string, ratio: float, diff: bool}>}|null
+   */
+  #[ORM\Column(type: 'json', nullable: true)]
+  private ?array $visual = null;
+
   /** The schedule that started the run; null for a test started by hand, or once the schedule is deleted. */
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
@@ -105,6 +114,42 @@ class WebJourneyRun
   public function addStep(array $step): void
   {
     $this->steps[] = $step;
+  }
+
+  /** @return array{baseline: int, baseline_at: string, threshold: float, mode: string, max: float, failed: bool, steps: list<array{index: int, compared: bool, reason: ?string, ratio: float, diff: bool}>}|null */
+  public function getVisual(): ?array
+  {
+    return $this->visual;
+  }
+
+  /** @param array{baseline: int, baseline_at: string, threshold: float, mode: string, max: float, failed: bool, steps: list<array{index: int, compared: bool, reason: ?string, ratio: float, diff: bool}>}|null $visual */
+  public function setVisual(?array $visual): void
+  {
+    $this->visual = $visual;
+  }
+
+  /** The visual comparison of one step, by its index. */
+  public function getVisualStep(int $index): ?array
+  {
+    foreach ($this->visual['steps'] ?? [] as $step) {
+      if ($step['index'] === $index) {
+        return $step;
+      }
+    }
+
+    return null;
+  }
+
+  /** Whether it has a screenshot, so that later tests may be compared with it. */
+  public function hasScreenshots(): bool
+  {
+    foreach ($this->steps as $step) {
+      if ($step['screenshot'] ?? false) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   public function getSchedule(): ?CaptureSchedule
