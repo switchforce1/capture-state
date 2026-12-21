@@ -10,7 +10,6 @@ use App\Check\JsonSchemaChecker;
 use App\Entity\CaptureSchedule;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
-use App\Entity\SourceType;
 use App\Entity\User;
 use App\Repository\EnvironmentRepository;
 use App\Repository\NotificationChannelRepository;
@@ -168,9 +167,7 @@ final class AiSchedulePlanner
     /** @var list<Source> $found */
     $found = $this->entityManager->getRepository(Source::class)->findBy([], ['label' => 'ASC'], self::MAX_SOURCES);
     foreach ($found as $source) {
-      if ($source->getType() === SourceType::WEB_PAGE) {
-        continue; // Tested by journeys, not captured on a schedule.
-      }
+      // Web pages too: a schedule captures them like HTML.
       $sources[(int) $source->getId()] = [
         'label' => (string) $source->getLabel(),
         'method' => $source->getMethod() ?: 'GET',
