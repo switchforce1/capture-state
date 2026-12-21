@@ -631,6 +631,15 @@
   color: var(--text-muted);
   font-size: 0.75rem;
 }
+/* A member's role, changed in place by the owner or an admin. */
+.cs-chip .cs-role-form select {
+  width: auto;
+  padding-block: 0;
+  font-size: 0.75rem;
+}
+.cs-chip .cs-role-form .btn {
+  padding: 0 0.2rem;
+}
 .cs-chip-remove:hover,
 .cs-chip-remove:focus-visible {
   background: var(--bs-danger);
@@ -2471,3 +2480,18 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-availability-subtitle { margin: .75rem 0 .25rem; font-size: .9rem; font-weight: 600; }
 .cs-availability-table { margin: 0; }
 .cs-availability-table td { text-align: end; white-space: nowrap; }
+
+/* Two-factor authentication (templates/admin/security/two_factor.html.twig): backup codes shown once. */
+.cs-backup-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.35rem 1rem;
+  padding: 0;
+  list-style: none;
+}
+.cs-two-factor-qr {
+  display: block;
+  margin-block: 0.5rem;
+  border-radius: 4px;
+  background: #fff;
+}

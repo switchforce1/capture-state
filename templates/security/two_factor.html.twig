@@ -1,0 +1,23 @@
+{# Second step of the login, for users who turned two-factor authentication on: see config/packages/scheb_2fa.yaml. #}
+{% extends 'security/layout.html.twig' %}
+
+{% block title %}{{ 'two_factor.login.title'|trans }}{% endblock %}
+
+{% block content %}
+  <h1 id="account-title">{{ 'two_factor.login.heading'|trans }}</h1>
+  <p class="account-notice">{{ 'two_factor.login.intro'|trans }}</p>
+  {% if authenticationError %}
+    <p class="account-error" role="alert">{{ 'two_factor.login.invalid'|trans }}</p>
+  {% endif %}
+  <form method="post" action="{{ checkPathUrl ? checkPathUrl : path(checkPathRoute) }}">
+    <label for="_auth_code">{{ 'two_factor.login.code'|trans }}</label>
+    <input id="_auth_code" type="text" name="{{ authCodeParameterName }}" autocomplete="one-time-code" inputmode="text" maxlength="20" required autofocus spellcheck="false">
+    {% if isCsrfProtectionEnabled %}
+      <input type="hidden" name="{{ csrfParameterName }}" value="{{ csrf_token(csrfTokenId) }}">
+    {% endif %}
+    <button type="submit">{{ 'two_factor.login.submit'|trans }}</button>
+  </form>
+  <form method="post" action="{{ logout_path() }}" class="account-footer">
+    <button type="submit" class="account-link">{{ 'two_factor.login.cancel'|trans }}</button>
+  </form>
+{% endblock %}

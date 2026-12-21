@@ -28,6 +28,9 @@ final class ApiErrorResponder
 
   public function fromThrowable(\Throwable $error): JsonResponse
   {
+    if ($error instanceof \App\Organization\ReadOnlyException) {
+      return $this->respond(403, 'read_only', $error->trans($this->translator));
+    }
     if ($error instanceof ApiException) {
       return $this->respond($error->status, $error->errorCode, $error->trans($this->translator), $error->details);
     }

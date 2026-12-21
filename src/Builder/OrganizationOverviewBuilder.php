@@ -8,6 +8,7 @@ use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
+use App\Organization\OrganizationRoles;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -16,13 +17,19 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final class OrganizationOverviewBuilder
 {
-  public function __construct(private readonly EntityManagerInterface $entityManager)
-  {
+  public function __construct(
+    private readonly EntityManagerInterface $entityManager,
+    private readonly ?OrganizationRoles $roles = null,
+  ) {
   }
 
   /**
    * @return array{
    *   can_manage: bool,
+   *   is_owner: bool,
+   *   my_role: ?string,
+   *   member_roles: array<int, string>,
+   *   team_roles: array<int, array<int, string>>,
    *   teams: list<Team>,
    *   organization_sources: list<SourceGroup>,
    *   sources_by_team: array<int, list<SourceGroup>>,
@@ -31,7 +38,9 @@ final class OrganizationOverviewBuilder
    */
   public function build(Organization $organization, User $user): array
   {
-    $canManage = $organization->isManagedBy($user);
+    // The owner, or an admin: they manage members, groups and roles; the network stays the owner's.
+    $isOwner = $organization->isManagedBy($user);
+    $canManage = $isOwner || ($this->roles?->isAdmin($user, $organization) ?? false);
     $teams = array_values(array_filter(
       $organization->getTeams()->toArray(),
       static fn (Team $team): bool => $canManage || $team->getMembers()->contains($user),
@@ -53,8 +62,17 @@ final class OrganizationOverviewBuilder
         ->findBy(['owner' => $user, 'organization' => null], ['name' => 'ASC'])
       : [];
 
+    $teamRoles = [];
+    foreach ($teams as $team) {
+      $teamRoles[$team->getId()] = $this->roles?->teamRoles($team) ?? [];
+    }
+
     return [
       'can_manage' => $canManage,
+      'is_owner' => $isOwner,
+      'my_role' => $this->roles?->forScope($user, $organization, null),
+      'member_roles' => $this->roles?->organizationRoles($organization) ?? [],
+      'team_roles' => $teamRoles,
       'teams' => $teams,
       'organization_sources' => $organizationSources,
       'sources_by_team' => $sourcesByTeam,

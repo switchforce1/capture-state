@@ -13,6 +13,7 @@ use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
 use App\Environment\EnvironmentComparison;
+use App\Organization\CollectionAccess;
 use App\Repository\NotificationRepository;
 use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\LaunchOutcome;
@@ -42,6 +43,7 @@ final class ApiActions
     #[Autowire(service: 'limiter.api_action')]
     private readonly RateLimiterFactoryInterface $limiter,
     private readonly ?EnvironmentComparison $environmentComparison = null,
+    private readonly ?CollectionAccess $access = null,
   ) {
   }
 
@@ -49,6 +51,8 @@ final class ApiActions
   public function captureSource(User $user, mixed $sourceId, mixed $environment = null): array
   {
     $source = $this->reader->findSource($sourceId);
+    // Before the request leaves: a viewer neither captures nor sends the source's request.
+    $this->access?->denyUnlessEditable($source);
     $chosen = $this->environment($user, $environment);
     $this->consume($user);
     try {
@@ -69,6 +73,7 @@ final class ApiActions
   public function captureCollection(User $user, mixed $collectionId, mixed $name = null, mixed $environment = null): array
   {
     $group = $this->reader->findCollection($collectionId);
+    $this->access?->denyUnlessEditable($group);
     $chosen = $this->environment($user, $environment);
     $name = self::text($name, 'name') ?? sprintf('%s · %s', $group->getName(), (new \DateTimeImmutable())->format('Y-m-d H:i'));
     $this->consume($user);
@@ -93,6 +98,7 @@ final class ApiActions
   public function compareEnvironments(User $user, mixed $collectionId, mixed $first, mixed $second, mixed $reason = null): array
   {
     $group = $this->reader->findCollection($collectionId);
+    $this->access?->denyUnlessEditable($group);
     $firstEnvironment = $this->environment($user, $first, 'first') ?? throw ApiException::invalid('first');
     $secondEnvironment = $this->environment($user, $second, 'second') ?? throw ApiException::invalid('second');
     if ($firstEnvironment === $secondEnvironment) {
@@ -159,6 +165,7 @@ final class ApiActions
   public function runSchedule(User $user, mixed $scheduleId): array
   {
     $schedule = $this->reader->findSchedule($scheduleId);
+    $this->access?->denyUnlessEditable($schedule);
     $this->consume($user);
 
     [$outcome, $run] = $this->launcher->launchRun($schedule, manual: true);

@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Organization;
+
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+/**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
+ * A change refused to a member with the viewer role: 403, read_only in the API and MCP, a flash
+ * back on the previous page in the admin (ReadOnlyResponder).
+ */
+final class ReadOnlyException extends AccessDeniedHttpException implements TranslatableInterface
+{
+  public function __construct(public readonly ?string $collection = null)
+  {
+    parent::__construct('organization.error.read_only');
+  }
+
+  public function trans(TranslatorInterface $translator, ?string $locale = null): string
+  {
+    return $translator->trans('organization.error.read_only', ['name' => $this->collection ?? '-'], null, $locale);
+  }
+}

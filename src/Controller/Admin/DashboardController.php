@@ -99,6 +99,7 @@ class DashboardController extends AbstractDashboardController
             MenuItem::linkToRoute('notification.title', 'fa fa-bell', 'admin_notifications_index'),
             MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index'),
             MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index'),
+            MenuItem::linkToRoute('two_factor.title', 'fa fa-shield-halved', 'admin_two_factor_index'),
             MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index'),
             // Opens the cookie dialog, see public/js/cookie-consent.js.
             MenuItem::linkToUrl('consent.manage', 'fa fa-cookie-bite', '#')->setCssClass('cs-cookie-settings'),
@@ -140,6 +141,8 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
         yield MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index');
         yield MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index');
+        yield MenuItem::linkToRoute('two_factor.title', 'fa fa-shield-halved', 'admin_two_factor_index');
+        yield MenuItem::linkToRoute('audit.title', 'fa fa-clipboard-list', 'admin_audit_index');
         yield MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index');
 
         yield MenuItem::section('menu.help');
