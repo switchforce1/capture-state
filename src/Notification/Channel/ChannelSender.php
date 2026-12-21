@@ -6,6 +6,7 @@ namespace App\Notification\Channel;
 
 use App\Ai\ConnectorVault;
 use App\Http\CaptureHttpClient;
+use App\Repository\OrganizationRepository;
 use App\Repository\NotificationChannelRepository as Channels;
 use App\Translation\UserRuntimeException;
 use Symfony\Component\Clock\ClockInterface;
@@ -38,6 +39,7 @@ final class ChannelSender
     private readonly ClockInterface $clock,
     #[Autowire(env: 'PASSWORD_RESET_FROM')]
     private readonly string $from,
+    private readonly ?OrganizationRepository $organizations = null,
   ) {
   }
 
@@ -95,6 +97,8 @@ final class ChannelSender
         'timeout' => self::TIMEOUT_SECONDS,
         'max_duration' => self::TIMEOUT_SECONDS,
         'max_redirects' => 0,
+        // The network exceptions of the organizations of the channel's owner.
+        'extra' => [CaptureHttpClient::EXCEPTIONS => isset($channel['user_id']) ? ($this->organizations?->networkExceptionsOf((int) $channel['user_id']) ?? []) : []],
       ])->getStatusCode();
     } catch (ExceptionInterface $exception) {
       $blocked = CaptureHttpClient::blockedTarget($exception);

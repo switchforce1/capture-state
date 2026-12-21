@@ -7,6 +7,7 @@ use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Builder\ComparisonBuilder;
 use App\Builder\SnapshotBuilder;
+use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\User;
@@ -207,13 +208,16 @@ class SnapshotCrudController extends AbstractCrudController
         // A query, unlike find(), always goes through the capture_access filter.
         $sources = $manager->getRepository(Source::class)->findBy([], ['label' => 'ASC']);
         $chosen = $request->request->getInt('source') ?: $request->query->getInt('source');
+        $environments = $manager->getRepository(Environment::class)->visible($this->getUser());
+        $chosenEnvironment = $request->request->getString('environment');
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('capture_source', $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
             $source = $manager->getRepository(Source::class)->findOneBy(['id' => $chosen]) ?? throw $this->createNotFoundException();
             try {
-                $snapshot = $snapshotBuilder->buildSnapshot($source) ?? throw new UserRuntimeException('error.no_snapshot');
+                $environment = $this->chosenEnvironment($source, $chosenEnvironment, $manager) ?? $source->getSourceGroup()?->getDefaultEnvironment();
+                $snapshot = $snapshotBuilder->buildSnapshot($source, null, $environment) ?? throw new UserRuntimeException('error.no_snapshot');
                 $manager->persist($snapshot);
                 $manager->flush();
                 if ($snapshot->getStatusCode() >= 400) {
@@ -234,7 +238,30 @@ class SnapshotCrudController extends AbstractCrudController
         }
         ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
 
-        return $this->render('admin/snapshot/capture.html.twig', ['groups' => $groups, 'chosen' => $chosen, 'error' => $error]);
+        return $this->render('admin/snapshot/capture.html.twig', [
+            'groups' => $groups,
+            'chosen' => $chosen,
+            'environments' => $environments,
+            'chosen_environment' => ctype_digit($chosenEnvironment) ? (int) $chosenEnvironment : null,
+            'error' => $error,
+        ]);
+    }
+
+    /**
+     * The environment posted with the capture: one shared with the user, or the collection's
+     * default one, which anyone who sees the collection may use; null for the collection's default.
+     */
+    private function chosenEnvironment(Source $source, string $id, EntityManagerInterface $manager): ?Environment
+    {
+        if (!ctype_digit($id)) {
+            return null;
+        }
+        $environment = $manager->getRepository(Environment::class)->findOneBy(['id' => (int) $id]);
+        if ($environment === null || !($environment->isSharedWith($this->getUser()) || $environment === $source->getSourceGroup()?->getDefaultEnvironment())) {
+            throw new UserRuntimeException('snapshot_capture.unknown_environment');
+        }
+
+        return $environment;
     }
 
     public function configureCrud(Crud $crud): Crud

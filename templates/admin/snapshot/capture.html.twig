@@ -31,6 +31,16 @@
           {% endfor %}
         </select>
       </div>
+      <div class="mb-3">
+        <label class="form-label" for="capture-environment">{{ 'environment.entity.singular'|trans }}</label>
+        <select class="form-select" id="capture-environment" name="environment" aria-describedby="capture-environment-help">
+          <option value="">{{ 'snapshot_capture.default_environment'|trans }}</option>
+          {% for environment in environments %}
+            <option value="{{ environment.id }}" {{ environment.id == chosen_environment ? 'selected' }}>{{ environment.name }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text" id="capture-environment-help">{{ 'environment.capture_help'|trans }}</div>
+      </div>
       <button type="submit" class="btn btn-primary" {{ groups is empty ? 'disabled' }}>
         <i class="fa fa-camera" aria-hidden="true"></i> {{ 'action.capture'|trans }}
       </button>

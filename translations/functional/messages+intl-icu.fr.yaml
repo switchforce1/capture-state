@@ -631,6 +631,8 @@ snapshot_capture:
   choose: 'Choisir une source'
   no_collection: 'Sans collection'
   no_sources: 'Aucune source à capturer. <a href="{url}">Créez une source</a> d’abord.'
+  default_environment: 'Environnement par défaut de la collection'
+  unknown_environment: 'Cet environnement n’existe pas ou ne vous est pas partagé.'
 
 ai_question:
   scope: "L’IA ne répond qu’aux questions sur cette capture et sa source."
@@ -1042,6 +1044,24 @@ folder:
     name: "Donnez au dossier un nom de {max} caractères au plus."
     slash: "Le nom d’un dossier ne peut pas contenir « / »."
     name_taken: "Un dossier « {name} » existe déjà à cet endroit."
+network_exception:
+  title: 'Exceptions réseau'
+  intro: 'Adresses du réseau interne que les captures des collections de l’organisation et les webhooks de ses membres peuvent joindre malgré la protection contre le réseau interne.'
+  ranges: 'Plages ouvertes par l’exploitant : {ranges}. La boucle locale, le link-local et les métadonnées cloud restent toujours refusés.'
+  disabled: 'L’exploitant n’a ouvert aucune plage (CAPTURE_ORGANIZATION_RANGES) : ces exceptions ne s’appliquent pas.'
+  inactive: 'inactive : hors des plages ouvertes'
+  none: 'Aucune exception.'
+  label: 'Hôtes, IP ou sous-réseaux CIDR'
+  help: 'Une entrée par ligne, {max} au plus. Une IP ou un sous-réseau doit être compris dans une plage ouverte ; un nom d’hôte est vérifié à chaque requête, seules ses adresses comprises dans une plage passent.'
+  save: 'Enregistrer les exceptions'
+  flash:
+    saved: '{count, plural, =0 {Exceptions réseau supprimées.} one {# exception réseau enregistrée.} other {# exceptions réseau enregistrées.}}'
+  error:
+    disabled: 'L’exploitant n’a ouvert aucune plage d’adresses : les organisations ne peuvent pas ajouter d’exception réseau.'
+    format: '« {entry} » n’est ni un nom d’hôte, ni une IP, ni un sous-réseau CIDR valide.'
+    blocked: '« {entry} » touche la boucle locale, le link-local ou les métadonnées cloud, toujours refusés.'
+    outside: '« {entry} » sort des plages ouvertes par l’exploitant : {ranges}.'
+    too_many: 'Une organisation compte au plus {max} exceptions réseau.'
 comparison:
   breaking_badge: '{count, plural, one {# changement cassant} other {# changements cassants}}'
   breaking_help: 'Champ supprimé ou type changé dans le contenu JSON : un client de l’API peut ne plus fonctionner.'

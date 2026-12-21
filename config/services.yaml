@@ -9,6 +9,8 @@ parameters:
     env(JOURNEY_BROWSER_URL): 'ws://browser:3000/'
     # Hosts, IPs or CIDR subnets of the internal network that captures may reach anyway (App\Http\CaptureHttpClient).
     env(CAPTURE_ALLOWED_HOSTS): ''
+    # Internal ranges (CIDR) within which organization owners may open network exceptions (App\Http\NetworkExceptions); empty: none.
+    env(CAPTURE_ORGANIZATION_RANGES): ''
 
 services:
     # default configuration for services in *this* file

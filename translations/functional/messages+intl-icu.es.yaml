@@ -631,6 +631,8 @@ snapshot_capture:
   choose: 'Elegir una fuente'
   no_collection: 'Sin colección'
   no_sources: 'No hay ninguna fuente que capturar. <a href="{url}">Cree una fuente</a> primero.'
+  default_environment: 'Entorno por defecto de la colección'
+  unknown_environment: 'Este entorno no existe o no se ha compartido contigo.'
 
 ai_question:
   scope: "La IA solo responde a preguntas sobre esta captura y su fuente."
@@ -1042,6 +1044,24 @@ folder:
     name: "Dé a la carpeta un nombre de {max} caracteres como máximo."
     slash: "El nombre de una carpeta no puede contener «/»."
     name_taken: "Ya existe una carpeta «{name}» en ese lugar."
+network_exception:
+  title: 'Excepciones de red'
+  intro: 'Direcciones de la red interna que las capturas de las colecciones de la organización y los webhooks de sus miembros pueden alcanzar pese a la protección de la red interna.'
+  ranges: 'Rangos abiertos por el operador: {ranges}. El loopback, el link-local y los metadatos de la nube siguen rechazados siempre.'
+  disabled: 'El operador no ha abierto ningún rango (CAPTURE_ORGANIZATION_RANGES): estas excepciones no se aplican.'
+  inactive: 'inactiva: fuera de los rangos abiertos'
+  none: 'Ninguna excepción.'
+  label: 'Hosts, IP o subredes CIDR'
+  help: 'Una entrada por línea, {max} como máximo. Una IP o subred debe estar dentro de un rango abierto; un nombre de host se comprueba en cada petición y solo pasan sus direcciones dentro de un rango.'
+  save: 'Guardar las excepciones'
+  flash:
+    saved: '{count, plural, =0 {Excepciones de red eliminadas.} one {# excepción de red guardada.} other {# excepciones de red guardadas.}}'
+  error:
+    disabled: 'El operador no ha abierto ningún rango de direcciones: las organizaciones no pueden añadir excepciones de red.'
+    format: '«{entry}» no es un nombre de host, una IP ni una subred CIDR válidos.'
+    blocked: '«{entry}» toca el loopback, el link-local o los metadatos de la nube, siempre rechazados.'
+    outside: '«{entry}» está fuera de los rangos abiertos por el operador: {ranges}.'
+    too_many: 'Una organización tiene como máximo {max} excepciones de red.'
 comparison:
   breaking_badge: '{count, plural, one {# cambio incompatible} other {# cambios incompatibles}}'
   breaking_help: 'Campo eliminado o tipo cambiado en el contenido JSON: un cliente de la API puede dejar de funcionar.'

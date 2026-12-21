@@ -8,6 +8,7 @@ use App\Builder\OrganizationOverviewBuilder;
 use App\Entity\Organization;
 use App\Entity\User;
 use App\Filter\OrganizationRoleFilter;
+use App\Http\NetworkExceptions;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,6 +41,7 @@ final class OrganizationCrudController extends AbstractCrudController
   public function __construct(
     private readonly OrganizationOverviewBuilder $overviewBuilder,
     private readonly OrganizationRepository $organizations,
+    private readonly NetworkExceptions $networkExceptions,
   ) {
   }
 
@@ -149,6 +151,14 @@ final class OrganizationCrudController extends AbstractCrudController
       foreach ($overview as $key => $value) {
         $responseParameters->set($key, $value);
       }
+      // Each saved entry and whether it still applies: the operator may have closed its range since.
+      $organization = $responseParameters->get('entity')->getInstance();
+      $responseParameters->set('network', [
+        'enabled' => $this->networkExceptions->enabled(),
+        'ranges' => $this->networkExceptions->ranges(),
+        'max' => NetworkExceptions::MAX_ENTRIES,
+        'entries' => array_map(fn (string $entry): array => ['entry' => $entry, 'active' => $this->networkExceptions->problem($entry) === null], $organization->getNetworkExceptions()),
+      ]);
     }
 
     return $this->addInlineFilters($responseParameters);

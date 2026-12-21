@@ -8,6 +8,7 @@ use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
+use App\Http\NetworkExceptions;
 use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -140,6 +141,36 @@ final class OrganizationController extends AbstractController
       }
       $this->flash('success', 'flash.collection_attached');
     });
+
+    return $this->redirectToOrganization($organization);
+  }
+
+  /**
+   * The network exceptions of the organization, by its owner: one entry per line, each
+   * within the ranges the operator opened, see NetworkExceptions. Nothing is saved
+   * while one entry is refused.
+   */
+  #[AdminRoute('/{id}/network-exceptions', name: 'network_exceptions', options: ['methods' => ['POST']])]
+  #[IsCsrfTokenValid('organization_network')]
+  public function updateNetworkExceptions(int $id, Request $request, #[CurrentUser] User $user, NetworkExceptions $exceptions): Response
+  {
+    $organization = $this->findManagedOrganization($id, $user);
+    $entries = NetworkExceptions::parse($request->request->getString('entries'));
+    if (count($entries) > NetworkExceptions::MAX_ENTRIES) {
+      $this->flash('danger', 'network_exception.error.too_many', ['max' => NetworkExceptions::MAX_ENTRIES]);
+
+      return $this->redirectToOrganization($organization);
+    }
+    foreach ($entries as $entry) {
+      if (($problem = $exceptions->problem($entry)) !== null) {
+        $this->flash('danger', $problem[0], $problem[1]);
+
+        return $this->redirectToOrganization($organization);
+      }
+    }
+    $organization->setNetworkExceptions($entries);
+    $this->entityManager->flush();
+    $this->flash('success', 'network_exception.flash.saved', ['count' => count($entries)]);
 
     return $this->redirectToOrganization($organization);
   }
