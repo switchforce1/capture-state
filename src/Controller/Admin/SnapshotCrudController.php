@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Ai\AiCaptureQuestion;
+use App\Ai\AiCheckSuggester;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Builder\ComparisonBuilder;
@@ -12,6 +13,7 @@ use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\User;
 use App\Repository\AiConnectorRepository;
+use App\Repository\CaptureScheduleRepository;
 use App\Repository\AiSnapshotQuestionRepository;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
@@ -44,6 +46,8 @@ class SnapshotCrudController extends AbstractCrudController
 
     /** Session key of a question that failed, per capture. */
     private const DRAFT = 'ai_chat_draft_';
+    /** Session key of the rules the AI suggested for a capture, see AiCheckSuggester. */
+    private const SUGGESTIONS = 'check_suggestions_';
 
     public function __construct(
         private readonly AiConnectorRepository $connectors,
@@ -69,11 +73,15 @@ class SnapshotCrudController extends AbstractCrudController
         $ask = Action::new('askAi', 'action.ask_ai')
             ->setIcon('fa fa-robot')
             ->linkToUrl('#ai-chat');
+        $suggest = Action::new('suggestChecks', 'check_suggestion.action')
+            ->setIcon('fa fa-wand-magic-sparkles')
+            ->linkToRoute('admin_snapshot_suggest_checks', static fn (Snapshot $snapshot): array => ['id' => $snapshot->getId()]);
 
         return $actions
             ->disable(Action::NEW, Action::EDIT)
             ->add(Crud::PAGE_INDEX, $capture)
-            ->add(Crud::PAGE_DETAIL, $ask);
+            ->add(Crud::PAGE_DETAIL, $ask)
+            ->add(Crud::PAGE_DETAIL, $suggest);
     }
 
     /**
@@ -170,6 +178,105 @@ class SnapshotCrudController extends AbstractCrudController
         $request->getSession()->set(self::DRAFT.$snapshot->getId(), ['question' => mb_substr($request->request->getString('question'), 0, AiCaptureQuestion::MAX_QUESTION_LENGTH), 'connector' => $selected]);
 
         return $this->redirectToConversation($snapshot);
+    }
+
+    /**
+     * The verifications the AI suggested for the capture, to add to a schedule that captures its
+     * source, and the form that asks for them. The suggestions stay in the session, already
+     * validated: adding them never trusts rules posted by the browser.
+     */
+    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks', options: ['methods' => ['GET'], 'requirements' => ['id' => '\d+']])]
+    public function suggestChecks(Request $request, #[CurrentUser] User $user, CaptureScheduleRepository $schedules): Response
+    {
+        $snapshot = $this->findSnapshot($request);
+        $source = $snapshot->getSource() ?? throw $this->createNotFoundException();
+
+        return $this->render('admin/snapshot/suggest_checks.html.twig', [
+            'snapshot' => $snapshot,
+            'suggestions' => $request->getSession()->get(self::SUGGESTIONS.$snapshot->getId(), []),
+            'schedules' => $schedules->capturing($source),
+            'connectors' => $this->connectors->listFor($user, true),
+            'selected' => $request->query->getInt('connector'),
+            'max' => AiCheckSuggester::MAX,
+        ]);
+    }
+
+    /** Sends the capture to one of the user's connectors, as its chatbot does, and keeps the valid rules it suggests. */
+    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks_ask', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+    public function askCheckSuggestions(
+        Request $request,
+        #[CurrentUser] User $user,
+        AiCheckSuggester $suggester,
+        ConnectorVault $vault,
+        #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
+    ): Response {
+        $snapshot = $this->findSnapshot($request);
+        if (!$this->isCsrfTokenValid('check_suggestions_'.$snapshot->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $selected = $request->request->getInt('connector');
+        try {
+            // Only the user's own enabled connectors can be used; the key stays on the server.
+            $item = $selected === 0 ? null : $this->connectors->activeKey($user, $selected);
+            if ($item === null) {
+                throw new UserMessageException('error.ai_connector_unavailable');
+            }
+            if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
+                throw new UserMessageException('error.ai_question_rate_limited');
+            }
+            $suggestions = $suggester->suggest(
+                AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
+                $snapshot, $this->comparisonBuilder->snapshotFiles($snapshot), $request->getLocale(),
+            );
+            $request->getSession()->set(self::SUGGESTIONS.$snapshot->getId(), $suggestions);
+            $this->flash('success', 'check_suggestion.flash.suggested', ['count' => count($suggestions)]);
+        } catch (\JsonException) {
+            $this->flash('warning', 'error.comparison_unreadable');
+        } catch (\DomainException|\RuntimeException $exception) {
+            $this->addFlash('warning', $this->errorMessage($exception));
+        }
+
+        return $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getId(), 'connector' => $selected]), Response::HTTP_SEE_OTHER);
+    }
+
+    /** Adds the chosen suggestions to a schedule that captures the source, after those it has. */
+    #[AdminRoute('/{id}/suggest-checks/add', name: 'suggest_checks_add', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+    public function addSuggestedChecks(Request $request, CaptureScheduleRepository $schedules, EntityManagerInterface $manager): Response
+    {
+        $snapshot = $this->findSnapshot($request);
+        $source = $snapshot->getSource() ?? throw $this->createNotFoundException();
+        if (!$this->isCsrfTokenValid('check_suggestions_'.$snapshot->getId(), $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $back = $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getId()]), Response::HTTP_SEE_OTHER);
+        $suggestions = $request->getSession()->get(self::SUGGESTIONS.$snapshot->getId(), []);
+        $chosen = array_values(array_intersect_key($suggestions, array_flip(array_map('intval', $request->request->all('rules')))));
+        if ($chosen === []) {
+            $this->flash('warning', 'check_suggestion.flash.none_chosen');
+
+            return $back;
+        }
+        // Only a schedule of this source, among those the user sees.
+        $schedule = null;
+        foreach ($schedules->capturing($source) as $candidate) {
+            if ($candidate->getId() === $request->request->getInt('schedule')) {
+                $schedule = $candidate;
+            }
+        }
+        if ($schedule === null) {
+            $this->flash('warning', 'check_suggestion.flash.no_schedule');
+
+            return $back;
+        }
+
+        $result = $schedule->addChecks(array_column($chosen, 'rule'));
+        $manager->flush();
+        if ($result['full']) {
+            $this->flash('warning', 'error.check_too_many');
+        }
+        $this->flash('success', 'check_suggestion.flash.added', ['count' => $result['added'], 'name' => (string) $schedule->getName()]);
+
+        return $this->redirect($this->generateUrl('admin_capture_schedule_detail', ['entityId' => $schedule->getId()]), Response::HTTP_SEE_OTHER);
     }
 
     #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'question' => '\d+']])]

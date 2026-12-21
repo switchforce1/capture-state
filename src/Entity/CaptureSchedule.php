@@ -865,6 +865,36 @@ class CaptureSchedule
     return $this;
   }
 
+  /**
+   * Adds rules after the schedule's own, such as those the AI suggested for a capture
+   * (App\Ai\AiCheckSuggester): only valid ones, without duplicates, up to MAX_RULES.
+   *
+   * @param list<array<string, mixed>> $rules
+   *
+   * @return array{added: int, full: bool} full when some could not be added for lack of room
+   */
+  public function addChecks(array $rules): array
+  {
+    $checks = $this->getChecks();
+    $added = 0;
+    $full = false;
+    foreach ($rules as $rule) {
+      $rule = CheckRule::normalize($rule);
+      if (CheckRule::isBlank($rule) || CheckRule::problem($rule) !== null || in_array($rule, $checks, true)) {
+        continue;
+      }
+      if (count($checks) >= CheckRule::MAX_RULES) {
+        $full = true;
+        break;
+      }
+      $checks[] = $rule;
+      ++$added;
+    }
+    $this->checks = $checks;
+
+    return ['added' => $added, 'full' => $full];
+  }
+
   public function getLastSnapshot(): ?Snapshot
   {
     return $this->lastSnapshot;
