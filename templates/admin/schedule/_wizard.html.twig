@@ -34,6 +34,14 @@
   valueLabel: 'schedule.check.value'|trans,
   ruleLabel: 'schedule.check.ai_rule'|trans,
   rulePlaceholder: 'schedule.check.ai_placeholder'|trans,
+  codeHelp: 'schedule.check.js_help'|trans,
+  checkSchema: 'error.check_schema_invalid_json'|trans,
+  schemaRule: 'schedule.check.kind.schema'|trans,
+  schemaLabel: 'schedule.check.schema'|trans,
+  schemaPlaceholder: '{"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}}',
+  schemaHelp: 'schedule.check.schema_help'|trans,
+  schemaOfSource: 'schedule.check.schema_of_source'|trans,
+  schemaTyped: 'schedule.check.schema_typed'|trans,
 }|json_encode }}">
   <ol class="cs-wizard-steps" data-cs-wizard-steps>
     {% for step in ['target', 'frequency', 'comparison', 'checks', 'ai', 'summary'] %}

@@ -22,6 +22,7 @@ final class SourceFactory
             ->setBody($source->getBody())
             ->setOptions($source->getOptions())
             ->setComparisonRules($source->getComparisonRules())
+            ->setResponseSchema($source->getResponseSchema())
             ->setSourceGroup($source->getSourceGroup());
 
         $duplicate->setFolder($source->getFolder());

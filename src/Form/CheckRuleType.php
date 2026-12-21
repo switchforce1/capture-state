@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form;
 
 use App\Check\CheckRule;
+use App\Check\JsonSchemaChecker;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -31,6 +32,7 @@ final class CheckRuleType extends AbstractType
         'label' => 'schedule.check.kind_label',
         'choices' => [
           'schedule.check.kind.path' => CheckRule::KIND_PATH,
+          'schedule.check.kind.schema' => CheckRule::KIND_SCHEMA,
           'schedule.check.kind.js' => CheckRule::KIND_JS,
           'schedule.check.kind.ai' => CheckRule::KIND_AI,
         ],
@@ -65,9 +67,9 @@ final class CheckRuleType extends AbstractType
       ->add('value', TextareaType::class, [
         'label' => 'schedule.check.value',
         'required' => false,
-        // Shown for JavaScript rules only.
+        // Shown for JavaScript and JSON Schema rules only, the script switches its text.
         'help' => 'schedule.check.js_help',
-        'attr' => ['rows' => 1, 'maxlength' => CheckRule::MAX_CODE_LENGTH, 'data-maxlength' => CheckRule::MAX_LENGTH, 'data-code-maxlength' => CheckRule::MAX_CODE_LENGTH, 'spellcheck' => 'false'],
+        'attr' => ['rows' => 1, 'maxlength' => JsonSchemaChecker::MAX_LENGTH, 'data-maxlength' => CheckRule::MAX_LENGTH, 'data-code-maxlength' => CheckRule::MAX_CODE_LENGTH, 'data-schema-maxlength' => JsonSchemaChecker::MAX_LENGTH, 'spellcheck' => 'false'],
         'row_attr' => ['data-check-value' => ''],
       ])
       ->add('connector', ChoiceType::class, [

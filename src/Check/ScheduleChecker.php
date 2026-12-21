@@ -14,7 +14,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Runs the verifications of a schedule on each new capture: path rules on its
- * content, HTTP status or headers, JavaScript rules in the sandbox, and AI rules
+ * content, HTTP status or headers, JSON Schema rules, JavaScript rules in the sandbox, and AI rules
  * on the connector chosen for each rule. An AI rule that cannot be answered
  * (connector, quota, size) or a JavaScript rule that cannot run counts as
  * failed, with the reason. The results are kept on each capture and returned
@@ -54,6 +54,9 @@ final class ScheduleChecker
       $own = [];
       foreach ($rules as $index => $rule) {
         $outcome = $answers[$index] ?? $this->checker->checkCapture($rule, $capture) + ['reason' => null];
+        if (is_string($outcome['reason']) && str_starts_with($outcome['reason'], 'error.check_schema_')) {
+          $outcome['reason'] = $this->translator->trans($outcome['reason'], [], null, $schedule->getAiLocale());
+        }
         $own[] = ['source' => $source, 'rule' => $rule] + $outcome + ['actual' => null, 'reason' => null];
       }
       $snapshot->setCheckResults(array_map(static fn (array $result): array => array_diff_key($result, ['source' => true]), $own));

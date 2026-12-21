@@ -1,0 +1,47 @@
+{# A collection from an OpenAPI document or a Postman collection, see SourceGroupCrudController::importCollection(). #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'import.title'|trans }}{% endblock %}
+{% block content_header %}
+  <div class="content-header-title">
+    {{ include('admin/_back_link.html.twig', {url: path('admin_source_group_index'), label: 'entity.source_group.plural'|trans}, with_context: false) }}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+{% endblock %}
+{% block main %}
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <p>{{ 'import.intro'|trans({max: max_sources}) }}</p>
+  <form method="post" enctype="multipart/form-data" class="cs-import-form">
+    <input type="hidden" name="_token" value="{{ csrf_token('import_collection') }}">
+    <div class="mb-3">
+      <label class="form-label" for="import-file">{{ 'import.file'|trans }}</label>
+      <input class="form-control" type="file" id="import-file" name="file" accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml" aria-describedby="import-file-help">
+      <div class="form-text" id="import-file-help">{{ 'import.file_help'|trans({max: max_megabytes}) }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="import-content">{{ 'import.content'|trans }}</label>
+      <textarea class="form-control font-monospace" id="import-content" name="content" rows="6" spellcheck="false" placeholder="openapi: 3.1.0"></textarea>
+    </div>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="import-name">{{ 'import.name'|trans }}</label>
+        <input class="form-control" type="text" id="import-name" name="name" maxlength="255" value="{{ values.name }}" aria-describedby="import-name-help">
+        <div class="form-text" id="import-name-help">{{ 'import.name_help'|trans }}</div>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="import-base-url">{{ 'import.base_url'|trans }}</label>
+        <input class="form-control" type="url" id="import-base-url" name="base_url" maxlength="255" placeholder="https://api.example.com" value="{{ values.base_url }}" aria-describedby="import-base-url-help">
+        <div class="form-text" id="import-base-url-help">{{ 'import.base_url_help'|trans }}</div>
+      </div>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="import-unsafe" name="unsafe" value="1" {{ values.unsafe ? 'checked' }} aria-describedby="import-unsafe-help">
+      <label class="form-check-label" for="import-unsafe">{{ 'import.unsafe'|trans }}</label>
+      <div class="form-text" id="import-unsafe-help">{{ 'import.unsafe_help'|trans }}</div>
+    </div>
+    <p class="text-body-secondary small">{{ 'import.environment_note'|trans }}</p>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-file-import" aria-hidden="true"></i> {{ 'import.submit'|trans }}</button>
+  </form>
+{% endblock %}

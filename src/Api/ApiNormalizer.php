@@ -161,6 +161,8 @@ final class ApiNormalizer
       // Significant differences only: those left once the comparison rules are applied.
       'changed' => $comparison->isChanged(),
       'ignored_differences' => $comparison->getIgnoredDifferences(),
+      // JSON only: fields removed and types changed; null for HTML and XML or before it was counted.
+      'breaking_changes' => $comparison->getBreakingChanges(),
     ];
     if (!$withDifferences) {
       return $data;
