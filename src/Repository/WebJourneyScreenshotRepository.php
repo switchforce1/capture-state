@@ -45,4 +45,28 @@ final class WebJourneyScreenshotRepository
 
     return is_string($image) ? $image : null;
   }
+
+  /** The highlight of the pixels that changed since the compared test, a JPEG from ScreenshotDiff. */
+  public function saveDiff(int $runId, int $step, string $jpeg): bool
+  {
+    if ($jpeg === '' || strlen($jpeg) > self::MAX_BYTES || !str_starts_with($jpeg, "\xFF\xD8")) {
+      return false;
+    }
+
+    return $this->db->executeStatement(
+      'UPDATE web_journey_screenshot SET diff = ? WHERE run_id = ? AND step = ?',
+      [$jpeg, $runId, $step],
+      [ParameterType::LARGE_OBJECT, ParameterType::INTEGER, ParameterType::INTEGER],
+    ) > 0;
+  }
+
+  public function findDiff(int $runId, int $step): ?string
+  {
+    $image = $this->db->fetchOne('SELECT diff FROM web_journey_screenshot WHERE run_id = ? AND step = ?', [$runId, $step]);
+    if (is_resource($image)) {
+      $image = stream_get_contents($image);
+    }
+
+    return is_string($image) ? $image : null;
+  }
 }

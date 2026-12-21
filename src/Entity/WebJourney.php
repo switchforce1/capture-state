@@ -24,6 +24,13 @@ class WebJourney
 
   public const MAX_SCRIPT_LENGTH = 20000;
 
+  /** Visual regression, see App\Journey\Visual\VisualCheck: not compared, compared and shown, or a failure beyond the threshold. */
+  public const VISUAL_OFF = 'off';
+  public const VISUAL_REPORT = 'report';
+  public const VISUAL_FAIL = 'fail';
+  public const VISUALS = [self::VISUAL_OFF, self::VISUAL_REPORT, self::VISUAL_FAIL];
+  public const DEFAULT_VISUAL_THRESHOLD = 1.0;
+
   #[ORM\Id]
   #[ORM\GeneratedValue]
   #[ORM\Column]
@@ -57,6 +64,23 @@ class WebJourney
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?User $owner = null;
+
+  #[ORM\Column(length: 8, options: ['default' => self::VISUAL_OFF])]
+  #[Assert\Choice(choices: self::VISUALS)]
+  private string $visualCheck = self::VISUAL_OFF;
+
+  /** The share of pixels, in percent, that a step's screenshot may change before it counts as a regression. */
+  #[ORM\Column(options: ['default' => self::DEFAULT_VISUAL_THRESHOLD])]
+  #[Assert\Range(min: 0, max: 100)]
+  private float $visualThreshold = self::DEFAULT_VISUAL_THRESHOLD;
+
+  /**
+   * The test whose screenshots the next ones are compared with, chosen on the journey's page;
+   * the latest passed test when null. Kept by WebJourneyRunRepository::prune().
+   */
+  #[ORM\ManyToOne(targetEntity: WebJourneyRun::class)]
+  #[ORM\JoinColumn(onDelete: 'SET NULL')]
+  private ?WebJourneyRun $referenceRun = null;
 
   #[ORM\Column]
   private \DateTimeImmutable $createdAt;
@@ -174,6 +198,47 @@ class WebJourney
   public function setAiConnectorId(?int $aiConnectorId): self
   {
     $this->aiConnectorId = $aiConnectorId;
+
+    return $this;
+  }
+
+  public function getVisualCheck(): string
+  {
+    return $this->visualCheck;
+  }
+
+  public function setVisualCheck(string $visualCheck): self
+  {
+    $this->visualCheck = $visualCheck;
+
+    return $this;
+  }
+
+  public function hasVisualCheck(): bool
+  {
+    return $this->visualCheck !== self::VISUAL_OFF;
+  }
+
+  public function getVisualThreshold(): float
+  {
+    return $this->visualThreshold;
+  }
+
+  public function setVisualThreshold(?float $visualThreshold): self
+  {
+    $this->visualThreshold = $visualThreshold ?? self::DEFAULT_VISUAL_THRESHOLD;
+
+    return $this;
+  }
+
+  public function getReferenceRun(): ?WebJourneyRun
+  {
+    return $this->referenceRun;
+  }
+
+  public function setReferenceRun(?WebJourneyRun $referenceRun): self
+  {
+    $this->referenceRun = $referenceRun;
 
     return $this;
   }

@@ -730,6 +730,7 @@ journey:
     error: "Erro"
     stopped: "Parado"
   error:
+    visual_regression: "Regressão visual: uma captura de ecrã mudou além do limiar de tolerância."
     source_required: "O percurso já não tem fonte."
     source_not_web_page: "Um percurso só se aplica a uma fonte do tipo “Página web”."
     connector_required: "Escolha o conector de IA que seguirá a descrição."
@@ -765,6 +766,38 @@ journey:
   stop_requested: "Paragem pedida…"
   stop_title: "Parar este teste?"
   stop_confirm: "O navegador fecha após a ação em curso. As etapas e imagens já registadas ficam no histórico; o que foi feito no site não é anulado."
+  visual:
+    title: "Regressão visual"
+    help: "Compara as capturas de ecrã de cada teste, passo a passo, com as do teste de referência ou, na sua falta, do último teste aprovado."
+    field:
+      check: "Comparação das capturas de ecrã"
+      threshold: "Limiar de tolerância (%)"
+      threshold_help: "Parte dos píxeis de uma captura de ecrã que pode mudar sem contar como regressão."
+    check:
+      off: "Desativada"
+      report: "Comparar e mostrar a diferença"
+      fail: "Fazer falhar o teste além do limiar"
+    summary: "Comparado com o teste de {date}: diferença máxima {max} % (limiar {threshold} %)."
+    exceeded: "Limiar ultrapassado"
+    within: "Dentro do limiar"
+    ratio: "{ratio} % de píxeis alterados"
+    reason:
+      no_step: "Não comparada: passo ausente do teste comparado"
+      size: "Tamanho de página diferente"
+      unreadable: "Imagem ilegível"
+    reference: "Referência"
+    set_reference: "Usar como referência"
+    clear_reference: "Deixar de usar como referência"
+    compare: "Antes / depois"
+    compare_title: "Passo {index}: antes / depois"
+    before: "Antes"
+    after: "Depois"
+    highlight: "Realçar as diferenças"
+    slider: "Posição do cursor"
+    flash:
+      reference_set: "Este teste passa a ser a referência das próximas comparações."
+      reference_cleared: "Os próximos testes serão comparados com o último teste aprovado."
+      reference_unusable: "Só um teste terminado com capturas de ecrã pode servir de referência."
 
 scenario:
   entity:

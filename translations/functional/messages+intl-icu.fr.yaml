@@ -730,6 +730,7 @@ journey:
     error: "Erreur"
     stopped: "Arrêté"
   error:
+    visual_regression: "Régression visuelle : une copie d’écran a changé au-delà du seuil de tolérance."
     source_required: "Le parcours n’a plus de source."
     source_not_web_page: "Un parcours ne s’applique qu’à une source de type « Page web »."
     connector_required: "Choisissez le connecteur IA qui suivra la description."
@@ -765,6 +766,38 @@ journey:
   stop_requested: "Arrêt demandé…"
   stop_title: "Arrêter ce test ?"
   stop_confirm: "Le navigateur se ferme après l’action en cours. Les étapes et copies d’écran déjà enregistrées restent dans l’historique ; ce qui a été fait sur le site n’est pas annulé."
+  visual:
+    title: "Régression visuelle"
+    help: "Compare les copies d’écran de chaque test, étape par étape, à celles du test de référence ou, à défaut, du dernier test réussi."
+    field:
+      check: "Comparaison des copies d’écran"
+      threshold: "Seuil de tolérance (%)"
+      threshold_help: "Part des pixels d’une copie d’écran qui peut changer sans compter comme une régression."
+    check:
+      off: "Désactivée"
+      report: "Comparer et afficher l’écart"
+      fail: "Faire échouer le test au-delà du seuil"
+    summary: "Comparé au test du {date} : écart maximal {max} % (seuil {threshold} %)."
+    exceeded: "Seuil dépassé"
+    within: "Dans le seuil"
+    ratio: "{ratio} % de pixels modifiés"
+    reason:
+      no_step: "Non comparée : étape absente du test comparé"
+      size: "Taille de page différente"
+      unreadable: "Image illisible"
+    reference: "Référence"
+    set_reference: "Définir comme référence"
+    clear_reference: "Ne plus utiliser comme référence"
+    compare: "Avant / après"
+    compare_title: "Étape {index} : avant / après"
+    before: "Avant"
+    after: "Après"
+    highlight: "Surligner les différences"
+    slider: "Position du curseur"
+    flash:
+      reference_set: "Ce test sert désormais de référence pour les prochaines comparaisons."
+      reference_cleared: "Les prochains tests seront comparés au dernier test réussi."
+      reference_unusable: "Seul un test terminé avec des copies d’écran peut servir de référence."
 
 scenario:
   entity:

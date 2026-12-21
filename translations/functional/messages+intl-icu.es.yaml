@@ -730,6 +730,7 @@ journey:
     error: "Error"
     stopped: "Detenida"
   error:
+    visual_regression: "Regresión visual: una captura de pantalla cambió más allá del umbral de tolerancia."
     source_required: "El recorrido ya no tiene fuente."
     source_not_web_page: "Un recorrido solo se aplica a una fuente de tipo «Página web»."
     connector_required: "Elija el conector de IA que seguirá la descripción."
@@ -765,6 +766,38 @@ journey:
   stop_requested: "Detención solicitada…"
   stop_title: "¿Detener esta prueba?"
   stop_confirm: "El navegador se cierra tras la acción en curso. Los pasos y las imágenes ya registrados permanecen en el historial; lo hecho en el sitio no se deshace."
+  visual:
+    title: "Regresión visual"
+    help: "Compara las capturas de pantalla de cada prueba, paso a paso, con las de la prueba de referencia o, si no hay, de la última prueba superada."
+    field:
+      check: "Comparación de capturas de pantalla"
+      threshold: "Umbral de tolerancia (%)"
+      threshold_help: "Parte de los píxeles de una captura de pantalla que puede cambiar sin contar como regresión."
+    check:
+      off: "Desactivada"
+      report: "Comparar y mostrar la diferencia"
+      fail: "Hacer fallar la prueba más allá del umbral"
+    summary: "Comparada con la prueba del {date}: diferencia máxima {max} % (umbral {threshold} %)."
+    exceeded: "Umbral superado"
+    within: "Dentro del umbral"
+    ratio: "{ratio} % de píxeles modificados"
+    reason:
+      no_step: "No comparada: paso ausente en la prueba comparada"
+      size: "Tamaño de página distinto"
+      unreadable: "Imagen ilegible"
+    reference: "Referencia"
+    set_reference: "Usar como referencia"
+    clear_reference: "Dejar de usar como referencia"
+    compare: "Antes / después"
+    compare_title: "Paso {index}: antes / después"
+    before: "Antes"
+    after: "Después"
+    highlight: "Resaltar las diferencias"
+    slider: "Posición del cursor"
+    flash:
+      reference_set: "Esta prueba es ahora la referencia de las próximas comparaciones."
+      reference_cleared: "Las próximas pruebas se compararán con la última prueba superada."
+      reference_unusable: "Solo una prueba terminada con capturas de pantalla puede servir de referencia."
 
 scenario:
   entity:
