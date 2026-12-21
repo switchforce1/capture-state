@@ -11,6 +11,7 @@
         {% if result.source|default(null) %}<strong>{{ result.source }}</strong> · {% endif %}
         {{- include('admin/schedule/_check_rule.html.twig', {rule: result.rule}, with_context: false) }}
         {%- if not result.passed and result.rule.kind == 'path' %} · {{ result.actual is null ? ((result.rule.target|default('content')) == 'content' ? 'schedule.check_actual_missing' : 'schedule.check_actual_absent')|trans : 'schedule.check_actual'|trans({value: result.actual}) }}{% endif %}
+        {%- if not result.passed and result.rule.kind == 'schema' and result.actual is not null %} · <code>{{ result.actual }}</code>{% endif %}
         {%- if result.reason %} · <em>{{ result.reason }}</em>{% endif %}
       </li>
     {% endfor %}

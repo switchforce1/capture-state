@@ -23,6 +23,8 @@ class ComparisonBuilder
     /** Rules of the comparison being computed, and the differences they set aside. */
     private ComparisonRules $rules;
     private int $ignored = 0;
+    /** Breaking changes of the comparison being computed, see breaking(); null when not counted. */
+    private ?int $breaking = null;
 
     public function __construct(
         ?SourceContentNormalizer $normalizer = null,
@@ -94,11 +96,14 @@ class ComparisonBuilder
         $withResponse = $first->getStatusCode() !== null && $second->getStatusCode() !== null;
         $this->rules = self::rulesFor($comparison);
         $this->ignored = 0;
+        // A contract applies to JSON: in HTML and XML, elements come and go with the data.
+        $this->breaking = ($first->getSource()?->getType() ?? SourceType::JSON_URL) === SourceType::JSON_URL ? 0 : null;
         // Without a response, the content is the root: rules aim at it all the same.
         $diff = $this->sameCapture($first, $second, $withResponse)
             ? null
             : $this->difference($this->payload($first, $withResponse), $this->payload($second, $withResponse), $withResponse ? [] : ['content']);
         $comparison->setIgnoredDifferences($this->ignored);
+        $comparison->setBreakingChanges($this->breaking);
         $forward = $diff === null ? [] : ['snapshot1' => $diff[0], 'snapshot2' => $diff[1]];
         $reverse = $diff === null ? [] : ['snapshot2' => $diff[1], 'snapshot1' => $diff[0]];
         $flags = JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION;
@@ -243,6 +248,8 @@ class ComparisonBuilder
                 return null;
             }
 
+            $this->breaking($path, $left, $right);
+
             return [$left, $right];
         }
 
@@ -260,6 +267,7 @@ class ComparisonBuilder
             }
             if (!array_key_exists($key, $after)) {
                 $leftDiff[$key] = $value;
+                $this->breaking($childPath, $value, null, true, is_object($left) && !str_starts_with((string) $key, '['));
                 continue;
             }
             $child = $this->difference($value, $after[$key], $childPath);
@@ -279,6 +287,34 @@ class ComparisonBuilder
         }
         // Projections use keyed paths so sparse list indexes never shift.
         return [(object) $leftDiff, (object) $rightDiff];
+    }
+
+    /**
+     * Counts a change that breaks a client of a JSON API: a field of an object
+     * removed, or a value whose type changed (null included, integer and decimal
+     * being one number). Added fields, changed values and list items that come
+     * and go are compatible. Only the content counts, never the status or headers.
+     *
+     * @param list<string> $path
+     */
+    private function breaking(array $path, mixed $left, mixed $right, bool $removed = false, bool $field = false): void
+    {
+        if ($this->breaking === null || ($path[0] ?? null) !== 'content') {
+            return;
+        }
+        if ($removed ? $field : self::kind($left) !== self::kind($right)) {
+            ++$this->breaking;
+        }
+    }
+
+    private static function kind(mixed $value): string
+    {
+        return match (true) {
+            is_int($value), is_float($value) => 'number',
+            is_object($value) => 'object',
+            is_array($value) => array_is_list($value) ? 'list' : 'object',
+            default => get_debug_type($value),
+        };
     }
 
     /**

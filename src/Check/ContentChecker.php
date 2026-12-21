@@ -6,23 +6,50 @@ namespace App\Check;
 
 /**
  * Runs the path rules of a schedule on one capture: on a value of its content,
- * on its HTTP status or on a response header. The JavaScript rules run in
- * JavaScriptSandbox, the AI rules are answered by AiContentVerifier.
+ * on its HTTP status or on a response header, and its JSON Schema rules through
+ * JsonSchemaChecker. The JavaScript rules run in JavaScriptSandbox, the AI rules
+ * are answered by AiContentVerifier.
  */
 final class ContentChecker
 {
+  public function __construct(private readonly JsonSchemaChecker $schemas = new JsonSchemaChecker())
+  {
+  }
+
   /**
-   * @param array<string, mixed> $rule a normalized path rule
+   * @param array<string, mixed> $rule a normalized path or schema rule
    *
-   * @return array{passed: bool, actual: ?string}
+   * @return array{passed: bool, actual: ?string, reason?: string} reason: a translation key, when the rule could not run
    */
   public function checkCapture(array $rule, CheckedCapture $capture): array
   {
+    if (($rule['kind'] ?? null) === CheckRule::KIND_SCHEMA) {
+      return $this->checkSchema($rule['value'] ?? null, $capture);
+    }
+
     return match ($rule['target'] ?? CheckRule::TARGET_CONTENT) {
       CheckRule::TARGET_STATUS => $this->compare($rule, $capture->status !== null, $capture->status),
       CheckRule::TARGET_HEADER => $this->compare($rule, $capture->header((string) $rule['path']) !== null, $capture->header((string) $rule['path'])),
       default => $this->check($rule, $capture->content),
     };
+  }
+
+  /**
+   * The content against the rule's schema, else the source's one.
+   *
+   * @return array{passed: bool, actual: ?string, reason?: string}
+   */
+  private function checkSchema(?string $schema, CheckedCapture $capture): array
+  {
+    $schema ??= $capture->schema;
+    if ($schema === null || trim($schema) === '') {
+      return ['passed' => false, 'actual' => null, 'reason' => 'error.check_schema_missing'];
+    }
+    try {
+      return $this->schemas->check(JsonSchemaChecker::data($capture->raw, $capture->content), $schema);
+    } catch (\InvalidArgumentException $exception) {
+      return ['passed' => false, 'actual' => null, 'reason' => $exception->getMessage()];
+    }
   }
 
   /**

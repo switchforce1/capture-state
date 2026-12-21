@@ -44,6 +44,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -146,6 +147,9 @@ class ComparisonCrudController extends AbstractCrudController
             AssociationField::new('source', 'field.source'),
             AssociationField::new('snapshot1', 'field.snapshot1'),
             AssociationField::new('snapshot2', 'field.snapshot2'),
+            // Fields removed and types changed, see ComparisonBuilder::breaking().
+            IntegerField::new('breakingChanges', 'field.breaking_changes')
+                ->setTemplatePath('admin/field/breaking_changes.html.twig'),
             DateTimeField::new('createdAt', 'field.created_at'),
             DateTimeField::new('updatedAt', 'field.updated_at'),
         ];

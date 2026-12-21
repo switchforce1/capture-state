@@ -1,0 +1,8 @@
+{# Breaking changes of a comparison of JSON captures, see ComparisonBuilder::breaking():
+   fields removed and types changed. Nothing for HTML and XML, or before they were counted. #}
+{% if comparison.breaking %}
+  <span class="badge badge-danger" data-cs-breaking title="{{ 'comparison.breaking_help'|trans }}"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i> {{ 'comparison.breaking_badge'|trans({count: comparison.breakingChanges}) }}</span>
+  {%- if detailed|default(false) %} <span class="text-body-secondary small">{{ 'comparison.breaking_help'|trans }}</span>{% endif %}
+{% elseif comparison.breakingChanges is same as(0) and comparison.changed %}
+  <span class="badge badge-success" data-cs-compatible title="{{ 'comparison.compatible_help'|trans }}"><i class="fa fa-check" aria-hidden="true"></i> {{ 'comparison.compatible_badge'|trans }}</span>
+{% endif %}
