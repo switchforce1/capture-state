@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Organization\CollectionAccess;
 use App\Entity\Environment;
 use App\Entity\Source;
 use App\Entity\SourceFolder;
@@ -40,6 +41,7 @@ class SourceGroupCrudController extends AbstractCrudController
 {
     use InlineFilters;
     use TranslatesMessages;
+    use EditorActions;
 
   public function configureCrud(Crud $crud): Crud
   {
@@ -82,13 +84,13 @@ class SourceGroupCrudController extends AbstractCrudController
             ->linkToRoute('admin_source_group_import')
             ->createAsGlobalAction();
 
-        return parent::configureActions($actions)
+        return $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $import)
             ->add(Crud::PAGE_DETAIL, $sources)
             ->add(Crud::PAGE_DETAIL, $captures)
             ->add(Crud::PAGE_DETAIL, $compareEnvironments)
             ->add(Crud::PAGE_INDEX, $sources)
-            ->add(Crud::PAGE_INDEX, $captures);
+            ->add(Crud::PAGE_INDEX, $captures), ['compareEnvironments']);
     }
 
     /**
@@ -169,7 +171,7 @@ class SourceGroupCrudController extends AbstractCrudController
      * environments, then compared source by source, see EnvironmentComparison.
      */
     #[AdminRoute('/{id}/compare-environments', name: 'compare_environments', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
-    public function compareEnvironments(Request $request, int $id, EnvironmentComparison $comparison): Response
+    public function compareEnvironments(Request $request, int $id, EnvironmentComparison $comparison, CollectionAccess $access): Response
     {
         $doctrine = $this->container->get('doctrine');
         // Queries, unlike find(), always go through the capture_access filter.
@@ -185,6 +187,7 @@ class SourceGroupCrudController extends AbstractCrudController
             if (!$this->isCsrfTokenValid('compare_environments_'.$id, $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
+            $access->denyUnlessEditable($group);
             $pick = static fn (string $field): ?Environment => array_values(array_filter($environments, static fn (Environment $environment): bool => (string) $environment->getId() === $request->request->getString($field)))[0] ?? null;
             $first = $pick('first');
             $second = $pick('second');

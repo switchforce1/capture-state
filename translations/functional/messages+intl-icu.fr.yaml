@@ -264,6 +264,17 @@ organization:
   not_in_any_team: 'Vous ne faites partie d’aucun groupe de cette organisation.'
   new_team: 'Nouveau groupe'
 
+  role_label: 'Rôle'
+  role_help: 'Lecture seule : voit sans rien modifier ni lancer. Éditeur : modifie et capture. Administrateur : gère aussi les membres, les groupes et les rôles, et lit le journal d’audit.'
+  change_role: 'Changer le rôle de'
+  role:
+    viewer: 'Lecture seule'
+    editor: 'Éditeur'
+    admin: 'Administrateur'
+  flash:
+    role_changed: '{email} a maintenant le rôle {role}.'
+  error:
+    read_only: 'Votre rôle sur « {name} » est en lecture seule : vous ne pouvez rien y modifier ni lancer.'
 snapshot:
   content: 'Contenu de la capture'
   no_content: 'Aucun contenu enregistré pour cette capture.'
@@ -1263,3 +1274,50 @@ ai_usage:
     schedule_limit_help: "Jetons que ses appels à l’IA (analyses, vérifications en langage naturel, parcours) peuvent consommer par mois civil. Au-delà, ils sont suspendus jusqu’au mois suivant. Voir la <a href=\"{url}\">consommation IA</a>."
   error:
     schedule_limit: "Plafond IA de la planification atteint ce mois-ci ({used, number} jetons sur {limit, number}) : appel à l’IA suspendu."
+
+audit:
+  title: 'Journal d’audit'
+  intro: 'Les modifications des sources, collections et planifications, les jetons d’accès, les membres et rôles et la double authentification : celles des organisations que vous administrez, et les vôtres. Les valeurs ne sont jamais enregistrées, seulement les noms des champs modifiés. Conservé un an.'
+  intro_own: 'Vos propres modifications : sources, collections, planifications, jetons d’accès et double authentification. Les administrateurs d’une organisation y voient aussi celles de ses membres. Conservé un an.'
+  all: 'Toutes'
+  filter: 'Filtrer'
+  empty: 'Aucune entrée pour le moment.'
+  date: 'Date'
+  actor: 'Par'
+  action: 'Action'
+  subject: 'Objet'
+  details: 'Détails'
+  via: 'Par'
+  fields: 'Champs : {fields}'
+  pages: 'Pages du journal'
+  page: 'Page {page} sur {pages}'
+  newer: 'Plus récentes'
+  older: 'Plus anciennes'
+  vias:
+    admin: 'Administration'
+    api: 'API'
+    mcp: 'MCP'
+    system: 'Système'
+  actions:
+    source:
+      created: 'Source créée'
+      updated: 'Source modifiée'
+      deleted: 'Source supprimée'
+    collection:
+      created: 'Collection créée'
+      updated: 'Collection modifiée'
+      deleted: 'Collection supprimée'
+    schedule:
+      created: 'Planification créée'
+      updated: 'Planification modifiée'
+      deleted: 'Planification supprimée'
+    api_token:
+      created: 'Jeton d’accès créé'
+      revoked: 'Jeton d’accès révoqué'
+    member:
+      added: 'Membre ajouté'
+      removed: 'Membre retiré'
+      role_changed: 'Rôle modifié'
+    two_factor:
+      enabled: 'Double authentification activée'
+      disabled: 'Double authentification désactivée'

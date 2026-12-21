@@ -12,6 +12,11 @@ framework:
       policy: sliding_window
       limit: 5
       interval: '15 minutes'
+    # Codes checked on the two-factor authentication page, per user: six digits must not be guessed there.
+    two_factor:
+      policy: sliding_window
+      limit: 10
+      interval: '10 minutes'
     # Questions to the AI about a capture or a comparison, per user: each one is billed on their API key.
     ai_question:
       policy: sliding_window

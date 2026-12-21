@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Audit\AuditLog;
 use App\Entity\User;
 use App\Repository\ApiTokenRepository;
 use App\Translation\TranslatesMessages;
@@ -24,8 +25,10 @@ final class ApiTokenController extends AbstractController
 
   private const string CREATED = 'api_token.created_value';
 
-  public function __construct(private readonly ApiTokenRepository $tokens)
-  {
+  public function __construct(
+    private readonly ApiTokenRepository $tokens,
+    private readonly ?AuditLog $audit = null,
+  ) {
   }
 
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
@@ -57,6 +60,7 @@ final class ApiTokenController extends AbstractController
       $this->flash('danger', 'api_token.limit_reached', ['max' => ApiTokenRepository::MAX_PER_USER]);
     } else {
       $token = $this->tokens->create($user->getId(), $name, $days);
+      $this->audit?->record(AuditLog::TOKEN_CREATED, 'api_token', $token['id'], $name, null, ['days' => $days]);
       $request->getSession()->set(self::CREATED, ['id' => $token['id'], 'name' => $name, 'token' => $token['token']]);
     }
 
@@ -67,9 +71,11 @@ final class ApiTokenController extends AbstractController
   public function revoke(Request $request, #[CurrentUser] User $user, int $id): Response
   {
     $this->checkToken($request);
+    $name = array_values(array_filter($this->tokens->list($user->getId()), static fn (array $token): bool => (int) $token['id'] === $id))[0]['name'] ?? null;
     if (!$this->tokens->revoke($user->getId(), $id)) {
       throw $this->createNotFoundException();
     }
+    $this->audit?->record(AuditLog::TOKEN_REVOKED, 'api_token', $id, $name);
     $this->flash('success', 'api_token.revoked');
 
     return $this->redirectToRoute('admin_api_tokens_index', status: Response::HTTP_SEE_OTHER);

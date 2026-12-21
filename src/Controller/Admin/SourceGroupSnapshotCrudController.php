@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Organization\CollectionAccess;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Entity\SourceGroupSnapshot;
 use App\Translation\TranslatesMessages;
@@ -67,13 +68,15 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
     #[IsCsrfTokenValid('capture_action')]
     public function createSnapshotsAction(
         AdminContext $adminContext,
-        SourceGroupCaptureBuilder $captureBuilder
+        SourceGroupCaptureBuilder $captureBuilder,
+        CollectionAccess $access,
     ) {
         $id = $adminContext->getRequest()->attributes->get('id');
         /** @var SourceGroupSnapshot $sourceGroupSnapshot */
         $sourceGroupSnapshot = $this->container->get('doctrine')
             ->getRepository(SourceGroupSnapshot::class)
             ->find($id) ?? throw $this->createNotFoundException();
+        $access->denyUnlessEditable($sourceGroupSnapshot);
         $existingSnapshots =  $sourceGroupSnapshot->getSnapshots();
         if (!$existingSnapshots->isEmpty()) {
             $this->flash('warning', 'flash.group_snapshot_not_empty');

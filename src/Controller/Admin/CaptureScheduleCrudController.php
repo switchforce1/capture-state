@@ -69,6 +69,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
 {
   use InlineFilters;
   use TranslatesMessages;
+  use EditorActions;
 
   private const HISTORY_LIMIT = 20;
 
@@ -194,13 +195,13 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->linkToRoute('admin_capture_schedule_plan')
       ->createAsGlobalAction();
 
-    return parent::configureActions($actions)
+    return $this->forEditorsOnly(parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $plan)
       ->add(Crud::PAGE_INDEX, $runNow)
       ->add(Crud::PAGE_DETAIL, $runNow)
       ->add(Crud::PAGE_DETAIL, $captures)
       ->add(Crud::PAGE_DETAIL, $journey)
-      ->add(Crud::PAGE_DETAIL, $scenario);
+      ->add(Crud::PAGE_DETAIL, $scenario), ['runNow']);
   }
 
   /** The detail page also shows the latest runs, see crud/detail.html.twig. */
