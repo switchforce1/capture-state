@@ -82,6 +82,18 @@ class WebJourney
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?WebJourneyRun $referenceRun = null;
 
+  /**
+   * In JavaScript: when an action fails on an element, the AI of the connector aiConnectorId chooses
+   * the element to use in its place (JourneyRunner::MAX_HEALS per test, each marked in the history).
+   */
+  #[ORM\Column(options: ['default' => false])]
+  private bool $selfHeal = false;
+
+  /** The description in plain language this code was converted from, see JourneyScriptConverter; given to the AI that repairs. */
+  #[ORM\Column(type: 'text', nullable: true)]
+  #[Assert\Length(max: self::MAX_SCRIPT_LENGTH)]
+  private ?string $goal = null;
+
   #[ORM\Column]
   private \DateTimeImmutable $createdAt;
 
@@ -103,8 +115,12 @@ class WebJourney
   /** Drops what the mode does not use. Call it once the form is valid. */
   public function normalize(): self
   {
-    if ($this->mode !== self::MODE_AI) {
+    // In JavaScript, the connector only repairs.
+    if ($this->mode !== self::MODE_AI && !$this->selfHeal) {
       $this->aiConnectorId = null;
+    }
+    if ($this->mode === self::MODE_AI) {
+      $this->selfHeal = false;
     }
 
     return $this;
@@ -124,7 +140,7 @@ class WebJourney
         ->setTranslationDomain('messages')
         ->addViolation();
     }
-    if ($this->mode === self::MODE_AI && $this->aiConnectorId === null) {
+    if (($this->mode === self::MODE_AI || $this->selfHeal) && $this->aiConnectorId === null) {
       $context->buildViolation('journey.error.connector_required')
         ->atPath('aiConnectorId')
         ->setTranslationDomain('messages')
@@ -239,6 +255,30 @@ class WebJourney
   public function setReferenceRun(?WebJourneyRun $referenceRun): self
   {
     $this->referenceRun = $referenceRun;
+
+    return $this;
+  }
+
+  public function isSelfHeal(): bool
+  {
+    return $this->selfHeal;
+  }
+
+  public function setSelfHeal(bool $selfHeal): self
+  {
+    $this->selfHeal = $selfHeal;
+
+    return $this;
+  }
+
+  public function getGoal(): ?string
+  {
+    return $this->goal;
+  }
+
+  public function setGoal(?string $goal): self
+  {
+    $this->goal = $goal;
 
     return $this;
   }

@@ -38,6 +38,8 @@ final class JourneyRunner
   public const MAX_SCRIPT_STEPS = 60;
   /** The AI's actions, the first visit aside. */
   public const MAX_AGENT_STEPS = 25;
+  /** Repairs by the AI in one test of a journey in JavaScript, see WebJourney::isSelfHeal(). */
+  public const MAX_HEALS = 3;
   /** How often, at most, a running journey asks whether a user stopped it. */
   public const STOP_CHECK_SECONDS = 1.0;
 
@@ -67,7 +69,9 @@ final class JourneyRunner
   /**
    * @param callable(array<string, mixed>): void $onStep called with each step, its screenshot base64-encoded
    * @param (callable(array<string, mixed>): array<string, mixed>)|null $decide in AI mode, the next action for a page;
-   *                                                                     ['action' => 'end'] stops the journey
+   *                                                                     ['action' => 'end'] stops the journey; in
+   *                                                                     JavaScript with self-repair, the element to use
+   *                                                                     when the page has `heal`, or 'end'
    *
    * @param array{cookies: list<array<string, mixed>>, origins: list<array<string, mixed>>}|array{}|null $session
    *        in a scenario with a shared session, what the previous journey left (empty before the first one): the
@@ -116,6 +120,8 @@ final class JourneyRunner
       'memoryBytes' => self::MEMORY_BYTES,
       // The first visit and the verdict count too.
       'maxSteps' => $agent ? self::MAX_AGENT_STEPS + 2 : self::MAX_SCRIPT_STEPS,
+      // A failed action on an element asks $decide for another one, see the runner.
+      'heal' => !$agent && $journey->isSelfHeal() && $decide !== null ? self::MAX_HEALS : 0,
       // Only through stdin, like the source's cookies: never in the command line nor the environment.
       'storageState' => self::isSession($session) ? $session : null,
       'exportStorage' => $session !== null,

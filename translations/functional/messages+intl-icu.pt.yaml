@@ -683,6 +683,8 @@ journey:
     singular: "Percurso"
     plural: "Percursos"
   field:
+    self_heal: "Autorreparação por IA"
+    self_heal_help: "Quando uma ação deixa de encontrar o seu elemento, a IA do conector escolhe o que o substitui na página, no máximo {count} vezes por teste. Cada reparação é assinalada no histórico."
     mode: "Formato do percurso"
     name_placeholder: "Entrar e adicionar ao carrinho"
     source_help: "Uma fonte do tipo “Página web”: o percurso começa no seu endereço, com os seus cookies, cabeçalhos e parâmetros de consulta."
@@ -805,6 +807,29 @@ journey:
       reference_set: "Este teste passa a ser a referência das próximas comparações."
       reference_cleared: "Os próximos testes serão comparados com o último teste aprovado."
       reference_unusable: "Só um teste terminado com capturas de ecrã pode servir de referência."
+  convert:
+    action: "Converter para JavaScript"
+    title: "Converter «{name}» para JavaScript"
+    intro: "Eis o código obtido das ações da IA durante o teste n.º {id}. Repete o percurso sem chamar a IA, com um seletor estável para cada elemento."
+    sandbox: "O código é executado no mesmo ambiente isolado que qualquer percurso em JavaScript; poderá modificá-lo depois."
+    warning: "O percurso passa para o modo JavaScript com este código. A sua descrição é mantida para a autorreparação."
+    apply: "Substituir a descrição por este código"
+    header: "Convertido do teste n.º {id} ({date}), percurso em linguagem natural."
+    verdict: "Veredicto da IA: {note}"
+    flash:
+      already_script: "«{name}» já está em JavaScript."
+      converted: "«{name}» está agora em JavaScript: os seus testes já não chamam a IA."
+      converted_self_heal: "«{name}» está agora em JavaScript, com autorreparação por IA."
+    error:
+      not_convertible: "Só um teste bem-sucedido de um percurso em linguagem natural pode ser convertido."
+      no_action: "Este teste não contém nenhuma ação a converter."
+      no_selector: "O passo {index} não tem seletor registado: volte a executar o teste e converta o novo."
+      too_long: "O código obtido ultrapassa o tamanho máximo de um percurso."
+  heal:
+    run_badge: "{count, plural, one {# reparação} other {# reparações}}"
+    run_title: "A IA reparou ações: verifique-as e atualize o código."
+    step_badge: "Reparado pela IA"
+    step_detail: "Elemento não encontrado:"
 
 scenario:
   entity:

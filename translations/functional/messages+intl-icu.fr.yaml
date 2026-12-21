@@ -683,6 +683,8 @@ journey:
     singular: "Parcours"
     plural: "Parcours"
   field:
+    self_heal: "Auto-réparation par l’IA"
+    self_heal_help: "Quand une action ne trouve plus son élément, l’IA du connecteur choisit celui qui le remplace sur la page, au plus {count} fois par test. Chaque réparation est signalée dans l’historique."
     mode: "Format du parcours"
     name_placeholder: "Connexion puis ajout au panier"
     source_help: "Une source de type « Page web » : le parcours commence à son adresse, avec ses cookies, ses en-têtes et ses paramètres de requête."
@@ -805,6 +807,29 @@ journey:
       reference_set: "Ce test sert désormais de référence pour les prochaines comparaisons."
       reference_cleared: "Les prochains tests seront comparés au dernier test réussi."
       reference_unusable: "Seul un test terminé avec des copies d’écran peut servir de référence."
+  convert:
+    action: "Convertir en JavaScript"
+    title: "Convertir « {name} » en JavaScript"
+    intro: "Voici le code tiré des actions de l’IA pendant le test n° {id}. Il rejoue le parcours sans appel à l’IA, avec un sélecteur stable pour chaque élément."
+    sandbox: "Le code s’exécute dans le même bac à sable que tout parcours en JavaScript ; vous pourrez le modifier ensuite."
+    warning: "Le parcours passe en mode JavaScript avec ce code. Sa description est conservée pour l’auto-réparation."
+    apply: "Remplacer la description par ce code"
+    header: "Converti du test n° {id} ({date}), parcours en langage naturel."
+    verdict: "Verdict de l’IA : {note}"
+    flash:
+      already_script: "« {name} » est déjà en JavaScript."
+      converted: "« {name} » est maintenant en JavaScript : ses tests ne font plus appel à l’IA."
+      converted_self_heal: "« {name} » est maintenant en JavaScript, avec l’auto-réparation par l’IA."
+    error:
+      not_convertible: "Seul un test réussi d’un parcours en langage naturel peut être converti."
+      no_action: "Ce test ne contient aucune action à convertir."
+      no_selector: "L’étape {index} n’a pas de sélecteur enregistré : relancez le test, puis convertissez le nouveau."
+      too_long: "Le code obtenu dépasse la taille maximale d’un parcours."
+  heal:
+    run_badge: "{count, plural, one {# réparation} other {# réparations}}"
+    run_title: "Des actions ont été réparées par l’IA : vérifiez puis mettez à jour le code."
+    step_badge: "Réparé par l’IA"
+    step_detail: "Élément introuvable :"
 
 scenario:
   entity:
