@@ -222,6 +222,40 @@ final class EnvironmentsCest
     Assert::assertStringContainsString('Choisissez deux environnements différents', $page->filter('.alert-danger')->text());
   }
 
+  public function captureScreenOffersTheEnvironments(FunctionalTester $I): void
+  {
+    $mine = (new Environment())->setName("$this->marker-mine")->setOwner($this->user)->setVariables(['baseUrl' => 'http://unreachable.invalid', 'token' => 't']);
+    $theirs = (new Environment())->setName("$this->marker-theirs")->setOwner($this->colleague)->setVariables(['baseUrl' => 'http://other.invalid', 'token' => 't']);
+    $this->manager->persist($mine);
+    $this->manager->persist($theirs);
+    $this->manager->flush();
+    $count = fn (): int => (int) $this->connection->fetchOne('SELECT count(*) FROM snapshot WHERE source_id = ?', [$this->source->getId()]);
+
+    $client = $this->login();
+    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/capture?source='.$this->source->getId());
+    Assert::assertCount(1, $page->filter(sprintf('select[name="environment"] option[value="%d"]', $mine->getId())));
+    Assert::assertCount(0, $page->filter(sprintf('select[name="environment"] option[value="%d"]', $theirs->getId())));
+    Assert::assertSame('', $page->filter('select[name="environment"] option')->first()->attr('value'));
+
+    // Without a default environment on the collection, a source using a variable is refused.
+    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getId(), 'environment' => '']);
+    Assert::assertStringContainsString('aucun environnement ne s’applique', $page->filter('.alert-danger')->text());
+
+    // With the chosen environment, the request is sent to its URL, which does not answer here.
+    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getId(), 'environment' => (string) $mine->getId()]);
+    Assert::assertStringNotContainsString('aucun environnement ne s’applique', $page->filter('.alert-danger')->text());
+    Assert::assertSame((string) $mine->getId(), $page->filter('select[name="environment"] option[selected]')->attr('value'));
+
+    // An environment not shared with the user is refused, even posted by hand.
+    $client->request('POST', self::BASE_URL.'/admin/snapshot/capture', [
+      '_token' => $page->filter('input[name="_token"]')->attr('value'),
+      'source' => (string) $this->source->getId(),
+      'environment' => (string) $theirs->getId(),
+    ]);
+    Assert::assertStringContainsString('ne vous est pas partagé', $client->getCrawler()->filter('.alert-danger')->text());
+    Assert::assertSame(0, $count());
+  }
+
   private function login(?User $user = null): HttpBrowser
   {
     $client = new HttpBrowser(HttpClient::create());

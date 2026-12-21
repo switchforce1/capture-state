@@ -97,6 +97,37 @@
         </div>
       </div>
 
+      {# Network exceptions, see App\Http\NetworkExceptions: shown when the operator opened ranges or entries remain. #}
+      {% if network.enabled or network.entries is not empty %}
+        <section class="cs-org-panel cs-org-network" aria-labelledby="organization-network-title">
+          <h3 id="organization-network-title">{{ 'network_exception.title'|trans }}</h3>
+          <p class="text-body-secondary small">{{ 'network_exception.intro'|trans }}</p>
+          {% if network.enabled %}
+            <p class="small">{{ 'network_exception.ranges'|trans({ranges: network.ranges|join(', ')}) }}</p>
+          {% else %}
+            <p class="small text-warning">{{ 'network_exception.disabled'|trans }}</p>
+          {% endif %}
+          <ul class="cs-chips">
+            {% for item in network.entries %}
+              <li class="badge {{ item.active ? 'badge-secondary' : 'badge-warning' }}"{% if not item.active %} title="{{ 'network_exception.inactive'|trans }}"{% endif %}>
+                <code>{{ item.entry }}</code>{% if not item.active %} · {{ 'network_exception.inactive'|trans }}{% endif %}
+              </li>
+            {% else %}
+              <li class="cs-empty">{{ 'network_exception.none'|trans }}</li>
+            {% endfor %}
+          </ul>
+          {% if can_manage and network.enabled %}
+            <form method="post" action="{{ path('admin_organizations_network_exceptions', {id: organization.id}) }}" class="mt-2">
+              <input type="hidden" name="_token" value="{{ csrf_token('organization_network') }}">
+              <label for="organization-network" class="form-label">{{ 'network_exception.label'|trans }}</label>
+              <textarea id="organization-network" name="entries" class="form-control font-monospace" rows="4" spellcheck="false" placeholder="10.20.0.0/24&#10;api.internal.example" aria-describedby="organization-network-help">{{ network.entries|map(item => item.entry)|join("\n") }}</textarea>
+              <div class="form-text" id="organization-network-help">{{ 'network_exception.help'|trans({max: network.max}) }}</div>
+              <button class="btn btn-secondary btn-sm mt-2" type="submit">{{ 'network_exception.save'|trans }}</button>
+            </form>
+          {% endif %}
+        </section>
+      {% endif %}
+
       <h3 class="cs-org-section-title">
         {{ (can_manage ? 'organization.teams_title' : 'organization.my_teams_title')|trans }} <span class="cs-count">{{ teams|length }}</span>
       </h3>
