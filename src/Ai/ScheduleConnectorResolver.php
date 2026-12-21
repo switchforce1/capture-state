@@ -22,7 +22,7 @@ final class ScheduleConnectorResolver
   }
 
   /**
-   * @return array{provider: AiProvider, model: string, key: string}
+   * @return array{id: int, provider: AiProvider, model: string, key: string}
    *
    * @param int|null $connectorId a connector chosen on a rule, or null for the schedule's
    *
@@ -38,6 +38,7 @@ final class ScheduleConnectorResolver
     }
 
     return [
+      'id' => $id,
       'provider' => AiProvider::from($item['provider']),
       'model' => $item['model'],
       'key' => $this->vault->open($item['sealed_key']),

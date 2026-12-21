@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Ai\AiUsage;
 use App\Ai\AiCaptureQuestion;
 use App\Ai\AiCheckSuggester;
 use App\Ai\AiProvider;
@@ -53,6 +54,7 @@ class SnapshotCrudController extends AbstractCrudController
         private readonly AiConnectorRepository $connectors,
         private readonly AiSnapshotQuestionRepository $questions,
         private readonly ComparisonBuilder $comparisonBuilder,
+        private readonly AiUsage $aiUsage,
     ) {
     }
 
@@ -158,11 +160,11 @@ class SnapshotCrudController extends AbstractCrudController
             if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
                 throw new UserMessageException('error.ai_question_rate_limited');
             }
-            $answer = $ai->ask(
+            $answer = $this->aiUsage->within((int) $user->getId(), $selected, AiUsage::FEATURE_CHAT, null, fn (): ?string => $ai->ask(
                 AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
                 AiCaptureQuestion::message($snapshot, $question, $this->questions->listFor($snapshot)),
                 $this->comparisonBuilder->snapshotFiles($snapshot), $request->getLocale(),
-            );
+            ));
             // Out of scope: what the AI wrote is dropped, the refusal is recorded in its place.
             $id = $this->questions->record(
                 $snapshot, $user, $question, $answer !== null, $item['provider'], $item['model'], $request->getLocale(),
@@ -224,10 +226,10 @@ class SnapshotCrudController extends AbstractCrudController
             if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
                 throw new UserMessageException('error.ai_question_rate_limited');
             }
-            $suggestions = $suggester->suggest(
+            $suggestions = $this->aiUsage->within((int) $user->getId(), $selected, AiUsage::FEATURE_SUGGESTION, null, fn (): array => $suggester->suggest(
                 AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
                 $snapshot, $this->comparisonBuilder->snapshotFiles($snapshot), $request->getLocale(),
-            );
+            ));
             $request->getSession()->set(self::SUGGESTIONS.$snapshot->getId(), $suggestions);
             $this->flash('success', 'check_suggestion.flash.suggested', ['count' => count($suggestions)]);
         } catch (\JsonException) {

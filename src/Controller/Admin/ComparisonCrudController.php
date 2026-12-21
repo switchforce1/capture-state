@@ -15,6 +15,7 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use App\Ai\AiUsage;
 use App\Ai\AiProvider;
 use App\Repository\AiConnectorRepository;
 use App\Repository\AiComparisonAnalysisRepository;
@@ -79,6 +80,7 @@ class ComparisonCrudController extends AbstractCrudController
         private readonly AiComparisonQuestionRepository $questions,
         private readonly AiConnectorRepository $connectors,
         private readonly AiComparisonQuestion $chatAi,
+        private readonly AiUsage $aiUsage,
     ) {
     }
 
@@ -280,9 +282,9 @@ class ComparisonCrudController extends AbstractCrudController
                         throw $this->createAccessDeniedException('Connecteur indisponible.');
                     }
                     $provider = AiProvider::from($item['provider']);
-                    $markdown = $analyzeDiff
+                    $markdown = $this->aiUsage->within((int) $user->getId(), $selected, AiUsage::FEATURE_ANALYSIS, null, static fn (): string => $analyzeDiff
                         ? $ai->explain($provider, $item['model'], $vault->open($item['sealed_key']), $payload, $prompt)
-                        : $ai->explainFiles($provider, $item['model'], $vault->open($item['sealed_key']), $files, $prompt);
+                        : $ai->explainFiles($provider, $item['model'], $vault->open($item['sealed_key']), $files, $prompt));
                     // Every analysis goes to the history; the page then opens on it.
                     $id = $analyses->record(
                         $comparison, $user,
@@ -380,11 +382,11 @@ class ComparisonCrudController extends AbstractCrudController
             if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
                 throw new UserMessageException('error.ai_question_rate_limited');
             }
-            $answer = $this->chatAi->ask(
+            $answer = $this->aiUsage->within((int) $user->getId(), $selected, AiUsage::FEATURE_CHAT, null, fn (): ?string => $this->chatAi->ask(
                 AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
                 AiComparisonQuestion::message($comparison, $question, $this->questions->listFor($comparison)),
                 $this->chatAi->files($comparison), $request->getLocale(),
-            );
+            ));
             // Out of scope: what the AI wrote is dropped, the refusal is recorded in its place.
             $id = $this->questions->record(
                 $comparison, $user, $question, $answer !== null, $item['provider'], $item['model'], $request->getLocale(),

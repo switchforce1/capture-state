@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Journey;
 
+use App\Ai\AiUsage;
 use App\Ai\AiProvider;
 use App\Ai\ConnectorVault;
 use App\Entity\WebJourney;
@@ -42,6 +43,7 @@ final class JourneyTester
     private readonly LoggerInterface $logger,
     private readonly TranslatorInterface $translator,
     private readonly ?VisualCheck $visual = null,
+    private readonly ?AiUsage $usage = null,
   ) {
   }
 
@@ -78,7 +80,7 @@ final class JourneyTester
             return ['action' => 'end'];
           }
           try {
-            $action = $this->agent->next(
+            $action = $this->counted($run, $journey, fn (): array => $this->agent->next(
               $connector['provider'],
               $connector['model'],
               $connector['key'],
@@ -89,7 +91,7 @@ final class JourneyTester
               $run->getLocale(),
               // Names only: the runner substitutes the values, secrets included.
               array_merge(array_keys($handed), array_keys($journey->getSource()?->getSourceGroup()?->getDefaultEnvironment()?->values() ?? [])),
-            );
+            ));
           } catch (InvalidAgentAnswer) {
             $verdict = [WebJourneyRun::STATUS_ERROR, 'journey.error.ai_invalid_answer', null];
 
@@ -224,7 +226,7 @@ final class JourneyTester
       try {
         $connector = $this->connector($journey);
 
-        return $this->agent->repair(
+        return $this->counted($run, $journey, fn (): array => $this->agent->repair(
           $connector['provider'],
           $connector['model'],
           $connector['key'],
@@ -232,13 +234,33 @@ final class JourneyTester
           $page['heal'],
           $page,
           $run->getLocale(),
-        );
+        ));
       } catch (\Throwable $exception) {
         $this->logger->warning('Repair of web journey run {id} failed: {message}', ['id' => $run->getId(), 'message' => $exception->getMessage()]);
 
         return ['action' => 'end'];
       }
     };
+  }
+
+  /**
+   * An AI call of the test, counted for the journey's owner and connector, and for the schedule that runs it,
+   * directly or through a scenario: its ceiling may refuse the call, see AiUsage.
+   *
+   * @template T
+   *
+   * @param callable(): T $call
+   *
+   * @return T
+   */
+  private function counted(WebJourneyRun $run, WebJourney $journey, callable $call): mixed
+  {
+    $owner = $journey->getOwner();
+    if ($this->usage === null || $owner === null) {
+      return $call();
+    }
+
+    return $this->usage->within((int) $owner->getId(), $journey->getAiConnectorId(), AiUsage::FEATURE_JOURNEY, $run->getSchedule() ?? $run->getScenarioRun()?->getSchedule(), $call);
   }
 
   /** @return array{provider: AiProvider, model: string, key: string} */
