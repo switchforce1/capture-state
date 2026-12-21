@@ -221,7 +221,10 @@ const initWizard = (wizard) => {
                 if (rule.kind === 'js' && rule.value === '') {
                     return messages.checkJs;
                 }
-                if (rule.kind === 'js') {
+                if (rule.kind === 'schema' && rule.value !== '' && !isJson(rule.value)) {
+                    return messages.checkSchema;
+                }
+                if (rule.kind === 'js' || rule.kind === 'schema') {
                     continue;
                 }
                 if (rule.kind === 'path' && rule.target === 'content' && rule.path === '') {
@@ -266,12 +269,14 @@ const initWizard = (wizard) => {
         Object.entries(values).forEach(([name, value]) => {
             summary.querySelector(`[data-summary="${name}"]`).textContent = value;
         });
-        const rules = checkItems(form).map(ruleOf).filter((rule) => rule.path || rule.value || (rule.kind === 'path' && rule.target !== 'content'));
+        const rules = checkItems(form).map(ruleOf).filter((rule) => rule.path || rule.value || rule.kind === 'schema' || (rule.kind === 'path' && rule.target !== 'content'));
         const list = document.createElement('ol');
         list.append(...rules.map((rule) => {
             const item = document.createElement('li');
             if (rule.kind === 'ai') {
                 item.textContent = `${messages.aiRule} : ${rule.value}${rule.connector ? ` (${rule.connectorText})` : ''}`;
+            } else if (rule.kind === 'schema') {
+                item.textContent = `${messages.schemaRule} : ${rule.value === '' ? messages.schemaOfSource : messages.schemaTyped}`;
             } else if (rule.kind === 'js') {
                 const code = document.createElement('code');
                 code.textContent = rule.value.length > 100 ? `${rule.value.slice(0, 99)}…` : rule.value;
@@ -389,6 +394,15 @@ const ruleOf = (item) => ({
     value: item.querySelector('[name$="[value]"]')?.value.trim() ?? '',
 });
 const unary = (operator) => operator === 'exists' || operator === 'missing';
+const isJson = (text) => {
+    try {
+        JSON.parse(text);
+
+        return true;
+    } catch {
+        return false;
+    }
+};
 // The analysis and the AI rules without a connector of their own use the schedule's.
 const needsScheduleConnector = (form) => form.querySelector('[name$="[aiAnalysis]"]')?.checked
     || checkItems(form).map(ruleOf).some((rule) => rule.kind === 'ai' && rule.connector === '');
@@ -429,26 +443,29 @@ const initChecks = (form, messages) => {
             const valueRow = item.querySelector('[data-check-value]');
             if (valueRow) {
                 valueRow.hidden = rule.kind === 'path' && unary(rule.operator);
-                const labels = { ai: messages.ruleLabel, js: messages.codeLabel };
+                const labels = { ai: messages.ruleLabel, js: messages.codeLabel, schema: messages.schemaLabel };
                 setText(valueRow.querySelector('label'), labels[rule.kind] ?? messages.valueLabel);
                 const input = valueRow.querySelector('textarea');
-                const placeholders = { ai: messages.rulePlaceholder, js: messages.codePlaceholder };
+                const placeholders = { ai: messages.rulePlaceholder, js: messages.codePlaceholder, schema: messages.schemaPlaceholder };
                 const placeholder = placeholders[rule.kind] ?? '';
                 if (input.placeholder !== placeholder) {
                     input.placeholder = placeholder;
                 }
-                const rows = { ai: 2, js: 8 }[rule.kind] ?? 1;
+                const rows = { ai: 2, js: 8, schema: 8 }[rule.kind] ?? 1;
                 if (input.rows !== rows) {
                     input.rows = rows;
                 }
-                const maxLength = Number(rule.kind === 'js' ? input.dataset.codeMaxlength : input.dataset.maxlength);
+                const maxLength = Number({ js: input.dataset.codeMaxlength, schema: input.dataset.schemaMaxlength }[rule.kind] ?? input.dataset.maxlength);
                 if (maxLength > 0 && input.maxLength !== maxLength) {
                     input.maxLength = maxLength;
                 }
-                input.classList.toggle('cs-check-code-input', rule.kind === 'js');
+                input.classList.toggle('cs-check-code-input', rule.kind === 'js' || rule.kind === 'schema');
                 const help = valueRow.querySelector('.form-help, .form-text');
                 if (help) {
-                    help.hidden = rule.kind !== 'js';
+                    help.hidden = rule.kind !== 'js' && rule.kind !== 'schema';
+                    if (!help.hidden) {
+                        setText(help, rule.kind === 'js' ? messages.codeHelp : messages.schemaHelp);
+                    }
                 }
             }
         });

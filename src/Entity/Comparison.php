@@ -51,6 +51,13 @@ class Comparison
     #[ORM\Column(type: 'integer', nullable: true)]
     private ?int $ignoredDifferences = null;
 
+    /**
+     * Changes that break a client of a JSON API, see ComparisonBuilder::breaking():
+     * fields removed and types changed. Null for HTML and XML, and before it was counted.
+     */
+    #[ORM\Column(type: 'integer', nullable: true)]
+    private ?int $breakingChanges = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -200,6 +207,23 @@ class Comparison
         $this->ignoredDifferences = $count;
 
         return $this;
+    }
+
+    public function getBreakingChanges(): ?int
+    {
+        return $this->breakingChanges;
+    }
+
+    public function setBreakingChanges(?int $count): self
+    {
+        $this->breakingChanges = $count;
+
+        return $this;
+    }
+
+    public function isBreaking(): bool
+    {
+        return $this->breakingChanges > 0;
     }
 
     /**

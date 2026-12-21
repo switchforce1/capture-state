@@ -182,7 +182,7 @@ final class McpTools
       ],
       'list_comparisons' => [
         'title' => 'List comparisons',
-        'description' => 'Comparisons of two captures, newest first; changed tells whether a significant difference is left once the comparison rules (ignored paths, tolerances, unordered lists) are applied; ignored_differences counts those set aside.',
+        'description' => 'Comparisons of two captures, newest first; changed tells whether a significant difference is left once the comparison rules (ignored paths, tolerances, unordered lists) are applied; ignored_differences counts those set aside; breaking_changes counts, for JSON captures, the fields removed and the types changed (null for HTML and XML).',
         'properties' => ['source_id' => $id('Only the comparisons of this source.'), 'capture_id' => $id('Only the comparisons using this capture.')] + $page,
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->comparisons($arguments),
