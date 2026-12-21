@@ -138,6 +138,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('menu.settings');
         yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
         yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
+        yield MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index');
         yield MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index');
         yield MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index');
 

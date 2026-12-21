@@ -171,6 +171,14 @@ class CaptureSchedule
   #[ORM\Column(nullable: true)]
   private ?int $aiConnectorId = null;
 
+  /**
+   * The tokens its AI calls (analyses, AI rules, journey steps) may use per calendar month; none when null.
+   * Beyond, they are refused until the next month, see App\Ai\AiUsage.
+   */
+  #[ORM\Column(nullable: true)]
+  #[Assert\Range(min: 1000, max: 1000000000)]
+  private ?int $aiTokenLimit = null;
+
   /** Language of the AI answers, the interface language of whoever saved the schedule. */
   #[ORM\Column(length: 5)]
   private string $aiLocale = 'fr';
@@ -786,6 +794,18 @@ class CaptureSchedule
   public function setAiConnectorId(?int $aiConnectorId): self
   {
     $this->aiConnectorId = $aiConnectorId;
+
+    return $this;
+  }
+
+  public function getAiTokenLimit(): ?int
+  {
+    return $this->aiTokenLimit;
+  }
+
+  public function setAiTokenLimit(?int $aiTokenLimit): self
+  {
+    $this->aiTokenLimit = $aiTokenLimit;
 
     return $this;
   }

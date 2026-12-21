@@ -26,6 +26,7 @@ final class ScheduledAnalysis
     private readonly ComparisonBuilder $comparisonBuilder,
     private readonly AiComparisonAnalysisRepository $analyses,
     private readonly TranslatorInterface $translator,
+    private readonly ?AiUsage $usage = null,
   ) {
   }
 
@@ -53,9 +54,13 @@ final class ScheduledAnalysis
     foreach (array_slice($changed, 0, self::MAX_PER_RUN) as $comparison) {
       $source = (string) $comparison->getSource()?->getLabel();
       try {
-        $markdown = $diff
+        $explain = fn (): string => $diff
           ? $this->ai->explain($connector['provider'], $connector['model'], $connector['key'], ComparisonBuilder::masked($comparison, (string) $comparison->getMainData()), $prompt)
           : $this->ai->explainFiles($connector['provider'], $connector['model'], $connector['key'], $this->comparisonBuilder->captureFiles($comparison), $prompt);
+        // Counted for the owner and the schedule, whose ceiling may refuse it, see AiUsage.
+        $markdown = $this->usage === null || $owner === null
+          ? $explain()
+          : $this->usage->within((int) $owner->getId(), $connector['id'], AiUsage::FEATURE_ANALYSIS, $schedule, $explain);
         $this->analyses->record(
           $comparison,
           $owner,
@@ -68,7 +73,7 @@ final class ScheduledAnalysis
         ++$recorded;
       } catch (UserMessageException $exception) {
         $errors[] = $source.' : '.$exception->trans($this->translator);
-        if (in_array($exception->getMessage(), ['error.ai_key_refused', 'error.ai_access_refused', 'error.ai_quota', 'error.ai_model_not_found'], true)) {
+        if (in_array($exception->getMessage(), ['error.ai_key_refused', 'error.ai_access_refused', 'error.ai_quota', 'error.ai_model_not_found', 'ai_usage.error.schedule_limit'], true)) {
           // The next requests would be refused the same way.
           break;
         }
