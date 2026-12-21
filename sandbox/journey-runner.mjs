@@ -16,10 +16,18 @@
 //   first line: {mode, browserUrl, startUrl, script, cookies: {name: value}, headers: {name: value},
 //                variables: {name: value}, secrets: [value], timeoutMs, actionTimeoutMs, memoryBytes, maxSteps,
 //                storageState, exportStorage, extract: [{name, from: "text"|"value"|"attr"|"url", path}]}
+//                heal: number of repairs allowed (script mode, see below)
 //   then, in agent mode, one action per line: {action, id, value, key, url, direction, note} or {action: "end"}
 // Output on stdout, one JSON event per line:
-//   {type: "step", index, action, target, value, note, passed, error, url, title, screenshot}
-//   {type: "observe", url, title, text, elements: [{id, tag, ...}]}   (agent mode)
+//   {type: "step", index, action, target, value, note, passed, error, url, title, screenshot,
+//    selector, input, healed}
+//   {type: "observe", url, title, text, elements: [{id, tag, ...}], heal}   (agent mode, or a repair)
+// In agent mode, each step also gives a stable selector of the element acted on (`selector`, never the
+// numbers of the page) and what the AI typed, chose, pressed or visited (`input`, before its {{variables}}
+// are substituted): App\Journey\JourneyScriptConverter turns a passed test into code with them.
+// Self-repair: in script mode with `heal` > 0, an action on an element that fails sends an "observe" event
+// with `heal: {action, selector, error}`; the server answers with an action of the AI on an element of the
+// page, which is then done in its place with the script's own value (step marked `healed`), or "end".
 //   {type: "end", status: "passed"|"failed"|"error", error, storage, values: {name: value}}
 // The values (read on the last page as `extract` asks, or handed on by the script's keep(name, value))
 // go to the next steps of a scenario, in memory only: like the session, they are not masked.
@@ -37,6 +45,10 @@ const VIEWPORT = { width: 1280, height: 720 };
 /** The values a journey hands on to the next steps of its scenario: how many, and how long each. */
 const MAX_KEPT = 10;
 const MAX_VALUE = 4096;
+/** Actions on an element that the AI may repair, in script mode. */
+const HEALABLE = ['click', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'waitFor'];
+/** Failures that another element would not fix. */
+const NOT_HEALABLE = /^(too_many_steps|navigation_refused|unknown_variable|unknown_action|timeout)/;
 /** Actions that change the page: each one is a step, with a screenshot. */
 const STEP_ACTIONS = ['goto', 'click', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'waitFor', 'wait', 'scroll', 'back'];
 
@@ -62,6 +74,8 @@ const page = Object.freeze({
   hover: (selector) => __call("hover", [String(selector)]),
   waitFor: (selector) => __call("waitFor", [String(selector)]),
   wait: (ms) => __call("wait", [Number(ms)]),
+  scroll: (direction) => __call("scroll", [direction === "up" ? "up" : "down"]),
+  back: () => __call("back", []),
   text: (selector) => __call("text", [String(selector)]),
   value: (selector) => __call("value", [String(selector)]),
   attr: (selector, name) => __call("attr", [String(selector), String(name)]),
@@ -153,6 +167,8 @@ class Journey {
     this.recorded = false;
     /** The values handed on by keep(), by name. */
     this.kept = {};
+    /** Repairs left, see heal(). */
+    this.heals = Math.max(0, Number(config.heal) || 0);
   }
 
   /** The values the scenario asks for, read on the page as it is now, then those kept. */
@@ -218,9 +234,10 @@ class Journey {
     }
   }
 
-  async step(action, target, value, passed, error, note = null) {
+  async step(action, target, value, passed, error, note = null, extra = {}) {
     this.index += 1;
     emit({
+      ...extra,
       type: 'step',
       index: this.index,
       action,
@@ -345,6 +362,11 @@ class Journey {
     try {
       [target, value] = await this.perform(action, args);
     } catch (error) {
+      if (await this.heal(action, args, error)) {
+        this.recorded = false;
+
+        return null;
+      }
       // Recorded here, with the page as it is: the script stops on it unless it catches it.
       await this.step(action, action === 'wait' ? null : args[0] ?? null, null, false, errorMessage(error));
       this.recorded = true;
@@ -356,8 +378,104 @@ class Journey {
     return null;
   }
 
+  /**
+   * Asks the AI for the element to use in place of the one the script named, when the action failed on it:
+   * done with the script's own value, then recorded as repaired. False when it cannot be repaired.
+   */
+  async heal(action, args, error) {
+    const message = errorMessage(error);
+    if (this.heals <= 0 || !HEALABLE.includes(action) || NOT_HEALABLE.test(message)) {
+      return false;
+    }
+    this.heals -= 1;
+    const selector = String(args[0] ?? '');
+    await this.observe({ heal: { action, selector: shorten(selector, 200), error: message } });
+    const command = await nextLine();
+    const id = Number.isInteger(command?.id) ? command.id : null;
+    if (command === null || command.action === 'end' || id === null) {
+      return false;
+    }
+    const replacement = `[data-cs-id="${id}"]`;
+    const stable = await this.stableSelector(id);
+    try {
+      // The script's value, never the AI's: only the element changes.
+      const [, value] = await this.perform(action, [replacement, ...args.slice(1)]);
+      await this.step(action, command.label ? shorten(command.label, 80) : stable, value, true, null,
+        typeof command.note === 'string' ? command.note : null, { selector: stable, healed: shorten(selector, 200) });
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * A selector of the element numbered `id` that still finds it on a later visit, unlike the number:
+   * a test id, an id, a name, a label or its text when one alone matches, else its path from the nearest
+   * ancestor with an id. Null when the element is gone.
+   */
+  async stableSelector(id) {
+    try {
+      return await this.page.evaluate((number) => {
+        const element = document.querySelector(`[data-cs-id="${number}"]`);
+        if (element === null) {
+          return null;
+        }
+        const unique = (selector) => {
+          try {
+            return document.querySelectorAll(selector).length === 1;
+          } catch {
+            return false;
+          }
+        };
+        const quote = (value) => JSON.stringify(String(value));
+        const tag = element.tagName.toLowerCase();
+        // Generated ids (long numbers, hashes) change from one visit to the next.
+        const stableValue = (value) => typeof value === 'string' && value !== '' && value.length <= 80
+          && !/\d{4,}|[0-9a-f]{8,}|^:r|^ember|^react|^mui-/i.test(value);
+        for (const name of ['data-testid', 'data-test', 'data-cy', 'data-qa']) {
+          const value = element.getAttribute(name);
+          if (stableValue(value) && unique(`[${name}=${quote(value)}]`)) {
+            return `[${name}=${quote(value)}]`;
+          }
+        }
+        if (stableValue(element.id) && unique(`#${CSS.escape(element.id)}`)) {
+          return `#${CSS.escape(element.id)}`;
+        }
+        for (const name of ['name', 'aria-label', 'placeholder', 'title', 'href', 'value']) {
+          const value = element.getAttribute(name);
+          if (stableValue(value) && !(name === 'value' && tag !== 'input' && tag !== 'button') && unique(`${tag}[${name}=${quote(value)}]`)) {
+            return `${tag}[${name}=${quote(value)}]`;
+          }
+        }
+        const text = String(element.innerText ?? '').replace(/\s+/g, ' ').trim();
+        if (text !== '' && text.length <= 60) {
+          const same = [...document.querySelectorAll(tag)].filter((other) => String(other.innerText ?? '').replace(/\s+/g, ' ').trim() === text);
+          if (same.length === 1) {
+            // Playwright's exact text match.
+            return `${tag}:text-is(${quote(text)})`;
+          }
+        }
+        const steps = [];
+        for (let node = element; node !== null && node !== document.documentElement; node = node.parentElement) {
+          if (node !== element && stableValue(node.id) && unique(`#${CSS.escape(node.id)}`)) {
+            steps.unshift(`#${CSS.escape(node.id)}`);
+            break;
+          }
+          const name = node.tagName.toLowerCase();
+          const siblings = node.parentElement === null ? [] : [...node.parentElement.children].filter((other) => other.tagName === node.tagName);
+          steps.unshift(siblings.length > 1 ? `${name}:nth-of-type(${siblings.indexOf(node) + 1})` : name);
+        }
+
+        return steps.join(' > ');
+      }, id);
+    } catch {
+      return null;
+    }
+  }
+
   /** The page as the AI sees it: visible text and numbered interactive elements. */
-  async observe() {
+  async observe(extra = {}) {
     const state = await this.page.evaluate(({ maxElements, maxText }) => {
       const visible = (element) => {
         const box = element.getBoundingClientRect();
@@ -406,7 +524,7 @@ class Journey {
       return { text: String(document.body?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, maxText), elements };
     }, { maxElements: MAX_ELEMENTS, maxText: MAX_PAGE_TEXT });
 
-    emit({ type: 'observe', url: this.page.url(), title: await this.page.title().catch(() => ''), ...state });
+    emit({ type: 'observe', url: this.page.url(), title: await this.page.title().catch(() => ''), ...state, ...extra });
   }
 }
 
@@ -484,13 +602,21 @@ const runAgent = async (journey) => {
       select: [selector, String(command.value ?? '')],
     }[command.action] ?? [selector];
     const label = command.label ? shorten(command.label, 80) : null;
+    // Read before acting: a click may leave the page. What the AI typed is kept with its {{variables}}.
+    const extra = {
+      selector: id === null ? null : await journey.stableSelector(id),
+      input: { goto: command.url, fill: command.value, select: command.value, press: command.key, scroll: command.direction, wait: command.ms }[command.action] ?? null,
+    };
+    if (extra.input !== null && extra.input !== undefined) {
+      extra.input = String(extra.input).slice(0, 1000);
+    }
     try {
       journey.checkSteps();
       if (!STEP_ACTIONS.includes(command.action) || (args[0] === null && !['back'].includes(command.action))) {
         throw new Error(`unknown_action: ${command.action}`);
       }
       const [target, value] = await journey.perform(command.action, args);
-      await journey.step(command.action, label ?? target, value, true, null, note);
+      await journey.step(command.action, label ?? target, value, true, null, note, extra);
     } catch (error) {
       const message = errorMessage(error);
       if (message === 'too_many_steps') {

@@ -244,9 +244,18 @@ class WebJourneyRun
     return $this->error;
   }
 
-  /** @return list<array{index: int, action: string, target: ?string, value: ?string, note: ?string, passed: bool, error: ?string, url: ?string, title: ?string, screenshot: bool}> */
+  /**
+   * @return list<array{index: int, action: string, target: ?string, value: ?string, note: ?string, passed: bool, error: ?string, url: ?string,
+   *   title: ?string, screenshot: bool, selector?: ?string, input?: ?string, healed?: ?string}>
+   */
   public function getSteps(): array
   {
     return $this->steps;
+  }
+
+  /** The steps the AI repaired, see WebJourney::isSelfHeal(). */
+  public function getHealedCount(): int
+  {
+    return count(array_filter($this->steps, static fn (array $step): bool => ($step['healed'] ?? null) !== null));
   }
 }

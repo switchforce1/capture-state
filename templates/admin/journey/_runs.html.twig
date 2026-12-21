@@ -17,6 +17,7 @@
               <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'medium') }}</time>
               {{ include('admin/journey/_status.html.twig', {status: run.status}, with_context: false) }}
               {% if is_reference %}<span class="badge badge-info"><i class="fa fa-thumbtack" aria-hidden="true"></i> {{ 'journey.visual.reference'|trans }}</span>{% endif %}
+              {% if run.healedCount > 0 %}<span class="badge badge-warning" title="{{ 'journey.heal.run_title'|trans }}"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {{ 'journey.heal.run_badge'|trans({count: run.healedCount}) }}</span>{% endif %}
               {% if visual %}<span class="badge {{ visual.failed ? 'badge-warning' : 'badge-secondary' }}"><i class="fa fa-images" aria-hidden="true"></i> {{ visual.max|format_number({fraction_digit: 2}) }} %</span>{% endif %}
               <span class="cs-runs-meta">
                 {{ ('journey.mode.' ~ run.mode)|trans }}
@@ -58,6 +59,12 @@
                 </button>
               </form>
             {% endif %}
+            {% if run.journey.ai and run.mode == 'ai' and run.status == 'passed' %}
+              {# The preview of the code, see WebJourneyCrudController::convertRun(). #}
+              <a class="btn btn-sm btn-outline-primary cs-journey-convert" href="{{ path('admin_web_journey_convert', {id: run.journey.id, runId: run.id}) }}">
+                <i class="fa fa-code" aria-hidden="true"></i> {{ 'journey.convert.action'|trans }}
+              </a>
+            {% endif %}
             {% if run.status == 'queued' %}
               <p class="text-body-secondary mb-0">{{ 'journey.waiting'|trans }}</p>
             {% endif %}
@@ -71,6 +78,10 @@
                       <strong>{{ step.index }}. {{ ('journey.action.' ~ step.action)|trans }}</strong>
                       {% if step.target %}<code>{{ step.target }}</code>{% endif %}
                       {% if step.value %}<span class="cs-journey-step-value">→ {{ step.value }}</span>{% endif %}
+                      {% if step.healed|default(null) %}
+                        <p class="cs-journey-step-healed"><span class="badge badge-warning"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {{ 'journey.heal.step_badge'|trans }}</span>
+                          {{ 'journey.heal.step_detail'|trans }} <code>{{ step.healed }}</code>{% if step.selector|default(null) %} → <code>{{ step.selector }}</code>{% endif %}</p>
+                      {% endif %}
                       {% if step.note %}<p class="cs-journey-step-note">{{ step.note }}</p>{% endif %}
                       {% if step.error %}<p class="cs-journey-step-error">{{ include('admin/journey/_error.html.twig', {error: step.error}, with_context: false) }}</p>{% endif %}
                       {% if step.url %}<p class="cs-journey-step-url" title="{{ step.title }}">{{ step.url }}</p>{% endif %}
