@@ -1834,11 +1834,27 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 [data-scenario-for][hidden] {
   display: none !important;
 }
-.cs-scenario-step-fields > div {
+/* The rows of a step: its kind and what it runs, then its name and the values it hands on.
+   EasyAdmin wraps each row in a column followed by a spacer. */
+.cs-scenario-step-fields > .form-widget-compound > div > .flex-fill,
+.cs-scenario-step-fields > .form-widget-compound > div > div:has(> [data-scenario-for][hidden]) {
+  display: none;
+}
+.cs-scenario-step-fields > .form-widget-compound > div {
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 2fr);
   gap: 0 1rem;
   align-items: start;
+}
+@media (max-width: 768px) {
+  .cs-scenario-step-fields > .form-widget-compound > div { grid-template-columns: 1fr; }
+}
+.cs-scenario-extractions .form-help span {
+  display: block;
+  margin-top: .25rem;
+}
+.cs-scenario-values code {
+  margin-inline-start: .25rem;
 }
 .cs-scenario-step .cs-scenario-kind .form-check {
   display: inline-block;

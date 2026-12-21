@@ -48,9 +48,14 @@ final class JourneyTester
    *
    * @param array<string, mixed>|null $session in a scenario with a shared session, the browser session the test starts
    *                                           with, replaced by the one it ends with; see JourneyRunner::run()
+   * @param array<string, string> $handed      in a scenario, the values the previous steps handed on, by variable
+   * @param list<array{name: string, from: string, path: ?string}> $extractions in a scenario, what to read on the
+   *                                           last page
+   * @param array<string, string>|null $values set to the values read, by name, when the runner ended; never stored
    */
-  public function test(WebJourneyRun $run, ?array &$session = null): void
+  public function test(WebJourneyRun $run, ?array &$session = null, array $handed = [], array $extractions = [], ?array &$values = null): void
   {
+    $values = [];
     $journey = $run->getJourney();
     $run->start($this->clock->now());
     $this->entityManager->flush();
@@ -60,7 +65,7 @@ final class JourneyTester
       $verdict = null;
       if ($journey->isAi()) {
         $connector = $this->connector($journey);
-        $decide = function (array $page) use ($run, $journey, $connector, &$verdict): array {
+        $decide = function (array $page) use ($run, $journey, $connector, $handed, &$verdict): array {
           $taken = count($run->getSteps()) - 1;
           if ($taken >= JourneyRunner::MAX_AGENT_STEPS) {
             $verdict = [WebJourneyRun::STATUS_FAILED, 'journey.error.too_many_steps', null];
@@ -78,7 +83,7 @@ final class JourneyTester
               JourneyRunner::MAX_AGENT_STEPS - $taken,
               $run->getLocale(),
               // Names only: the runner substitutes the values, secrets included.
-              array_keys($journey->getSource()?->getSourceGroup()?->getDefaultEnvironment()?->values() ?? []),
+              array_merge(array_keys($handed), array_keys($journey->getSource()?->getSourceGroup()?->getDefaultEnvironment()?->values() ?? [])),
             );
           } catch (InvalidAgentAnswer) {
             $verdict = [WebJourneyRun::STATUS_ERROR, 'journey.error.ai_invalid_answer', null];
@@ -105,7 +110,10 @@ final class JourneyTester
         $decide,
         $session,
         fn (): bool => $this->runs->isStopRequested((int) $run->getId()),
+        $handed,
+        $extractions,
       );
+      $values = $result['values'] ?? [];
       if ($session !== null) {
         $session = $result['session'] ?? $session;
       }

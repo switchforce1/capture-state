@@ -29,32 +29,34 @@ final class EnvironmentResolver
   }
 
   /**
-   * @throws UserRuntimeException for a variable the environment does not define, or a
-   *                              variable used while no environment applies: never sent as it is
+   * @param array<string, string> $handed values handed on by the previous steps of a scenario,
+   *                                    {{steps.<step>.<name>}}: masked like secrets, see mask()
+   *
+   * @throws UserRuntimeException for a variable the environment does not define, a value no
+   *                              previous step handed on, or a variable used while no environment
+   *                              applies: never sent as it is
    */
-  public function request(Source $source, ?Environment $chosen = null): SourceRequest
+  public function request(Source $source, ?Environment $chosen = null, array $handed = []): SourceRequest
   {
     $environment = $this->environmentFor($source, $chosen);
-    $values = $environment?->values();
+    $values = $handed + ($environment?->values() ?? []);
     $label = (string) $source->getLabel();
-    if ($environment === null) {
-      foreach ([$source->getUrl(), $source->getHeaders(), $source->getCookies(), $source->getQuery(), $source->getBody(), $source->getOptions()] as $part) {
-        $variable = self::variablesIn($part)[0] ?? null;
-        if ($variable !== null) {
-          throw new UserRuntimeException('environment.error.no_environment', ['variable' => $variable, 'name' => $label]);
-        }
-      }
-    }
-    $text = fn (?string $value): ?string => $value === null || $values === null ? $value : self::substitute($value, $values, $label, $environment);
+    $text = fn (?string $value): ?string => $value === null ? $value : self::substitute($value, $values, $label, $environment);
     $json = function (?string $value) use ($values, $label, $environment): ?string {
-      if ($value === null || $values === null || trim($value) === '' || preg_match(self::PATTERN, $value) !== 1) {
+      if ($value === null || trim($value) === '' || preg_match(self::PATTERN, $value) !== 1) {
         return $value;
       }
       try {
         // Objects stay objects, empty ones included.
         $decoded = json_decode($value, false, 512, JSON_THROW_ON_ERROR);
       } catch (\JsonException) {
-        // Reported as it is by the capture, like without variables.
+        // Reported as it is by the capture, like without variables; but never sent with one.
+        foreach (self::variablesIn($value) as $variable) {
+          if (!array_key_exists($variable, $values)) {
+            self::substitute('{{'.$variable.'}}', $values, $label, $environment);
+          }
+        }
+
         return $value;
       }
 
@@ -70,6 +72,7 @@ final class EnvironmentResolver
       $text($source->getBody()),
       $json($source->getOptions()),
       $environment,
+      $handed,
     );
   }
 
@@ -81,6 +84,13 @@ final class EnvironmentResolver
   public static function substitute(string $text, array $values, string $source = '', ?Environment $environment = null): string
   {
     return (string) preg_replace_callback(self::PATTERN, static function (array $match) use ($values, $source, $environment): string {
+      if (!array_key_exists($match[1], $values) && str_starts_with($match[1], 'steps.')) {
+        // Outside a scenario, or after a step that did not hand it on.
+        throw new UserRuntimeException('scenario.error.unknown_value', ['variable' => $match[1], 'name' => $source]);
+      }
+      if (!array_key_exists($match[1], $values) && $environment === null) {
+        throw new UserRuntimeException('environment.error.no_environment', ['variable' => $match[1], 'name' => $source]);
+      }
       if (!array_key_exists($match[1], $values)) {
         throw new UserRuntimeException('environment.error.unknown_variable', [
           'variable' => $match[1],
@@ -104,12 +114,15 @@ final class EnvironmentResolver
   /**
    * Replaces the secret values of these environments by {{name}}: for whatever
    * leaves the application towards an AI or a log, a captured page echoing a token included.
+   * An array holds values by variable, such as those a scenario's steps hand on.
+   *
+   * @param Environment|array<string, string>|null ...$environments
    */
-  public static function mask(string $text, ?Environment ...$environments): string
+  public static function mask(string $text, Environment|array|null ...$environments): string
   {
     $secrets = [];
     foreach ($environments as $environment) {
-      foreach ($environment?->getSecrets() ?? [] as $name => $value) {
+      foreach ((is_array($environment) ? $environment : $environment?->getSecrets()) ?? [] as $name => $value) {
         if (mb_strlen($value) >= self::MIN_MASKED_LENGTH) {
           $secrets[$value] = '{{'.$name.'}}';
         }

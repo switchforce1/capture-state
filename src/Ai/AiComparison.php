@@ -154,16 +154,23 @@ final class AiComparison
       $response = $exception->getResponse();
       $status = $response->getStatusCode();
       try {
-        $error = $response->toArray(false)['error'] ?? [];
+        // Gemini wraps its error in a list and names the cause in its details.
+        $data = $response->toArray(false);
+        $error = $data['error'] ?? $data[0]['error'] ?? [];
         $code = $error['code'] ?? $error['type'] ?? null;
+        $reasons = array_column(is_array($error['details'] ?? null) ? $error['details'] : [], 'reason');
+        // Gemini refuses a malformed model name with a 400 that only its message explains.
+        $badModel = $status === 400 && is_string($error['message'] ?? null) && str_contains($error['message'], 'model name');
       } catch (ExceptionInterface) {
         $code = null;
+        $reasons = [];
+        $badModel = false;
       }
 
       [$key, $parameters] = match (true) {
-        $status === 401 => ['error.ai_key_refused', []],
+        $status === 401 || in_array('API_KEY_INVALID', $reasons, true) => ['error.ai_key_refused', []],
         $status === 403 => ['error.ai_access_refused', []],
-        $status === 404 || $code === 'model_not_found' => ['error.ai_model_not_found', ['model' => $model]],
+        $status === 404 || $badModel || $code === 'model_not_found' => ['error.ai_model_not_found', ['model' => $model]],
         $status === 402 || in_array($code, ['insufficient_quota', 'credit_balance_exhausted'], true) => ['error.ai_quota', []],
         $status === 429 => ['error.ai_rate_limited', []],
         $status >= 500 => ['error.ai_unavailable', ['status' => $status]],

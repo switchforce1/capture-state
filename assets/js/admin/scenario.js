@@ -1,6 +1,7 @@
 // Scenarios (ScenarioCrudController).
-// - Form: each step shows the field of its kind, a journey or a source; the
-//   warning of the shared session stands out while the box is ticked.
+// - Form: each step shows the field of its kind, a journey or a source, and
+//   examples of the values it may hand on; the warning of the shared session
+//   stands out while the box is ticked.
 // - Detail page: while a run waits or runs, its steps appear as they end; the
 //   block is fetched again until no badge is live.
 
@@ -18,6 +19,11 @@ const initForm = (form) => {
             step.querySelectorAll('[data-scenario-for]').forEach((row) => {
                 row.hidden = row.dataset.scenarioFor !== kind?.value;
             });
+            // What a step hands on is read differently from a capture and from a journey.
+            const extractions = step.querySelector('[data-cs-extractions]');
+            if (extractions) {
+                extractions.placeholder = kind?.value === 'capture' ? extractions.dataset.placeholderCapture : extractions.dataset.placeholderJourney;
+            }
         });
         if (shared) {
             shared.classList.toggle('is-on', shared.querySelector('input[type="checkbox"]')?.checked === true);

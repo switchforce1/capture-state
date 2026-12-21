@@ -8,6 +8,7 @@ enum AiProvider: string
   case Claude = 'claude';
   case Grok = 'grok';
   case DeepSeek = 'deepseek';
+  case Gemini = 'gemini';
 
   public function label(): string
   {
@@ -16,6 +17,7 @@ enum AiProvider: string
       self::Claude => 'Claude (Anthropic)',
       self::Grok => 'Grok (xAI)',
       self::DeepSeek => 'DeepSeek',
+      self::Gemini => 'Gemini (Google)',
     };
   }
 
@@ -26,6 +28,8 @@ enum AiProvider: string
       self::Claude => 'https://api.anthropic.com/v1/messages',
       self::Grok => 'https://api.x.ai/v1/chat/completions',
       self::DeepSeek => 'https://api.deepseek.com/chat/completions',
+      // Gemini's OpenAI-compatible endpoint: same request and answer as the chat completions above.
+      self::Gemini => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     };
   }
 }
