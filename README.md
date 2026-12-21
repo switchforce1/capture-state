@@ -61,6 +61,17 @@ Une capture (bouton **Capturer**, collections, planifications, scénarios, API, 
 
 En développement, `CAPTURE_ALLOWED_HOSTS` (dans `.env.local`) autorise malgré tout des hôtes, des IP ou des sous-réseaux, séparés par des virgules, par exemple `CAPTURE_ALLOWED_HOSTS=host.docker.internal,nginx,172.16.0.0/12`. Un nom d’hôte autorise les adresses qu’il désigne au moment de la requête. Laissez la variable vide en production.
 
+### Exceptions réseau d’une organisation
+
+Le propriétaire d’une organisation peut ouvrir quelques adresses internes à ses captures, depuis la fiche de l’organisation (**Exceptions réseau**) : hôtes, IP ou sous-réseaux CIDR, une entrée par ligne, au plus 20. Comme n’importe qui peut créer une organisation, l’exploitant fixe un plafond : `CAPTURE_ORGANIZATION_RANGES` (CIDR séparés par des virgules, par exemple `CAPTURE_ORGANIZATION_RANGES=10.20.0.0/16`). Vide par défaut, la fonction est alors désactivée. Une IP ou un sous-réseau doit être compris dans une de ces plages. Un nom d’hôte est vérifié à chaque requête, et seules ses adresses comprises dans une plage passent. La boucle locale, le link-local (dont `169.254.169.254`) et les métadonnées cloud restent toujours refusés. N’incluez jamais dans le plafond les réseaux de l’application elle-même (base de données, pgAdmin, navigateur).
+
+Les exceptions s’appliquent :
+
+- aux captures des sources des collections de l’organisation : bouton **Capturer**, **Tester l’endpoint**, planifications, scénarios, API et MCP ;
+- aux webhooks (Slack, Teams, Discord, webhook signé) des canaux de notification de ses membres : propriétaire, membres directs et membres de ses équipes.
+
+Une entrée qui sort des plages (si l’exploitant les réduit) reste affichée comme inactive et ne s’applique plus. Les options d’une source ne peuvent pas apporter d’exception.
+
 ## Secrets des sources
 
 Les en-têtes, cookies, paramètres, corps et options des sources sont chiffrés en base (type Doctrine `encrypted_text`) avec la clé `AI_CONNECTOR_KEY`, la même que celle des clés IA : une sauvegarde (dossier `backups/`, `pg_dump`) ne les montre pas en clair. L’application les déchiffre à la lecture ; captures, tests d’endpoint, parcours et scénarios fonctionnent comme avant, et l’API comme le MCP n’en exposent toujours aucune valeur.

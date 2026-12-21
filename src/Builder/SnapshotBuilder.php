@@ -116,6 +116,9 @@ class SnapshotBuilder
         if (array_key_exists('proxy', $options)) {
             throw new UserRuntimeException('error.option_forbidden', ['option' => 'proxy']);
         }
+        // The network exceptions of the collection's organization, never the source's own options.
+        $options['extra'] = (is_array($options['extra'] ?? null) ? $options['extra'] : []);
+        $options['extra'][CaptureHttpClient::EXCEPTIONS] = $source->getSourceGroup()?->getOrganization()?->getNetworkExceptions() ?? [];
 
         $headers = $this->decodeObject($request->headers, 'headers');
         if ($headers !== []) {
