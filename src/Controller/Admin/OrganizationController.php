@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Audit\AuditLog;
 use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
 use App\Http\NetworkExceptions;
+use App\Organization\OrganizationRoles;
 use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,8 +27,11 @@ final class OrganizationController extends AbstractController
 {
   use TranslatesMessages;
 
-  public function __construct(private readonly EntityManagerInterface $entityManager)
-  {
+  public function __construct(
+    private readonly EntityManagerInterface $entityManager,
+    private readonly OrganizationRoles $roles,
+    private readonly AuditLog $audit,
+  ) {
   }
 
   /** The organization list moved to the EasyAdmin CRUD; keep old links working. */
@@ -66,14 +71,20 @@ final class OrganizationController extends AbstractController
     return $this->changeMembership($request, $user, $this->findManagedOrganization($id, $user));
   }
 
+  /**
+   * Adds a member with a role (editor by default), removes one, or changes a member's role:
+   * by the owner or an admin of the organization, recorded in the audit log.
+   */
   private function changeMembership(Request $request, User $user, Organization|Team $target): Response
   {
     $operation = $request->request->getString('operation');
-    if (!in_array($operation, ['add', 'remove'], true)) {
+    $role = $request->request->getString('role', OrganizationRoles::EDITOR);
+    if (!in_array($operation, ['add', 'remove', 'role'], true) || !OrganizationRoles::isValid($role)) {
       throw new BadRequestHttpException();
     }
+    $organization = $target instanceof Team ? $target->getOrganization() : $target;
 
-    $this->entityManager->wrapInTransaction(function () use ($target, $request, $user, $operation): void {
+    $this->entityManager->wrapInTransaction(function () use ($target, $request, $user, $operation, $role, $organization): void {
       $this->entityManager->lock($target, LockMode::PESSIMISTIC_WRITE);
       $member = $this->entityManager->getRepository(User::class)
         ->findOneBy(['email' => User::normalizeEmail($request->request->getString('email'))]);
@@ -82,16 +93,28 @@ final class OrganizationController extends AbstractController
         return;
       }
 
-      if ($member === $user) {
+      if ($member === $organization->getOwner() || ($member === $user && $operation !== 'role')) {
         $this->flash('info', 'flash.owner_has_access');
         return;
       }
+      $scope = ['scope' => $target instanceof Team ? 'team' : 'organization', 'team' => $target instanceof Team ? $target->getName() : null];
 
       if ($operation === 'add') {
         $target->addMember($member);
+        $this->entityManager->flush();
+        $this->roles->setRole($target, $member, $role);
+        $this->audit->record(AuditLog::MEMBER_ADDED, 'user', $member->getId(), $member->getUserIdentifier(), $organization, $scope + ['role' => $role]);
         $this->flash('success', 'flash.member_added');
+      } elseif ($operation === 'role') {
+        if (!$this->roles->setRole($target, $member, $role)) {
+          $this->flash('warning', 'flash.no_such_account');
+          return;
+        }
+        $this->audit->record(AuditLog::MEMBER_ROLE, 'user', $member->getId(), $member->getUserIdentifier(), $organization, $scope + ['role' => $role]);
+        $this->flash('success', 'organization.flash.role_changed', ['email' => $member->getUserIdentifier(), 'role' => $this->trans('organization.role.'.$role)]);
       } else {
         $target->removeMember($member);
+        $this->audit->record(AuditLog::MEMBER_REMOVED, 'user', $member->getId(), $member->getUserIdentifier(), $organization, $scope);
         $this->flash('success', 'flash.member_removed');
       }
     });
@@ -154,7 +177,8 @@ final class OrganizationController extends AbstractController
   #[IsCsrfTokenValid('organization_network')]
   public function updateNetworkExceptions(int $id, Request $request, #[CurrentUser] User $user, NetworkExceptions $exceptions): Response
   {
-    $organization = $this->findManagedOrganization($id, $user);
+    // Its owner only: what the network lets through is the owner's responsibility, not an admin's.
+    $organization = $this->entityManager->getRepository(Organization::class)->findOneBy(['id' => $id, 'owner' => $user]) ?? throw $this->createNotFoundException();
     $entries = NetworkExceptions::parse($request->request->getString('entries'));
     if (count($entries) > NetworkExceptions::MAX_ENTRIES) {
       $this->flash('danger', 'network_exception.error.too_many', ['max' => NetworkExceptions::MAX_ENTRIES]);
@@ -180,11 +204,11 @@ final class OrganizationController extends AbstractController
     return $this->redirectToRoute('admin_organization_detail', ['entityId' => $organization->getId()]);
   }
 
+  /** Its owner, or a member given the admin role. */
   private function findManagedOrganization(int $id, User $user): Organization
   {
-    $organization = $this->entityManager->getRepository(Organization::class)
-      ->findOneBy(['id' => $id, 'owner' => $user]);
-    if ($organization === null) {
+    $organization = $this->entityManager->getRepository(Organization::class)->find($id);
+    if ($organization === null || !$this->roles->isAdmin($user, $organization)) {
       throw $this->createNotFoundException();
     }
 
@@ -194,7 +218,7 @@ final class OrganizationController extends AbstractController
   private function findManagedTeam(int $id, User $user): Team
   {
     $team = $this->entityManager->getRepository(Team::class)->find($id);
-    if ($team === null || $team->getOrganization()->getOwner() !== $user) {
+    if ($team === null || !$this->roles->isAdmin($user, $team->getOrganization())) {
       throw $this->createNotFoundException();
     }
 

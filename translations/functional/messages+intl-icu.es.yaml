@@ -264,6 +264,17 @@ organization:
   not_in_any_team: 'No forma parte de ningún grupo de esta organización.'
   new_team: 'Nuevo grupo'
 
+  role_label: 'Rol'
+  role_help: 'Solo lectura: ve sin modificar ni lanzar nada. Editor: modifica y captura. Administrador: también gestiona los miembros, los grupos y los roles, y lee el registro de auditoría.'
+  change_role: 'Cambiar el rol de'
+  role:
+    viewer: 'Solo lectura'
+    editor: 'Editor'
+    admin: 'Administrador'
+  flash:
+    role_changed: '{email} tiene ahora el rol {role}.'
+  error:
+    read_only: 'Su rol en «{name}» es de solo lectura: no puede modificar ni lanzar nada allí.'
 snapshot:
   content: 'Contenido de la captura'
   no_content: 'No hay contenido guardado para esta captura.'
@@ -1263,3 +1274,50 @@ ai_usage:
     schedule_limit_help: "Tokens que sus llamadas a la IA (análisis, verificaciones en lenguaje natural, recorridos) pueden consumir por mes natural. Más allá, se suspenden hasta el mes siguiente. Vea el <a href=\"{url}\">consumo de IA</a>."
   error:
     schedule_limit: "Límite de IA de la planificación alcanzado este mes ({used, number} de {limit, number} tokens): llamada a la IA suspendida."
+
+audit:
+  title: 'Registro de auditoría'
+  intro: 'Los cambios de fuentes, colecciones y planificaciones, los tokens de acceso, los miembros y roles y la autenticación en dos pasos: los de las organizaciones que administra, y los suyos. Los valores nunca se guardan, solo los nombres de los campos modificados. Se conserva un año.'
+  intro_own: 'Sus propios cambios: fuentes, colecciones, planificaciones, tokens de acceso y autenticación en dos pasos. Los administradores de una organización también ven los de sus miembros. Se conserva un año.'
+  all: 'Todas'
+  filter: 'Filtrar'
+  empty: 'Todavía no hay entradas.'
+  date: 'Fecha'
+  actor: 'Por'
+  action: 'Acción'
+  subject: 'Objeto'
+  details: 'Detalles'
+  via: 'Desde'
+  fields: 'Campos: {fields}'
+  pages: 'Páginas del registro'
+  page: 'Página {page} de {pages}'
+  newer: 'Más recientes'
+  older: 'Más antiguas'
+  vias:
+    admin: 'Administración'
+    api: 'API'
+    mcp: 'MCP'
+    system: 'Sistema'
+  actions:
+    source:
+      created: 'Fuente creada'
+      updated: 'Fuente modificada'
+      deleted: 'Fuente eliminada'
+    collection:
+      created: 'Colección creada'
+      updated: 'Colección modificada'
+      deleted: 'Colección eliminada'
+    schedule:
+      created: 'Planificación creada'
+      updated: 'Planificación modificada'
+      deleted: 'Planificación eliminada'
+    api_token:
+      created: 'Token de acceso creado'
+      revoked: 'Token de acceso revocado'
+    member:
+      added: 'Miembro añadido'
+      removed: 'Miembro retirado'
+      role_changed: 'Rol modificado'
+    two_factor:
+      enabled: 'Autenticación en dos pasos activada'
+      disabled: 'Autenticación en dos pasos desactivada'

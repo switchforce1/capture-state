@@ -1,0 +1,73 @@
+{# Two-factor authentication of the signed-in user, see TwoFactorController. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'two_factor.title'|trans }}{% endblock %}
+{% block main %}
+  <div class="cs-two-factor">
+    <p class="text-body-secondary">{{ 'two_factor.intro'|trans }}</p>
+
+    {% if codes %}
+      <div class="alert alert-success" role="status" data-cs-backup-codes>
+        <h2 class="h5">{{ 'two_factor.codes_title'|trans }}</h2>
+        <p>{{ 'two_factor.codes_text'|trans }}</p>
+        <ul class="cs-backup-codes font-monospace">
+          {% for code in codes %}<li>{{ code }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if enabled %}
+      <p><span class="badge badge-success">{{ 'two_factor.on'|trans }}</span> {{ 'two_factor.remaining'|trans({count: remaining}) }}</p>
+      <section class="cs-api-token-section" aria-labelledby="cs-two-factor-codes">
+        <h2 class="h5" id="cs-two-factor-codes">{{ 'two_factor.new_codes'|trans }}</h2>
+        <form method="post" action="{{ path('admin_two_factor_backup_codes') }}" class="cs-api-token-form">
+          <input type="hidden" name="_token" value="{{ csrf_token('two_factor') }}">
+          <div>
+            <label class="form-label" for="cs-two-factor-codes-code">{{ 'two_factor.app_code'|trans }}</label>
+            <input id="cs-two-factor-codes-code" class="form-control font-monospace" name="code" required autocomplete="one-time-code" inputmode="numeric" maxlength="6">
+          </div>
+          <div class="cs-api-token-submit"><button type="submit" class="btn btn-secondary">{{ 'two_factor.new_codes'|trans }}</button></div>
+        </form>
+      </section>
+      <section class="cs-api-token-section" aria-labelledby="cs-two-factor-off">
+        <h2 class="h5" id="cs-two-factor-off">{{ 'two_factor.disable'|trans }}</h2>
+        <form method="post" action="{{ path('admin_two_factor_disable') }}" class="cs-api-token-form">
+          <input type="hidden" name="_token" value="{{ csrf_token('two_factor') }}">
+          <div>
+            <label class="form-label" for="cs-two-factor-off-code">{{ 'two_factor.app_or_backup_code'|trans }}</label>
+            <input id="cs-two-factor-off-code" class="form-control font-monospace" name="code" required autocomplete="one-time-code" maxlength="20">
+          </div>
+          <div class="cs-api-token-submit"><button type="submit" class="btn btn-danger">{{ 'two_factor.disable'|trans }}</button></div>
+        </form>
+      </section>
+    {% elseif setup %}
+      <section class="cs-api-token-section" aria-labelledby="cs-two-factor-setup">
+        <h2 class="h5" id="cs-two-factor-setup">{{ 'two_factor.setup_title'|trans }}</h2>
+        <ol>
+          <li>{{ 'two_factor.setup_scan'|trans }}</li>
+          <li>{{ 'two_factor.setup_confirm'|trans }}</li>
+        </ol>
+        <img src="{{ setup.qr }}" width="220" height="220" alt="{{ 'two_factor.qr_alt'|trans }}" class="cs-two-factor-qr">
+        <p>{{ 'two_factor.secret'|trans }} <code data-cs-totp-secret>{{ setup.secret }}</code></p>
+        <form method="post" action="{{ path('admin_two_factor_confirm') }}" class="cs-api-token-form">
+          <input type="hidden" name="_token" value="{{ csrf_token('two_factor') }}">
+          <div>
+            <label class="form-label" for="cs-two-factor-confirm-code">{{ 'two_factor.app_code'|trans }}</label>
+            <input id="cs-two-factor-confirm-code" class="form-control font-monospace" name="code" required autocomplete="one-time-code" inputmode="numeric" maxlength="6" autofocus>
+          </div>
+          <div class="cs-api-token-submit"><button type="submit" class="btn btn-primary">{{ 'two_factor.enable'|trans }}</button></div>
+        </form>
+        <form method="post" action="{{ path('admin_two_factor_cancel') }}" class="mt-2">
+          <input type="hidden" name="_token" value="{{ csrf_token('two_factor') }}">
+          <button type="submit" class="btn btn-link btn-sm">{{ 'common.cancel'|trans }}</button>
+        </form>
+      </section>
+    {% else %}
+      <p><span class="badge badge-secondary">{{ 'two_factor.off'|trans }}</span></p>
+      <form method="post" action="{{ path('admin_two_factor_start') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('two_factor') }}">
+        <button type="submit" class="btn btn-primary"><i class="fa fa-shield-halved" aria-hidden="true"></i> {{ 'two_factor.start'|trans }}</button>
+      </form>
+    {% endif %}
+    <p class="text-body-secondary small mt-3">{{ 'two_factor.api_note'|trans }}</p>
+  </div>
+{% endblock %}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduler\Handler;
 
+use App\Audit\AuditLog;
 use App\Retention\CaptureRetention;
 use App\Retention\PurgeResult;
 use App\Scheduler\Message\PurgeExpiredCaptures;
@@ -18,6 +19,7 @@ final class PurgeExpiredCapturesHandler
     private readonly CaptureRetention $retention,
     private readonly ClockInterface $clock,
     private readonly LoggerInterface $logger,
+    private readonly ?AuditLog $audit = null,
   ) {
   }
 
@@ -28,6 +30,8 @@ final class PurgeExpiredCapturesHandler
       'captures' => $result->captures,
       'groups' => $result->collectionCaptures,
     ]);
+    // The audit log keeps a year, see AuditLog::RETENTION_DAYS.
+    $this->audit?->purge($this->clock->now());
 
     return $result;
   }

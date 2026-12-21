@@ -264,6 +264,17 @@ organization:
   not_in_any_team: 'You are not a member of any group in this organization.'
   new_team: 'New group'
 
+  role_label: 'Role'
+  role_help: 'Read only: sees without changing or running anything. Editor: changes and captures. Admin: also manages members, groups and roles, and reads the audit log.'
+  change_role: 'Change the role of'
+  role:
+    viewer: 'Read only'
+    editor: 'Editor'
+    admin: 'Admin'
+  flash:
+    role_changed: '{email} now has the {role} role.'
+  error:
+    read_only: 'Your role on “{name}” is read only: you cannot change or run anything there.'
 snapshot:
   content: 'Capture content'
   no_content: 'No content saved for this capture.'
@@ -1263,3 +1274,50 @@ ai_usage:
     schedule_limit_help: "Tokens its AI calls (analyses, plain-language checks, journeys) may use per calendar month. Beyond, they are suspended until the next month. See the <a href=\"{url}\">AI usage</a>."
   error:
     schedule_limit: "The schedule’s AI ceiling is reached this month ({used, number} of {limit, number} tokens): AI call suspended."
+
+audit:
+  title: 'Audit log'
+  intro: 'Changes to sources, collections and schedules, access tokens, members and roles, and two-factor authentication: those of the organizations you administer, and your own. Values are never recorded, only the names of the changed fields. Kept for a year.'
+  intro_own: 'Your own changes: sources, collections, schedules, access tokens and two-factor authentication. The admins of an organization also see those of its members. Kept for a year.'
+  all: 'All'
+  filter: 'Filter'
+  empty: 'No entry yet.'
+  date: 'Date'
+  actor: 'By'
+  action: 'Action'
+  subject: 'Subject'
+  details: 'Details'
+  via: 'Through'
+  fields: 'Fields: {fields}'
+  pages: 'Pages of the log'
+  page: 'Page {page} of {pages}'
+  newer: 'Newer'
+  older: 'Older'
+  vias:
+    admin: 'Admin'
+    api: 'API'
+    mcp: 'MCP'
+    system: 'System'
+  actions:
+    source:
+      created: 'Source created'
+      updated: 'Source changed'
+      deleted: 'Source deleted'
+    collection:
+      created: 'Collection created'
+      updated: 'Collection changed'
+      deleted: 'Collection deleted'
+    schedule:
+      created: 'Schedule created'
+      updated: 'Schedule changed'
+      deleted: 'Schedule deleted'
+    api_token:
+      created: 'Access token created'
+      revoked: 'Access token revoked'
+    member:
+      added: 'Member added'
+      removed: 'Member removed'
+      role_changed: 'Role changed'
+    two_factor:
+      enabled: 'Two-factor authentication turned on'
+      disabled: 'Two-factor authentication turned off'

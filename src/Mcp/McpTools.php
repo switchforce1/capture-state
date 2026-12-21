@@ -87,7 +87,12 @@ final class McpTools
       }
     }
 
-    return ($tool['run'])($user, $arguments);
+    try {
+      return ($tool['run'])($user, $arguments);
+    } catch (\App\Organization\ReadOnlyException $error) {
+      // A viewer's change: a tool error the assistant can tell, like any refusal.
+      throw new ApiException(403, 'read_only', 'organization.error.read_only', ['name' => $error->collection ?? '-']);
+    }
   }
 
   /** @return array<string, array{title: string, description: string, properties: array<string, mixed>, required?: list<string>, readOnly: bool, idempotent?: bool, destructive?: bool, openWorld?: bool, run: \Closure}> */

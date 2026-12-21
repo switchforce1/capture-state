@@ -201,3 +201,16 @@ textarea {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Leaving the second step of the login (templates/security/two_factor.html.twig): a link, not a second button. */
+.account-footer .account-link {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #283da8;
+  font-size: .9rem;
+  text-decoration: underline;
+}
+.account-footer .account-link:hover { background: none; }

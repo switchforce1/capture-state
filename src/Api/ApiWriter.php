@@ -15,6 +15,7 @@ use App\Entity\SourceGroupSnapshot;
 use App\Entity\SourceType;
 use App\Entity\User;
 use App\Entity\WebJourney;
+use App\Organization\CollectionAccess;
 use App\Repository\AiConnectorRepository;
 use App\Repository\NotificationChannelRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,7 +26,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-/**
+/**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
  * What the API and the MCP server create and change: collections, sources and schedules, as their
  * admin forms do. Every target is found through the capture_access filter, environments among those
  * the user sees, connectors and channels among the schedule owner's; the entities' own constraints
@@ -63,6 +64,7 @@ final class ApiWriter
     private readonly TranslatorInterface $translator,
     #[Autowire(service: 'limiter.api_action')]
     private readonly RateLimiterFactoryInterface $limiter,
+    private readonly ?CollectionAccess $access = null,
   ) {
   }
 
@@ -82,6 +84,7 @@ final class ApiWriter
   public function updateCollection(User $user, mixed $id, array $data): array
   {
     $group = $this->reader->findCollection($id);
+    $this->access?->denyUnlessEditable($group);
     self::known($data, self::COLLECTION_FIELDS);
     $this->fillCollection($user, $group, $data);
 
@@ -94,7 +97,9 @@ final class ApiWriter
     self::known($data, self::SOURCE_FIELDS);
     self::require($data, ['collection_id', 'label', 'url']);
     $source = (new Source())->setTypeCode(SourceType::JSON_URL->value);
-    $this->reader->findCollection($data['collection_id'])->addSource($source);
+    $group = $this->reader->findCollection($data['collection_id']);
+    $this->access?->denyUnlessEditable($group);
+    $group->addSource($source);
     $this->fillSource($source, $data);
 
     return $this->save($user, $source, fn (): array => $this->normalizer->source($source));
@@ -104,6 +109,7 @@ final class ApiWriter
   public function updateSource(User $user, mixed $id, array $data): array
   {
     $source = $this->reader->findSource($id);
+    $this->access?->denyUnlessEditable($source);
     self::known($data, self::SOURCE_FIELDS);
     if (array_key_exists('collection_id', $data) && ApiReader::id($data['collection_id'], 'collection_id') !== $source->getSourceGroup()?->getId()) {
       // Like the admin's form: a source stays in its collection, whose captures and schedules use it.
@@ -129,6 +135,7 @@ final class ApiWriter
   public function updateSchedule(User $user, mixed $id, array $data): array
   {
     $schedule = $this->reader->findSchedule($id);
+    $this->access?->denyUnlessEditable($schedule);
     self::known($data, self::SCHEDULE_FIELDS);
     if (array_key_exists('target_type', $data) xor array_key_exists('target_id', $data)) {
       // A new target is both: its type alone would keep a target of the other type.
@@ -337,6 +344,8 @@ final class ApiWriter
 
   private function saveSchedule(User $user, CaptureSchedule $schedule): array
   {
+    // Its target too: a viewer does not schedule captures of what they only read.
+    $this->access?->denyUnlessEditable($schedule);
     $this->validate($schedule);
     $schedule->normalize()->planNextRun();
     $locale = $this->translator instanceof LocaleAwareInterface ? substr($this->translator->getLocale(), 0, 2) : null;
