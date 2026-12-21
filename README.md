@@ -197,6 +197,22 @@ Sur une comparaison, **Chemins modifiés** liste les chemins qui diffèrent enco
 
 Seules les différences restantes comptent : `mainData`, `revertData`, `changed` dans l’API et le MCP, les analyses IA automatiques et les questions à l’IA. Le rapport d’une planification indique combien de comparaisons gardent des différences, et le réglage de notification **En cas de problème ou de différence significative** n’alerte que dans ces cas. Après la mise à jour, appliquez la migration `Version20261230100000` et redémarrez le worker (`docker compose restart worker`).
 
+### Changements cassants
+
+Pour une source JSON, chaque calcul de comparaison compte aussi les **changements cassants** : un champ d’objet supprimé ou une valeur dont le type change (`null` compris ; entier et décimal restent un nombre). Les champs ajoutés, les valeurs modifiées et les éléments de liste qui vont et viennent sont compatibles ; le code HTTP et les en-têtes ne comptent pas, ni ce que les règles écartent. La liste des comparaisons et la fiche affichent un badge **Changement cassant** ou **Changements compatibles** ; l’API et le MCP donnent `breaking_changes` (`null` pour HTML et XML, et pour les comparaisons calculées avant cette fonction : **Recalculer la comparaison** le remplit).
+
+## Import OpenAPI et Postman
+
+Sur **Collections de sources**, **Importer** crée une collection à partir d’un document **OpenAPI 3** (3.0 ou 3.1, JSON ou YAML) ou d’une collection **Postman v2.1** (JSON), envoyé en fichier (2 Mo au plus) ou collé :
+
+- une source par opération ou requête (300 au plus), rangée dans un dossier d’après le premier tag OpenAPI ou les dossiers Postman (trois niveaux au plus) ;
+- seules les requêtes `GET` et `HEAD` sont importées, sauf si la case des autres méthodes est cochée : capturer une collection envoie toutes ses requêtes ;
+- OpenAPI : l’URL de chaque source est `{{baseUrl}}` suivie du chemin, ses paramètres de chemin deviennent des variables (`{{petId}}`), les paramètres de requête et d’en-tête obligatoires reçoivent leur exemple, ou une variable sans exemple ; le schéma de sécurité devient un en-tête (`Authorization: Bearer {{bearerAuth}}`) ou un paramètre lisant un secret ; le schéma de la réponse en succès devient le **schéma de réponse** de la source (composants suivis dans `$defs`, `nullable` et bornes exclusives 3.0 convertis) ; l’**URL de base** saisie remplace le premier serveur, obligatoire s’il n’est pas absolu ;
+- Postman : les `{{variables}}` s’écrivent comme les nôtres ; les variables de la collection, les variables de chemin (`:id`) sans valeur, l’autorisation (bearer, clé d’API, basic sans variable) et les corps (brut, formulaire, GraphQL) sont repris ;
+- l’URL de base et les variables vont dans un **nouvel environnement** au nom de la collection, son environnement par défaut ; les jetons y deviennent des secrets vides à renseigner avant de capturer.
+
+La collection appartient à celui qui l’importe ; partagez-la ensuite comme une autre. Les fichiers Swagger 2 sont refusés : convertissez-les d’abord en OpenAPI 3.
+
 ## Dossiers et menu latéral
 
 Une collection de sources range ses sources dans des **dossiers**, sur trois niveaux au plus (dossier, sous-dossier, sous-sous-dossier ; table `source_folder`, colonne `source.folder_id`). Sur la fiche de la collection, la section **Dossiers et sources** montre l’arborescence : **Nouveau dossier**, puis sur chaque dossier un sous-dossier, une source ajoutée directement dans ce dossier, le renommage ou le déplacement (sans pouvoir le mettre dans lui-même ni dépasser trois niveaux), et la suppression, qui fait remonter ses sources et sous-dossiers d’un niveau sans rien supprimer d’autre. Une source ajoutée, ouverte ou modifiée depuis l’arborescence ramène à la collection, sur cette source (lien de retour au-dessus du titre et retour après l’enregistrement) ; **Créer et ajouter un nouvel élément** reste dans le même dossier. L’icône de rangement d’une source la change de dossier ; le champ **Dossier** du formulaire de la source fait de même. Un nom est unique dans son dossier parent et ne contient pas `/`, qui sépare les dossiers d’un chemin (`API / v2`). La liste des sources affiche le dossier sous la collection et se filtre par dossier. Les dossiers ne changent rien aux captures, comparaisons et planifications, qui portent sur toute la collection ou sur une source. L’API indique le dossier de chaque source (`folder` : `id`, `path`) et les dossiers d’une collection (`folders`).
@@ -234,6 +250,7 @@ Une planification peut vérifier chaque nouvelle capture. Une règle porte sur l
   return content.items.every((item) => item.price > 0);
   ```
 
+- **Conforme au schéma JSON** : le contenu doit respecter un [schéma JSON](https://json-schema.org/) (draft 2020-12 par défaut, ou celui que nomme son `$schema`) collé dans la règle ; laissée vide, la règle utilise le **schéma de réponse** de chaque source capturée, rempli par l’import OpenAPI ou saisi sur la page de la source. La règle échoue au premier écart, affiché avec son chemin (`/items/1/price: …`), ou quand aucun schéma ne s’applique. La validation suit la norme seule (`opis/json-schema` en mode conforme, sans ses extensions) et ne résout aucune référence hors du schéma : ni fichier ni URL.
 - **Règle vérifiée par l’IA** : une phrase en langage naturel. Chaque règle peut utiliser un connecteur IA de son propriétaire ; sans choix, elle utilise celui de la planification. Les clés restent chiffrées sur le serveur (`ConnectorVault`) et ne sont jamais envoyées au navigateur. Les en-têtes `set-cookie` et d’authentification ne sont pas transmis à l’IA.
 
 Les résultats sont enregistrés sur l’exécution de la planification et sur chaque capture (colonne **Vérifications** de la liste des captures, section dédiée de sa fiche).

@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Builder\SnapshotBuilder;
+use App\Check\JsonSchemaChecker;
 use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
@@ -354,6 +355,17 @@ class SourceCrudController extends AbstractCrudController
             ->setFormTypeOption('attr', ['placeholder' => "ignore data.meta.generatedAt\nnumber items[*].price 1%\ndate **.updatedAt 5m\nunordered items id", 'spellcheck' => 'false', 'class' => 'font-monospace'])
             ->hideOnIndex()
             ->setTemplatePath('admin/field/comparison_rules.html.twig')
+            ->setColumns(12);
+        // Used by the verification "conforms to the JSON schema" of the schedules, see App\Check\CheckRule.
+        yield FormField::addFieldset('field.response_schema', 'fa fa-file-code')
+            ->collapsible()
+            ->renderCollapsed();
+        yield TextareaField::new('responseSchema', 'field.response_schema')
+            ->setRequired(false)
+            ->setNumOfRows(8)
+            ->setHelp('field.response_schema_help')
+            ->setFormTypeOption('attr', ['placeholder' => '{"type": "object", "required": ["id"]}', 'spellcheck' => 'false', 'class' => 'font-monospace', 'maxlength' => JsonSchemaChecker::MAX_LENGTH])
+            ->hideOnIndex()
             ->setColumns(12);
     }
 
