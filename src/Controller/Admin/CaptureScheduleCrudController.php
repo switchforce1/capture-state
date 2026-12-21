@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Ai\AiProvider;
+use App\Ai\AiSchedulePlanner;
+use App\Ai\ConnectorVault;
 use App\Builder\CronExpressionBuilder;
 use App\Builder\ReferenceCaptureLister;
 use App\Repository\AiConnectorRepository;
@@ -17,6 +20,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
 use App\Entity\WebJourney;
+use App\Factory\PlannedScheduleFactory;
 use App\Form\CheckRuleType;
 use App\Form\CronFrequencyType;
 use App\Form\ReferenceCaptureType;
@@ -27,6 +31,7 @@ use App\Repository\NotificationChannelRepository;
 use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\LaunchOutcome;
 use App\Translation\TranslatesMessages;
+use App\Translation\UserMessageException;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -53,6 +58,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 class CaptureScheduleCrudController extends AbstractCrudController
@@ -62,11 +69,16 @@ class CaptureScheduleCrudController extends AbstractCrudController
 
   private const HISTORY_LIMIT = 20;
 
+  /** Session keys of the AI's drafts (one per ?plan= token) and of the request being written. */
+  private const string PLAN = 'schedule_plan_';
+  private const string PLAN_DRAFT = 'schedule_plan_request';
+
   public function __construct(
     private readonly CaptureScheduleRunRepository $runs,
     private readonly CronFormatter $cronFormatter,
     private readonly AiConnectorRepository $connectors,
     private readonly NotificationChannelRepository $channels,
+    private readonly PlannedScheduleFactory $plannedSchedules,
   ) {
   }
 
@@ -99,6 +111,11 @@ class CaptureScheduleCrudController extends AbstractCrudController
     if ($journey instanceof WebJourney) {
       $schedule->setTargetType(CaptureSchedule::TARGET_JOURNEY)->setWebJourney($journey)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
     }
+    // Prepared by the AI from a request in plain language, see planWithAi(): nothing is saved before the wizard.
+    $plan = $this->plan();
+    if ($plan !== null) {
+      $this->plannedSchedules->apply($schedule, $plan, $user);
+    }
     // From a capture's suggested verifications: its source, likewise.
     $sourceId = $this->getContext()?->getRequest()->query->getInt('source');
     $source = $sourceId > 0 ? $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $sourceId]) : null;
@@ -121,6 +138,11 @@ class CaptureScheduleCrudController extends AbstractCrudController
       $entityInstance->normalize()->planNextRun()->setAiLocale($this->getContext()->getRequest()->getLocale());
     }
     parent::persistEntity($entityManager, $entityInstance);
+    // The AI's draft has served: the wizard saved what the user validated.
+    $token = $this->getContext()?->getRequest()->query->getString('plan') ?? '';
+    if ($token !== '') {
+      $this->getContext()->getRequest()->getSession()->remove(self::PLAN.$token);
+    }
   }
 
   public function updateEntity(EntityManagerInterface $entityManager, $entityInstance): void
@@ -162,7 +184,14 @@ class CaptureScheduleCrudController extends AbstractCrudController
         ? '#'
         : $this->generateUrl('admin_scenario_detail', ['entityId' => $schedule->getScenario()->getId()]).'#scenario-runs');
 
+    // A monitoring described in plain language, prepared by the AI, then reviewed in this wizard.
+    $plan = Action::new('planWithAi', 'schedule_plan.action')
+      ->setIcon('fa fa-wand-magic-sparkles')
+      ->linkToRoute('admin_capture_schedule_plan')
+      ->createAsGlobalAction();
+
     return parent::configureActions($actions)
+      ->add(Crud::PAGE_INDEX, $plan)
       ->add(Crud::PAGE_INDEX, $runNow)
       ->add(Crud::PAGE_DETAIL, $runNow)
       ->add(Crud::PAGE_DETAIL, $captures)
@@ -173,12 +202,98 @@ class CaptureScheduleCrudController extends AbstractCrudController
   /** The detail page also shows the latest runs, see crud/detail.html.twig. */
   public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
   {
+    // The wizard prepared by the AI: what it understood and what it could not use.
+    if ($responseParameters->get('pageName') === Crud::PAGE_NEW && ($plan = $this->plan()) !== null) {
+      $responseParameters->set('schedule_plan', $plan);
+    }
     if ($responseParameters->get('pageName') === Crud::PAGE_DETAIL) {
       $responseParameters->set('schedule_runs', $this->runs->latest($responseParameters->get('entity')->getInstance(), self::HISTORY_LIMIT));
       $responseParameters->set('schedule_runs_limit', self::HISTORY_LIMIT);
     }
 
     return $this->addInlineFilters($responseParameters);
+  }
+
+  /**
+   * A monitoring described in plain language: the request and the connector, then, once the AI
+   * prepared it (AiSchedulePlanner), the wizard filled with its draft, saved only by the user.
+   * Without a matching source, the page offers to create the one it describes.
+   */
+  #[AdminRoute('/plan', name: 'plan', options: ['methods' => ['GET']])]
+  public function planWithAi(Request $request): Response
+  {
+    /** @var User $user */
+    $user = $this->getUser();
+    $draft = $request->getSession()->get(self::PLAN_DRAFT, []);
+
+    return $this->render('admin/schedule/plan.html.twig', [
+      'connectors' => $this->connectors->listFor($user, true),
+      'request_text' => is_array($draft) ? (string) ($draft['request'] ?? '') : '',
+      'selected' => is_array($draft) ? (int) ($draft['connector'] ?? 0) : 0,
+      'new_source' => is_array($draft) ? ($draft['new_source'] ?? null) : null,
+      'explanation' => is_array($draft) ? ($draft['explanation'] ?? null) : null,
+      'max_length' => AiSchedulePlanner::MAX_REQUEST_LENGTH,
+    ]);
+  }
+
+  #[AdminRoute('/plan', name: 'plan_ask', options: ['methods' => ['POST']])]
+  #[IsCsrfTokenValid('schedule_plan')]
+  public function askPlan(
+    Request $request,
+    AiSchedulePlanner $planner,
+    ConnectorVault $vault,
+    #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
+  ): Response {
+    /** @var User $user */
+    $user = $this->getUser();
+    $session = $request->getSession();
+    $text = mb_substr($request->request->getString('request'), 0, AiSchedulePlanner::MAX_REQUEST_LENGTH);
+    $selected = $request->request->getInt('connector');
+    $session->set(self::PLAN_DRAFT, ['request' => $text, 'connector' => $selected]);
+    try {
+      $text = AiSchedulePlanner::request($text);
+      // Only the user's own enabled connectors can be used; the key stays on the server.
+      $item = $selected === 0 ? null : $this->connectors->activeKey($user, $selected);
+      if ($item === null) {
+        throw new UserMessageException('error.ai_connector_unavailable');
+      }
+      if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
+        throw new UserMessageException('error.ai_question_rate_limited');
+      }
+      $plan = $planner->plan(
+        AiProvider::from($item['provider']), $item['model'], $vault->open($item['sealed_key']),
+        $text, $planner->inventory($user), new CaptureSchedule()->getTimezone(), $request->getLocale(),
+      );
+      if ($plan['target_type'] === null) {
+        // Nothing to capture yet: the source it describes, to create first.
+        $session->set(self::PLAN_DRAFT, ['request' => $text, 'connector' => $selected, 'new_source' => $plan['new_source'], 'explanation' => $plan['explanation']]);
+        $this->flash('info', 'schedule_plan.flash.new_source');
+
+        return $this->redirectToRoute('admin_capture_schedule_plan', [], Response::HTTP_SEE_OTHER);
+      }
+      $token = bin2hex(random_bytes(8));
+      $session->set(self::PLAN.$token, $plan);
+      $session->remove(self::PLAN_DRAFT);
+
+      return $this->redirectToRoute('admin_capture_schedule_new', ['plan' => $token], Response::HTTP_SEE_OTHER);
+    } catch (\DomainException|\RuntimeException $exception) {
+      $this->addFlash('warning', $this->errorMessage($exception));
+    }
+
+    return $this->redirectToRoute('admin_capture_schedule_plan', [], Response::HTTP_SEE_OTHER);
+  }
+
+  /** The draft of the AI named by ?plan=, from the session of whoever asked for it. */
+  private function plan(): ?array
+  {
+    $request = $this->getContext()?->getRequest();
+    $token = $request?->query->getString('plan') ?? '';
+    if (!ctype_xdigit($token) || strlen($token) !== 16) {
+      return null;
+    }
+    $plan = $request->getSession()->get(self::PLAN.$token);
+
+    return is_array($plan) ? $plan : null;
   }
 
   /** Next runs of the frequency being edited, as an HTML fragment for schedule.js. */

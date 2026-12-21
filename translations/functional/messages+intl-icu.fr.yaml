@@ -1174,3 +1174,31 @@ check_suggestion:
     added: "{count, plural, =0 {Aucune nouvelle règle : la planification « {name} » les avait déjà.} one {# règle ajoutée à la planification « {name} ».} other {# règles ajoutées à la planification « {name} ».}}"
   error:
     none: "L’IA n’a proposé aucune règle utilisable pour cette capture. Réessayez ou choisissez un autre connecteur."
+
+schedule_plan:
+  action: "Créer avec l’IA"
+  title: "Créer une planification avec l’IA"
+  intro: "Décrivez la surveillance voulue : ce qu’il faut capturer, quand, ce qu’il faut vérifier et qui prévenir. L’IA prépare la planification et ses règles, puis l’assistant s’ouvre prérempli : rien n’est enregistré avant votre validation."
+  scope: "L’IA reçoit votre demande et les noms de ce que vous pouvez choisir : sources (nom, méthode, URL, type, collection), collections, environnements et canaux de notification. Jamais la configuration de requête d’une source, les valeurs des variables ni l’adresse d’un canal."
+  request: "Votre demande"
+  placeholder: "Surveille l’API produits de recette tous les matins et préviens-moi sur Slack si un prix devient nul."
+  submit: "Préparer la planification"
+  prepared: "Planification préparée par l’IA"
+  review: "Vérifiez chaque étape de l’assistant : elle n’est enregistrée que lorsque vous la créez."
+  no_source: "Aucune de vos sources ne correspond à la demande. L’IA propose de créer celle-ci d’abord, puis de reformuler la demande :"
+  create_source: "Créer cette source"
+  flash:
+    new_source: "Aucune source ne correspond : créez d’abord celle que propose l’IA."
+  warning:
+    target: "Ce que l’IA a choisi de capturer n’est pas dans vos sources ni vos collections : choisissez-le dans l’assistant."
+    environment: "L’environnement proposé n’est pas l’un des vôtres : il a été ignoré."
+    cron: "La fréquence proposée n’est pas une expression cron valide : choisissez-la dans l’assistant."
+    cron_too_often: "La fréquence proposée dépasse une exécution toutes les 15 minutes : choisissez-en une autre."
+    timezone: "Le fuseau horaire proposé est inconnu : le vôtre est utilisé."
+    channels: "Certains canaux proposés ne sont pas parmi vos canaux actifs : ils ont été ignorés."
+    check: "Certaines vérifications proposées n’étaient pas valides : elles ont été ignorées."
+  error:
+    request_required: "Décrivez la surveillance à préparer."
+    request_too_long: "La demande compte au plus {limit} caractères."
+    unreadable: "La réponse de l’IA ne correspond pas au format attendu. Réessayez, éventuellement avec un autre connecteur."
+    no_target: "L’IA n’a trouvé ni source ni collection à capturer pour cette demande. Précisez-la, par exemple avec le nom de la source."

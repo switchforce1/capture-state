@@ -1174,3 +1174,31 @@ check_suggestion:
     added: "{count, plural, =0 {Ninguna regla nueva: la planificación «{name}» ya las tenía.} one {# regla añadida a la planificación «{name}».} other {# reglas añadidas a la planificación «{name}».}}"
   error:
     none: "La IA no propuso ninguna regla utilizable para esta captura. Vuelva a intentarlo o elija otro conector."
+
+schedule_plan:
+  action: "Crear con IA"
+  title: "Crear una planificación con IA"
+  intro: "Describa la supervisión deseada: qué capturar, cuándo, qué verificar y a quién avisar. La IA prepara la planificación y sus reglas, y luego el asistente se abre rellenado: nada se guarda antes de su validación."
+  scope: "La IA recibe su petición y los nombres de lo que puede elegir: fuentes (nombre, método, URL, tipo, colección), colecciones, entornos y canales de notificación. Nunca la configuración de petición de una fuente, los valores de las variables ni la dirección de un canal."
+  request: "Su petición"
+  placeholder: "Supervisa la API de productos de preproducción cada mañana y avísame en Slack si un precio pasa a cero."
+  submit: "Preparar la planificación"
+  prepared: "Planificación preparada por la IA"
+  review: "Revise cada paso del asistente: solo se guarda cuando la crea."
+  no_source: "Ninguna de sus fuentes corresponde a la petición. La IA propone crear primero esta y luego repetir la petición:"
+  create_source: "Crear esta fuente"
+  flash:
+    new_source: "Ninguna fuente corresponde: cree primero la que propone la IA."
+  warning:
+    target: "Lo que la IA eligió capturar no está entre sus fuentes ni sus colecciones: elíjalo en el asistente."
+    environment: "El entorno propuesto no es uno de los suyos: se ha ignorado."
+    cron: "La frecuencia propuesta no es una expresión cron válida: elíjala en el asistente."
+    cron_too_often: "La frecuencia propuesta supera una ejecución cada 15 minutos: elija otra."
+    timezone: "La zona horaria propuesta es desconocida: se usa la suya."
+    channels: "Algunos canales propuestos no están entre sus canales activos: se han ignorado."
+    check: "Algunas verificaciones propuestas no eran válidas: se han ignorado."
+  error:
+    request_required: "Describa la supervisión que se debe preparar."
+    request_too_long: "La petición tiene como máximo {limit} caracteres."
+    unreadable: "La respuesta de la IA no corresponde al formato esperado. Vuelva a intentarlo, quizá con otro conector."
+    no_target: "La IA no encontró ninguna fuente ni colección que capturar para esta petición. Precísela, por ejemplo con el nombre de la fuente."
