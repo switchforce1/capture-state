@@ -2,9 +2,7 @@
 
 namespace App\Controller\Admin;
 
-use App\Builder\SnapshotBuilder;
-use App\Entity\Snapshot;
-use App\Entity\Source;
+use App\Builder\SourceGroupCaptureBuilder;
 use App\Entity\SourceGroupSnapshot;
 use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -69,7 +67,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
     #[IsCsrfTokenValid('capture_action')]
     public function createSnapshotsAction(
         AdminContext $adminContext,
-        SnapshotBuilder $snapshotBuilder
+        SourceGroupCaptureBuilder $captureBuilder
     ) {
         $id = $adminContext->getRequest()->attributes->get('id');
         /** @var SourceGroupSnapshot $sourceGroupSnapshot */
@@ -80,24 +78,21 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
         if (!$existingSnapshots->isEmpty()) {
             $this->flash('warning', 'flash.group_snapshot_not_empty');
         } else {
-            $sourceGroup = $sourceGroupSnapshot->getSourceGroup();
-            $sources = $sourceGroup->getSources();
-            // In the environment chosen for it, else the collection's default one.
-            $environment = $sourceGroupSnapshot->getEnvironment() ?? $sourceGroup->getDefaultEnvironment();
-            $sourceGroupSnapshot->setEnvironment($environment);
-            /** @var Source $source */
-            foreach ($sources as $source) {
-                /** @var Snapshot $snapshot */
-                $snapshot = $snapshotBuilder->buildSnapshot($source, null, $environment);
-                if (!empty($snapshot)) {
-                    $snapshot->setSourceGroupSnapshot($sourceGroupSnapshot);
-                    $this->persistEntity(
-                        $this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()),
-                        $snapshot
-                    );
-                }
+            // A source that fails (invalid URL, missing variable, network) is skipped and reported.
+            ['snapshots' => $snapshots, 'errors' => $errors] = $captureBuilder->capture($sourceGroupSnapshot);
+            $manager = $this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn());
+            foreach ($snapshots as $snapshot) {
+                $manager->persist($snapshot);
             }
-            $this->flash('success', 'flash.group_snapshots_created');
+            $manager->flush();
+            foreach (array_slice($errors, 0, 5) as $error) {
+                $this->addFlash('warning', $error);
+            }
+            if ($errors === []) {
+                $this->flash('success', 'flash.group_snapshots_created');
+            } else {
+                $this->flash($snapshots === [] ? 'danger' : 'warning', 'flash.group_snapshots_partial', ['created' => count($snapshots), 'failed' => count($errors)]);
+            }
 
             // Show the captures that were just created.
             return $this->redirectToRoute('admin_snapshot_index', RelatedListLink::filter('sourceGroupSnapshot', $sourceGroupSnapshot->getId()));

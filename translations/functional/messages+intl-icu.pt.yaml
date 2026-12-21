@@ -148,6 +148,7 @@ flash:
   snapshot_created_http_error: 'Captura criada, mas a fonte respondeu com o código HTTP {status}.'
   group_snapshot_not_empty: 'Esta coleção de capturas já contém capturas de fontes. Crie uma nova coleção de capturas.'
   group_snapshots_created: 'Capturas da coleção criadas.'
+  group_snapshots_partial: '{created, plural, =0 {Nenhuma captura criada} one {# captura criada} other {# capturas criadas}}; {failed, plural, one {# fonte com erro} other {# fontes com erro}} (veja as mensagens acima).'
   comparisons_created: 'Comparações criadas: {created}. Capturas ilegíveis: {failed}.'
   comparison_refreshed: 'Comparação recalculada.'
   comparison_unreadable: 'Comparação impossível: não é possível ler o conteúdo das capturas.'
