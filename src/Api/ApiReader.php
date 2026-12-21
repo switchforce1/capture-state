@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api;
 
 use App\Entity\CaptureSchedule;
+use App\Entity\CaptureScheduleRun;
 use App\Entity\Comparison;
 use App\Entity\Environment;
 use App\Entity\Snapshot;
@@ -18,6 +19,7 @@ use App\Repository\EnvironmentRepository;
 use App\Repository\NotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * What the API and the MCP server read. Every query goes through the
@@ -34,6 +36,7 @@ final class ApiReader
     private readonly ApiNormalizer $normalizer,
     private readonly CaptureScheduleRunRepository $runs,
     private readonly NotificationRepository $notifications,
+    private readonly ?UrlGeneratorInterface $urls = null,
   ) {
   }
 
@@ -199,6 +202,28 @@ final class ApiReader
     $schedule = $this->findSchedule($id);
 
     return $this->normalizer->schedule($schedule, $this->runs->latest($schedule));
+  }
+
+  /**
+   * One run of a schedule, to follow it until it ends. Runs are outside the capture_access filter:
+   * reached through their schedule, which the filter must let through.
+   */
+  public function run(mixed $id): array
+  {
+    $run = $this->findRun($id);
+    $schedule = $run->getSchedule();
+    $url = $this->urls?->generate('admin_capture_schedule_detail', ['entityId' => $schedule->getId()], UrlGeneratorInterface::ABSOLUTE_URL).'#run-'.$run->getId();
+
+    return $this->normalizer->runDetail($run, (string) $url);
+  }
+
+  public function findRun(mixed $id): CaptureScheduleRun
+  {
+    $run = $this->entityManager->find(CaptureScheduleRun::class, self::id($id, 'id')) ?? throw ApiException::notFound('run');
+    // Its schedule through the filter: a run of a schedule the user does not see does not exist for them.
+    $this->findSchedule($run->getSchedule()->getId());
+
+    return $run;
   }
 
   /** @param array<string, mixed> $params page, per_page, unread_only */

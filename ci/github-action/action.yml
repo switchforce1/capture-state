@@ -1,0 +1,40 @@
+name: Capture State run
+description: Runs a Capture State schedule through its API, waits for the result and fails the job when the run fails, its checks fail or a regression appears.
+author: Capture State
+branding:
+  icon: camera
+  color: blue
+inputs:
+  url:
+    description: Base URL of the Capture State instance, such as https://capture.example.com
+    required: true
+  token:
+    description: Personal access token (cs_…), created in Capture State under API tokens. Keep it in a secret.
+    required: true
+  schedule-id:
+    description: Id of the schedule to run. To run a scenario or a journey, use a schedule that targets it (it may stay disabled).
+    required: true
+  fail-on:
+    description: "What fails the job besides a failed run: changes (any significant difference, the default), breaking (breaking changes only) or failures (only failed runs and checks)."
+    required: false
+    default: changes
+  timeout:
+    description: Seconds to wait for the run to end.
+    required: false
+    default: '900'
+  interval:
+    description: Seconds between two checks of the run.
+    required: false
+    default: '10'
+outputs:
+  run-id:
+    description: Id of the run.
+  status:
+    description: Status of the run (success, partial, failed, checks_failed, cancelled).
+  outcome:
+    description: passed, changed or failed.
+  url:
+    description: The run in Capture State.
+runs:
+  using: node24
+  main: capture-state-run.mjs

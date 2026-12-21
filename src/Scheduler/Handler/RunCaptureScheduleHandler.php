@@ -123,6 +123,7 @@ final class RunCaptureScheduleHandler
         // Only what is left once the comparison rules are applied counts as a change.
         $changed = count(array_filter($comparisons, static fn (Comparison $item): bool => $item->isChanged()));
         $run->setChangedComparisons($changed);
+        $run->setBreakingChanges(array_sum(array_map(static fn (Comparison $item): int => (int) $item->getBreakingChanges(), $comparisons)));
       }
 
       $checks = $this->checker->check($schedule, $snapshots);

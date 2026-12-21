@@ -144,6 +144,12 @@ Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, 
 - Si aucune source ne correspond, la page propose de créer celle que décrit la demande (formulaire de source prérempli, adresse http(s) seulement), puis de reformuler la demande.
 - Les demandes comptent dans la même limite que les questions à l’IA (20 en 10 minutes).
 
+### Intégration continue (GitHub Action)
+
+Pour une non-régression avant mise en production, `ci/github-action` contient une GitHub Action, utilisable aussi en ligne de commande (`node ci/github-action/capture-state-run.mjs`). Elle lance une planification par l’API avec un jeton d’accès personnel, suit l’exécution jusqu’à sa fin et fait échouer le job si l’exécution échoue, si une vérification échoue, ou, selon `fail-on`, si une différence significative (`changes`, par défaut) ou un changement cassant (`breaking`) apparaît. Pour un scénario ou un parcours, utilisez une planification qui le cible ; elle peut rester désactivée pour ne tourner qu’à la demande. Le résumé du job liste les vérifications échouées et le lien vers l’exécution. Voir [ci/github-action/README.md](ci/github-action/README.md) et l’exemple de workflow.
+
+L’exécution se suit par `GET /api/v1/runs/{id}` (outil MCP `get_run`) : `done`, `outcome` (`pending`, `passed`, `changed`, `failed`), comparaisons modifiées, changements cassants et vérifications échouées. `POST /api/v1/schedules/{id}/run` renvoie l’exécution créée. Migration `Version20270109100000` (changements cassants de chaque exécution).
+
 ### Canaux de notification
 
 La page **Canaux de notification** (menu du compte et **Paramètres**) envoie aussi ces rapports hors de l’application. Chaque utilisateur y ajoute jusqu’à 20 canaux : une adresse e-mail (envoyée par le Mailer, expéditeur `PASSWORD_RESET_FROM`), un webhook entrant Slack (`https://hooks.slack.com/…`), Microsoft Teams (carte adaptative, URL en https), Discord (`https://discord.com/api/webhooks/…`) ou un webhook HTTP signé, vers votre propre service. **Tester** envoie aussitôt un message de test (10 tests par utilisateur en 10 minutes) ; la liste affiche le dernier envoi et la dernière erreur. À la dernière étape d’une planification, cochez les canaux qui reçoivent ses rapports : le réglage « à chaque exécution / en cas de problème / jamais » vaut pour la cloche comme pour les canaux.
