@@ -37,18 +37,28 @@ final class CaptureScheduleLauncher
 
   public function launch(CaptureSchedule $schedule, bool $manual): LaunchOutcome
   {
-    return $this->entityManager->wrapInTransaction(function () use ($schedule, $manual): LaunchOutcome {
+    return $this->launchRun($schedule, $manual)[0];
+  }
+
+  /**
+   * Like launch(), with the run queued, which the API returns for a pipeline to follow.
+   *
+   * @return array{LaunchOutcome, ?CaptureScheduleRun}
+   */
+  public function launchRun(CaptureSchedule $schedule, bool $manual): array
+  {
+    return $this->entityManager->wrapInTransaction(function () use ($schedule, $manual): array {
       $this->entityManager->lock($schedule, LockMode::PESSIMISTIC_WRITE);
       $now = $this->clock->now();
       if ($this->runs->hasActive($schedule, $now->modify(self::ACTIVE_WINDOW))) {
-        return LaunchOutcome::AlreadyActive;
+        return [LaunchOutcome::AlreadyActive, null];
       }
       $counted = [
         CaptureSchedule::STATUS_QUEUED, CaptureSchedule::STATUS_RUNNING,
         CaptureSchedule::STATUS_SUCCESS, CaptureSchedule::STATUS_PARTIAL, CaptureSchedule::STATUS_FAILED,
       ];
       if ($this->runs->countSince($schedule, $now->modify(self::LIMIT_WINDOW), $counted) >= CaptureSchedule::MAX_RUNS_PER_HOUR) {
-        return LaunchOutcome::LimitReached;
+        return [LaunchOutcome::LimitReached, null];
       }
 
       $run = new CaptureScheduleRun($schedule, $manual, $now);
@@ -58,7 +68,7 @@ final class CaptureScheduleLauncher
       // The queue shares the connection, so the message is committed with the run.
       $this->bus->dispatch(new RunCaptureSchedule($schedule->getId(), $manual, $run->getId()));
 
-      return LaunchOutcome::Queued;
+      return [LaunchOutcome::Queued, $run];
     });
   }
 }

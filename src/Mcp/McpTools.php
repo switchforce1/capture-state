@@ -225,6 +225,14 @@ final class McpTools
         'readOnly' => true,
         'run' => fn (User $user, array $arguments): array => $this->reader->schedule($arguments['schedule_id']),
       ],
+      'get_run' => [
+        'title' => 'Get a schedule run',
+        'description' => 'One run of a schedule, as run_schedule returns it: done once finished, and its outcome (pending, passed, changed when a comparison kept a significant difference, failed), with its changed comparisons, breaking changes and failed checks.',
+        'properties' => ['run_id' => $id('Run id.')],
+        'required' => ['run_id'],
+        'readOnly' => true,
+        'run' => fn (User $user, array $arguments): array => $this->reader->run($arguments['run_id']),
+      ],
       'list_notifications' => [
         'title' => 'List notifications',
         'description' => 'The user\'s notifications, such as schedule run reports, newest first.',
@@ -307,7 +315,7 @@ final class McpTools
       ],
       'run_schedule' => [
         'title' => 'Run a schedule now',
-        'description' => 'Queues a run of a capture schedule, like Run now; the worker runs it, read the result later with get_schedule. Refused while a run is active or beyond 4 runs an hour.',
+        'description' => 'Queues a run of a capture schedule, like Run now; the worker runs it. Returns the run, to follow with get_run until done. Refused while a run is active or beyond 4 runs an hour.',
         'properties' => ['schedule_id' => $id('Schedule id.')],
         'required' => ['schedule_id'],
         'readOnly' => false,

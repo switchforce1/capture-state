@@ -1,0 +1,36 @@
+# Example: a non-regression check before deploying to production.
+# Copy it to .github/workflows/ in your repository, then add two secrets:
+#   CAPTURE_STATE_URL   the instance, such as https://capture.example.com
+#   CAPTURE_STATE_TOKEN a personal access token created in Capture State (API tokens)
+name: Non-regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  capture-state:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the staging schedule
+        id: capture
+        uses: switchforce1/capture-state/ci/github-action@main
+        with:
+          url: ${{ secrets.CAPTURE_STATE_URL }}
+          token: ${{ secrets.CAPTURE_STATE_TOKEN }}
+          schedule-id: 12
+          # changes (default): any significant difference fails the job; breaking: only breaking changes; failures: only failed runs and checks.
+          fail-on: changes
+          timeout: 900
+
+      - name: Link to the run
+        if: always()
+        run: |
+          echo "Capture State run ${{ steps.capture.outputs.run-id }} ended ${{ steps.capture.outputs.outcome }}: ${{ steps.capture.outputs.url }}"
+
+  deploy:
+    needs: capture-state
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Deploy here."
