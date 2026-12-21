@@ -75,6 +75,38 @@ final class AiComparisonCest
     }
   }
 
+  public function recognizesARefusedGeminiKey(UnitTester $I): void
+  {
+    // Gemini answers an invalid key with a 400 and a list holding the error.
+    $response = new MockResponse(json_encode([['error' => [
+      'code' => 400,
+      'message' => 'provider-private-details',
+      'status' => 'INVALID_ARGUMENT',
+      'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'API_KEY_INVALID']],
+    ]]], JSON_THROW_ON_ERROR), ['http_code' => 400]);
+    $ai = new AiComparison(new MockHttpClient($response));
+
+    $I->expectThrowable(new UserMessageException('error.ai_key_refused'), fn () => $ai->explain(AiProvider::Gemini, 'gemini-3.5-flash-lite', 'test-key', '{"snapshot1":1,"snapshot2":2}'));
+  }
+
+  public function recognizesAMalformedGeminiModel(UnitTester $I): void
+  {
+    $response = new MockResponse(json_encode([['error' => [
+      'code' => 400,
+      'message' => '* GenerateContentRequest.model: unexpected model name format',
+      'status' => 'INVALID_ARGUMENT',
+    ]]], JSON_THROW_ON_ERROR), ['http_code' => 400]);
+    $ai = new AiComparison(new MockHttpClient($response));
+
+    try {
+      $ai->explain(AiProvider::Gemini, 'Ma clé', 'test-key', '{"snapshot1":1,"snapshot2":2}');
+      $I->fail('A malformed model should stop the analysis.');
+    } catch (UserMessageException $exception) {
+      $I->assertSame('error.ai_model_not_found', $exception->getMessage());
+      $I->assertSame(['model' => 'Ma clé'], $exception->getParameters());
+    }
+  }
+
   public function sendsBothCompleteCapturesAsFiles(UnitTester $I): void
   {
     $first = '<html><body><p>Avant</p></body></html>';
