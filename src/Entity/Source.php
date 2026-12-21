@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Check\JsonSchemaChecker;
 use App\Doctrine\EncryptedTextType;
 use App\Repository\SourceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -65,6 +66,14 @@ class Source
 
     #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
     private ?string $options = null;
+
+    /**
+     * JSON Schema of its response content, from an OpenAPI import or typed in:
+     * what the verification "conforms to the JSON schema" uses when its rule
+     * holds none, see App\Check\JsonSchemaChecker. Text, so it keeps its objects.
+     */
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $responseSchema = null;
 
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $createdAt = null;
@@ -240,6 +249,30 @@ class Source
             $context->buildViolation('folder.error.other_collection')
                 ->setTranslationDomain('messages')
                 ->atPath('folder')
+                ->addViolation();
+        }
+    }
+
+    public function getResponseSchema(): ?string
+    {
+        return $this->responseSchema;
+    }
+
+    public function setResponseSchema(?string $schema): self
+    {
+        $this->responseSchema = $schema === null || trim($schema) === '' ? null : trim($schema);
+
+        return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateResponseSchema(ExecutionContextInterface $context): void
+    {
+        $problem = $this->responseSchema === null ? null : JsonSchemaChecker::problem($this->responseSchema);
+        if ($problem !== null) {
+            $context->buildViolation($problem)
+                ->setTranslationDomain('messages')
+                ->atPath('responseSchema')
                 ->addViolation();
         }
     }

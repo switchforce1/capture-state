@@ -8,7 +8,8 @@ use App\Entity\Snapshot;
 
 /**
  * What the verifications of a capture see: its HTTP status, its response
- * headers (lowercase name => values) and its parsed content.
+ * headers (lowercase name => values) and its parsed content. The raw content
+ * and the response schema of its source serve the JSON Schema rules only.
  */
 final readonly class CheckedCapture
 {
@@ -22,12 +23,20 @@ final readonly class CheckedCapture
     public ?int $status,
     public array $headers,
     public mixed $content,
+    public ?string $raw = null,
+    public ?string $schema = null,
   ) {
   }
 
   public static function fromSnapshot(Snapshot $snapshot): self
   {
-    return new self($snapshot->getStatusCode(), $snapshot->getResponseHeaders() ?? [], $snapshot->getData());
+    return new self(
+      $snapshot->getStatusCode(),
+      $snapshot->getResponseHeaders() ?? [],
+      $snapshot->getData(),
+      $snapshot->getRawData(),
+      $snapshot->getSource()?->getResponseSchema(),
+    );
   }
 
   /** The values of a header, joined like in HTTP, or null when the response did not have it. */
