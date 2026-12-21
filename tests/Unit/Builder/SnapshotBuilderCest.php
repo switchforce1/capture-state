@@ -120,4 +120,16 @@ final class SnapshotBuilderCest
         $I->assertSame('{"error":"gone"}', $snapshot->getRawData());
         $I->assertSame(['error' => 'gone'], $snapshot->getData());
     }
+
+    public function recordsTheResponseTimeAndSize(UnitTester $I): void
+    {
+        $client = new MockHttpClient(new MockResponse('{"name":"café"}', ['total_time' => 0.2345]));
+        $source = (new Source())->setLabel('Example')->setUrl('https://example.test/data');
+
+        $snapshot = (new SnapshotBuilder($client, new SnapshotFactory()))->buildSnapshot($source);
+
+        $I->assertSame(235, $snapshot->getDurationMs());
+        // Bytes, not characters.
+        $I->assertSame(16, $snapshot->getSize());
+    }
 }

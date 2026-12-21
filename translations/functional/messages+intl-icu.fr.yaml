@@ -213,6 +213,11 @@ error:
   identical_captures: 'Les deux captures sont identiques.'
 
 dashboard:
+  availability_title: "Disponibilité sur {days} jours"
+  availability_empty: "Aucune capture avec un code HTTP sur cette période."
+  availability_collections: "Collections les moins disponibles"
+  availability_sources: "Sources les moins disponibles"
+  availability_detail: "{available} réponses réussies sur {captures} captures"
   intro: 'Configurez vos sources, capturez leurs réponses, puis comparez deux captures pour voir ce qui a changé.'
   steps: 'Étapes du parcours'
   configure: 'Configurer'
@@ -465,6 +470,8 @@ schedule:
       content: 'Contenu'
       status: 'Code HTTP'
       header: 'En-tête'
+      duration: 'Temps de réponse (ms)'
+      size: 'Taille de la réponse (octets)'
     header_name: 'Nom de l’en-tête'
     js_code: 'Code JavaScript'
     js_placeholder: 'assert(status === 200, "Code HTTP inattendu"); return content.items.length > 0;'
@@ -1127,3 +1134,19 @@ import:
     base_url_required: 'Le document ne donne pas d’URL de serveur absolue : indiquez l’URL de base.'
     base_url_invalid: 'L’URL de base doit commencer par http:// ou https://.'
     empty: 'Ce fichier ne contient aucune requête à importer.'
+
+timeline:
+  title: "{count, plural, one {Chronologie de la dernière capture} other {Chronologie des # dernières captures}}"
+  availability: "Disponibilité"
+  average: "Temps de réponse moyen"
+  p95: "95e centile"
+  last_size: "Dernière taille"
+  changes: "Changements de contenu"
+  ms: "{value, number} ms"
+  bytes: "{value, number} octets"
+  description: "Temps de réponse de chaque capture, en millisecondes ; la couleur d’un point donne son code HTTP, un trait vertical marque un changement de contenu."
+  changed: "Contenu modifié"
+  table: "Voir les valeurs"
+  duration: "Temps de réponse"
+  size: "Taille"
+  content: "Contenu"

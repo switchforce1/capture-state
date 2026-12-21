@@ -34,6 +34,14 @@ class Snapshot
     #[ORM\Column(type: 'smallint', nullable: true)]
     private ?int $statusCode = null;
 
+    /** Time to receive the whole response, in milliseconds; null for captures taken before it was recorded. */
+    #[ORM\Column(nullable: true)]
+    private ?int $durationMs = null;
+
+    /** Size of the response content, in bytes; null for captures taken before it was recorded. */
+    #[ORM\Column(nullable: true)]
+    private ?int $size = null;
+
     /**
      * Response headers, lowercase name => values, as received.
      *
@@ -211,6 +219,36 @@ class Snapshot
         $this->statusCode = $statusCode;
 
         return $this;
+    }
+
+    public function getDurationMs(): ?int
+    {
+        return $this->durationMs;
+    }
+
+    public function setDurationMs(?int $durationMs): self
+    {
+        $this->durationMs = $durationMs;
+
+        return $this;
+    }
+
+    public function getSize(): ?int
+    {
+        return $this->size;
+    }
+
+    public function setSize(?int $size): self
+    {
+        $this->size = $size;
+
+        return $this;
+    }
+
+    /** Whether the source answered with a success or a redirection: what the availability counts. */
+    public function isAvailable(): bool
+    {
+        return $this->statusCode !== null && $this->statusCode < 400;
     }
 
     /**

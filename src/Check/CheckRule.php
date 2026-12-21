@@ -9,7 +9,8 @@ namespace App\Check;
  * CaptureSchedule::$checks: ['kind', 'target', 'path', 'operator', 'value', 'connector'].
  *
  * - kind "path" compares one value of the capture with an operator. Its target
- *   is the content (path in the captured data), the HTTP status (no path) or a
+ *   is the content (path in the captured data), the HTTP status, the response
+ *   time in milliseconds or the size of the content in bytes (no path), or a
  *   response header (path = header name, any case).
  * - kind "js" runs the JavaScript code in value in App\Check\JavaScriptSandbox.
  * - kind "ai" asks an AI connector whether the capture meets the rule written
@@ -36,7 +37,11 @@ final class CheckRule
   public const TARGET_CONTENT = 'content';
   public const TARGET_STATUS = 'status';
   public const TARGET_HEADER = 'header';
-  public const TARGETS = [self::TARGET_CONTENT, self::TARGET_STATUS, self::TARGET_HEADER];
+  public const TARGET_DURATION = 'duration';
+  public const TARGET_SIZE = 'size';
+  public const TARGETS = [self::TARGET_CONTENT, self::TARGET_STATUS, self::TARGET_HEADER, self::TARGET_DURATION, self::TARGET_SIZE];
+  /** Targets that are one number of the response, without a path. */
+  public const MEASURES = [self::TARGET_STATUS, self::TARGET_DURATION, self::TARGET_SIZE];
 
   public const OPERATORS = ['exists', 'missing', 'equals', 'not_equals', 'contains', 'not_contains', 'matches', 'gte', 'lte'];
   /** Operators that compare with nothing. */
@@ -83,7 +88,7 @@ final class CheckRule
 
     return array_replace($empty, [
       'target' => $target,
-      'path' => $target === self::TARGET_STATUS ? null : $text('path'),
+      'path' => in_array($target, self::MEASURES, true) ? null : $text('path'),
       'operator' => $operator,
       'value' => in_array($operator, self::UNARY, true) ? null : $text('value'),
     ]);
