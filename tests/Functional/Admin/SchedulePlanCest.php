@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Functional\Admin;
 
+use App\Ai\AiComparison;
 use App\Ai\AiProvider;
+use App\Ai\AiSchedulePlanner;
 use App\Entity\CaptureSchedule;
 use App\Entity\Environment;
 use App\Entity\Source;
@@ -108,6 +110,22 @@ final class SchedulePlanCest
     Assert::assertSame(CaptureSchedule::NOTIFY_PROBLEMS, $schedule->getNotify());
     Assert::assertCount(1, $schedule->getChecks());
     Assert::assertNull($schedule->getId(), 'Nothing is saved.');
+  }
+
+  public function offersEverySourceTheUserCanCapture(FunctionalTester $I): void
+  {
+    // A web page is captured like HTML by a schedule: the AI must be able to target it.
+    $page = (new Source())->setLabel($this->source->getLabel().'-page')->setUrl('https://example.test/page')->setTypeCode('WEB_PAGE');
+    $this->group->addSource($page);
+    $this->manager->persist($page);
+    $this->manager->flush();
+
+    // The inventory never calls the AI.
+    $ai = (new \ReflectionClass(AiComparison::class))->newInstanceWithoutConstructor();
+    $planner = new AiSchedulePlanner($ai, $this->manager, new EnvironmentRepository($this->kernel->getContainer()->get('doctrine')), new NotificationChannelRepository($this->connection));
+    $sources = $planner->inventory($this->user)['sources'];
+    Assert::assertArrayHasKey($this->source->getId(), $sources);
+    Assert::assertSame('WEB_PAGE', $sources[$page->getId()]['type'] ?? null);
   }
 
   public function theRequestPageIsGuarded(FunctionalTester $I): void
