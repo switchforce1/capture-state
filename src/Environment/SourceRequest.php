@@ -22,6 +22,8 @@ final readonly class SourceRequest
     public ?string $body,
     public ?string $options,
     public ?Environment $environment,
+    /** @var array<string, string> the values handed on by a scenario's previous steps, by variable */
+    public array $handed = [],
   ) {
   }
 }

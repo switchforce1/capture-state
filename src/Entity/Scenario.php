@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\ScenarioRepository;
+use App\Scenario\StepExtractions;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -105,6 +106,7 @@ class Scenario
     } elseif ($this->steps->count() > self::MAX_STEPS) {
       $violation('scenario.error.too_many_steps', 'steps', ['max' => self::MAX_STEPS]);
     }
+    $names = [];
     foreach (array_values($this->steps->toArray()) as $index => $step) {
       if (!in_array($step->getKind(), ScenarioStep::KINDS, true)) {
         $violation('scenario.error.kind_required', "steps[$index].kind");
@@ -113,6 +115,19 @@ class Scenario
       } elseif (!$step->isJourney() && $step->getSource() === null) {
         $violation('scenario.error.source_required', "steps[$index].source");
       }
+      $name = $step->getName() === null ? '' : trim($step->getName());
+      [$extractions, $problems] = StepExtractions::parse($step->getExtractionsText(), $step->getKind());
+      foreach ($problems as $problem) {
+        $violation($problem['key'], "steps[$index].extractionsText", ['line' => $problem['line'], 'max' => StepExtractions::MAX_PER_STEP]);
+      }
+      if ($name !== '' && preg_match('/^'.StepExtractions::NAME_PATTERN.'$/', $name) !== 1) {
+        $violation('scenario.error.step_name_invalid', "steps[$index].name");
+      } elseif ($name !== '' && isset($names[strtolower($name)])) {
+        $violation('scenario.error.step_name_taken', "steps[$index].name");
+      } elseif ($name === '' && $extractions !== []) {
+        $violation('scenario.error.step_name_required', "steps[$index].name");
+      }
+      $names[strtolower($name)] = true;
     }
   }
 

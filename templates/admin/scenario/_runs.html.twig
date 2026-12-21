@@ -43,6 +43,10 @@
                       {% if step.journey_run_id and step.journey_id %}<a href="{{ path('admin_web_journey_detail', {entityId: step.journey_id}) }}#run-{{ step.journey_run_id }}">{{ 'schedule.view_journey_run'|trans }}</a>{% endif %}
                       {% if step.snapshot_id %}<a href="{{ path('admin_snapshot_detail', {entityId: step.snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
                     </span>
+                    {% if step.values|default([]) is not empty %}
+                      <p class="cs-scenario-values mb-0"><i class="fa fa-share" aria-hidden="true"></i> {{ 'scenario.values_handed'|trans({count: step.values|length}) }}
+                        {% for variable in step.values %}<code>{{ '{{' ~ variable ~ '}}' }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+                    {% endif %}
                     {% if step.message %}
                       <p class="cs-journey-step-error mb-0">{{ include('admin/journey/_error.html.twig', {error: step.message}, with_context: false) }}</p>
                     {% endif %}

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Scenario\StepExtractions;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /** One step of a scenario: a test of a web journey, or a capture of a source. */
@@ -40,6 +42,21 @@ class ScenarioStep
   #[ORM\JoinColumn(onDelete: 'SET NULL')]
   private ?Source $source = null;
 
+  /** Its name in the variables of the next steps, {{steps.<name>.<value>}}; needed only to hand values on. */
+  #[ORM\Column(length: 24, nullable: true)]
+  private ?string $name = null;
+
+  /**
+   * What the step hands on to the next ones, see StepExtractions.
+   *
+   * @var list<array{name: string, from: string, path: ?string}>
+   */
+  #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+  private array $extractions = [];
+
+  /** The extractions as the form wrote them, until Scenario::validateSteps() reads them. */
+  private ?string $extractionsText = null;
+
   /** Drops what the kind does not use. */
   public function normalize(): self
   {
@@ -48,6 +65,11 @@ class ScenarioStep
     } else {
       $this->journey = null;
     }
+    if ($this->extractionsText !== null) {
+      $this->extractions = StepExtractions::parse($this->extractionsText, $this->kind)[0];
+      $this->extractionsText = null;
+    }
+    $this->name = $this->name === null || trim($this->name) === '' ? null : trim($this->name);
 
     return $this;
   }
@@ -66,6 +88,51 @@ class ScenarioStep
   public function getId(): ?int
   {
     return $this->id;
+  }
+
+  public function getName(): ?string
+  {
+    return $this->name;
+  }
+
+  public function setName(?string $name): self
+  {
+    $this->name = $name;
+
+    return $this;
+  }
+
+  /** @return list<array{name: string, from: string, path: ?string}> */
+  public function getExtractions(): array
+  {
+    return $this->extractions;
+  }
+
+  /** @param list<array{name: string, from: string, path: ?string}> $extractions */
+  public function setExtractions(array $extractions): self
+  {
+    $this->extractions = $extractions;
+    $this->extractionsText = null;
+
+    return $this;
+  }
+
+  public function getExtractionsText(): string
+  {
+    return $this->extractionsText ?? StepExtractions::format($this->extractions);
+  }
+
+  public function setExtractionsText(?string $text): self
+  {
+    $this->extractionsText = (string) $text;
+
+    return $this;
+  }
+
+  /** @return list<string> the variables the step hands on, {{steps.<name>.<value>}} */
+  public function getVariables(): array
+  {
+    return $this->name === null ? [] : array_map(fn (array $extraction): string => StepExtractions::variable((string) $this->name, $extraction['name']), $this->extractions);
   }
 
   public function getScenario(): ?Scenario
