@@ -264,6 +264,16 @@ Une planification peut vérifier chaque nouvelle capture. Une règle porte sur l
 - **Conforme au schéma JSON** : le contenu doit respecter un [schéma JSON](https://json-schema.org/) (draft 2020-12 par défaut, ou celui que nomme son `$schema`) collé dans la règle ; laissée vide, la règle utilise le **schéma de réponse** de chaque source capturée, rempli par l’import OpenAPI ou saisi sur la page de la source. La règle échoue au premier écart, affiché avec son chemin (`/items/1/price: …`), ou quand aucun schéma ne s’applique. La validation suit la norme seule (`opis/json-schema` en mode conforme, sans ses extensions) et ne résout aucune référence hors du schéma : ni fichier ni URL.
 - **Règle vérifiée par l’IA** : une phrase en langage naturel. Chaque règle peut utiliser un connecteur IA de son propriétaire ; sans choix, elle utilise celui de la planification. Les clés restent chiffrées sur le serveur (`ConnectorVault`) et ne sont jamais envoyées au navigateur. Les en-têtes `set-cookie` et d’authentification ne sont pas transmis à l’IA.
 
+### Vérifications suggérées par l’IA
+
+Sur la fiche d’une capture, **Suggérer des vérifications** demande à un connecteur IA de l’utilisateur 3 à 5 règles adaptées à cette capture. Ce sont uniquement des règles sur un chemin (contenu, code HTTP, en-tête) ou des schémas JSON : une fois ajoutées, elles ne coûtent rien à l’exécution.
+
+- L’IA reçoit les mêmes données que la discussion sur la capture : la capture et la description de la source, jamais sa configuration de requête.
+- Sa réponse est vérifiée sur le serveur. Chaque règle passe par `CheckRule` et n’est gardée que si elle est valide et vraie pour la capture elle-même.
+- L’utilisateur coche les règles voulues et les ajoute en un clic à une planification qui capture la source (la source elle-même, ou sa collection). Les doublons sont ignorés et la limite de 20 règles est respectée.
+- Sans planification, un lien en crée une sur la source.
+- Les suggestions comptent dans la même limite que les questions à l’IA (20 en 10 minutes).
+
 Les résultats sont enregistrés sur l’exécution de la planification et sur chaque capture (colonne **Vérifications** de la liste des captures, section dédiée de sa fiche).
 
 ### Bac à sable JavaScript

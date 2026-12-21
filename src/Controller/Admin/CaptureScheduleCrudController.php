@@ -99,6 +99,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
     if ($journey instanceof WebJourney) {
       $schedule->setTargetType(CaptureSchedule::TARGET_JOURNEY)->setWebJourney($journey)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
     }
+    // From a capture's suggested verifications: its source, likewise.
+    $sourceId = $this->getContext()?->getRequest()->query->getInt('source');
+    $source = $sourceId > 0 ? $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $sourceId]) : null;
+    if ($source instanceof Source) {
+      $schedule->setTargetType(CaptureSchedule::TARGET_SOURCE)->setSource($source);
+    }
     // From a scenario's page, likewise.
     $scenarioId = $this->getContext()?->getRequest()->query->getInt('scenario');
     $scenario = $scenarioId > 0 ? $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['id' => $scenarioId]) : null;

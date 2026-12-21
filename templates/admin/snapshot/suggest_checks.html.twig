@@ -1,0 +1,71 @@
+{# Verifications suggested by the AI for a capture (SnapshotCrudController::suggestChecks):
+   the form that asks for them, then the suggestions to tick and add to a schedule of the source. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'check_suggestion.title'|trans }}{% endblock %}
+{% block content_header %}
+  <div class="content-header-title">
+    {{ include('admin/_back_link.html.twig', {url: path('admin_snapshot_detail', {entityId: snapshot.id}), label: 'entity.snapshot.singular'|trans}, with_context: false) }}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+{% endblock %}
+{% block main %}
+  <p>{{ 'check_suggestion.intro'|trans({source: snapshot.source.label, max: max}) }}</p>
+  <p class="text-body-secondary small">{{ 'check_suggestion.scope'|trans }}</p>
+
+  {% if connectors is empty %}
+    <p class="cs-empty">{{ 'check_suggestion.no_connector'|trans({url: path('admin_ai_settings_index')})|raw }}</p>
+  {% else %}
+    <form method="post" action="{{ path('admin_snapshot_suggest_checks_ask', {id: snapshot.id}) }}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+      <input type="hidden" name="_token" value="{{ csrf_token('check_suggestions_' ~ snapshot.id) }}">
+      <div>
+        <label class="form-label" for="suggest-connector">{{ 'check_suggestion.connector'|trans }}</label>
+        <select class="form-select" id="suggest-connector" name="connector" required>
+          {% for id, connector in connectors %}
+            <option value="{{ id }}" {{ id == selected ? 'selected' }}>{{ connector.name }} · {{ connector.model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> {{ (suggestions is empty ? 'check_suggestion.ask' : 'check_suggestion.ask_again')|trans }}</button>
+    </form>
+  {% endif %}
+
+  {% if suggestions is not empty %}
+    <form method="post" action="{{ path('admin_snapshot_suggest_checks_add', {id: snapshot.id}) }}" class="cs-detail-section cs-check-suggestions">
+      <input type="hidden" name="_token" value="{{ csrf_token('check_suggestions_' ~ snapshot.id) }}">
+      <h2 class="cs-org-section-title"><i class="fa fa-list-check" aria-hidden="true"></i> {{ 'check_suggestion.list_title'|trans({count: suggestions|length}) }}</h2>
+      <ul class="list-unstyled">
+        {% for suggestion in suggestions %}
+          <li class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="rules[]" value="{{ loop.index0 }}" id="suggestion-{{ loop.index0 }}" checked>
+            <label class="form-check-label" for="suggestion-{{ loop.index0 }}">
+              {{ include('admin/schedule/_check_rule.html.twig', {rule: suggestion.rule}, with_context: false) }}
+              {% if suggestion.reason %}<span class="d-block text-body-secondary small">{{ suggestion.reason }}</span>{% endif %}
+            </label>
+            {% if suggestion.rule.kind == 'schema' %}
+              <details class="mt-1">
+                <summary class="small">{{ 'check_suggestion.show_schema'|trans }}</summary>
+                <pre class="snapshot-raw-data-content mt-1">{{ suggestion.rule.value }}</pre>
+              </details>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if schedules is empty %}
+        <p class="cs-empty">{{ 'check_suggestion.no_schedule'|trans({url: path('admin_capture_schedule_new', {source: snapshot.source.id})})|raw }}</p>
+      {% else %}
+        <div class="d-flex flex-wrap align-items-end gap-2">
+          <div>
+            <label class="form-label" for="suggest-schedule">{{ 'check_suggestion.schedule'|trans }}</label>
+            <select class="form-select" id="suggest-schedule" name="schedule" required>
+              {% for schedule in schedules %}
+                <option value="{{ schedule.id }}">{{ schedule.name }} · {{ 'check_suggestion.rule_count'|trans({count: schedule.checks|length}) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'check_suggestion.add'|trans }}</button>
+        </div>
+        <p class="form-text">{{ 'check_suggestion.add_help'|trans }}</p>
+      {% endif %}
+    </form>
+  {% endif %}
+{% endblock %}
