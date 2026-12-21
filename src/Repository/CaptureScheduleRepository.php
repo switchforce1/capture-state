@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\CaptureSchedule;
+use App\Entity\Source;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Query\ForUpdate\ConflictResolutionMode;
 use Doctrine\DBAL\Types\Types;
@@ -41,5 +42,29 @@ class CaptureScheduleRepository extends ServiceEntityRepository
       ->fetchFirstColumn();
 
     return array_map(intval(...), $ids);
+  }
+
+  /**
+   * The schedules that capture the source, so that verifications of its captures fit them:
+   * on the source itself, comparing it with another, or on its collection. Through the
+   * query builder, so the capture_access filter applies.
+   *
+   * @return list<CaptureSchedule>
+   */
+  public function capturing(Source $source): array
+  {
+    $query = $this->createQueryBuilder('schedule')
+      ->where('(schedule.targetType = :sourceTarget AND (schedule.source = :source OR schedule.comparedSource = :source))')
+      ->setParameter('sourceTarget', CaptureSchedule::TARGET_SOURCE)
+      ->setParameter('source', $source)
+      ->orderBy('schedule.name', 'ASC')
+      ->addOrderBy('schedule.id', 'ASC');
+    if ($source->getSourceGroup() !== null) {
+      $query->orWhere('(schedule.targetType = :collectionTarget AND schedule.sourceGroup = :collection)')
+        ->setParameter('collectionTarget', CaptureSchedule::TARGET_COLLECTION)
+        ->setParameter('collection', $source->getSourceGroup());
+    }
+
+    return $query->getQuery()->getResult();
   }
 }
