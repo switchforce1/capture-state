@@ -450,6 +450,19 @@ Sur la fiche d’une comparaison, la **discussion avec l’IA** prend la forme d
 
 Ces fonctions ajoutent les migrations `Version20261218100000` (table `ai_comparison_question`) et `Version20261219100000` (colonne `in_scope` de `ai_snapshot_question`), appliquées par `doctrine:migrations:migrate`.
 
+## Rôles, double authentification et journal d’audit
+
+**Rôles.** Chaque membre d’une organisation ou d’un groupe y a un rôle, choisi à l’ajout et modifiable sur la fiche de l’organisation :
+- **Lecture seule** : voit les collections partagées, leurs captures, comparaisons et planifications, sans rien modifier ni lancer (ni capture, ni test d’endpoint, ni exécution, ni création de source ou de planification sur ces collections) ;
+- **Éditeur** (par défaut, et pour les membres existants) : tout ce que pouvait faire un membre jusqu’ici ;
+- **Administrateur** : gère aussi les membres, les groupes et les rôles, et lit le journal d’audit de l’organisation. Les exceptions réseau restent réservées au propriétaire.
+
+Le rôle sur une collection est le plus élevé de ceux qui la rendent visible (son groupe, ou l’organisation et tous ses groupes pour une collection partagée avec toute l’organisation). Le propriétaire de la collection et celui de l’organisation gardent tous les droits. Le rôle est appliqué partout : l’administration masque les boutons, l’API et le MCP répondent 403 `read_only`, et un garde-fou Doctrine (`ReadOnlyGuard`) refuse au moment de l’enregistrement toute modification d’un membre en lecture seule, quel que soit le chemin.
+
+**Double authentification.** Chaque utilisateur l’active sur la page **Double authentification** (menu du compte ou **Paramètres**) : un QR code à scanner avec une application TOTP (ou la clé à saisir), confirmé par un premier code, puis 10 codes de secours affichés une seule fois. La clé est chiffrée en base comme les secrets des sources ; seules les empreintes des codes de secours sont gardées. Désactiver ou tirer de nouveaux codes demande un code. L’API et le MCP utilisent les jetons d’accès et ne demandent pas de second facteur.
+
+**Journal d’audit** (**Paramètres → Journal d’audit**) : créations, modifications et suppressions de sources, collections et planifications (noms des champs modifiés seulement, jamais les valeurs), jetons d’accès créés et révoqués, membres ajoutés, retirés ou changés de rôle, double authentification activée ou désactivée ; avec l’auteur, la date et le chemin (administration, API, MCP). Les administrateurs d’une organisation y lisent les entrées de celle-ci, chacun les siennes. Les entrées sont gardées un an (purge nocturne). Migration `Version20270110100000`.
+
 ## API et serveur MCP
 
 Capture State s’utilise aussi depuis un programme ou un assistant IA, avec les droits de l’utilisateur : chacun ne voit, par l’API comme par le MCP, que ce que l’administration lui montre.

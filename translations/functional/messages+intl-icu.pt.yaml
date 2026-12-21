@@ -264,6 +264,17 @@ organization:
   not_in_any_team: 'Não faz parte de nenhum grupo desta organização.'
   new_team: 'Novo grupo'
 
+  role_label: 'Função'
+  role_help: 'Só leitura: vê sem alterar nem iniciar nada. Editor: altera e captura. Administrador: também gere os membros, os grupos e as funções, e lê o registo de auditoria.'
+  change_role: 'Alterar a função de'
+  role:
+    viewer: 'Só leitura'
+    editor: 'Editor'
+    admin: 'Administrador'
+  flash:
+    role_changed: '{email} tem agora a função {role}.'
+  error:
+    read_only: 'A sua função em «{name}» é só de leitura: não pode alterar nem iniciar nada aí.'
 snapshot:
   content: 'Conteúdo da captura'
   no_content: 'Nenhum conteúdo guardado para esta captura.'
@@ -1263,3 +1274,50 @@ ai_usage:
     schedule_limit_help: "Tokens que as suas chamadas à IA (análises, verificações em linguagem natural, percursos) podem consumir por mês civil. Além disso, são suspensas até ao mês seguinte. Veja o <a href=\"{url}\">consumo de IA</a>."
   error:
     schedule_limit: "Limite de IA do agendamento atingido este mês ({used, number} de {limit, number} tokens): chamada à IA suspensa."
+
+audit:
+  title: 'Registo de auditoria'
+  intro: 'As alterações de fontes, coleções e planificações, os tokens de acesso, os membros e funções e a autenticação de dois fatores: as das organizações que administra, e as suas. Os valores nunca são guardados, apenas os nomes dos campos alterados. Conservado durante um ano.'
+  intro_own: 'As suas próprias alterações: fontes, coleções, planificações, tokens de acesso e autenticação de dois fatores. Os administradores de uma organização também veem as dos seus membros. Conservado durante um ano.'
+  all: 'Todas'
+  filter: 'Filtrar'
+  empty: 'Ainda não há entradas.'
+  date: 'Data'
+  actor: 'Por'
+  action: 'Ação'
+  subject: 'Objeto'
+  details: 'Detalhes'
+  via: 'Através de'
+  fields: 'Campos: {fields}'
+  pages: 'Páginas do registo'
+  page: 'Página {page} de {pages}'
+  newer: 'Mais recentes'
+  older: 'Mais antigas'
+  vias:
+    admin: 'Administração'
+    api: 'API'
+    mcp: 'MCP'
+    system: 'Sistema'
+  actions:
+    source:
+      created: 'Fonte criada'
+      updated: 'Fonte alterada'
+      deleted: 'Fonte eliminada'
+    collection:
+      created: 'Coleção criada'
+      updated: 'Coleção alterada'
+      deleted: 'Coleção eliminada'
+    schedule:
+      created: 'Planificação criada'
+      updated: 'Planificação alterada'
+      deleted: 'Planificação eliminada'
+    api_token:
+      created: 'Token de acesso criado'
+      revoked: 'Token de acesso revogado'
+    member:
+      added: 'Membro adicionado'
+      removed: 'Membro removido'
+      role_changed: 'Função alterada'
+    two_factor:
+      enabled: 'Autenticação de dois fatores ativada'
+      disabled: 'Autenticação de dois fatores desativada'

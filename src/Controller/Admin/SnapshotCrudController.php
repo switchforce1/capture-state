@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Organization\CollectionAccess;
 use App\Ai\AiUsage;
 use App\Ai\AiCaptureQuestion;
 use App\Ai\AiCheckSuggester;
@@ -311,7 +312,7 @@ class SnapshotCrudController extends AbstractCrudController
 
     /** Captures the chosen source, then opens the new capture. */
     #[AdminRoute('/capture', name: 'capture', options: ['methods' => ['GET', 'POST']])]
-    public function captureSource(Request $request, SnapshotBuilder $snapshotBuilder, EntityManagerInterface $manager): Response
+    public function captureSource(Request $request, SnapshotBuilder $snapshotBuilder, EntityManagerInterface $manager, CollectionAccess $access): Response
     {
         $error = null;
         // A query, unlike find(), always goes through the capture_access filter.
@@ -324,6 +325,7 @@ class SnapshotCrudController extends AbstractCrudController
                 throw $this->createAccessDeniedException();
             }
             $source = $manager->getRepository(Source::class)->findOneBy(['id' => $chosen]) ?? throw $this->createNotFoundException();
+            $access->denyUnlessEditable($source);
             try {
                 $environment = $this->chosenEnvironment($source, $chosenEnvironment, $manager) ?? $source->getSourceGroup()?->getDefaultEnvironment();
                 $snapshot = $snapshotBuilder->buildSnapshot($source, null, $environment) ?? throw new UserRuntimeException('error.no_snapshot');

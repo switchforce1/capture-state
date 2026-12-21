@@ -1,0 +1,67 @@
+{# The audit log, see AuditController and App\Audit\AuditLog. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'audit.title'|trans }}{% endblock %}
+{% block main %}
+  <div class="cs-audit">
+    <p class="text-body-secondary">{{ (organizations is empty ? 'audit.intro_own' : 'audit.intro')|trans }}</p>
+    {% if organizations is not empty %}
+      <form method="get" action="{{ path('admin_audit_index') }}" class="cs-api-token-form mb-3">
+        <div>
+          <label class="form-label" for="cs-audit-organization">{{ 'field.organization'|trans }}</label>
+          <select id="cs-audit-organization" name="organization" class="form-select">
+            <option value="">{{ 'audit.all'|trans }}</option>
+            {% for id, name in organizations %}
+              <option value="{{ id }}"{% if id == organization %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="cs-api-token-submit"><button type="submit" class="btn btn-secondary">{{ 'audit.filter'|trans }}</button></div>
+      </form>
+    {% endif %}
+
+    {% if entries is empty %}
+      <p class="cs-empty">{{ 'audit.empty'|trans }}</p>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table datagrid" data-cs-audit>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'audit.date'|trans }}</th>
+              <th scope="col">{{ 'audit.actor'|trans }}</th>
+              <th scope="col">{{ 'audit.action'|trans }}</th>
+              <th scope="col">{{ 'audit.subject'|trans }}</th>
+              <th scope="col">{{ 'audit.details'|trans }}</th>
+              <th scope="col">{{ 'field.organization'|trans }}</th>
+              <th scope="col">{{ 'audit.via'|trans }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr data-cs-audit-action="{{ entry.action }}">
+                <td><time datetime="{{ entry.created_at|date('c') }}">{{ entry.created_at|format_datetime('short', 'short') }}</time></td>
+                <td>{{ entry.actor_email ?? '—' }}</td>
+                <td>{{ ('audit.actions.' ~ entry.action)|trans }}</td>
+                <td>{{ entry.subject_label ?? '—' }}{% if entry.subject_id %} <span class="text-body-secondary">#{{ entry.subject_id }}</span>{% endif %}</td>
+                <td class="small">
+                  {% if entry.changes.fields is defined %}{{ 'audit.fields'|trans({fields: entry.changes.fields|join(', ')}) }}{% endif %}
+                  {% if entry.changes.role is defined %}{{ ('organization.role.' ~ entry.changes.role)|trans }}{% endif %}
+                  {% if entry.changes.team is defined and entry.changes.team %} · {{ entry.changes.team }}{% endif %}
+                  {% if entry.changes.days is defined %}{{ 'api_token.days'|trans({days: entry.changes.days}) }}{% endif %}
+                </td>
+                <td>{{ entry.organization ?? '—' }}</td>
+                <td><span class="badge badge-secondary">{{ ('audit.vias.' ~ entry.via)|trans }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if pages > 1 %}
+        <nav aria-label="{{ 'audit.pages'|trans }}" class="d-flex gap-2 align-items-center">
+          {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page - 1, organization: organization}) }}">{{ 'audit.newer'|trans }}</a>{% endif %}
+          <span>{{ 'audit.page'|trans({page: page, pages: pages}) }}</span>
+          {% if page < pages %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page + 1, organization: organization}) }}">{{ 'audit.older'|trans }}</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,15 @@
+# Two-factor authentication (TOTP, with backup codes), turned on by each user on the Two-factor
+# authentication page (App\Controller\Admin\TwoFactorController). The API and the MCP server use
+# personal access tokens and never ask for a second factor.
+# See https://symfony.com/bundles/SchebTwoFactorBundle/current/configuration.html
+scheb_two_factor:
+    security_tokens:
+        - Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken
+        - Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
+    totp:
+        enabled: true
+        issuer: 'Capture State'
+        leeway: 15
+        template: security/two_factor.html.twig
+    backup_codes:
+        enabled: true

@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Organization\CollectionAccess;
 use App\Builder\SnapshotBuilder;
 use App\Check\JsonSchemaChecker;
 use App\Entity\Source;
@@ -51,6 +52,7 @@ class SourceCrudController extends AbstractCrudController
 {
     use InlineFilters;
     use TranslatesMessages;
+    use EditorActions;
 
     private const ACTION_CREATE_SNAPSHOT = 'create-snapshot';
 
@@ -426,7 +428,7 @@ class SourceCrudController extends AbstractCrudController
             ->setIcon('fa fa-binoculars')
             ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
 
-        return parent::configureActions($actions)
+        return $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
             ->add(Crud::PAGE_INDEX, $duplicateAction)
             ->add(Crud::PAGE_INDEX, $snapshotsAction)
@@ -436,8 +438,7 @@ class SourceCrudController extends AbstractCrudController
             ->add(Crud::PAGE_DETAIL, $journeysAction)
             ->add(Crud::PAGE_DETAIL, $newJourneyAction)
             ->add(Crud::PAGE_EDIT, $journeysAction)
-            ->add(Crud::PAGE_EDIT, $testEndpointAction)
-        ;
+            ->add(Crud::PAGE_EDIT, $testEndpointAction), ['CreateSnapshot', 'duplicate', 'testEndpoint']);
     }
 
     #[AdminRoute('/{id}/duplicate', name: 'duplicate', options: ['methods' => ['POST']])]
@@ -466,7 +467,7 @@ class SourceCrudController extends AbstractCrudController
 
     #[AdminRoute('/{id}/create-snapshot', name: 'create_snapshot', options: ['methods' => ['POST']])]
     #[IsCsrfTokenValid('capture_action')]
-    public function createSnapshotAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder)
+    public function createSnapshotAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder, CollectionAccess $access)
     {
         $id = $adminContext->getRequest()->attributes->get('id')
             ?? $adminContext->getRequest()->query->get('entityId');
@@ -474,6 +475,8 @@ class SourceCrudController extends AbstractCrudController
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
             ->find($id) ?? throw $this->createNotFoundException();
+        // Before the request leaves: a viewer of the collection does not capture.
+        $access->denyUnlessEditable($source);
 
         try {
             $snapshot = $snapshotBuilder->buildSnapshot($source, null, $this->chosenEnvironment($source, $adminContext->getRequest()));
@@ -512,12 +515,14 @@ class SourceCrudController extends AbstractCrudController
      */
     #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint', options: ['methods' => ['POST']])]
     #[IsCsrfTokenValid('capture_action')]
-    public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder): Response
+    public function testEndpointAction(AdminContext $adminContext, SnapshotBuilder $snapshotBuilder, CollectionAccess $access): Response
     {
         $source = $adminContext->getEntity()->getInstance();
         if (!$source instanceof Source) {
             throw $this->createNotFoundException();
         }
+        // It sends the saved request, secrets included: not for a viewer.
+        $access->denyUnlessEditable($source);
 
         $preview = null;
         $error = null;

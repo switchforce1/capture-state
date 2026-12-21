@@ -1,10 +1,25 @@
 {% extends '@EasyAdmin/crud/detail.html.twig' %}
 
-{% macro member_chip(email, action, token, label) %}
+{# A member, their role, and for managers the forms to change the role or remove them. #}
+{% macro member_chip(email, action, token, label, role) %}
   <li class="cs-chip">
     <span class="cs-avatar" aria-hidden="true">{{ email|first|upper }}</span>
     <span class="cs-chip-label" title="{{ email }}">{{ email }}</span>
+    {% if role %}<span class="badge badge-secondary" data-cs-role="{{ role }}">{{ ('organization.role.' ~ role)|trans }}</span>{% endif %}
     {% if action %}
+      <form method="post" action="{{ action }}" class="cs-role-form">
+        <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
+        <input type="hidden" name="email" value="{{ email }}">
+        <label class="visually-hidden" for="role-{{ token }}-{{ email|e('html_attr') }}">{{ 'organization.role_label'|trans }} {{ email }}</label>
+        <select id="role-{{ token }}-{{ email|e('html_attr') }}" name="role" class="form-select form-select-sm">
+          {% for choice in ['viewer', 'editor', 'admin'] %}
+            <option value="{{ choice }}"{% if choice == role %} selected{% endif %}>{{ ('organization.role.' ~ choice)|trans }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-sm btn-link" name="operation" value="role" type="submit" title="{{ 'organization.change_role'|trans }} {{ email }}">
+          <i class="fa fa-check" aria-hidden="true"></i><span class="visually-hidden">{{ 'organization.change_role'|trans }} {{ email }}</span>
+        </button>
+      </form>
       <form method="post" action="{{ action }}">
         <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
         <input type="hidden" name="email" value="{{ email }}">
@@ -14,6 +29,15 @@
       </form>
     {% endif %}
   </li>
+{% endmacro %}
+
+{% macro role_select(id) %}
+  <label for="{{ id }}" class="visually-hidden">{{ 'organization.role_label'|trans }}</label>
+  <select id="{{ id }}" name="role" class="form-select" title="{{ 'organization.role_help'|trans }}">
+    {% for choice in ['viewer', 'editor', 'admin'] %}
+      <option value="{{ choice }}"{% if choice == 'editor' %} selected{% endif %}>{{ ('organization.role.' ~ choice)|trans }}</option>
+    {% endfor %}
+  </select>
 {% endmacro %}
 
 {% macro collection_chip(source_group) %}
@@ -34,10 +58,10 @@
         <div class="cs-org-heading">
           <h2 id="organization-title">{{ organization.name }}</h2>
           <p>
-            {% if can_manage %}
+            {% if is_owner %}
               <span class="badge badge-success">{{ 'role.owner'|trans }}</span>
             {% else %}
-              <span class="badge badge-secondary">{{ 'role.member'|trans }}</span> {{ 'organization.managed_by'|trans({email: organization.owner.userIdentifier}) }}
+              <span class="badge {{ can_manage ? 'badge-success' : 'badge-secondary' }}">{{ my_role ? ('organization.role.' ~ my_role)|trans : 'role.member'|trans }}</span> {{ 'organization.managed_by'|trans({email: organization.owner.userIdentifier}) }}
             {% endif %}
           </p>
         </div>
@@ -54,7 +78,7 @@
             <h3>{{ 'organization.direct_members'|trans }}</h3>
             <ul class="cs-chips">
               {% for member in organization.members %}
-                {{ ui.member_chip(member.userIdentifier, path('admin_organizations_organization_membership', {id: organization.id}), 'organization_membership', 'organization.remove_from_organization'|trans) }}
+                {{ ui.member_chip(member.userIdentifier, path('admin_organizations_organization_membership', {id: organization.id}), 'organization_membership', 'organization.remove_from_organization'|trans, member_roles[member.id]|default('editor')) }}
               {% else %}
                 <li class="cs-empty">{{ 'organization.no_direct_members'|trans }}</li>
               {% endfor %}
@@ -64,6 +88,7 @@
               <label for="organization-member" class="visually-hidden">{{ 'organization.email_label'|trans }}</label>
               <div class="input-group input-group-sm">
                 <input id="organization-member" name="email" type="email" class="form-control" maxlength="180" required placeholder="{{ 'organization.email_placeholder'|trans }}">
+                {{ ui.role_select('organization-member-role') }}
                 <button class="btn btn-secondary" name="operation" value="add" type="submit">{{ 'organization.add_to_organization'|trans }}</button>
               </div>
             </form>
@@ -116,7 +141,7 @@
               <li class="cs-empty">{{ 'network_exception.none'|trans }}</li>
             {% endfor %}
           </ul>
-          {% if can_manage and network.enabled %}
+          {% if is_owner and network.enabled %}
             <form method="post" action="{{ path('admin_organizations_network_exceptions', {id: organization.id}) }}" class="mt-2">
               <input type="hidden" name="_token" value="{{ csrf_token('organization_network') }}">
               <label for="organization-network" class="form-label">{{ 'network_exception.label'|trans }}</label>
@@ -148,7 +173,7 @@
               <h5>{{ 'organization.members_title'|trans }}</h5>
               <ul class="cs-chips">
                 {% for member in team.members %}
-                  {{ ui.member_chip(member.userIdentifier, membership_action, 'team_membership', 'organization.remove_member'|trans) }}
+                  {{ ui.member_chip(member.userIdentifier, membership_action, 'team_membership', 'organization.remove_member'|trans, team_roles[team.id][member.id]|default('editor')) }}
                 {% else %}
                   <li class="cs-empty">{{ 'organization.no_team_members'|trans }}</li>
                 {% endfor %}
@@ -173,6 +198,7 @@
                   <label for="member-email-{{ team.id }}" class="visually-hidden">{{ 'organization.email_label'|trans }}</label>
                   <div class="input-group input-group-sm">
                     <input id="member-email-{{ team.id }}" name="email" type="email" class="form-control" maxlength="180" required placeholder="{{ 'organization.email_placeholder'|trans }}">
+                    {{ ui.role_select('member-role-' ~ team.id) }}
                     <button class="btn btn-secondary" name="operation" value="add" type="submit">{{ 'organization.add_member'|trans }}</button>
                   </div>
                 </form>
