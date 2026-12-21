@@ -1,6 +1,19 @@
 {% extends '@EasyAdmin/crud/new.html.twig' %}
 
 {% block main %}
+  {% if schedule_plan is defined %}
+    {# Prepared by the AI (CaptureScheduleCrudController::planWithAi): to review step by step before saving. #}
+    <div class="alert alert-info cs-schedule-plan" role="status">
+      <p class="mb-1"><i class="fa fa-wand-magic-sparkles" aria-hidden="true"></i> <strong>{{ 'schedule_plan.prepared'|trans }}</strong></p>
+      {% if schedule_plan.explanation %}<p class="mb-1">{{ schedule_plan.explanation }}</p>{% endif %}
+      {% if schedule_plan.warnings is not empty %}
+        <ul class="mb-1">
+          {% for warning in schedule_plan.warnings %}<li>{{ warning|trans }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      <p class="mb-0 small">{{ 'schedule_plan.review'|trans }}</p>
+    </div>
+  {% endif %}
   {{ include('admin/schedule/_wizard.html.twig', {save_label: 'schedule.wizard.create'}, with_context: false) }}
   {{ parent() }}
 {% endblock %}
