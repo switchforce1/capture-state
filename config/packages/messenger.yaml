@@ -2,18 +2,37 @@ framework:
   messenger:
     failure_transport: failed
 
+    # Three queues, stored in PostgreSQL (table messenger_messages), each consumed by its own workers,
+    # so that a long scenario or a slow AI provider never delays the scheduled captures.
     transports:
-      # Runs of the capture schedules, stored in PostgreSQL (table messenger_messages).
-      async:
+      # Capture runs and reports to the notification channels.
+      captures:
         dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
         options:
-          queue_name: async
+          queue_name: captures
           auto_setup: false
           use_notify: false
-        retry_strategy:
+        retry_strategy: &retry
           max_retries: 3
           delay: 60000
           multiplier: 5
+      # Tests of the web journeys and scenario runs, in the browser service: also the runs of
+      # the journey and scenario schedules (CaptureScheduleLauncher::transport()).
+      browser:
+        dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+        options:
+          queue_name: browser
+          auto_setup: false
+          use_notify: false
+        retry_strategy: *retry
+      # AI analyses of the comparisons made by the scheduled runs.
+      ai:
+        dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+        options:
+          queue_name: ai
+          auto_setup: false
+          use_notify: false
+        retry_strategy: *retry
       failed:
         dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
         options:
@@ -22,16 +41,17 @@ framework:
           use_notify: false
 
     routing:
-      App\Scheduler\Message\RunCaptureSchedule: async
-      # Tests of the web journeys, in the browser service.
-      App\Journey\Message\RunWebJourney: async
-      App\Scenario\Message\RunScenario: async
-      # Reports of the runs to the notification channels (e-mail, Slack, Teams, Discord, webhooks).
-      App\Notification\Message\SendChannelAlert: async
+      App\Scheduler\Message\RunCaptureSchedule: captures
+      App\Notification\Message\SendChannelAlert: captures
+      App\Journey\Message\RunWebJourney: browser
+      App\Scenario\Message\RunScenario: browser
+      App\Ai\Message\AnalyzeScheduleRun: ai
 
 when@test:
   framework:
     messenger:
       transports:
-        async: 'in-memory://'
+        captures: 'in-memory://'
+        browser: 'in-memory://'
+        ai: 'in-memory://'
         failed: 'in-memory://'

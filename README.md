@@ -154,7 +154,7 @@ L’exécution se suit par `GET /api/v1/runs/{id}` (outil MCP `get_run`) : `done
 
 La page **Canaux de notification** (menu du compte et **Paramètres**) envoie aussi ces rapports hors de l’application. Chaque utilisateur y ajoute jusqu’à 20 canaux : une adresse e-mail (envoyée par le Mailer, expéditeur `PASSWORD_RESET_FROM`), un webhook entrant Slack (`https://hooks.slack.com/…`), Microsoft Teams (carte adaptative, URL en https), Discord (`https://discord.com/api/webhooks/…`) ou un webhook HTTP signé, vers votre propre service. **Tester** envoie aussitôt un message de test (10 tests par utilisateur en 10 minutes) ; la liste affiche le dernier envoi et la dernière erreur. À la dernière étape d’une planification, cochez les canaux qui reçoivent ses rapports : le réglage « à chaque exécution / en cas de problème / jamais » vaut pour la cloche comme pour les canaux.
 
-L’adresse d’un canal (e-mail ou URL, qui contient souvent un jeton) et le secret d’un webhook sont chiffrés avec `AI_CONNECTOR_KEY` dans la table `notification_channel` (migration `Version20261229100000`) ; l’interface n’en montre qu’un aperçu masqué. Les envois passent par le même client HTTP que les captures (voir [Réseau interne et captures](#réseau-interne-et-captures)) : pas d’adresse interne, pas de redirection, 10 secondes au plus. Chaque envoi est un message `SendChannelAlert` sur la file `async`, traité par le worker : un canal en erreur ne fait jamais échouer l’exécution, l’erreur est seulement notée sur le canal.
+L’adresse d’un canal (e-mail ou URL, qui contient souvent un jeton) et le secret d’un webhook sont chiffrés avec `AI_CONNECTOR_KEY` dans la table `notification_channel` (migration `Version20261229100000`) ; l’interface n’en montre qu’un aperçu masqué. Les envois passent par le même client HTTP que les captures (voir [Réseau interne et captures](#réseau-interne-et-captures)) : pas d’adresse interne, pas de redirection, 10 secondes au plus. Chaque envoi est un message `SendChannelAlert` sur la file `captures`, traité par le worker : un canal en erreur ne fait jamais échouer l’exécution, l’erreur est seulement notée sur le canal.
 
 Un webhook signé reçoit un `POST` JSON `{"event", "id", "created_at", "data"}` (`schedule_run.finished` avec la planification et l’exécution, `channel.test` pour un test) et ces en-têtes :
 
@@ -175,35 +175,53 @@ $valid = hash_equals($expected, $_SERVER['HTTP_X_CAPTURE_STATE_SIGNATURE'] ?? ''
 
 Un canal e-mail peut aussi envoyer un **résumé** quotidien (chaque jour à 7 h UTC) ou hebdomadaire (le lundi à 7 h 05 UTC) des exécutions de toutes les planifications de son propriétaire depuis le résumé précédent : nombre d’exécutions par statut et liste des exécutions à examiner, avec leur lien. Rien n’est envoyé sur une période sans exécution. Avec un connecteur IA choisi sur le canal, le résumé commence par une courte synthèse ; seuls les noms, statuts et messages des exécutions sont envoyés au fournisseur. Les résumés sont planifiés par `CaptureScheduleProvider` : après la mise à jour, appliquez la migration et redémarrez le worker (`docker compose restart worker`).
 
-Les plannings sont exécutés par un worker [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker met en file d’attente les plannings arrivés à échéance, puis exécute ces runs. La file est stockée dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer le worker. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
+Les plannings sont exécutés par des workers [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html) et [Messenger](https://symfony.com/doc/current/messenger.html). Chaque minute, le worker du scheduler met en file d’attente les plannings arrivés à échéance, puis les workers exécutent ces runs. Les files sont stockées dans PostgreSQL (table `messenger_messages`), il n’y a donc pas d’autre service à installer. Les plannings étant en base, on peut les ajouter ou les modifier sans redémarrer les workers. Une exécution manquée pendant un arrêt du worker est rattrapée une fois à son redémarrage.
+
+Le travail est réparti sur trois files, chacune avec ses workers, pour qu’un scénario de 30 minutes ou un fournisseur d’IA lent ne retarde jamais les captures planifiées :
+
+| File | Contenu |
+| --- | --- |
+| `scheduler_default` | Tick de chaque minute, suppression nocturne des captures, résumés des canaux : **un seul** worker, sinon le tick serait doublé |
+| `captures` | Exécutions des planifications de sources et de collections, envois aux canaux de notification |
+| `browser` | Tests de parcours, exécutions de scénarios et planifications de l’un ou de l’autre |
+| `ai` | Analyses IA des comparaisons faites par les planifications |
+
+Une planification qui demande une analyse IA reste « En cours » après ses captures et ses comparaisons, jusqu’à ce que le worker `ai` ait fait les analyses : le rapport et la notification arrivent ensuite, avec le nombre d’analyses. Chaque utilisateur a au plus **2 tests de parcours ou exécutions de scénario en même temps**, quel que soit le nombre de workers `browser` (les parcours des étapes d’un scénario comptent avec leur scénario) : au-delà, l’exécution reste « En attente » et repasse toutes les 30 secondes.
+
+La migration `Version20270111100000` répartit dans ces files les messages encore en attente dans l’ancienne file `async`. Laissez de préférence les exécutions en cours se terminer avant la mise à jour : une planification de parcours ou de scénario mise en file avant elle s’exécute sur le worker des captures, qui n’atteint pas le navigateur.
 
 ### En local avec Docker
 
-Le service `worker` du `docker-compose.yml` démarre avec la stack (`make start`). Après la migration :
+Les services `worker` (`scheduler_default` et `captures`), `worker-browser` et `worker-ai` du `docker-compose.yml` démarrent avec la stack (`make start`). Seul `worker-browser` rejoint le réseau `browser`. Après la migration :
 
 ```bash
 docker compose exec php php bin/console doctrine:migrations:migrate
-docker compose up -d worker
+docker compose up -d --remove-orphans worker worker-browser worker-ai
+docker compose up -d --scale worker-browser=2            # deux workers pour les parcours et scénarios
 make worker-logs                                         # suivre les exécutions
 docker compose exec php php bin/console debug:scheduler  # prochain tick
-docker compose exec php php bin/console messenger:stats  # messages en attente
+docker compose exec php php bin/console messenger:stats  # messages en attente, par file
 docker compose exec php php bin/console messenger:failed:show
 ```
 
-Après une modification du code PHP, lancez `make worker-restart` : le worker s’arrête proprement et Docker le relance.
+Après une modification du code PHP, lancez `make worker-restart` : les workers s’arrêtent proprement et Docker les relance.
 
 ### Sur Ubuntu
 
-Le worker tourne comme un service systemd. Adaptez `User` et `WorkingDirectory` dans [`deploy/systemd/capture-state-worker.service`](deploy/systemd/capture-state-worker.service), puis :
+Chaque worker est une instance du service systemd modèle [`deploy/systemd/capture-state-worker@.service`](deploy/systemd/capture-state-worker@.service), dont le nom d’instance est la file ; un suffixe `-2`, `-3`… en lance d’autres sur la même file (jamais pour `scheduler_default`). Adaptez `User` et `WorkingDirectory`, puis :
 
 ```bash
-sudo cp deploy/systemd/capture-state-worker.service /etc/systemd/system/
+sudo systemctl disable --now capture-state-worker      # l’ancien service unique, s’il est installé
+sudo rm -f /etc/systemd/system/capture-state-worker.service
+sudo cp deploy/systemd/capture-state-worker@.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now capture-state-worker
-journalctl -u capture-state-worker -f
+sudo systemctl enable --now capture-state-worker@scheduler_default capture-state-worker@captures \
+  capture-state-worker@browser capture-state-worker@ai
+sudo systemctl enable --now capture-state-worker@browser-2   # un second worker navigateur
+journalctl -u 'capture-state-worker@*' -f
 ```
 
-À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance le worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
+À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance chaque worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
 
 ## Règles de comparaison
 
@@ -360,11 +378,11 @@ Un **scénario** (**Automatisation → Scénarios**) enchaîne, dans l’ordre, 
 - **Session du navigateur** : par défaut, les étapes sont indépendantes, comme si chacune était lancée seule. Avec la **session partagée**, les cookies et le stockage local qu’un parcours obtient (une connexion par exemple) passent au parcours suivant, et chaque capture envoie les cookies de la session qui correspondent à son adresse (domaine, chemin, `Secure`, expiration). Le formulaire et la fiche le signalent par un avertissement : les étapes dépendent alors les unes des autres, et une étape agit au nom du compte connecté par une étape précédente. La session ne vit qu’en mémoire pendant l’exécution : elle n’est ni enregistrée ni envoyée à l’IA.
 - **Valeurs transmises** : une étape nommée (`login`, lettres, chiffres, `_` et `-`) transmet des valeurs aux étapes suivantes, une par ligne sous la forme `nom = origine`. Une capture lit un chemin de son contenu (`token = data.access_token`, ou `content:…`), un en-tête (`next = header:Location`) ou son code HTTP (`code = status`) ; un parcours lit sa dernière page : le texte d’un élément (`text:#token`), la valeur d’un champ (`value:input[name=id]`), un attribut (`attr:a.next@href`) ou l’adresse (`url`), et un script en transmet avec `keep("nom", valeur)`. Les étapes suivantes les utilisent comme les variables d’environnement, dans l’URL, les en-têtes, les cookies, les paramètres, le corps et les options d’une source, et dans les valeurs saisies par un parcours : `{{steps.login.token}}`. Une valeur introuvable fait échouer l’étape qui la lit ; une valeur qu’aucune étape précédente n’a transmise fait échouer celle qui l’utilise, sans rien envoyer. Comme la session, ces valeurs ne vivent qu’en mémoire pendant l’exécution : l’historique n’en garde que les noms, elles sont masquées comme des secrets dans les étapes des parcours et les messages d’erreur, et l’IA d’un parcours n’en reçoit que les noms. La capture qui les lit garde sa réponse, comme toute capture. Migration `Version20270102100000`.
 
-Une seule exécution à la fois par scénario, 10 lancements au plus par utilisateur en 10 minutes ; une exécution s’arrête après 30 minutes (étapes restantes non exécutées), puisque le worker n’exécute rien d’autre pendant ce temps. Un scénario se planifie comme un parcours (**Planifier** sur sa fiche) : un scénario réussi donne « Réussie », en échec « Vérifications échouées », en erreur « Échec ». Migration `Version20261225100000`.
+Une seule exécution à la fois par scénario, 10 lancements au plus par utilisateur en 10 minutes ; une exécution s’arrête après 30 minutes (étapes restantes non exécutées), puisqu’elle occupe un worker `browser` pendant ce temps. Un scénario se planifie comme un parcours (**Planifier** sur sa fiche) : un scénario réussi donne « Réussie », en échec « Vérifications échouées », en erreur « Échec ». Migration `Version20261225100000`.
 
 ### Service navigateur
 
-Le service `browser` du `docker-compose.yml` fait tourner le serveur [Playwright](https://playwright.dev) (Chromium headless) construit depuis [`.docker/browser/Dockerfile`](.docker/browser/Dockerfile). Il est seul sur le réseau `browser`, partagé avec `php` et `worker` : les pages qu’il ouvre n’atteignent ni la base, ni nginx, ni pgAdmin, ni MailDev. Sa version doit rester celle de `playwright-core` dans `package.json`. `JOURNEY_BROWSER_URL` donne son adresse (`ws://browser:3000/` par défaut).
+Le service `browser` du `docker-compose.yml` fait tourner le serveur [Playwright](https://playwright.dev) (Chromium headless) construit depuis [`.docker/browser/Dockerfile`](.docker/browser/Dockerfile). Il est seul sur le réseau `browser`, partagé avec `php` et `worker-browser` : les pages qu’il ouvre n’atteignent ni la base, ni nginx, ni pgAdmin, ni MailDev. Sa version doit rester celle de `playwright-core` dans `package.json`. `JOURNEY_BROWSER_URL` donne son adresse (`ws://browser:3000/` par défaut).
 
 Le code des parcours s’exécute comme les vérifications JavaScript, dans QuickJS compilé en WebAssembly (variante asyncify), lancé par [`sandbox/journey-runner.mjs`](sandbox/journey-runner.mjs) avec le modèle de permissions de Node (lecture limitée au script, à QuickJS et à `playwright-core`), un environnement vide et une limite de temps. Il n’a que l’objet `page` : ni réseau, ni fichiers, ni processus. Seules les adresses `http` et `https` peuvent être ouvertes, et les en-têtes de la source ne partent que vers son origine.
 

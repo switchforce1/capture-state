@@ -1,0 +1,34 @@
+# Capture State workers, one unit per queue (config/packages/messenger.yaml). The instance names the queue,
+# optionally followed by "-" and a number to run several workers on it:
+#   scheduler_default  the tick every minute, the nightly purge and the digests: run exactly one
+#   captures           capture runs and reports to the notification channels
+#   browser            journey tests, scenario runs and their schedules (browser-2, browser-3… for more)
+#   ai                 AI analyses of the scheduled comparisons
+# Install:
+#   sudo cp deploy/systemd/capture-state-worker@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now capture-state-worker@scheduler_default capture-state-worker@captures \
+#     capture-state-worker@browser capture-state-worker@ai
+# Adjust User and WorkingDirectory to the deployment.
+[Unit]
+Description=Capture State worker (%i)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/capture-state
+Environment=APP_ENV=prod
+# The queue is the instance name without its "-n" suffix ("%%" and "$$" escape systemd's own expansion).
+# The worker stops itself after an hour or 256 MB; systemd starts a fresh one.
+ExecStart=/bin/sh -c 'exec /usr/bin/php bin/console messenger:consume "$${1%%%%-*}" --time-limit=3600 --memory-limit=256M --no-interaction' worker %i
+Restart=always
+RestartSec=5
+# Lets the current run finish before stopping.
+KillSignal=SIGTERM
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

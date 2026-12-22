@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\Scenario;
 use App\Entity\ScenarioRun;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -41,6 +42,21 @@ class ScenarioRunRepository extends ServiceEntityRepository
       ->setParameter('statuses', [ScenarioRun::STATUS_QUEUED, ScenarioRun::STATUS_RUNNING])
       ->getQuery()
       ->getSingleScalarResult() > 0;
+  }
+
+  /** The runs started by the user that are in progress since $since, see BrowserSlots. */
+  public function countRunningStartedBy(User $user, \DateTimeImmutable $since): int
+  {
+    return (int) $this->createQueryBuilder('run')
+      ->select('COUNT(run.id)')
+      ->andWhere('run.startedBy = :user')
+      ->andWhere('run.status = :running')
+      ->andWhere('run.startedAt > :since')
+      ->setParameter('user', $user)
+      ->setParameter('running', ScenarioRun::STATUS_RUNNING)
+      ->setParameter('since', $since)
+      ->getQuery()
+      ->getSingleScalarResult();
   }
 
   /** Deletes the runs of the scenario after the $keep newest. Their tests and captures stay. */
