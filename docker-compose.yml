@@ -21,9 +21,12 @@ services:
     networks:
       - default
       - browser
-  # Runs the capture schedules: the scheduler tick every minute and the queued runs.
-  # Restarted every hour (--time-limit) so that it picks up code changes and frees memory.
-  worker:
+  # The workers, one per queue (config/packages/messenger.yaml), so that a long scenario or a slow AI provider
+  # never delays the scheduled captures. Restarted every hour (--time-limit) so that they pick up code changes
+  # and free memory. `docker compose up -d --scale worker-browser=2` runs more browser workers.
+  # This one runs the scheduler tick every minute, the nightly purge, the digests, the capture runs and the
+  # reports to the notification channels: keep a single one, the scheduler would tick twice.
+  worker: &worker
     build:
       context: ./.docker/php
     env_file:
@@ -35,8 +38,18 @@ services:
     restart: unless-stopped
     networks:
       - default
+    command: php bin/console messenger:consume scheduler_default captures --time-limit=3600 --memory-limit=256M -vv
+  # Journey tests, scenario runs and the schedules of both, in the browser service.
+  worker-browser:
+    <<: *worker
+    networks:
+      - default
       - browser
-    command: php bin/console messenger:consume scheduler_default async --time-limit=3600 --memory-limit=256M -vv
+    command: php bin/console messenger:consume browser --time-limit=3600 --memory-limit=256M -vv
+  # AI analyses of the scheduled comparisons.
+  worker-ai:
+    <<: *worker
+    command: php bin/console messenger:consume ai --time-limit=3600 --memory-limit=256M -vv
   # Headless Chromium of the web journeys. It sits alone on the browser network with php and the worker:
   # the pages it opens cannot reach the database, nginx, pgAdmin or maildev.
   browser:

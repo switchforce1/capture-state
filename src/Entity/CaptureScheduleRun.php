@@ -103,6 +103,12 @@ class CaptureScheduleRun
     $this->status = $status;
     $this->message = $message;
     $this->finishedAt = $at;
+    $this->attach($capture, $comparison);
+  }
+
+  /** The capture and comparison of the run, kept before it finishes while the AI worker analyses them. */
+  public function attach(SourceGroupSnapshot|Snapshot|null $capture, SourceGroupComparison|Comparison|null $comparison): void
+  {
     $this->groupSnapshot = $capture instanceof SourceGroupSnapshot ? $capture : null;
     $this->snapshot = $capture instanceof Snapshot ? $capture : null;
     $this->groupComparison = $comparison instanceof SourceGroupComparison ? $comparison : null;

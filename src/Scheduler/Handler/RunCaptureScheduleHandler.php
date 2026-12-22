@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduler\Handler;
 
+use App\Ai\Message\AnalyzeScheduleRun;
 use App\Ai\ScheduledAnalysis;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Check\ScheduleChecker;
@@ -17,29 +18,34 @@ use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\ScenarioRun;
 use App\Entity\WebJourneyRun;
+use App\Journey\BrowserSlots;
 use App\Journey\JourneyLauncher;
 use App\Journey\JourneyTester;
-use App\Notification\ScheduleRunNotifier;
 use App\Repository\ScenarioRunRepository;
 use App\Repository\WebJourneyRunRepository;
 use App\Scenario\ScenarioExecutor;
 use App\Scenario\ScenarioLauncher;
 use App\Repository\SnapshotRepository;
 use App\Repository\SourceGroupSnapshotRepository;
+use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\Message\RunCaptureSchedule;
+use App\Scheduler\ScheduleRunFinisher;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Runs one schedule: a new capture of its collection or source, then a
  * comparison with the previous capture, the chosen reference or another source captured by the same run, the
- * verifications of each capture and, when asked, an AI analysis of each comparison. Failures are recorded on the
- * schedule instead of being retried, since a retry would capture again. The owner gets the report of each finished
- * run as a notification, as the schedule asks. A journey or scenario schedule runs it instead, like the button of
- * its page: the test or the run is kept in its history.
+ * verifications of each capture and, when asked, an AI analysis of each comparison, left to the AI worker
+ * (AnalyzeScheduleRun), which then finishes the run. Failures are recorded on the schedule instead of being retried,
+ * since a retry would capture again. The owner gets the report of each finished run as a notification, as the
+ * schedule asks. A journey or scenario schedule runs it instead, like the button of its page, on the browser queue
+ * and in one of the owner's browser slots: the test or the run is kept in its history.
  */
 #[AsMessageHandler]
 final class RunCaptureScheduleHandler
@@ -55,11 +61,13 @@ final class RunCaptureScheduleHandler
     private readonly TranslatorInterface $translator,
     private readonly ScheduleChecker $checker,
     private readonly ScheduledAnalysis $analysis,
-    private readonly ScheduleRunNotifier $notifier,
+    private readonly ScheduleRunFinisher $finisher,
     private readonly JourneyTester $tester,
     private readonly WebJourneyRunRepository $journeyRuns,
     private readonly ScenarioExecutor $scenarios,
     private readonly ScenarioRunRepository $scenarioRuns,
+    private readonly BrowserSlots $slots,
+    private readonly MessageBusInterface $bus,
   ) {
   }
 
@@ -90,18 +98,36 @@ final class RunCaptureScheduleHandler
 
       return;
     }
-    $run->start($now);
-    $schedule->markAs(CaptureSchedule::STATUS_RUNNING);
-    $this->entityManager->flush();
+    $start = static function () use ($run, $schedule, $now): void {
+      $run->start($now);
+      $schedule->markAs(CaptureSchedule::STATUS_RUNNING);
+    };
+    $problem = null;
+    if ($schedule->isJourneyTarget() || $schedule->isScenarioTarget()) {
+      // The test or the scenario run starts with the run, in one of the owner's browser slots; without a free one,
+      // the run stays queued and its message comes back later.
+      $claimed = $this->slots->claim($schedule->getOwner(), function () use ($start, $run, $schedule, $now, &$problem): void {
+        $start();
+        $problem = $schedule->isJourneyTarget() ? $this->startJourney($run, $schedule, $now) : $this->startScenario($run, $schedule, $now);
+      });
+      if (!$claimed) {
+        $this->slots->postpone($message, [new TransportNamesStamp([CaptureScheduleLauncher::transport($schedule)])]);
+
+        return;
+      }
+    } else {
+      $start();
+      $this->entityManager->flush();
+    }
 
     try {
       if ($schedule->isJourneyTarget()) {
-        $this->testJourney($run, $schedule, $now);
+        $this->testJourney($run, $problem);
 
         return;
       }
       if ($schedule->isScenarioTarget()) {
-        $this->runScenario($run, $schedule, $now);
+        $this->runScenario($run, $problem);
 
         return;
       }
@@ -126,24 +152,32 @@ final class RunCaptureScheduleHandler
         $run->setBreakingChanges(array_sum(array_map(static fn (Comparison $item): int => (int) $item->getBreakingChanges(), $comparisons)));
       }
 
-      $checks = $this->checker->check($schedule, $snapshots);
-      $run->setCheckResults($checks);
+      $run->setCheckResults($this->checker->check($schedule, $snapshots));
+      $run->attach($capture, $comparison);
 
       $analysed = null;
       if ($schedule->isAiAnalysis() && $comparisons !== []) {
+        $changed = array_values(array_filter($comparisons, static fn (Comparison $item): bool => $item->isChanged()));
+        if ($changed !== []) {
+          // The AI worker analyses them, then finishes the run: until then it stays running.
+          $this->entityManager->flush();
+          $this->bus->dispatch(new AnalyzeScheduleRun(
+            (int) $run->getId(),
+            array_map(static fn (Comparison $item): int => (int) $item->getId(), $changed),
+            count($snapshots),
+            $comparisonCount,
+            $errors,
+          ));
+
+          return;
+        }
+        // Nothing to explain: no request is sent, only the connector is checked.
         [$analysed, $aiErrors] = $this->analysis->analyze($schedule, $comparisons);
         $run->setAiAnalyses($analysed);
         array_push($errors, ...$aiErrors);
       }
 
-      $failedChecks = $run->getFailedChecks();
-      $status = match (true) {
-        $failedChecks > 0 => CaptureSchedule::STATUS_CHECKS_FAILED,
-        $errors === [] => CaptureSchedule::STATUS_SUCCESS,
-        default => CaptureSchedule::STATUS_PARTIAL,
-      };
-      $summary = $this->summary(count($snapshots), $errors, $comparisonCount, $analysed, $checks === [] ? null : [count($checks) - $failedChecks, count($checks)], $run->getChangedComparisons());
-      $this->finish($run, $status, $summary, $capture, $comparison);
+      $this->finisher->complete($run, count($snapshots), $errors, $comparisonCount, $analysed);
     } catch (\Throwable $exception) {
       $this->logger->error('Capture schedule {id} failed: {message}', [
         'id' => $message->scheduleId,
@@ -172,35 +206,40 @@ final class RunCaptureScheduleHandler
   /** Records the outcome in the history and as the schedule's last run, then reports it to the owner. */
   private function finish(CaptureScheduleRun $run, string $status, string $message, SourceGroupSnapshot|Snapshot|null $capture = null, SourceGroupComparison|Comparison|null $comparison = null): void
   {
-    $run->finish($status, $message, $this->clock->now(), $capture, $comparison);
-    $run->getSchedule()->recordRun($status, $message, $capture, $run->getStartedAt() ?? $run->getQueuedAt());
-    $this->entityManager->flush();
-    $this->notifier->notify($run);
+    $this->finisher->finish($run, $status, $message, $capture, $comparison);
   }
 
   /**
-   * Tests the journey as its owner, in the language the schedule was saved in.
-   * A passed journey is a success, a failed one counts as failed verifications.
+   * Starts the test of the journey as its owner, in the language the schedule was saved in, or tells why it cannot.
    */
-  private function testJourney(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): void
+  private function startJourney(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): ?string
   {
     $journey = $schedule->getWebJourney();
     if ($journey === null) {
-      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('error.schedule_journey_required'));
-
-      return;
+      return $this->translator->trans('error.schedule_journey_required');
     }
     // A test started by hand is still running: two browsers on the same journey would act on the site twice.
     if ($this->journeyRuns->hasActive($journey, $now->modify(JourneyLauncher::STALE_AFTER))) {
-      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('schedule.journey_busy'));
-
-      return;
+      return $this->translator->trans('schedule.journey_busy');
     }
 
     $test = new WebJourneyRun($journey, $schedule->getOwner(), $now, $schedule->getAiLocale())->setSchedule($schedule);
+    $test->start($now);
     $this->entityManager->persist($test);
     $run->setJourneyRun($test);
-    $this->entityManager->flush();
+
+    return null;
+  }
+
+  /** Tests the journey started with the run. A passed journey is a success, a failed one counts as failed verifications. */
+  private function testJourney(CaptureScheduleRun $run, ?string $problem): void
+  {
+    $test = $run->getJourneyRun();
+    if ($problem !== null || $test === null) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, (string) $problem);
+
+      return;
+    }
     $this->tester->test($test);
 
     $status = match ($test->getStatus()) {
@@ -211,25 +250,34 @@ final class RunCaptureScheduleHandler
     $this->finish($run, $status, $this->journeySummary($test));
   }
 
-  /** Runs the scenario as the schedule's owner; like a journey, a failed scenario counts as failed verifications. */
-  private function runScenario(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): void
+  /** Starts a run of the scenario as the schedule's owner, or tells why it cannot. */
+  private function startScenario(CaptureScheduleRun $run, CaptureSchedule $schedule, \DateTimeImmutable $now): ?string
   {
     $scenario = $schedule->getScenario();
     if ($scenario === null) {
-      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('error.schedule_scenario_required'));
-
-      return;
+      return $this->translator->trans('error.schedule_scenario_required');
     }
     if ($this->scenarioRuns->hasActive($scenario, $now->modify(ScenarioLauncher::STALE_AFTER))) {
-      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('schedule.scenario_busy'));
-
-      return;
+      return $this->translator->trans('schedule.scenario_busy');
     }
 
     $scenarioRun = new ScenarioRun($scenario, $schedule->getOwner(), $now, $schedule->getAiLocale())->setSchedule($schedule);
+    $scenarioRun->start($now);
     $this->entityManager->persist($scenarioRun);
     $run->setScenarioRun($scenarioRun);
-    $this->entityManager->flush();
+
+    return null;
+  }
+
+  /** Runs the scenario started with the run; like a journey, a failed scenario counts as failed verifications. */
+  private function runScenario(CaptureScheduleRun $run, ?string $problem): void
+  {
+    $scenarioRun = $run->getScenarioRun();
+    if ($problem !== null || $scenarioRun === null) {
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, (string) $problem);
+
+      return;
+    }
     $this->scenarios->execute($scenarioRun);
 
     $status = match ($scenarioRun->getStatus()) {
@@ -406,26 +454,9 @@ final class RunCaptureScheduleHandler
     return [count($comparisons), $result, $comparisons];
   }
 
-  /**
-   * @param list<string>   $errors
-   * @param array{int, int}|null $checks passed and total
-   */
-  private function summary(int $captured, array $errors, ?int $compared, ?int $analysed = null, ?array $checks = null, ?int $changed = null): string
+  /** @param list<string> $errors */
+  private function summary(int $captured, array $errors, ?int $compared): string
   {
-    $summary = $this->translator->trans('schedule.summary_captures', ['count' => $captured]);
-    if ($compared !== null) {
-      $summary .= ', '.$this->translator->trans('schedule.summary_comparisons', ['count' => $compared]);
-      if ($compared > 0 && $changed !== null) {
-        $summary .= ' ('.$this->translator->trans('schedule.summary_changed', ['count' => $changed]).')';
-      }
-    }
-    if ($analysed !== null) {
-      $summary .= ', '.$this->translator->trans('schedule.summary_analyses', ['count' => $analysed]);
-    }
-    if ($checks !== null) {
-      $summary .= ', '.$this->translator->trans('schedule.summary_checks', ['passed' => $checks[0], 'total' => $checks[1]]);
-    }
-
-    return implode("\n", [$summary, ...$errors]);
+    return $this->finisher->summary($captured, $errors, $compared);
   }
 }
