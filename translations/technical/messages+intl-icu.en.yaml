@@ -28,6 +28,7 @@ menu:
   configuration: 'Configuration'
   settings: 'Settings'
   help: 'Help'
+  security: 'Security'
   ai_connectors: 'AI connectors'
   guide: 'User guide'
   public_site: 'Public site'

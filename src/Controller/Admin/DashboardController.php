@@ -110,40 +110,47 @@ class DashboardController extends AbstractDashboardController
     {
         yield MenuItem::linkToDashboard('menu.home', 'fa fa-house');
 
-        // The order follows the workflow: configure, capture, compare, then automate.
-        // Each section is a group the sidebar folds, see templates/admin/layout/_main_menu.html.twig.
+        // The order follows the workflow: configure, read the results, automate, then settle.
+        // Each section is a group the sidebar folds, and a submenu gathers the lists of one
+        // kind, see templates/admin/layout/_main_menu.html.twig.
         yield MenuItem::section('menu.configuration');
         yield MenuItem::linkTo(SourceGroupCrudController::class, 'entity.source_group.plural', 'fa fa-archive')
             ->setAction('index');
-        yield MenuItem::linkTo(EnvironmentCrudController::class, 'environment.entity.plural', 'fa fa-server')->setAction('index');
         yield MenuItem::linkTo(SourceCrudController::class, 'entity.source.plural', 'fa fa-dot-circle')->setAction('index');
         yield MenuItem::linkTo(WebJourneyCrudController::class, 'journey.entity.plural', 'fa fa-route')->setAction('index');
+        yield MenuItem::linkTo(EnvironmentCrudController::class, 'environment.entity.plural', 'fa fa-server')->setAction('index');
         yield MenuItem::linkTo(TagCrudController::class, 'entity.tag.plural', 'fas fa-tag')->setAction('index');
 
-        yield MenuItem::section('menu.captures');
-        yield MenuItem::linkTo(SnapshotCrudController::class, 'entity.snapshot.plural', 'fa fa-camera')->setAction('index');
-        yield MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'entity.group_snapshot.plural', 'fa fa-layer-group')
-            ->setAction('index');
+        yield MenuItem::section('menu.results');
+        yield MenuItem::subMenu('menu.captures', 'fa fa-camera')->setSubItems([
+            MenuItem::linkTo(SnapshotCrudController::class, 'entity.snapshot.plural', 'fa fa-camera')->setAction('index'),
+            MenuItem::linkTo(SourceGroupSnapshotCrudController::class, 'entity.group_snapshot.plural', 'fa fa-layer-group')
+                ->setAction('index'),
+        ]);
+        yield MenuItem::subMenu('menu.comparisons', 'fa fa-binoculars')->setSubItems([
+            MenuItem::linkTo(ComparisonCrudController::class, 'entity.comparison.plural', 'fa fa-binoculars')->setAction('index'),
+            MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'entity.group_comparison.plural', 'fa fa-list-check')
+                ->setAction('index'),
+        ]);
 
-        yield MenuItem::section('menu.comparisons');
-        yield MenuItem::linkTo(ComparisonCrudController::class, 'entity.comparison.plural', 'fa fa-binoculars')->setAction('index');
-        yield MenuItem::linkTo(SourceGroupComparisonCrudController::class, 'entity.group_comparison.plural', 'fa fa-list-check')
-            ->setAction('index');
-
-        // Scenarios chain journeys and captures; schedules run captures, journeys and scenarios.
+        // Schedules run captures, journeys and scenarios, and report through the channels.
         yield MenuItem::section('menu.automation');
-        yield MenuItem::linkTo(ScenarioCrudController::class, 'scenario.entity.plural', 'fa fa-diagram-project')->setAction('index');
         yield MenuItem::linkTo(CaptureScheduleCrudController::class, 'entity.capture_schedule.plural', 'fa fa-clock')
             ->setAction('index');
+        yield MenuItem::linkTo(ScenarioCrudController::class, 'scenario.entity.plural', 'fa fa-diagram-project')->setAction('index');
+        yield MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index');
 
         yield MenuItem::section('menu.settings');
         yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
-        yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
-        yield MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index');
-        yield MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index');
-        yield MenuItem::linkToRoute('two_factor.title', 'fa fa-shield-halved', 'admin_two_factor_index');
-        yield MenuItem::linkToRoute('audit.title', 'fa fa-clipboard-list', 'admin_audit_index');
-        yield MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index');
+        yield MenuItem::subMenu('menu.ai', 'fa fa-robot')->setSubItems([
+            MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-plug', 'admin_ai_settings_index'),
+            MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index'),
+        ]);
+        yield MenuItem::subMenu('menu.security', 'fa fa-shield-halved')->setSubItems([
+            MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index'),
+            MenuItem::linkToRoute('two_factor.title', 'fa fa-shield-halved', 'admin_two_factor_index'),
+            MenuItem::linkToRoute('audit.title', 'fa fa-clipboard-list', 'admin_audit_index'),
+        ]);
 
         yield MenuItem::section('menu.help');
         yield MenuItem::linkToRoute('menu.guide', 'fa fa-book', 'admin_documentation_guide');
