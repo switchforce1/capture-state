@@ -634,6 +634,7 @@ schedule:
   summary_scenario: "{status, select, passed {Scénario réussi} failed {Scénario en échec} other {Scénario en erreur}} : {passed} étape(s) réussie(s) sur {total}"
   scenario_busy: "Scénario non exécuté : une autre exécution de ce scénario est déjà en cours."
   interrupted: 'Exécution interrompue : le worker s’est arrêté avant la fin.'
+  ai_interrupted: 'Analyses IA interrompues : le worker IA s’est arrêté avant la fin.'
 
 source_test:
   title: 'Tester « {name} »'

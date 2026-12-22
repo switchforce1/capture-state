@@ -634,6 +634,7 @@ schedule:
   summary_scenario: "{status, select, passed {Escenario superado} failed {Escenario fallido} other {Error del escenario}}: {passed} de {total} paso(s) superado(s)"
   scenario_busy: "Escenario no ejecutado: ya hay otra ejecución de este escenario en curso."
   interrupted: 'Ejecución interrumpida: el worker se detuvo antes de terminar.'
+  ai_interrupted: 'Análisis de IA interrumpidos: el worker de IA se detuvo antes de terminar.'
 
 source_test:
   title: 'Probar «{name}»'

@@ -12,6 +12,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 /**
  * Queues the runs, planned or manual. The schedule's row is locked meanwhile,
@@ -33,6 +34,15 @@ final class CaptureScheduleLauncher
     private readonly MessageBusInterface $bus,
     private readonly ClockInterface $clock,
   ) {
+  }
+
+  /**
+   * The queue of the schedule's runs: a journey or a scenario takes the browser for minutes,
+   * so its runs go to the browser workers, away from the captures.
+   */
+  public static function transport(CaptureSchedule $schedule): string
+  {
+    return $schedule->isJourneyTarget() || $schedule->isScenarioTarget() ? 'browser' : 'captures';
   }
 
   public function launch(CaptureSchedule $schedule, bool $manual): LaunchOutcome
@@ -66,7 +76,7 @@ final class CaptureScheduleLauncher
       $this->entityManager->persist($run);
       $this->entityManager->flush();
       // The queue shares the connection, so the message is committed with the run.
-      $this->bus->dispatch(new RunCaptureSchedule($schedule->getId(), $manual, $run->getId()));
+      $this->bus->dispatch(new RunCaptureSchedule($schedule->getId(), $manual, $run->getId()), [new TransportNamesStamp([self::transport($schedule)])]);
 
       return [LaunchOutcome::Queued, $run];
     });
