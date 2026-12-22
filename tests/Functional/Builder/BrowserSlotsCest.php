@@ -67,7 +67,7 @@ final class BrowserSlotsCest
     $bus = Stub::makeEmpty(MessageBusInterface::class, ['dispatch' => function (object $message, array $stamps = []): Envelope {
       return $this->sent[] = Envelope::wrap($message, $stamps);
     }]);
-    $this->slots = new BrowserSlots($this->manager, $bus, new MockClock());
+    $this->slots = new BrowserSlots($this->manager, $this->manager->getRepository(WebJourneyRun::class), $this->manager->getRepository(ScenarioRun::class), $bus, new MockClock());
   }
 
   public function _after(): void

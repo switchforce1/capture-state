@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Journey;
 
-use App\Entity\ScenarioRun;
 use App\Entity\User;
-use App\Entity\WebJourneyRun;
+use App\Repository\ScenarioRunRepository;
+use App\Repository\WebJourneyRunRepository;
 use App\Scenario\ScenarioLauncher;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
@@ -23,11 +23,11 @@ final class BrowserSlots
   public const MAX_PER_USER = 2;
   /** How long a message without a slot waits before it tries again. */
   public const RETRY_DELAY_MS = 30_000;
-  /** The first key of the PostgreSQL advisory lock, the user's id being the second. */
-  private const LOCK_SPACE = 1_129_535_298;
 
   public function __construct(
     private readonly EntityManagerInterface $entityManager,
+    private readonly WebJourneyRunRepository $journeyRuns,
+    private readonly ScenarioRunRepository $scenarioRuns,
     private readonly MessageBusInterface $bus,
     private readonly ClockInterface $clock,
   ) {
@@ -50,7 +50,7 @@ final class BrowserSlots
     }
 
     return $this->entityManager->wrapInTransaction(function () use ($user, $occupy): bool {
-      $this->entityManager->getConnection()->executeQuery('SELECT pg_advisory_xact_lock(?, ?)', [self::LOCK_SPACE, $user->getId()]);
+      $this->journeyRuns->lockBrowserSlotsOf($user);
       if ($this->running($user) >= self::MAX_PER_USER) {
         return false;
       }
@@ -78,30 +78,8 @@ final class BrowserSlots
   private function running(User $user): int
   {
     $now = $this->clock->now();
-    $journeys = (int) $this->entityManager->createQueryBuilder()
-      ->select('COUNT(run.id)')
-      ->from(WebJourneyRun::class, 'run')
-      ->andWhere('run.startedBy = :user')
-      ->andWhere('run.status = :running')
-      ->andWhere('run.scenarioRun IS NULL')
-      ->andWhere('run.startedAt > :since')
-      ->setParameter('user', $user)
-      ->setParameter('running', WebJourneyRun::STATUS_RUNNING)
-      ->setParameter('since', $now->modify(JourneyLauncher::STALE_AFTER))
-      ->getQuery()
-      ->getSingleScalarResult();
-    $scenarios = (int) $this->entityManager->createQueryBuilder()
-      ->select('COUNT(run.id)')
-      ->from(ScenarioRun::class, 'run')
-      ->andWhere('run.startedBy = :user')
-      ->andWhere('run.status = :running')
-      ->andWhere('run.startedAt > :since')
-      ->setParameter('user', $user)
-      ->setParameter('running', ScenarioRun::STATUS_RUNNING)
-      ->setParameter('since', $now->modify(ScenarioLauncher::STALE_AFTER))
-      ->getQuery()
-      ->getSingleScalarResult();
 
-    return $journeys + $scenarios;
+    return $this->journeyRuns->countRunningStartedBy($user, $now->modify(JourneyLauncher::STALE_AFTER))
+      + $this->scenarioRuns->countRunningStartedBy($user, $now->modify(ScenarioLauncher::STALE_AFTER));
   }
 }
