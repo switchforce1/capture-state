@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\User;
 use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -20,6 +21,9 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class WebJourneyRunRepository extends ServiceEntityRepository
 {
+  /** The first key of the advisory lock of a user's browser slots, the user's id being the second. */
+  private const BROWSER_SLOTS_LOCK = 1_129_535_298;
+
   public function __construct(ManagerRegistry $registry)
   {
     parent::__construct($registry, WebJourneyRun::class);
@@ -49,6 +53,34 @@ class WebJourneyRunRepository extends ServiceEntityRepository
       ->setParameter('statuses', [WebJourneyRun::STATUS_QUEUED, WebJourneyRun::STATUS_RUNNING])
       ->getQuery()
       ->getSingleScalarResult() > 0;
+  }
+
+  /**
+   * The tests started by the user that are in progress since $since, without those of a scenario's steps,
+   * which run within their scenario's slot: see BrowserSlots.
+   */
+  public function countRunningStartedBy(User $user, \DateTimeImmutable $since): int
+  {
+    return (int) $this->createQueryBuilder('run')
+      ->select('COUNT(run.id)')
+      ->andWhere('run.startedBy = :user')
+      ->andWhere('run.status = :running')
+      ->andWhere('run.scenarioRun IS NULL')
+      ->andWhere('run.startedAt > :since')
+      ->setParameter('user', $user)
+      ->setParameter('running', WebJourneyRun::STATUS_RUNNING)
+      ->setParameter('since', $since)
+      ->getQuery()
+      ->getSingleScalarResult();
+  }
+
+  /**
+   * Takes, until the end of the current transaction, the PostgreSQL advisory lock of the user's browser slots
+   * (journey tests and scenario runs): the workers count and start their runs one at a time.
+   */
+  public function lockBrowserSlotsOf(User $user): void
+  {
+    $this->getEntityManager()->getConnection()->executeQuery('SELECT pg_advisory_xact_lock(?, ?)', [self::BROWSER_SLOTS_LOCK, $user->getId()]);
   }
 
   /**

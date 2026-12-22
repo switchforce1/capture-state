@@ -268,7 +268,7 @@ final class RunCaptureScheduleHandlerCest
       $journeyRuns,
       $unused(ScenarioExecutor::class),
       Stub::make(ScenarioRunRepository::class),
-      new BrowserSlots($entityManager, $this->bus(), new MockClock()),
+      new BrowserSlots($entityManager, $journeyRuns, Stub::make(ScenarioRunRepository::class), $this->bus(), new MockClock()),
       $this->bus(),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
