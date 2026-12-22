@@ -92,6 +92,10 @@ final class SourceFoldersCest
     // The sidebar folds its sections and lists no collection.
     Assert::assertCount(1, $page->filter('[data-cs-menu-group="menu.configuration"].is-current [data-cs-menu-toggle="menu.configuration"]'));
     Assert::assertStringNotContainsString("$this->marker-collection", $page->filter('.ea-sidebar')->text());
+    // A page of a submenu opens it, and marks its group current.
+    $captures = $client->request('GET', self::BASE_URL.'/admin/snapshot');
+    Assert::assertCount(1, $captures->filter('[data-cs-menu-group="menu.results"].is-current .ea-sidebar-item.has-submenu.is-expanded .ea-sidebar-item.is-active'));
+    Assert::assertCount(0, $captures->filter('[data-cs-menu-group="menu.settings"] .ea-sidebar-item.has-submenu.is-expanded'));
 
     // The source's form offers this collection's folders, by path.
     $edit = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit');

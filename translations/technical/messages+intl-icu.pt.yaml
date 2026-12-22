@@ -28,6 +28,7 @@ menu:
   configuration: 'Configuração'
   settings: 'Definições'
   help: 'Ajuda'
+  security: 'Segurança'
   ai_connectors: 'Conectores de IA'
   guide: 'Guia de utilização'
   public_site: 'Site público'

@@ -13,6 +13,8 @@ role:
   member: 'Member'
 
 menu:
+  results: 'Results'
+  ai: 'Artificial intelligence'
   captures: 'Captures'
   automation: "Automation"
   comparisons: 'Comparisons'

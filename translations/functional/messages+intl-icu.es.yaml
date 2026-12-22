@@ -13,6 +13,8 @@ role:
   member: 'Miembro'
 
 menu:
+  results: 'Resultados'
+  ai: 'Inteligencia artificial'
   captures: 'Capturas'
   automation: "Automatización"
   comparisons: 'Comparaciones'

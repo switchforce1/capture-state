@@ -1,7 +1,8 @@
 {# The sidebar, in place of EasyAdmin's menu.html.twig: each section of
    DashboardController::configureMenuItems() is a group that folds with its
    chevron, its items are EasyAdmin's. assets/js/admin/sidebar.js folds and
-   unfolds, and remembers it. #}
+   unfolds, and remembers it. A submenu opens and closes through EasyAdmin's
+   script, and comes open on one of its pages. #}
 
 {# Sections start the groups, as in EasyAdmin's menu. #}
 {% set menu_groups = [] %}
@@ -12,7 +13,8 @@
       {% set menu_groups = menu_groups|merge([current_group]) %}
     {% endif %}
     {% set current_group = {section: menuItem, items: []} %}
-  {% else %}
+  {% elseif not (menuItem.type == constant('EasyCorp\\Bundle\\EasyAdminBundle\\Dto\\MenuItemDto::TYPE_SUBMENU') and not menuItem.hasSubItems) %}
+    {# A submenu whose items are all hidden is left out, as in EasyAdmin's menu. #}
     {% set current_group = current_group|merge({items: current_group.items|merge([menuItem])}) %}
   {% endif %}
 {% endfor %}
@@ -25,7 +27,7 @@
   {% for menu_group in menu_groups %}
     {% set group_key = menu_group.section ? (menu_group.section.label.message ?? menu_group.section.label) : 'home' %}
     {% set group_label = menu_group.section ? menu_group.section.label|trans : null %}
-    {% set group_active = menu_group.items|filter(item => item.isSelected)|length > 0 %}
+    {% set group_active = menu_group.items|filter(item => item.isSelected or item.isExpanded)|length > 0 %}
     <div class="ea-sidebar-group cs-menu-group{{ group_active ? ' is-current' }}" data-cs-menu-group="{{ group_key }}">
       {% if group_label is not null %}
         <div class="ea-sidebar-group-label cs-menu-group-label">
@@ -40,16 +42,41 @@
       {% endif %}
       <ul class="ea-sidebar-group-items">
         {% for menuItem in menu_group.items %}
+          {% set item_submenu %}
+            {% if menuItem.hasSubItems %}
+              {% set submenu_items %}
+                {% for menuSubItem in menuItem.subItems %}
+                  <twig:ea:Sidebar:Item
+                    label="{{ menuSubItem.label|trans }}"
+                    href="{{ menuSubItem.linkUrl }}"
+                    icon="{{ menuSubItem.icon }}"
+                    active="{{ menuSubItem.isSelected }}"
+                    target="{{ menuSubItem.linkTarget }}"
+                    rel="{{ menuSubItem.linkRel }}"
+                    cssClass="{{ menuSubItem.cssClass }}"
+                    htmlAttributes="{{ menuSubItem.htmlAttributes }}"
+                  />
+                {% endfor %}
+              {% endset %}
+              <twig:ea:Sidebar:Submenu label="{{ menuItem.label|trans }}">
+                {{ submenu_items }}
+              </twig:ea:Sidebar:Submenu>
+            {% endif %}
+          {% endset %}
           <twig:ea:Sidebar:Item
             label="{{ menuItem.label|trans }}"
-            href="{{ menuItem.linkUrl }}"
+            href="{{ menuItem.hasSubItems ? null : menuItem.linkUrl }}"
             icon="{{ menuItem.icon }}"
             active="{{ menuItem.isSelected }}"
+            expanded="{{ menuItem.isExpanded }}"
+            hasSubmenu="{{ menuItem.hasSubItems }}"
             target="{{ menuItem.linkTarget }}"
             rel="{{ menuItem.linkRel }}"
             cssClass="{{ menuItem.cssClass }}"
             htmlAttributes="{{ menuItem.htmlAttributes }}"
-          />
+          >
+            <twig:block name="submenu">{{ item_submenu }}</twig:block>
+          </twig:ea:Sidebar:Item>
         {% endfor %}
       </ul>
     </div>
