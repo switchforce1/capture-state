@@ -15,7 +15,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * Sends the report of a finished run to the schedule's owner as a persistent
  * notification, as their schedule asks (CaptureSchedule::notifiesOf()), and
- * queues it for each of the schedule's channels (SendChannelAlert, on async).
+ * queues it for each of the schedule's channels (SendChannelAlert, on the captures queue).
  * A notification that cannot be recorded or sent never fails the run.
  */
 final class ScheduleRunNotifier

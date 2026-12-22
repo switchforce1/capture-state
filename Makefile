@@ -9,8 +9,8 @@ help :
 	@echo "$(STRING_COLOR)cc-hard .......................: Remove var/cache/* $(NO_COLOR)"
 	@echo "$(STRING_COLOR)ssh-php .......................: Connect to php container$(NO_COLOR)"
 	@echo "$(STRING_COLOR)ssh-db ........................: Connect to bd container$(NO_COLOR)"
-	@echo "$(STRING_COLOR)worker-logs ...................: Follow the schedules worker$(NO_COLOR)"
-	@echo "$(STRING_COLOR)worker-restart ................: Restart the schedules worker$(NO_COLOR)"
+	@echo "$(STRING_COLOR)worker-logs ...................: Follow the workers (captures, browser, AI)$(NO_COLOR)"
+	@echo "$(STRING_COLOR)worker-restart ................: Restart every worker$(NO_COLOR)"
 	@echo "$(STRING_COLOR)ssh-api .......................: Connect to php container$(NO_COLOR)"
 	@echo "$(STRING_COLOR)prune .........................: Clean all that is not actively used$(NO_COLOR)"
 	@echo "$(STRING_COLOR)clean-db ......................: Clean DB$(NO_COLOR)"
@@ -40,7 +40,7 @@ ssh-db:
 	docker compose exec db bash
 
 worker-logs:
-	docker compose logs -f worker
+	docker compose logs -f worker worker-browser worker-ai
 
 worker-restart:
 	docker compose exec worker php bin/console messenger:stop-workers

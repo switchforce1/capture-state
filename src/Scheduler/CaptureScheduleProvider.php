@@ -18,7 +18,8 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
  * digests of the notification channels in the morning.
  * The schedules themselves live in the database, so
  * users can add or change them without restarting the worker:
- * php bin/console messenger:consume scheduler_default async
+ * php bin/console messenger:consume scheduler_default captures
+ * A single worker consumes scheduler_default: two would tick twice.
  */
 #[AsSchedule('default')]
 final class CaptureScheduleProvider implements ScheduleProviderInterface

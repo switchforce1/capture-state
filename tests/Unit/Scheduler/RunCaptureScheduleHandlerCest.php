@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Scheduler;
 
+use App\Ai\Message\AnalyzeScheduleRun;
 use App\Ai\ScheduledAnalysis;
 use App\Builder\ComparisonBuilder;
 use App\Builder\SnapshotBuilder;
@@ -22,6 +23,7 @@ use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
 use App\Factory\ComparisonFactory;
 use App\Formatter\SourceGroupSnapshotFormatter;
+use App\Journey\BrowserSlots;
 use App\Journey\JourneyAgent;
 use App\Journey\JourneyRunner;
 use App\Journey\JourneyTester;
@@ -36,15 +38,73 @@ use App\Repository\WebJourneyScreenshotRepository;
 use App\Ai\ConnectorVault;
 use App\Scheduler\Handler\RunCaptureScheduleHandler;
 use App\Scheduler\Message\RunCaptureSchedule;
+use App\Scheduler\ScheduleRunFinisher;
 use Codeception\Stub;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\IdentityTranslator;
 use Tests\Support\UnitTester;
 
 final class RunCaptureScheduleHandlerCest
 {
+  /** @var list<Envelope> the messages the handler dispatched */
+  private array $sent = [];
+
+  public function _before(): void
+  {
+    $this->sent = [];
+  }
+
+  public function leavesTheAnalysesToTheAiWorker(UnitTester $I): void
+  {
+    [$source, $other] = $this->sources();
+    $schedule = new CaptureSchedule()
+      ->setName('Nightly')
+      ->setTargetType(CaptureSchedule::TARGET_SOURCE)
+      ->setSource($source)
+      ->setComparisonMode(CaptureSchedule::COMPARE_SOURCE)
+      ->setComparedSource($other)
+      ->setAiAnalysis(true);
+    $contents = ['Production' => '{"version": 1}', 'Staging' => '{"version": 2}'];
+
+    $run = $this->handle($schedule, static fn (Source $source): Snapshot => new Snapshot()->setSource($source)->setRawData($contents[$source->getLabel()]));
+
+    // The run waits for its analyses, holding what it captured and compared.
+    $I->assertSame(CaptureSchedule::STATUS_RUNNING, $run->getStatus());
+    $I->assertNull($run->getFinishedAt());
+    $I->assertNotNull($run->getComparison());
+    $I->assertSame($run->getComparison()->getSnapshot1(), $run->getSnapshot());
+    $I->assertSame(1, $run->getChangedComparisons());
+    $I->assertCount(1, $this->sent);
+    $message = $this->sent[0]->getMessage();
+    $I->assertInstanceOf(AnalyzeScheduleRun::class, $message);
+    $I->assertSame([2, 1, []], [$message->captured, $message->compared, $message->errors]);
+    $I->assertCount(1, $message->comparisonIds);
+  }
+
+  public function postponesAJourneyWithoutAFreeBrowserSlot(UnitTester $I): void
+  {
+    $owner = new User('owner@example.test');
+    new \ReflectionProperty(User::class, 'id')->setValue($owner, 7);
+    $persisted = [];
+    // The owner's slots are all taken: the claim gives up without starting anything.
+    [$run, $schedule] = $this->journeyRun(false, $persisted, $owner, slotFree: false);
+
+    $I->assertSame(CaptureSchedule::STATUS_QUEUED, $run->getStatus());
+    $I->assertNull($run->getStartedAt());
+    $I->assertNull($run->getJourneyRun());
+    $I->assertSame([], $persisted);
+    $I->assertCount(1, $this->sent);
+    $I->assertInstanceOf(RunCaptureSchedule::class, $this->sent[0]->getMessage());
+    $I->assertSame(['browser'], $this->sent[0]->last(TransportNamesStamp::class)?->getTransportNames());
+    $I->assertSame(BrowserSlots::RETRY_DELAY_MS, $this->sent[0]->last(DelayStamp::class)?->getDelay());
+  }
+
   public function comparesTheCapturesOfTwoSources(UnitTester $I): void
   {
     [$source, $other] = $this->sources();
@@ -155,7 +215,7 @@ final class RunCaptureScheduleHandlerCest
    *
    * @return array{CaptureScheduleRun, CaptureSchedule}
    */
-  private function journeyRun(bool $busy, array &$persisted, ?User $owner = null, string $browser = 'ws://browser:3000/'): array
+  private function journeyRun(bool $busy, array &$persisted, ?User $owner = null, string $browser = 'ws://browser:3000/', bool $slotFree = true): array
   {
     $source = new Source()->setLabel('Shop')->setUrl('https://shop.test/')->setTypeCode(SourceType::WEB_PAGE->value);
     $journey = new WebJourney()->setName('Checkout')->setSource($source)->setScript('step("Ouvrir");');
@@ -176,6 +236,7 @@ final class RunCaptureScheduleHandlerCest
         $persisted[] = $entity;
       },
       'isOpen' => true,
+      'wrapInTransaction' => $slotFree,
     ]);
     $journeyRuns = Stub::make(WebJourneyRunRepository::class, ['hasActive' => $busy, 'prune' => null]);
     $tester = new JourneyTester(
@@ -202,15 +263,24 @@ final class RunCaptureScheduleHandlerCest
       $translator,
       $unused(ScheduleChecker::class),
       $unused(ScheduledAnalysis::class),
-      $unused(ScheduleRunNotifier::class),
+      new ScheduleRunFinisher($entityManager, new MockClock(), $translator, $unused(ScheduleRunNotifier::class)),
       $tester,
       $journeyRuns,
       $unused(ScenarioExecutor::class),
       Stub::make(ScenarioRunRepository::class),
+      new BrowserSlots($entityManager, $this->bus(), new MockClock()),
+      $this->bus(),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 
     return [$run, $schedule];
+  }
+
+  private function bus(): MessageBusInterface
+  {
+    return Stub::makeEmpty(MessageBusInterface::class, ['dispatch' => function (object $message, array $stamps = []): Envelope {
+      return $this->sent[] = Envelope::wrap($message, $stamps);
+    }]);
   }
 
   /** @return array{Source, Source} */
@@ -244,11 +314,12 @@ final class RunCaptureScheduleHandlerCest
     // Final services this schedule does not use: no rule, no analysis, no owner.
     $unused = static fn (string $class): object => new \ReflectionClass($class)->newInstanceWithoutConstructor();
 
+    $entityManager = Stub::makeEmpty(EntityManagerInterface::class, [
+      'find' => static fn (string $class): object => $class === CaptureSchedule::class ? $schedule : $run,
+      'isOpen' => true,
+    ]);
     $handler = new RunCaptureScheduleHandler(
-      Stub::makeEmpty(EntityManagerInterface::class, [
-        'find' => static fn (string $class): object => $class === CaptureSchedule::class ? $schedule : $run,
-        'isOpen' => true,
-      ]),
+      $entityManager,
       new SourceGroupCaptureBuilder($snapshotBuilder, $translator),
       new SourceGroupComparisonBuilder(new ComparisonBuilder(), Stub::make(SourceGroupSnapshotFormatter::class), new ComparisonFactory()),
       Stub::make(SourceGroupSnapshotRepository::class),
@@ -258,11 +329,13 @@ final class RunCaptureScheduleHandlerCest
       $translator,
       $unused(ScheduleChecker::class),
       $unused(ScheduledAnalysis::class),
-      $unused(ScheduleRunNotifier::class),
+      new ScheduleRunFinisher($entityManager, new MockClock(), $translator, $unused(ScheduleRunNotifier::class)),
       $unused(JourneyTester::class),
       Stub::make(WebJourneyRunRepository::class),
       $unused(ScenarioExecutor::class),
       Stub::make(ScenarioRunRepository::class),
+      $unused(BrowserSlots::class),
+      $this->bus(),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 
