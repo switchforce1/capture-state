@@ -360,6 +360,17 @@ api:
     http: 'The request failed (HTTP {status}).'
     server: 'Internal server error.'
 
+google:
+  continue: 'Continue with Google'
+  or: 'or'
+  registers: 'If you have no account, one is created with the address of your Google account, under the <a href="{url}">terms of use</a>.'
+  error:
+    cancelled: 'Signing in with Google was cancelled.'
+    expired: 'This Google sign-in has expired. Try again.'
+    failed: 'Signing in with Google failed. Try again in a moment.'
+    email_not_verified: 'The email address of your Google account is not verified. Verify it with Google, then try again.'
+    use_password: 'An account already exists with this address and cannot be linked to this Google account. Sign in with your password.'
+
 two_factor:
   title: 'Two-factor authentication'
   intro: 'After the password, a six-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) is asked at every sign-in.'

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Security\Google\GoogleClient;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -12,7 +13,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 final class SecurityController extends AbstractController
 {
   #[Route('/login', name: 'app_login', methods: ['GET', 'POST'])]
-  public function login(AuthenticationUtils $authentication): Response
+  public function login(AuthenticationUtils $authentication, GoogleClient $google): Response
   {
     if ($this->getUser() !== null) {
       return $this->redirectToRoute('admin');
@@ -21,6 +22,7 @@ final class SecurityController extends AbstractController
     return $this->render('security/login.html.twig', [
       'last_username' => $authentication->getLastUsername(),
       'error' => $authentication->getLastAuthenticationError(),
+      'google_enabled' => $google->isEnabled(),
     ]);
   }
 

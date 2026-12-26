@@ -214,3 +214,27 @@ textarea {
   text-decoration: underline;
 }
 .account-footer .account-link:hover { background: none; }
+
+/* Sign in with Google (templates/security/_google.html.twig) */
+.account-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 2.85rem;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f1f1f;
+  text-decoration: none;
+}
+.account-google:hover { background: #f2f5fb; }
+.account-separator {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 1.1rem 0;
+  color: #5b6478;
+  font-size: .85rem;
+}
+.account-separator::before, .account-separator::after { content: ""; flex: 1; border-top: 1px solid #dfe6f2; }

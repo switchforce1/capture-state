@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
  * The audit log (table audit_log, DBAL): who changed what, when and through which path (admin, api,
  * mcp). It records changes to sources, collections and schedules (AuditSubscriber, field names
- * only, never values), API tokens, organization members and roles, and two-factor authentication.
+ * only, never values), API tokens, organization members and roles, two-factor authentication, and accounts created with or
+ * linked to Google.
  * Organization admins read the entries of their organizations, everyone their own, see
  * AuditController. Recording never fails the change it follows.
  */
@@ -40,6 +41,8 @@ final class AuditLog
   public const string MEMBER_ROLE = 'member.role_changed';
   public const string TWO_FACTOR_ENABLED = 'two_factor.enabled';
   public const string TWO_FACTOR_DISABLED = 'two_factor.disabled';
+  public const string GOOGLE_REGISTERED = 'google.registered';
+  public const string GOOGLE_LINKED = 'google.linked';
 
   public const array ACTIONS = [
     self::SOURCE_CREATED, self::SOURCE_UPDATED, self::SOURCE_DELETED,
@@ -48,6 +51,7 @@ final class AuditLog
     self::TOKEN_CREATED, self::TOKEN_REVOKED,
     self::MEMBER_ADDED, self::MEMBER_REMOVED, self::MEMBER_ROLE,
     self::TWO_FACTOR_ENABLED, self::TWO_FACTOR_DISABLED,
+    self::GOOGLE_REGISTERED, self::GOOGLE_LINKED,
   ];
 
   public function __construct(
