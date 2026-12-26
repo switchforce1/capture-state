@@ -26,8 +26,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
   #[ORM\Column(length: 180, unique: true)]
   private string $email;
 
+  /** Empty for an account created with Google: no password matches it until its owner sets one. */
   #[ORM\Column]
   private string $password = '';
+
+  /** The linked Google account (its stable identifier, not its address), see App\Security\Google\GoogleAccounts. */
+  #[ORM\Column(length: 255, unique: true, nullable: true)]
+  private ?string $googleId = null;
 
   /** The TOTP secret, sealed like the sources' secrets; null while two-factor authentication is off. */
   #[ORM\Column(type: EncryptedTextType::NAME, nullable: true)]
@@ -70,6 +75,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
   public function setPassword(string $password): void
   {
     $this->password = $password;
+  }
+
+  public function getGoogleId(): ?string
+  {
+    return $this->googleId;
+  }
+
+  public function setGoogleId(string $googleId): void
+  {
+    $this->googleId = $googleId;
   }
 
   public function isTotpAuthenticationEnabled(): bool

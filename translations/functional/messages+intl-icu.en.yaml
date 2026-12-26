@@ -399,7 +399,7 @@ legal:
     text: 'Capture State lets you register sources (HTTP endpoints returning JSON, HTML or XML), capture their responses at a given time, compare two captures and, if you choose to, have a comparison analysed by an artificial intelligence provider using your own API key. The service is restricted to users with an account.'
   terms:
     title: 'Terms of use'
-    access: '<strong>Access.</strong> Accounts are created on invitation by the operator. You agree to provide an accurate email address and to keep your password confidential; any action taken from your account is deemed to be yours.'
+    access: '<strong>Access.</strong> Accounts are created on invitation by the operator or, if the instance offers it, with a Google account. You agree to provide an accurate email address and to keep your password confidential; any action taken from your account is deemed to be yours.'
     sources: '<strong>Queried sources.</strong> You only configure endpoints you are allowed to query, in line with their terms of use. You remain solely responsible for the headers, cookies, tokens and credentials you store in a source, and for the content of the captured responses.'
     use: '<strong>Prohibited use.</strong> You must not use the service to harm a third-party system (overloading, bypassing security, unauthorised collection), to process unlawful content or to try to access other users’ data.'
     sharing: '<strong>Sharing.</strong> Collections attached to an organization or a group are visible to their members. The owner of an organization decides on its members and shared collections.'
@@ -414,14 +414,14 @@ legal:
     title: 'Personal data'
     controller: 'The data controller is the publisher named above. Data is processed in accordance with the General Data Protection Regulation (GDPR) and the French Data Protection Act.'
     collected: 'Data processed'
-    account: 'your email address and your password, stored only as an encrypted hash;'
+    account: 'your email address and your password, stored only as an encrypted hash; if you sign in with Google, the identifier of your Google account;'
     membership: 'your organizations, groups and shared collections;'
     content: 'the sources you configure (URL, headers, cookies, parameters), their captures, comparisons and saved analyses;'
     ai_keys: 'the API keys of your AI connectors, encrypted before being stored;'
     technical: 'technical security data: the IP address used for a password reset request (kept for 15 minutes to limit abuse) and error logs.'
     purposes: '<strong>Purposes and legal bases.</strong> This data is used to provide the service and manage your account (performance of the contract), to secure the service and prevent abuse (legitimate interest) and to send the reset emails you request.'
     retention: '<strong>Retention period.</strong> Account data and its content are kept while the account is active, then deleted when it is closed. Reset links expire after 30 minutes.'
-    recipients: '<strong>Recipients.</strong> Data is neither sold nor used for advertising. It is accessible to the operator and its host, to the members of the organizations and groups you share a collection with and, during an AI analysis you start, to the chosen provider, which may be located outside the European Union.'
+    recipients: '<strong>Recipients.</strong> Data is neither sold nor used for advertising. It is accessible to the operator and its host, to the members of the organizations and groups you share a collection with and, during an AI analysis you start, to the chosen provider, which may be located outside the European Union. If you choose to sign in with Google, Google processes that sign-in under its own rules and sends us your email address and the identifier of your account.'
     rights: '<strong>Your rights.</strong> You have the right to access, rectify, erase, restrict, port and object to the processing of your data. To exercise them, write to {email}. You may also lodge a complaint with the CNIL (www.cnil.fr) or your local data protection authority.'
   cookies:
     consent_duration: '6 months'
@@ -1322,3 +1322,6 @@ audit:
     two_factor:
       enabled: 'Two-factor authentication turned on'
       disabled: 'Two-factor authentication turned off'
+    google:
+      registered: 'Account created with Google'
+      linked: 'Account linked to Google'

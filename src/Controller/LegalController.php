@@ -13,7 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class LegalController extends AbstractController
 {
   /** Change it with the texts of the legal section of the functional catalogs. */
-  public const string UPDATED_AT = '2026-12-11';
+  public const string UPDATED_AT = '2026-12-22';
 
   /** @param array<string, string> $operator who publishes and hosts this instance, from LEGAL_* variables */
   public function __construct(

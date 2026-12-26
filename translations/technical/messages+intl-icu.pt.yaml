@@ -360,6 +360,17 @@ api:
     http: 'A requisição falhou (HTTP {status}).'
     server: 'Erro interno do servidor.'
 
+google:
+  continue: 'Continuar com o Google'
+  or: 'ou'
+  registers: 'Se não tiver conta, é criada uma com o endereço da sua conta Google, segundo as <a href="{url}">condições de utilização</a>.'
+  error:
+    cancelled: 'O início de sessão com o Google foi cancelado.'
+    expired: 'Este início de sessão com o Google expirou. Tente novamente.'
+    failed: 'O início de sessão com o Google falhou. Tente novamente dentro de instantes.'
+    email_not_verified: 'O endereço de e-mail da sua conta Google não está verificado. Verifique-o junto do Google e tente novamente.'
+    use_password: 'Já existe uma conta com este endereço e não pode ser associada a esta conta Google. Inicie sessão com a sua palavra-passe.'
+
 two_factor:
   title: 'Autenticação de dois fatores'
   intro: 'Depois da palavra-passe, é pedido em cada início de sessão um código de seis dígitos de uma aplicação de autenticação (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…).'

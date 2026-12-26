@@ -21,6 +21,11 @@
       <p class="account-error" role="alert">{{ 'account.invalid_link'|trans }}</p>
     {% endif %}
     {% if register %}
+      {% if google_enabled %}
+        {{ include('security/_google.html.twig') }}
+        <p class="contact-privacy">{{ 'google.registers'|trans({url: path('legal')})|raw }}</p>
+        <p class="account-separator">{{ 'google.or'|trans }}</p>
+      {% endif %}
       <p>{{ 'account.ask_invitation'|trans }}</p>
     {% else %}
       {% for message in app.flashes('password_reset_requested') %}
