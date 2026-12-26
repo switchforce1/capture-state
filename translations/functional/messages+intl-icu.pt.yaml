@@ -399,7 +399,7 @@ legal:
     text: 'O Capture State permite registar fontes (endpoints HTTP que devolvem JSON, HTML ou XML), capturar as suas respostas num dado momento, comparar duas capturas e, se o desejar, pedir a análise de uma comparação a um fornecedor de inteligência artificial com a sua própria chave API. O serviço está reservado a utilizadores com conta.'
   terms:
     title: 'Condições de utilização'
-    access: '<strong>Acesso.</strong> As contas são criadas por convite do operador. Compromete-se a indicar um endereço de e-mail exato e a manter a sua palavra-passe confidencial; qualquer ação realizada a partir da sua conta é considerada sua.'
+    access: '<strong>Acesso.</strong> As contas são criadas por convite do operador ou, se a instância o propuser, com uma conta Google. Compromete-se a indicar um endereço de e-mail exato e a manter a sua palavra-passe confidencial; qualquer ação realizada a partir da sua conta é considerada sua.'
     sources: '<strong>Fontes consultadas.</strong> Apenas configura endpoints que está autorizado a consultar, respeitando as respetivas condições de utilização. É o único responsável pelos cabeçalhos, cookies, tokens e credenciais que guarda numa fonte, bem como pelo conteúdo das respostas capturadas.'
     use: '<strong>Utilização proibida.</strong> É proibido utilizar o serviço para prejudicar um sistema de terceiros (sobrecarga, contorno de segurança, recolha não autorizada), para tratar conteúdos ilícitos ou para tentar aceder aos dados de outros utilizadores.'
     sharing: '<strong>Partilha.</strong> As coleções associadas a uma organização ou a um grupo são visíveis para os seus membros. O proprietário de uma organização decide os seus membros e as coleções partilhadas.'
@@ -414,14 +414,14 @@ legal:
     title: 'Dados pessoais'
     controller: 'O responsável pelo tratamento é o editor indicado acima. Os dados são tratados em conformidade com o Regulamento Geral sobre a Proteção de Dados (RGPD) e a lei francesa de proteção de dados.'
     collected: 'Dados tratados'
-    account: 'o seu endereço de e-mail e a sua palavra-passe, guardada apenas sob a forma de impressão cifrada;'
+    account: 'o seu endereço de e-mail e a sua palavra-passe, guardada apenas sob a forma de impressão cifrada; se iniciar sessão com o Google, o identificador da sua conta Google;'
     membership: 'as suas organizações, grupos e coleções partilhadas;'
     content: 'as fontes que configura (URL, cabeçalhos, cookies, parâmetros), as respetivas capturas, comparações e análises guardadas;'
     ai_keys: 'as chaves API dos seus conectores de IA, cifradas antes de serem guardadas;'
     technical: 'dados técnicos de segurança: o endereço IP utilizado num pedido de reposição da palavra-passe (conservado 15 minutos para limitar abusos) e registos de erros.'
     purposes: '<strong>Finalidades e fundamentos jurídicos.</strong> Estes dados servem para prestar o serviço e gerir a sua conta (execução do contrato), proteger o serviço e prevenir abusos (interesse legítimo) e enviar os e-mails de reposição que pedir.'
     retention: '<strong>Prazo de conservação.</strong> Os dados da conta e o seu conteúdo são conservados enquanto a conta estiver ativa e eliminados quando for encerrada. As ligações de reposição expiram ao fim de 30 minutos.'
-    recipients: '<strong>Destinatários.</strong> Os dados não são vendidos nem utilizados para fins publicitários. Têm acesso a eles o operador e o seu fornecedor de alojamento, os membros das organizações e grupos com que partilha uma coleção e, durante uma análise de IA que inicie, o fornecedor escolhido, que pode estar situado fora da União Europeia.'
+    recipients: '<strong>Destinatários.</strong> Os dados não são vendidos nem utilizados para fins publicitários. Têm acesso a eles o operador e o seu fornecedor de alojamento, os membros das organizações e grupos com que partilha uma coleção e, durante uma análise de IA que inicie, o fornecedor escolhido, que pode estar situado fora da União Europeia. Se escolher iniciar sessão com o Google, o Google trata esse início de sessão segundo as suas próprias regras e transmite-nos o seu endereço de e-mail e o identificador da sua conta.'
     rights: '<strong>Os seus direitos.</strong> Tem direito de acesso, retificação, apagamento, limitação, portabilidade e oposição. Para os exercer, escreva para {email}. Pode também apresentar uma reclamação à CNIL (www.cnil.fr) ou à autoridade de proteção de dados do seu país.'
   cookies:
     consent_duration: '6 meses'
@@ -1322,3 +1322,6 @@ audit:
     two_factor:
       enabled: 'Autenticação de dois fatores ativada'
       disabled: 'Autenticação de dois fatores desativada'
+    google:
+      registered: 'Conta criada com o Google'
+      linked: 'Conta associada ao Google'

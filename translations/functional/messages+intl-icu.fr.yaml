@@ -399,7 +399,7 @@ legal:
     text: 'Capture State permet d’enregistrer des sources (endpoints HTTP renvoyant du JSON, du HTML ou du XML), de capturer leurs réponses à un instant donné, de comparer deux captures et, si vous le choisissez, de faire analyser une comparaison par un fournisseur d’intelligence artificielle avec votre propre clé API. Le service est réservé aux utilisateurs disposant d’un compte.'
   terms:
     title: 'Conditions d’utilisation'
-    access: '<strong>Accès.</strong> Un compte est créé sur invitation de l’exploitant. Vous vous engagez à fournir une adresse e-mail exacte et à garder votre mot de passe confidentiel ; toute action réalisée depuis votre compte est réputée faite par vous.'
+    access: '<strong>Accès.</strong> Un compte est créé sur invitation de l’exploitant ou, si l’instance le propose, avec un compte Google. Vous vous engagez à fournir une adresse e-mail exacte et à garder votre mot de passe confidentiel ; toute action réalisée depuis votre compte est réputée faite par vous.'
     sources: '<strong>Sources interrogées.</strong> Vous ne configurez que des endpoints que vous êtes autorisé à interroger, dans le respect de leurs conditions d’utilisation. Vous restez seul responsable des en-têtes, cookies, jetons et identifiants que vous enregistrez dans une source, ainsi que du contenu des réponses capturées.'
     use: '<strong>Usage interdit.</strong> Il est interdit d’utiliser le service pour porter atteinte à un système tiers (surcharge, contournement de sécurité, collecte non autorisée), pour traiter des contenus illicites ou pour tenter d’accéder aux données d’autres utilisateurs.'
     sharing: '<strong>Partage.</strong> Les collections rattachées à une organisation ou à un groupe sont visibles par leurs membres. Le propriétaire d’une organisation décide de ses membres et des collections partagées.'
@@ -414,14 +414,14 @@ legal:
     title: 'Données personnelles'
     controller: 'Le responsable du traitement est l’éditeur indiqué ci-dessus. Les données sont traitées conformément au Règlement général sur la protection des données (RGPD) et à la loi Informatique et Libertés.'
     collected: 'Données traitées'
-    account: 'votre adresse e-mail et votre mot de passe, enregistré uniquement sous forme d’empreinte chiffrée ;'
+    account: 'votre adresse e-mail et votre mot de passe, enregistré uniquement sous forme d’empreinte chiffrée ; si vous vous connectez avec Google, l’identifiant de votre compte Google ;'
     membership: 'vos organisations, groupes et collections partagées ;'
     content: 'les sources que vous configurez (URL, en-têtes, cookies, paramètres), leurs captures, comparaisons et analyses enregistrées ;'
     ai_keys: 'les clés API de vos connecteurs IA, chiffrées avant leur enregistrement ;'
     technical: 'des données techniques de sécurité : adresse IP utilisée lors d’une demande de réinitialisation du mot de passe (conservée 15 minutes pour limiter les abus) et journaux d’erreurs.'
     purposes: '<strong>Finalités et bases légales.</strong> Ces données servent à fournir le service et à gérer votre compte (exécution du contrat), à sécuriser le service et prévenir les abus (intérêt légitime) et à envoyer les e-mails de réinitialisation que vous demandez.'
     retention: '<strong>Durée de conservation.</strong> Les données du compte et son contenu sont conservés tant que le compte est actif, puis supprimés à sa fermeture. Les liens de réinitialisation expirent après 30 minutes.'
-    recipients: '<strong>Destinataires.</strong> Les données ne sont ni vendues ni utilisées à des fins publicitaires. Elles sont accessibles à l’exploitant et à son hébergeur, aux membres des organisations et groupes avec lesquels vous partagez une collection et, lors d’une analyse IA que vous lancez, au fournisseur choisi, qui peut être situé hors de l’Union européenne.'
+    recipients: '<strong>Destinataires.</strong> Les données ne sont ni vendues ni utilisées à des fins publicitaires. Elles sont accessibles à l’exploitant et à son hébergeur, aux membres des organisations et groupes avec lesquels vous partagez une collection et, lors d’une analyse IA que vous lancez, au fournisseur choisi, qui peut être situé hors de l’Union européenne. Si vous choisissez la connexion avec Google, Google traite cette connexion selon ses propres règles et nous transmet votre adresse e-mail et l’identifiant de votre compte.'
     rights: '<strong>Vos droits.</strong> Vous disposez d’un droit d’accès, de rectification, d’effacement, de limitation, de portabilité et d’opposition. Pour l’exercer, écrivez à {email}. Vous pouvez aussi adresser une réclamation à la CNIL (www.cnil.fr).'
   cookies:
     consent_duration: '6 mois'
@@ -1322,3 +1322,6 @@ audit:
     two_factor:
       enabled: 'Double authentification activée'
       disabled: 'Double authentification désactivée'
+    google:
+      registered: 'Compte créé avec Google'
+      linked: 'Compte relié à Google'

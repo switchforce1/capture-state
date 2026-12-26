@@ -106,6 +106,20 @@ Sur la page de connexion, **Mot de passe oublié ?** permet de demander un lien 
 
 Sur une instance déployée, définissez `MAILER_DSN` avec le transport SMTP, `PASSWORD_RESET_FROM` avec l’adresse d’expédition et `PASSWORD_RESET_BASE_URL` avec l’URL publique HTTPS de l’application.
 
+### Connexion et inscription avec Google
+
+Le bouton **Continuer avec Google** des pages de connexion et de création de compte apparaît dès que `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont définis (dans `.env.local`, jamais dans un fichier versionné) :
+
+1. dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials), configurez l’écran de consentement puis créez un identifiant **ID client OAuth** de type **Application Web** ;
+2. ajoutez l’**URI de redirection autorisé** : `PASSWORD_RESET_BASE_URL` suivi de `/login/google/callback`, soit `http://localhost:8099/login/google/callback` en local. Ouvrez l’application à cette même adresse (`localhost`, pas `127.0.0.1`), sinon la session est perdue au retour ;
+3. appliquez la migration `Version20270112100000`.
+
+**Attention :** une fois ces variables définies, l’inscription n’est plus réservée aux invitations, toute personne ayant un compte Google peut créer un compte. Pour la limiter à votre organisation Google Workspace, choisissez le type d’utilisateur **Interne** sur l’écran de consentement.
+
+Un compte existant est relié à Google à la première connexion avec la même adresse, si Google gère cette boîte (Gmail ou Google Workspace) ; sinon la connexion est refusée et le mot de passe reste nécessaire. Un compte créé avec Google n’a pas de mot de passe : **Mot de passe oublié ?** permet d’en définir un. La double authentification, si elle est activée, reste demandée. Aucun jeton de Google n’est conservé, et la création comme le rattachement figurent dans le journal d’audit.
+
+### Contact, invitations et partage
+
 Le formulaire de contact (`/contact`, lié depuis le pied des pages publiques) exige une adresse e-mail valide et envoie le message à `CONTACT_EMAIL`, avec l’adresse du visiteur en réponse (`Reply-To`) et `PASSWORD_RESET_FROM` comme expéditeur. Il est limité à 5 messages par adresse IP sur 15 minutes ; si `CONTACT_EMAIL` est vide, le formulaire est indisponible. En local, les messages arrivent dans MailDev.
 
 Pour inviter une personne à créer son compte, générez un lien temporaire et transmettez-le directement à son titulaire. L’option `--reset` permet aussi de générer un lien de réinitialisation manuellement.

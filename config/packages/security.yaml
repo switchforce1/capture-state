@@ -27,6 +27,9 @@ security:
                 check_path: app_login
                 default_target_path: admin
                 enable_csrf: true
+            # Sign-in and registration with Google, when GOOGLE_CLIENT_ID is set.
+            custom_authenticators:
+                - App\Security\Google\GoogleAuthenticator
             logout:
                 path: app_logout
                 target: app_login

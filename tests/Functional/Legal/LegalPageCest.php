@@ -24,7 +24,7 @@ final class LegalPageCest
     foreach (['PHPSESSID', 'capture_state_locale', 'capture_state_consent', 'capture-state/theme', 'ea/colorScheme', 'ea/sidebar/width', 'ea/content/width'] as $name) {
       $I->see($name, '#cookies table');
     }
-    $I->see('11 décembre 2026', '.legal-updated');
+    $I->see('22 décembre 2026', '.legal-updated');
   }
 
   public function legalNoticeIsTranslated(FunctionalTester $I): void
