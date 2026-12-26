@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Security\Google\GoogleClient;
 use App\Security\PasswordResetMailer;
 use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -25,6 +26,7 @@ final class AccountController extends AbstractController
     private readonly EntityManagerInterface $manager,
     private readonly UserPasswordHasherInterface $hasher,
     private readonly UriSigner $signer,
+    private readonly GoogleClient $google,
   ) {
   }
 
@@ -114,6 +116,7 @@ final class AccountController extends AbstractController
       'valid' => $valid,
       'error' => $error,
       'requested_email' => $requestedEmail,
+      'google_enabled' => $this->google->isEnabled(),
     ], new Response(status: $hasLink && !$valid ? Response::HTTP_BAD_REQUEST : Response::HTTP_OK, headers: [
       'Cache-Control' => 'no-store',
       'Referrer-Policy' => 'no-referrer',

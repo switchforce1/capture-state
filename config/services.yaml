@@ -9,6 +9,9 @@ parameters:
     env(JOURNEY_BROWSER_URL): 'ws://browser:3000/'
     # Hosts, IPs or CIDR subnets of the internal network that captures may reach anyway (App\Http\CaptureHttpClient).
     env(CAPTURE_ALLOWED_HOSTS): ''
+    # OAuth client of the sign-in with Google (App\Security\Google\GoogleClient); empty: off.
+    env(GOOGLE_CLIENT_ID): ''
+    env(GOOGLE_CLIENT_SECRET): ''
     # Internal ranges (CIDR) within which organization owners may open network exceptions (App\Http\NetworkExceptions); empty: none.
     env(CAPTURE_ORGANIZATION_RANGES): ''
 
@@ -35,6 +38,12 @@ services:
     capture_state.ai_http_client:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+
+    # Keeps Google's client secret and tokens out of the profiler too; public for the tests, which replace it.
+    app.google_http_client:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+        public: true
 
     # The vault of the sealed columns, which App\Kernel::boot() hands to App\Doctrine\EncryptedTextType.
     app.secret_vault:

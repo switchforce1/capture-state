@@ -360,6 +360,17 @@ api:
     http: 'La requête a échoué (HTTP {status}).'
     server: 'Erreur interne du serveur.'
 
+google:
+  continue: 'Continuer avec Google'
+  or: 'ou'
+  registers: 'Sans compte, un compte est créé avec l’adresse de votre compte Google, selon les <a href="{url}">conditions d’utilisation</a>.'
+  error:
+    cancelled: 'La connexion avec Google a été annulée.'
+    expired: 'Cette connexion avec Google a expiré. Réessayez.'
+    failed: 'La connexion avec Google a échoué. Réessayez dans quelques instants.'
+    email_not_verified: 'L’adresse e-mail de votre compte Google n’est pas vérifiée. Vérifiez-la chez Google, puis réessayez.'
+    use_password: 'Un compte existe déjà avec cette adresse et ne peut pas être relié à ce compte Google. Connectez-vous avec votre mot de passe.'
+
 two_factor:
   title: 'Double authentification'
   intro: 'Après le mot de passe, un code à six chiffres d’une application d’authentification (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) est demandé à chaque connexion.'
