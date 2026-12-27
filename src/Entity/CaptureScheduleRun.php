@@ -12,6 +12,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'capture_schedule_run_history', columns: ['schedule_id', 'queued_at'])]
 class CaptureScheduleRun
 {
+  use ReadsVisibleOnly;
+
   #[ORM\Id]
   #[ORM\GeneratedValue]
   #[ORM\Column]
@@ -170,7 +172,7 @@ class CaptureScheduleRun
 
   public function getSnapshot(): ?Snapshot
   {
-    return $this->snapshot;
+    return self::visible($this->snapshot);
   }
 
   /** @return list<array{source: string, rule: array<string, ?string>, passed: bool, actual: ?string, reason: ?string}> */
@@ -230,7 +232,7 @@ class CaptureScheduleRun
 
   public function getComparison(): ?Comparison
   {
-    return $this->comparison;
+    return self::visible($this->comparison);
   }
 
   public function getGroupComparison(): ?SourceGroupComparison

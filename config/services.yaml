@@ -67,3 +67,12 @@ services:
     # Tables in the Markdown of the AI answers (|markdown_to_html), as providers often write them.
     League\CommonMark\Extension\Table\TableExtension:
         tags: ['twig.markdown.league_extension']
+
+# Completes the demo data (docs/fixtures.md), in development and tests only.
+when@dev: &fixtures
+    services:
+        App\Fixtures\DemoProcessor:
+            autowire: true
+            autoconfigure: true
+
+when@test: *fixtures

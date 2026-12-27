@@ -9,18 +9,22 @@ use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
- * A change refused to a member with the viewer role: 403, read_only in the API and MCP, a flash
+ * A change refused to a member with the viewer role, or by the edit right of the element: 403, read_only in the API and MCP, a flash
  * back on the previous page in the admin (ReadOnlyResponder).
  */
 final class ReadOnlyException extends AccessDeniedHttpException implements TranslatableInterface
 {
-  public function __construct(public readonly ?string $collection = null)
+  public const string ROLE = 'organization.error.read_only';
+  /** Refused by an edit right, whatever the role, see App\Permission\Permissions. */
+  public const string RESTRICTED = 'permission.error.edit';
+
+  public function __construct(public readonly ?string $collection = null, public readonly string $key = self::ROLE)
   {
-    parent::__construct('organization.error.read_only');
+    parent::__construct($key);
   }
 
   public function trans(TranslatorInterface $translator, ?string $locale = null): string
   {
-    return $translator->trans('organization.error.read_only', ['name' => $this->collection ?? '-'], null, $locale);
+    return $translator->trans($this->key, ['name' => $this->collection ?? '-'], null, $locale);
   }
 }

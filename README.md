@@ -94,6 +94,10 @@ Une capture dont la réponse est identique à celle de la capture précédente d
 
 La migration `Version20261228100000` calcule l’empreinte des captures existantes et fait partager le contenu des séries de captures identiques (même réponse et même contenu analysé, tel qu’enregistré) ; son retour arrière (`doctrine:migrations:execute --down`) recopie les contenus partagés à l’identique. Redémarrez le worker après la mise à jour pour qu’il planifie la suppression nocturne.
 
+## Données de démonstration
+
+`make fixtures` crée un compte de démonstration avec une organisation et ses groupes, une collection de sources, des captures, une comparaison et une planification désactivée. Le contenu, les identifiants et la façon de les modifier sont décrits dans [`docs/fixtures.md`](docs/fixtures.md).
+
 ## Comptes et partage
 
 Après application des migrations, créez un compte pour chaque personne qui doit accéder à l’administration. La commande demande le mot de passe de façon interactive.
@@ -134,6 +138,20 @@ Utilisez `--base-url` si l’instance se trouve à une autre adresse que `http:/
 Connectez-vous sur [Capture State](http://localhost:8099/login). Dans **Sécurité → Organisations**, vous pouvez ajouter un utilisateur à plusieurs organisations, directement ou via leurs groupes. Chaque groupe relève d’une seule organisation.
 
 Une collection de sources peut rester privée, être rattachée directement à une organisation, ou être rattachée à un groupe de cette organisation. Les ressources rattachées uniquement à l’organisation sont partagées avec ses membres. Les ressources rattachées à un groupe sont partagées avec les membres de ce groupe et le propriétaire de l’organisation. Le propriétaire de la collection conserve son accès.
+
+### Visibilité et droit d’édition
+
+**Visibilité et édition**, dans les actions d’une collection de sources, d’une source, d’une capture ou d’un scénario, règle qui la voit et qui la modifie.
+
+- **Visibilité d’une collection** : privée (son propriétaire uniquement), une organisation, ou un groupe.
+- **Héritage** : une source et un scénario héritent de leur collection, une capture de sa source. Par défaut, rien ne change donc pour les éléments existants. Un parcours, un dossier, une comparaison ou une planification suit ce qu’il utilise ; une collection de captures suit sa collection.
+- **Restriction** : un élément peut réduire ce qu’il hérite, à un groupe (quand la collection est partagée avec toute l’organisation) ou à son propriétaire, jamais l’élargir. Un scénario demande aussi l’accès à la source de chaque étape.
+- **Édition** : mêmes portées et même héritage, parmi les personnes qui voient l’élément. « Éditer » comprend modifier, supprimer et lancer (capture, test, exécution). Le rôle **Lecture seule** ne modifie jamais rien, même dans le groupe choisi. L’API et le MCP répondent 403 `read_only`.
+- **Groupe** : ses membres, le propriétaire de l’élément et celui de l’organisation. **Privé** : le propriétaire de l’élément seulement ; un élément sans propriétaire (créé avant cette fonction) est à celui de sa collection.
+- **Qui change ces droits** : le propriétaire de l’élément, celui de sa collection, et les administrateurs de l’organisation. Seul le propriétaire d’un élément peut le rendre privé. Chaque changement est dans le journal d’audit.
+- **Planifications** : celle d’une collection ne capture pas une source que certains de ses membres ne voient pas (planifiez-la à part) ; une planification dont le propriétaire ne voit plus la cible échoue avec un message.
+
+L’API et le MCP renvoient ces droits (`permissions`) sans permettre de les changer. Migration `Version20270115100000` ; redémarrez ensuite les workers.
 
 Les nouvelles collections de sources sont privées jusqu’à leur rattachement. Pour récupérer les données créées avant l’ajout des comptes, attribuez-les explicitement au compte chargé de les gérer.
 
@@ -484,7 +502,7 @@ Ces fonctions ajoutent les migrations `Version20261218100000` (table `ai_compari
 
 ## Rôles, double authentification et journal d’audit
 
-**Rôles.** Chaque membre d’une organisation ou d’un groupe y a un rôle, choisi à l’ajout et modifiable sur la fiche de l’organisation :
+**Rôles.** Chaque membre d’une organisation ou d’un groupe y a un rôle, choisi à l’ajout et modifiable sur la fiche de l’organisation pour ses membres directs, et sur la page du groupe (**Voir le groupe**) pour ceux d’un groupe :
 - **Lecture seule** : voit les collections partagées, leurs captures, comparaisons et planifications, sans rien modifier ni lancer (ni capture, ni test d’endpoint, ni exécution, ni création de source ou de planification sur ces collections) ;
 - **Éditeur** (par défaut, et pour les membres existants) : tout ce que pouvait faire un membre jusqu’ici ;
 - **Administrateur** : gère aussi les membres, les groupes et les rôles, et lit le journal d’audit de l’organisation. Les exceptions réseau restent réservées au propriétaire.
@@ -494,6 +512,30 @@ Le rôle sur une collection est le plus élevé de ceux qui la rendent visible (
 **Double authentification.** Chaque utilisateur l’active sur la page **Double authentification** (menu du compte ou **Paramètres**) : un QR code à scanner avec une application TOTP (ou la clé à saisir), confirmé par un premier code, puis 10 codes de secours affichés une seule fois. La clé est chiffrée en base comme les secrets des sources ; seules les empreintes des codes de secours sont gardées. Désactiver ou tirer de nouveaux codes demande un code. L’API et le MCP utilisent les jetons d’accès et ne demandent pas de second facteur.
 
 **Journal d’audit** (**Paramètres → Journal d’audit**) : créations, modifications et suppressions de sources, collections et planifications (noms des champs modifiés seulement, jamais les valeurs), jetons d’accès créés et révoqués, membres ajoutés, retirés ou changés de rôle, double authentification activée ou désactivée ; avec l’auteur, la date et le chemin (administration, API, MCP). Les administrateurs d’une organisation y lisent les entrées de celle-ci, chacun les siennes. Les entrées sont gardées un an (purge nocturne). Migration `Version20270110100000`.
+
+### Administrateurs de l’application
+
+Un **administrateur de l’application** (à ne pas confondre avec le rôle Administrateur d’une organisation) peut se connecter en tant qu’un autre utilisateur, pour voir l’application comme cette personne et l’aider. Ce statut se donne et se retire uniquement en ligne de commande ; un compte déjà connecté doit ensuite se reconnecter :
+
+```bash
+docker compose exec php php bin/console app:user:administrator utilisateur@example.com
+docker compose exec php php bin/console app:user:administrator utilisateur@example.com --revoke
+```
+
+La page **Paramètres → Utilisateurs**, visible des seuls administrateurs de l’application, liste les comptes avec un bouton **Se connecter en tant que**. Un bandeau rappelle ensuite sur chaque page de l’administration le compte utilisé, avec **Revenir à mon compte**. Pendant ce temps :
+
+- l’administrateur a exactement les droits de l’utilisateur, sans son mot de passe ni son second facteur, et voit donc ses données ;
+- il ne peut modifier ni la double authentification ni les jetons d’accès de l’utilisateur ;
+- le journal d’audit enregistre le début, la fin et, sur chaque modification, le nom de l’administrateur ; l’utilisateur les voit dans son propre journal.
+
+On ne peut pas se connecter en tant qu’un autre administrateur de l’application, ni en tant qu’un compte désactivé.
+
+La même page permet de **désactiver**, **réactiver** ou **supprimer** un compte, ou tous ceux que l’on coche :
+
+- **Désactiver** déconnecte la personne et refuse ensuite toute connexion (mot de passe, Google) et ses jetons d’accès. Ses données restent en place, et ses planifications continuent de s’exécuter ;
+- **Supprimer** est définitif et emporte ce qui n’appartient qu’au compte : jetons d’accès, connecteurs IA et consommation, canaux, notifications, environnements privés. Un compte propriétaire de collections, d’organisations, de tags ou d’environnements partagés n’est pas supprimé : désactivez-le, ou supprimez d’abord ces éléments. Les planifications qu’il a créées sur les collections d’autres personnes restent, sans propriétaire.
+
+Votre propre compte et ceux des administrateurs de l’application sont protégés : retirez d’abord ce statut. Chaque action est enregistrée dans le journal d’audit. Migrations `Version20270113100000` et `Version20270114100000`.
 
 ## API et serveur MCP
 

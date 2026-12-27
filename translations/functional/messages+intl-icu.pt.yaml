@@ -18,6 +18,9 @@ menu:
   comparisons: 'Comparações'
 
 entity:
+  user:
+    singular: 'Utilizador'
+    plural: 'Utilizadores'
   capture_schedule:
     singular: 'Agendamento'
     plural: 'Agendamentos'
@@ -260,13 +263,19 @@ organization:
   members_title: 'Membros'
   collections_title: 'Coleções'
   no_team_members: 'Nenhum membro adicionado.'
+  no_matching_members: 'Nenhum membro corresponde a estes filtros.'
+  member_email: 'Endereço de e-mail'
+  member_actions: 'Ações do membro'
   no_team_collections: 'Nenhuma coleção associada.'
+  no_matching_collections: 'Nenhuma coleção corresponde a estes filtros.'
   not_in_any_team: 'Não faz parte de nenhum grupo desta organização.'
   new_team: 'Novo grupo'
+  view_team: 'Ver o grupo'
+  team_of: 'Grupo da organização {name}'
 
   role_label: 'Função'
   role_help: 'Só leitura: vê sem alterar nem iniciar nada. Editor: altera e captura. Administrador: também gere os membros, os grupos e as funções, e lê o registo de auditoria.'
-  change_role: 'Alterar a função de'
+  save_role: 'Alterar a função'
   role:
     viewer: 'Só leitura'
     editor: 'Editor'
@@ -1294,6 +1303,7 @@ audit:
   page: 'Página {page} de {pages}'
   newer: 'Mais recentes'
   older: 'Mais antigas'
+  impersonator: 'por {administrator}, administrador'
   vias:
     admin: 'Administração'
     api: 'API'
@@ -1325,3 +1335,87 @@ audit:
     google:
       registered: 'Conta criada com o Google'
       linked: 'Conta associada ao Google'
+    permissions:
+      changed: 'Visibilidade ou edição alterada'
+    administrator:
+      granted: 'Administração da aplicação concedida'
+      revoked: 'Administração da aplicação retirada'
+    account:
+      disabled: 'Conta desativada'
+      enabled: 'Conta reativada'
+      deleted: 'Conta eliminada'
+    impersonation:
+      started: 'Sessão iniciada como outro utilizador'
+      ended: 'Fim da sessão como outro utilizador'
+
+user_list:
+  email: 'Endereço de e-mail'
+  administrator: 'Administra a aplicação'
+  access: 'Acesso'
+  enabled: 'Ativo'
+  action:
+    enable: 'Reativar'
+    disable: 'Desativar'
+    remove: 'Eliminar'
+  confirm:
+    enable: 'Reativar a conta {user}? Esta pessoa poderá voltar a iniciar sessão.'
+    disable: 'Desativar a conta {user}? A sessão desta pessoa será terminada e ela deixará de poder iniciar sessão ou usar os seus tokens de acesso. Os seus dados e planificações mantêm-se.'
+    remove: 'Eliminar definitivamente a conta {user}, com os seus tokens de acesso, conectores de IA, canais de notificação e ambientes privados? Esta ação é irreversível.'
+  confirm_selected:
+    enable: 'Reativar as contas selecionadas (%num_items%)?'
+    disable: 'Desativar as contas selecionadas (%num_items%)? As sessões destas pessoas serão terminadas e elas deixarão de poder iniciar sessão ou usar os seus tokens de acesso. Os seus dados e planificações mantêm-se.'
+    remove: 'Eliminar definitivamente as contas selecionadas (%num_items%), com os seus tokens de acesso, conectores de IA, canais de notificação e ambientes privados? Esta ação é irreversível.'
+  done:
+    enable: '{count, plural, one {Conta reativada.} other {# contas reativadas.}}'
+    disable: '{count, plural, one {Conta desativada.} other {# contas desativadas.}}'
+    remove: '{count, plural, one {Conta eliminada.} other {# contas eliminadas.}}'
+  refused:
+    protected: 'Sem alterações, por ser a sua conta ou a de um administrador da aplicação: {users}.'
+    owner: 'Não eliminado, por ser proprietário de coleções, organizações, etiquetas ou ambientes partilhados: {users}. Desative a conta ou elimine primeiro estes elementos.'
+  error:
+    disabled: 'Esta conta está desativada. Contacte um administrador da aplicação.'
+
+impersonation:
+  start: 'Iniciar sessão como'
+  stop: 'Voltar à minha conta'
+  banner: 'Tem sessão iniciada como {user}, a partir da conta de administrador {administrator}. As suas ações ficam no registo de auditoria.'
+  own_access: 'Só o titular de uma conta pode alterar a sua autenticação de dois fatores e os seus tokens de acesso.'
+
+permission:
+  action: 'Visibilidade e edição'
+  column: 'Visibilidade'
+  editing_short: 'Edição:'
+  inherited: '(herdada)'
+  title: 'Visibilidade e direito de edição'
+  type:
+    collection: 'Coleção de fontes'
+    source: 'Fonte'
+    capture: 'Captura'
+    scenario: 'Cenário'
+  intro_collection: 'As suas fontes, as capturas destas e os seus cenários herdam estas opções, exceto se as restringirem.'
+  intro_inherited: 'Por predefinição, as mesmas pessoas que para {parent, select, source {a fonte} other {a coleção}} «{name}». Pode restringir estes direitos, não alargá-los.'
+  owner: 'Proprietário: {owner}.'
+  save: 'Guardar'
+  scope:
+    private: 'Privado (só o proprietário)'
+  visibility:
+    label: 'Quem pode ver'
+    help: 'Um grupo inclui também o proprietário do elemento e o da organização. «Privado» exclui todos exceto o proprietário do elemento.'
+  editing:
+    label: 'Quem pode modificar'
+    help: 'Modificar, eliminar e iniciar, entre as pessoas que veem o elemento. Um membro com a função só de leitura nunca modifica nada.'
+    members: 'Todas as pessoas com acesso, conforme a sua função'
+  choice:
+    inherit: 'Herdado: {value}'
+    team: 'Grupo: {name}'
+    organization: 'Organização: {name}'
+  note:
+    collection: 'Tornar privada uma coleção partilhada retira-a aos seus membros, e os agendamentos que nela criaram falham.'
+    source: 'Um agendamento da coleção não captura uma fonte que alguns dos seus membros não veem: agende-a à parte.'
+  flash:
+    saved: 'Direitos de «{name}» guardados.'
+    unchanged: 'Nenhuma alteração.'
+  error:
+    unavailable: 'Esta opção não está disponível.'
+    edit: 'Pode ver «{name}», mas não modificá-lo nem iniciá-lo.'
+    schedule: 'O proprietário do agendamento já não tem acesso ao que este captura ou testa.'

@@ -3,13 +3,16 @@
 namespace App\Entity;
 
 use App\Formatter\DateTimeFormatter;
+use App\Permission\Restrictable;
 use App\Repository\SnapshotRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity(repositoryClass: SnapshotRepository::class)]
-class Snapshot
+class Snapshot implements Restrictable
 {
+    use HasPermissions;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -99,6 +102,29 @@ class Snapshot
 
     #[ORM\Column(length: 50, nullable: true)]
     private ?string $environmentName = null;
+
+    /** Who captured it; without one, it is its collection's owner's, see App\Permission\Permissions. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $owner = null;
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
+    }
+
+    public function setOwner(?User $owner): self
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    public function getPermissionParent(): ?Restrictable
+    {
+        return $this->source;
+    }
+
     public function __construct()
     {
         $this->uuid = Uuid::v4()->toRfc4122();

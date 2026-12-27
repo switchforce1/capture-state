@@ -1,0 +1,6 @@
+{# One scope as a badge: permission is cs_visibility(...) or cs_editing(...), kind is visibility or editing. #}
+{% set icons = {inherit: 'fa-users', organization: 'fa-building', team: 'fa-user-group', private: 'fa-lock'} %}
+<span class="badge {{ permission.scope == 'private' ? 'badge-warning' : 'badge-secondary' }}" data-cs-{{ kind }}="{{ permission.scope }}"{% if permission.scope == 'private' and permission.name %} title="{{ permission.name }}"{% endif %}>
+  <i class="fa {{ icons[permission.scope] }}" aria-hidden="true"></i>
+  {{ permission.scope == 'inherit' ? 'permission.editing.members'|trans : permission.scope == 'private' ? 'permission.scope.private'|trans : permission.name }}
+</span>

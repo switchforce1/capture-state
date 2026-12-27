@@ -12,7 +12,7 @@ use App\Organization\OrganizationRoles;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Gathers what the organization detail page shows to one user: the owner
+ * Gathers what the pages of an organization and of its groups show to one user: the owner
  * manages everything, a member only sees the groups they belong to.
  */
 final class OrganizationOverviewBuilder

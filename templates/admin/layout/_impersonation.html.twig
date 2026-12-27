@@ -1,0 +1,11 @@
+{# On every page while an administrator is signed in as another user: who, and the way back. #}
+{% if is_granted('IS_IMPERSONATOR') %}
+  {% set form = impersonation_exit_form(path('admin_user_index')) %}
+  <div class="cs-impersonation" role="status" data-cs-impersonation>
+    <p><i class="fa fa-user-secret" aria-hidden="true"></i> {{ 'impersonation.banner'|trans({user: app.user.userIdentifier, administrator: app.token.originalToken.userIdentifier}) }}</p>
+    <form method="post" action="{{ form.action }}">
+      {% for name, value in form.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="btn btn-sm btn-secondary">{{ 'impersonation.stop'|trans }}</button>
+    </form>
+  </div>
+{% endif %}

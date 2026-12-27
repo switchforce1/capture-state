@@ -297,6 +297,7 @@ class SourceCrudController extends AbstractCrudController
             ->formatValue(static fn (?SourceFolder $folder): ?string => $folder === null ? null : (string) $folder)
             ->setSortable(false)
             ->hideOnIndex();
+        yield $this->permissionsField()->hideOnForm();
         $owner = $this->getUser();
         yield DateTimeField::new('updatedAt', 'field.updated_at')->onlyOnIndex();
         yield AssociationField::new('tags', 'field.tags')
@@ -430,6 +431,8 @@ class SourceCrudController extends AbstractCrudController
 
         return $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
+            ->add(Crud::PAGE_INDEX, $this->permissionsAction('source'))
+            ->add(Crud::PAGE_DETAIL, $this->permissionsAction('source'))
             ->add(Crud::PAGE_INDEX, $duplicateAction)
             ->add(Crud::PAGE_INDEX, $snapshotsAction)
             ->add(Crud::PAGE_DETAIL, $snapshotsAction)

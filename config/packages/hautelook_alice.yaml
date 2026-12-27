@@ -1,0 +1,6 @@
+# The demo data (docs/fixtures.md).
+when@dev: &dev
+    hautelook_alice:
+        fixtures_path: fixtures/data
+
+when@test: *dev

@@ -2,6 +2,8 @@
 
 namespace App\Entity;
 
+use App\Permission\Restrictable;
+use App\Permission\Scope;
 use App\Repository\SourceGroupRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -10,9 +12,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: SourceGroupRepository::class)]
 #[ORM\HasLifecycleCallbacks]
-class SourceGroup
+class SourceGroup implements Restrictable
 {
     use HasComparisonRules;
+    use HasEditing;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -93,6 +96,40 @@ class SourceGroup
   public function getOrganization(): ?Organization
   {
     return $this->organization;
+  }
+
+  /** Its organization or group; without one, its owner's only. */
+  public function getVisibility(): string
+  {
+    return match (true) {
+      $this->organization === null => Scope::PRIVATE,
+      $this->team === null => Scope::ORGANIZATION,
+      default => Scope::TEAM,
+    };
+  }
+
+  public function getVisibilityTeam(): ?Team
+  {
+    return $this->team;
+  }
+
+  /** Shares it with an organization or one of its groups, null keeps it to its owner. Unlike assignTo*(), replaces the former sharing. */
+  public function shareWith(Organization|Team|null $audience): self
+  {
+    $this->organization = $audience instanceof Team ? $audience->getOrganization() : $audience;
+    $this->team = $audience instanceof Team ? $audience : null;
+
+    return $this;
+  }
+
+  public function getPermissionParent(): ?Restrictable
+  {
+    return null;
+  }
+
+  public function getPermissionCollection(): ?SourceGroup
+  {
+    return $this;
   }
 
   public function assignToOrganization(Organization $organization): void

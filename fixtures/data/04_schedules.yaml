@@ -1,0 +1,13 @@
+App\Entity\CaptureSchedule:
+  schedule_demo:
+    name: 'Démo : chaque jour à 8 h'
+    owner: '@user_demo'
+    targetType: 'collection'
+    sourceGroup: '@collection_demo'
+    cronExpression: '0 8 * * *'
+    timezone: 'Europe/Paris'
+    comparisonMode: 'previous'
+    checks:
+      - { kind: 'path', target: 'status', operator: 'equals', value: '200' }
+    # The fixtures never send requests on their own.
+    enabled: false

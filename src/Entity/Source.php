@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Check\JsonSchemaChecker;
 use App\Doctrine\EncryptedTextType;
+use App\Permission\Restrictable;
 use App\Repository\SourceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -12,9 +13,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: SourceRepository::class)]
-class Source
+class Source implements Restrictable
 {
     use HasComparisonRules;
+    use HasPermissions;
 
     private const METHOD_GET = 'GET';
     private const METHOD_POST = 'GET';
@@ -80,6 +82,28 @@ class Source
 
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $updatedAt = null;
+
+    /** Who created it; without one, it is its collection's owner's, see App\Permission\Permissions. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $owner = null;
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
+    }
+
+    public function setOwner(?User $owner): self
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    public function getPermissionParent(): ?Restrictable
+    {
+        return $this->sourceGroup;
+    }
 
     public function getUpdatedAt(): ?\DateTimeImmutable
     {

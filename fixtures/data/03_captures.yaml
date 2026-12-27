@@ -1,0 +1,74 @@
+# rawData names a file of fixtures/responses: App\Fixtures\DemoProcessor replaces it with its content
+# and computes what the application derives from it (parsed content, hash, size, comparisons).
+App\Entity\SourceGroupSnapshot:
+  captures (template):
+    sourceGroup: '@collection_demo'
+    environment: '@environment_demo'
+  captures_before (extends captures):
+    name: 'Démo : hier'
+  captures_after (extends captures):
+    name: 'Démo : aujourd’hui'
+
+App\Entity\Snapshot:
+  snapshot (template):
+    environment: '@environment_demo'
+    statusCode: 200
+    durationMs: 120
+  snapshot_before (template, extends snapshot):
+    sourceGroupSnapshot: '@captures_before'
+    createdAt: '<(new DateTimeImmutable("-1 day"))>'
+    updatedAt: '<(new DateTimeImmutable("-1 day"))>'
+  snapshot_after (template, extends snapshot):
+    sourceGroupSnapshot: '@captures_after'
+  user_before (extends snapshot_before):
+    source: '@source_user'
+    responseHeaders: { content-type: 'application/json; charset=utf-8' }
+    rawData: 'user-before.json'
+  todo_before (extends snapshot_before):
+    source: '@source_todo'
+    responseHeaders: { content-type: 'application/json; charset=utf-8' }
+    rawData: 'todo-before.json'
+  page_before (extends snapshot_before):
+    source: '@source_page'
+    responseHeaders: { content-type: 'text/html; charset=utf-8' }
+    rawData: 'page.html'
+  user_after (extends snapshot_after):
+    source: '@source_user'
+    responseHeaders: { content-type: 'application/json; charset=utf-8' }
+    rawData: 'user-after.json'
+    unchanged: false
+  todo_after (extends snapshot_after):
+    source: '@source_todo'
+    responseHeaders: { content-type: 'application/json; charset=utf-8' }
+    rawData: 'todo-after.json'
+    unchanged: false
+  # The same response as the day before: its content is shared, not stored twice.
+  page_after (extends snapshot_after):
+    source: '@source_page'
+    responseHeaders: { content-type: 'text/html; charset=utf-8' }
+    unchanged: true
+    __calls:
+      - sharePayloadOf: ['@page_before']
+
+App\Entity\SourceGroupComparison:
+  collection_comparison:
+    reason: 'Démo : hier et aujourd’hui'
+    sourceGroupSnapshot1: '@captures_before'
+    sourceGroupSnapshot2: '@captures_after'
+
+App\Entity\Comparison:
+  comparison_user:
+    source: '@source_user'
+    reason: 'Démo : Utilisateur'
+    snapshot1: '@user_before'
+    snapshot2: '@user_after'
+  comparison_todo:
+    source: '@source_todo'
+    reason: 'Démo : Tâche'
+    snapshot1: '@todo_before'
+    snapshot2: '@todo_after'
+  comparison_page:
+    source: '@source_page'
+    reason: 'Démo : Page d’exemple'
+    snapshot1: '@page_before'
+    snapshot2: '@page_after'

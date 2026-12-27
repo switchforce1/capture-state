@@ -1,0 +1,65 @@
+# No headers, cookies, query, body, options or secrets: they need AI_CONNECTOR_KEY.
+App\Entity\Environment:
+  environment_demo:
+    name: 'Démo'
+    owner: '@user_demo'
+    variables:
+      baseUrl: 'https://jsonplaceholder.typicode.com'
+
+App\Entity\SourceGroup:
+  collection_demo:
+    name: 'Démo'
+    description: 'Collection de sources d’exemple, à modifier ou supprimer librement.'
+    owner: '@user_demo'
+    defaultEnvironment: '@environment_demo'
+  # Seen by the whole organization; one of its sources restricts what it inherits.
+  collection_shared:
+    name: 'Partagée'
+    description: 'Collection de sources partagée avec MyCompany.'
+    owner: '@user_demo'
+    defaultEnvironment: '@environment_demo'
+    __calls:
+      - shareWith: ['@organization_mycompany']
+
+App\Entity\SourceFolder:
+  folder_api:
+    __construct: ['@collection_demo', 'API']
+
+App\Entity\Tag:
+  tag_demo:
+    label: 'démo'
+    owner: '@user_demo'
+
+App\Entity\Source:
+  source (template):
+    method: 'GET'
+    sourceGroup: '@collection_demo'
+    tags: ['@tag_demo']
+  source_user (extends source):
+    label: 'Utilisateur'
+    typeCode: 'JSON_URL'
+    url: '{{baseUrl}}/users/1'
+    folder: '@folder_api'
+  source_todo (extends source):
+    label: 'Tâche'
+    typeCode: 'JSON_URL'
+    url: '{{baseUrl}}/todos/1'
+    folder: '@folder_api'
+  source_page (extends source):
+    label: 'Page d’exemple'
+    typeCode: 'WEB_PAGE'
+    url: 'https://example.com/'
+  source_shared (extends source):
+    label: 'Articles'
+    typeCode: 'JSON_URL'
+    url: '{{baseUrl}}/posts/1'
+    sourceGroup: '@collection_shared'
+  source_restricted (extends source):
+    label: 'Commentaires'
+    typeCode: 'JSON_URL'
+    url: '{{baseUrl}}/comments/1'
+    sourceGroup: '@collection_shared'
+    owner: '@user_demo'
+    __calls:
+      - restrictVisibility: ['team', '@team_developers']
+      - restrictEditing: ['private']

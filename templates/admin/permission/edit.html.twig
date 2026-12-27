@@ -1,0 +1,43 @@
+{# Who sees and edits a collection, a source, a capture or a scenario, see PermissionController. #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ 'permission.title'|trans }}{% endblock %}
+{% block main %}
+  {% macro choice_label(choice, kind, type, inherited) %}
+    {%- if choice.scope == 'inherit' -%}
+      {%- if type == 'collection' -%}{{ 'permission.editing.members'|trans }}
+      {%- else -%}{{ 'permission.choice.inherit'|trans({value: inherited.scope == 'inherit' ? 'permission.editing.members'|trans : inherited.scope == 'private' ? 'permission.scope.private'|trans : inherited.name}) }}{%- endif -%}
+    {%- elseif choice.scope == 'private' -%}{{ 'permission.scope.private'|trans }}
+    {%- else -%}{{ ('permission.choice.' ~ choice.scope)|trans({name: choice.name ?? '—'}) }}
+    {%- endif -%}
+  {% endmacro %}
+  {% import _self as ui %}
+  <div class="cs-api-tokens">
+    <p class="cs-permission-subject"><strong>{{ ('permission.type.' ~ type)|trans }}</strong> {{ type == 'capture' ? element.source.label ~ ' · ' ~ element.createdAt|format_datetime('short', 'short') : element.name|default(element) }}</p>
+    <p class="text-body-secondary">
+      {% if parent %}{{ 'permission.intro_inherited'|trans({parent: type == 'capture' ? 'source' : 'collection', name: type == 'capture' ? parent.label : parent.name}) }}{% else %}{{ 'permission.intro_collection'|trans }}{% endif %}
+      {% if owner %}{{ 'permission.owner'|trans({owner: owner.userIdentifier}) }}{% endif %}
+    </p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" class="cs-channel-form" data-cs-permissions>
+      <input type="hidden" name="_token" value="{{ csrf_token('permissions_' ~ type ~ '_' ~ element.id) }}">
+      {% for kind, set in {visibility: {choices: visibility_choices, selected: visibility, inherited: parent_visibility}, editing: {choices: editing_choices, selected: editing, inherited: parent_editing}} %}
+        <div>
+          <label class="form-label" for="cs-permission-{{ kind }}">{{ ('permission.' ~ kind ~ '.label')|trans }}</label>
+          <select id="cs-permission-{{ kind }}" class="form-select" name="{{ kind }}" aria-describedby="cs-permission-{{ kind }}-help">
+            {% for value, choice in set.choices %}
+              <option value="{{ value }}"{{ value == set.selected ? ' selected' }}>{{ ui.choice_label(choice, kind, type, set.inherited) }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text" id="cs-permission-{{ kind }}-help">{{ ('permission.' ~ kind ~ '.help')|trans }}</div>
+        </div>
+      {% endfor %}
+      {% if type in ['collection', 'source'] %}
+        <p class="cs-channel-submit d-block text-body-secondary small mb-0">{{ ('permission.note.' ~ type)|trans }}</p>
+      {% endif %}
+      <div class="cs-channel-submit">
+        <a class="btn btn-secondary" href="{{ back }}">{{ 'common.cancel'|trans }}</a>
+        <button type="submit" class="btn btn-primary">{{ 'permission.save'|trans }}</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

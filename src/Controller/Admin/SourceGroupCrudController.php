@@ -86,6 +86,8 @@ class SourceGroupCrudController extends AbstractCrudController
 
         return $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $import)
+            ->add(Crud::PAGE_INDEX, $this->permissionsAction('collection'))
+            ->add(Crud::PAGE_DETAIL, $this->permissionsAction('collection'))
             ->add(Crud::PAGE_DETAIL, $sources)
             ->add(Crud::PAGE_DETAIL, $captures)
             ->add(Crud::PAGE_DETAIL, $compareEnvironments)
@@ -359,8 +361,7 @@ class SourceGroupCrudController extends AbstractCrudController
                 TextField::new('description', 'field.description')->formatValue(
                     static fn (?string $value): ?string => $value === null ? null : html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 ),
-                TextField::new('teamName', 'field.team')->setSortable(false),
-                TextField::new('organizationName', 'field.organization')->setSortable(false),
+                $this->permissionsField(),
                 $this->retentionField(),
                 AssociationField::new('defaultEnvironment', 'field.default_environment')->setSortable(false),
                 TextareaField::new('comparisonRulesText', 'field.comparison_rules')
@@ -375,6 +376,7 @@ class SourceGroupCrudController extends AbstractCrudController
             $group = $this->getContext()?->getEntity()->getInstance();
             $fields = [
                 TextField::new('name', 'field.name'),
+                $this->permissionsField(),
                 $this->retentionField(),
                 AssociationField::new('defaultEnvironment', 'field.default_environment'),
                 DateTimeField::new('createdAt', 'field.created_at'),
