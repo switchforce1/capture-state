@@ -1,0 +1,128 @@
+{# A group of an organization: its members and collections, and for managers the forms to change them.
+   See OrganizationController::team(). #}
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}{{ team.name }}{% endblock %}
+{% block content_header %}
+  <div class="content-header-title">
+    {{ include('admin/_back_link.html.twig', {url: path('admin_organization_detail', {entityId: organization.id}), label: organization.name}, with_context: false) }}
+    <h1 class="title">{{ block('content_title') }}</h1>
+  </div>
+{% endblock %}
+{% block main %}
+  {% import 'admin/organization/_macros.html.twig' as ui %}
+
+  <div class="cs-orgs">
+    <section class="cs-org" aria-labelledby="team-title">
+      <header class="cs-org-header">
+        <span class="cs-org-mark" aria-hidden="true"><i class="fa fa-users"></i></span>
+        <div class="cs-org-heading">
+          <h2 id="team-title">{{ team.name }}</h2>
+          <p>{{ 'organization.team_of'|trans({name: organization.name}) }}</p>
+        </div>
+        <ul class="cs-org-stats" aria-label="{{ 'common.summary'|trans }}">
+          <li><i class="fa fa-user" aria-hidden="true"></i> {{ 'organization.members'|trans({count: team.members|length}) }}</li>
+          <li><i class="fa fa-layer-group" aria-hidden="true"></i> {{ 'organization.collections'|trans({count: collection_count}) }}</li>
+        </ul>
+      </header>
+
+      {% set route = 'admin_organizations_team_detail' %}
+      <div class="cs-team-lists">
+        <section class="cs-team-list" aria-labelledby="team-collections-title">
+          <h3 id="team-collections-title" class="cs-org-section-title">{{ 'organization.collections_title'|trans }}</h3>
+          {% if can_manage and attachable is not empty %}
+            <form method="post" action="{{ path('admin_organizations_attach', list_params|filter((value, key) => key != 'collections')) }}" class="cs-team-add">
+              <input type="hidden" name="_token" value="{{ csrf_token('attach_source_group') }}">
+              <label for="team-collection" class="visually-hidden">{{ 'organization.collection_label'|trans }}</label>
+              <select id="team-collection" name="source_group" class="form-select" required>
+                <option value="">{{ 'organization.choose_collection'|trans }}</option>
+                {% for source_group in attachable %}
+                  <option value="{{ source_group.id }}">{{ source_group.name }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-primary" type="submit">{{ 'organization.attach_to_team'|trans }}</button>
+            </form>
+          {% endif %}
+          {% embed 'admin/_embedded_list.html.twig' with {
+            name: 'collections', list: collections, route: route, params: list_params,
+            columns: {name: 'field.name', sources: 'field.sources'},
+            empty: 'organization.no_team_collections', no_match: 'organization.no_matching_collections',
+          } only %}
+            {% block filters %}
+              <div class="source-filter-field" data-filter-name="collections[filters][name]">
+                <label class="form-label" for="collection-filter-name">{{ 'field.name'|trans }}</label>
+                <input id="collection-filter-name" type="search" name="collections[filters][name][value]" value="{{ list.filters.name|default('') }}" maxlength="180" class="form-control" autocomplete="off">
+              </div>
+            {% endblock %}
+            {% block row %}
+              <tr data-id="{{ item.id }}">
+                <td data-label="{{ 'field.name'|trans }}"><a href="{{ path('admin_source_group_detail', {entityId: item.id}) }}">{{ item.name }}</a></td>
+                <td data-label="{{ 'field.sources'|trans }}">{{ item.sources }}</td>
+              </tr>
+            {% endblock %}
+          {% endembed %}
+        </section>
+
+        <section class="cs-team-list" aria-labelledby="team-members-title">
+          <h3 id="team-members-title" class="cs-org-section-title">{{ 'organization.members_title'|trans }}</h3>
+          {% if can_manage %}
+            <form method="post" action="{{ path('admin_organizations_membership', list_params|filter((value, key) => key != 'members')) }}" class="cs-team-add">
+              <input type="hidden" name="_token" value="{{ csrf_token('team_membership') }}">
+              <label for="team-member" class="visually-hidden">{{ 'organization.email_label'|trans }}</label>
+              <input id="team-member" name="email" type="email" class="form-control" maxlength="180" required placeholder="{{ 'organization.email_placeholder'|trans }}">
+              {{ ui.role_select('team-member-role') }}
+              <button class="btn btn-primary" name="operation" value="add" type="submit">{{ 'organization.add_member'|trans }}</button>
+            </form>
+          {% endif %}
+          {# Changing or removing a member comes back to the lists as they are. #}
+          {% embed 'admin/_embedded_list.html.twig' with {
+            name: 'members', list: members, route: route, params: list_params,
+            columns: {email: 'organization.member_email', role: 'organization.role_label'},
+            empty: 'organization.no_team_members', no_match: 'organization.no_matching_members',
+            action: can_manage ? path('admin_organizations_membership', list_params) : null,
+          } only %}
+            {% block filters %}
+              <div class="source-filter-field" data-filter-name="members[filters][email]">
+                <label class="form-label" for="member-filter-email">{{ 'organization.member_email'|trans }}</label>
+                <input id="member-filter-email" type="search" name="members[filters][email][value]" value="{{ list.filters.email|default('') }}" maxlength="180" class="form-control" autocomplete="off">
+              </div>
+              <div class="source-filter-field" data-filter-name="members[filters][role]">
+                <label class="form-label" for="member-filter-role">{{ 'organization.role_label'|trans }}</label>
+                <select id="member-filter-role" name="members[filters][role][value]" class="form-select">
+                  <option value=""></option>
+                  {% for choice in constant('App\\Organization\\OrganizationRoles::ROLES') %}
+                    <option value="{{ choice }}"{% if choice == list.filters.role|default('') %} selected{% endif %}>{{ ('organization.role.' ~ choice)|trans }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endblock %}
+            {% block actions_head %}
+              {% if action %}<th scope="col"><span class="visually-hidden">{{ 'organization.member_actions'|trans }}</span></th>{% endif %}
+            {% endblock %}
+            {% block row %}
+              {% import 'admin/organization/_macros.html.twig' as ui %}
+              <tr data-id="{{ item.id }}" data-cs-role="{{ item.role }}">
+                <td data-label="{{ 'organization.member_email'|trans }}">{{ item.email }}</td>
+                <td data-label="{{ 'organization.role_label'|trans }}">
+                  {% if action %}
+                    {{ ui.role_form(item.email, action, 'team_membership', item.role) }}
+                  {% else %}
+                    <span class="badge badge-secondary">{{ ('organization.role.' ~ item.role)|trans }}</span>
+                  {% endif %}
+                </td>
+                {% if action %}
+                  <td class="text-end">
+                    <form method="post" action="{{ action }}">
+                      <input type="hidden" name="_token" value="{{ csrf_token('team_membership') }}">
+                      <input type="hidden" name="email" value="{{ item.email }}">
+                      <button class="btn btn-sm btn-secondary" name="operation" value="remove" type="submit">{{ 'organization.remove_member'|trans }}<span class="visually-hidden"> {{ item.email }}</span></button>
+                    </form>
+                  </td>
+                {% endif %}
+              </tr>
+            {% endblock %}
+          {% endembed %}
+        </section>
+      </div>
+    </section>
+  </div>
+{% endblock %}

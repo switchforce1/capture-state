@@ -25,7 +25,8 @@ final class CaptureAccessFilter extends SQLFilter
   {
     return match ($targetEntity->getName()) {
       SourceGroup::class => $this->sourceGroupAccess($alias),
-      Source::class, SourceGroupSnapshot::class, SourceFolder::class => $this->accessibleGroup("$alias.source_group_id"),
+      Source::class => $this->sourceAccess($alias),
+      SourceGroupSnapshot::class, SourceFolder::class => $this->accessibleGroup("$alias.source_group_id"),
       Environment::class => $this->environmentAccess($alias),
       // Its runs and screenshots are outside the filter: they are reached through the journey.
       WebJourney::class => $this->accessibleSource("$alias.source_id"),
@@ -85,6 +86,7 @@ final class CaptureAccessFilter extends SQLFilter
     $stepSource = 'COALESCE(access_step.source_id, access_step_journey.source_id)';
 
     return $this->accessibleGroup("$alias.source_group_id")
+      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id")
       ." AND NOT EXISTS (SELECT 1 FROM scenario_step access_step"
       .' LEFT JOIN web_journey access_step_journey ON access_step_journey.id = access_step.journey_id'
       ." WHERE access_step.scenario_id = $alias.id AND $stepSource IS NOT NULL AND NOT "
@@ -116,7 +118,30 @@ final class CaptureAccessFilter extends SQLFilter
   private function accessibleSource(string $sourceId): string
   {
     return "EXISTS (SELECT 1 FROM source access_source WHERE access_source.id = $sourceId AND "
-      .$this->accessibleGroup('access_source.source_group_id').')';
+      .$this->sourceAccess('access_source').')';
+  }
+
+  private function sourceAccess(string $alias): string
+  {
+    return $this->accessibleGroup("$alias.source_group_id")
+      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id");
+  }
+
+  /**
+   * What a source, a capture or a scenario adds to what it inherits: nothing, one group (with the owner of
+   * its organization) or its owner, who is its collection's ($collectionOwner) when it has none. In step
+   * with App\Permission\Permissions::passes().
+   */
+  private function restriction(string $alias, string $collectionOwner): string
+  {
+    $userId = $this->getParameter('user_id');
+
+    return "($alias.visibility = 'inherit' OR COALESCE($alias.owner_id, ($collectionOwner)) = $userId OR ($alias.visibility = 'team' AND EXISTS (
+      SELECT 1 FROM team access_scope JOIN organization access_scope_org ON access_scope_org.id = access_scope.organization_id
+      WHERE access_scope.id = $alias.visibility_team_id AND (access_scope_org.owner_id = $userId OR EXISTS (
+        SELECT 1 FROM team_member access_scope_member WHERE access_scope_member.team_id = access_scope.id AND access_scope_member.user_id = $userId
+      ))
+    )))";
   }
 
   private function accessibleGroupSnapshot(string $snapshotId): string
@@ -128,6 +153,7 @@ final class CaptureAccessFilter extends SQLFilter
   private function snapshotAccess(string $alias): string
   {
     return $this->accessibleSource("$alias.source_id")
+      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned JOIN source access_owned_source ON access_owned_source.source_group_id = access_owned.id WHERE access_owned_source.id = $alias.source_id")
       ." AND ($alias.source_group_snapshot_id IS NULL OR "
       .$this->accessibleGroupSnapshot("$alias.source_group_snapshot_id").')';
   }

@@ -25,6 +25,10 @@ final class SourceFactory
             ->setResponseSchema($source->getResponseSchema())
             ->setSourceGroup($source->getSourceGroup());
 
+        // A copy, secrets included, is never seen by more people than the source.
+        $duplicate
+            ->restrictVisibility($source->getVisibility(), $source->getVisibilityTeam())
+            ->restrictEditing($source->getEditing(), $source->getEditingTeam());
         $duplicate->setFolder($source->getFolder());
 
         foreach ($source->getTags() as $tag) {

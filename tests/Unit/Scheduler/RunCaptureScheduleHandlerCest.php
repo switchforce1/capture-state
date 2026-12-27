@@ -18,7 +18,11 @@ use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceType;
+use App\Entity\Organization;
 use App\Entity\User;
+use App\Organization\OrganizationRoles;
+use App\Permission\Permissions;
+use App\Permission\Scope;
 use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
 use App\Factory\ComparisonFactory;
@@ -153,6 +157,48 @@ final class RunCaptureScheduleHandlerCest
     $I->assertSame('{"snapshot1":{"env":"prod"},"snapshot2":{"env":"staging"}}', $comparison->getMainData());
     $I->assertSame(1, $run->getChangedComparisons());
 
+  }
+
+  /** Everyone who sees the collection reads its runs: a source hidden from some of them is left out. */
+  public function leavesOutTheSourcesHiddenInTheCollection(UnitTester $I): void
+  {
+    $owner = new User('owner@example.test');
+    $group = new SourceGroup()->setName('Shop')->shareWith(new Organization('Acme', $owner));
+    $group->setOwner($owner);
+    foreach ($this->sources() as $source) {
+      $group->addSource($source);
+    }
+    $group->getSources()->last()->restrictVisibility(Scope::PRIVATE);
+    $schedule = new CaptureSchedule()->setName('Nightly')->setOwner($owner)->setSourceGroup($group)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
+    $captured = [];
+    $capture = static function (Source $source) use (&$captured): Snapshot {
+      $captured[] = $source->getLabel();
+
+      return new Snapshot()->setSource($source)->setRawData('{}');
+    };
+
+    $this->handle($schedule, $capture);
+    $I->assertSame(['Production'], $captured);
+
+    // Private too, the collection is seen by the same person as the source.
+    $captured = [];
+    $group->shareWith(null);
+    $this->handle($schedule, $capture);
+    $I->assertSame(['Production', 'Staging'], $captured);
+  }
+
+  public function stopsWhenItsOwnerNoLongerSeesTheSource(UnitTester $I): void
+  {
+    $author = new User('author@example.test');
+    $group = new SourceGroup()->setName('Shop')->shareWith(new Organization('Acme', $author));
+    $group->setOwner($author);
+    [$source] = $this->sources();
+    $group->addSource($source->restrictVisibility(Scope::PRIVATE));
+    $schedule = new CaptureSchedule()->setName('Nightly')->setOwner(new User('member@example.test'))->setTargetType(CaptureSchedule::TARGET_SOURCE)
+      ->setSource($source)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
+
+    $run = $this->handle($schedule, static fn (): never => throw new \LogicException('Captured.'));
+    $I->assertSame([CaptureSchedule::STATUS_FAILED, 'permission.error.schedule'], [$run->getStatus(), $run->getMessage()]);
   }
 
   public function keepsTheOnlyCaptureWhenTheOtherSourceFails(UnitTester $I): void
@@ -336,6 +382,7 @@ final class RunCaptureScheduleHandlerCest
       Stub::make(ScenarioRunRepository::class),
       $unused(BrowserSlots::class),
       $this->bus(),
+      new Permissions($unused(OrganizationRoles::class)),
     );
     $handler(new RunCaptureSchedule(1, true, 1));
 

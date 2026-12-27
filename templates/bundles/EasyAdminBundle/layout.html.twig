@@ -19,6 +19,11 @@
   <script type="application/json" id="cs-i18n" data-locale="{{ app.request.locale }}">{{ cs_js_texts|json_encode|raw }}</script>
 {% endblock %}
 
+{% block wrapper_wrapper %}
+  {{ include('admin/layout/_impersonation.html.twig') }}
+  {{ parent() }}
+{% endblock wrapper_wrapper %}
+
 {# One avatar menu replaces EasyAdmin's user menu and its separate settings (gear) menu. #}
 {% block header_custom_menu %}
   <div class="cs-header-actions">

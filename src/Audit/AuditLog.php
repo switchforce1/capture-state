@@ -11,12 +11,14 @@ use Doctrine\DBAL\ParameterType;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 
 /**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
  * The audit log (table audit_log, DBAL): who changed what, when and through which path (admin, api,
  * mcp). It records changes to sources, collections and schedules (AuditSubscriber, field names
  * only, never values), API tokens, organization members and roles, two-factor authentication, and accounts created with or
- * linked to Google.
+ * linked to Google, administrators of the application and what they do signed in as someone else: the
+ * actor is then that user, with the administrator beside (impersonator).
  * Organization admins read the entries of their organizations, everyone their own, see
  * AuditController. Recording never fails the change it follows.
  */
@@ -44,6 +46,15 @@ final class AuditLog
   public const string GOOGLE_REGISTERED = 'google.registered';
   public const string GOOGLE_LINKED = 'google.linked';
 
+  public const string PERMISSIONS_CHANGED = 'permissions.changed';
+  public const string ADMINISTRATOR_GRANTED = 'administrator.granted';
+  public const string ADMINISTRATOR_REVOKED = 'administrator.revoked';
+  public const string ACCOUNT_DISABLED = 'account.disabled';
+  public const string ACCOUNT_ENABLED = 'account.enabled';
+  public const string ACCOUNT_DELETED = 'account.deleted';
+  public const string IMPERSONATION_STARTED = 'impersonation.started';
+  public const string IMPERSONATION_ENDED = 'impersonation.ended';
+
   public const array ACTIONS = [
     self::SOURCE_CREATED, self::SOURCE_UPDATED, self::SOURCE_DELETED,
     self::COLLECTION_CREATED, self::COLLECTION_UPDATED, self::COLLECTION_DELETED,
@@ -52,6 +63,10 @@ final class AuditLog
     self::MEMBER_ADDED, self::MEMBER_REMOVED, self::MEMBER_ROLE,
     self::TWO_FACTOR_ENABLED, self::TWO_FACTOR_DISABLED,
     self::GOOGLE_REGISTERED, self::GOOGLE_LINKED,
+    self::PERMISSIONS_CHANGED,
+    self::ADMINISTRATOR_GRANTED, self::ADMINISTRATOR_REVOKED,
+    self::ACCOUNT_DISABLED, self::ACCOUNT_ENABLED, self::ACCOUNT_DELETED,
+    self::IMPERSONATION_STARTED, self::IMPERSONATION_ENDED,
   ];
 
   public function __construct(
@@ -69,11 +84,19 @@ final class AuditLog
   public function record(string $action, string $subjectType, ?int $subjectId, ?string $label, Organization|int|null $organization = null, ?array $changes = null, ?User $actor = null): void
   {
     $actor ??= $this->security->getUser() instanceof User ? $this->security->getUser() : null;
+    // What an administrator does as another user is the user's, with the administrator's name.
+    $token = $this->security->getToken();
+    $impersonator = $token instanceof SwitchUserToken ? $token->getOriginalToken()->getUser() : null;
+    if (!$impersonator instanceof User || $impersonator->getId() === $actor?->getId()) {
+      $impersonator = null;
+    }
     try {
       $this->db->insert('audit_log', [
         'created_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
         'actor_id' => $actor?->getId(),
         'actor_email' => $actor?->getUserIdentifier(),
+        'impersonator_id' => $impersonator?->getId(),
+        'impersonator_email' => $impersonator?->getUserIdentifier(),
         'via' => $this->via(),
         'organization_id' => $organization instanceof Organization ? $organization->getId() : $organization,
         'action' => $action,
@@ -89,13 +112,15 @@ final class AuditLog
 
   /**
    * The entries the user may read, newest first: those of the organizations they administer
-   * (owner, or admin role), and their own.
+   * (owner, or admin role), their own, those they made as someone else, and who administered or used
+   * their account.
    *
    * @return array{entries: list<array<string, mixed>>, total: int}
    */
   public function readableBy(User $user, ?int $organizationId, int $page): array
   {
-    $where = '(l.actor_id = :user OR l.organization_id IN ('.self::ADMINISTERED.'))';
+    $where = "(l.actor_id = :user OR l.impersonator_id = :user OR l.organization_id IN (".self::ADMINISTERED.")
+      OR (l.subject_type = 'user' AND l.subject_id = :user AND (l.action LIKE 'impersonation.%' OR l.action LIKE 'administrator.%' OR l.action LIKE 'account.%')))";
     $params = ['user' => $user->getId()];
     if ($organizationId !== null) {
       $where .= ' AND l.organization_id = :organization';
@@ -103,7 +128,7 @@ final class AuditLog
     }
     $total = (int) $this->db->fetchOne("SELECT COUNT(*) FROM audit_log l WHERE $where", $params);
     $rows = $this->db->fetchAllAssociative(
-      "SELECT l.id, l.created_at, l.actor_email, l.via, l.action, l.subject_type, l.subject_id, l.subject_label, l.changes, o.name AS organization
+      "SELECT l.id, l.created_at, l.actor_email, l.impersonator_email, l.via, l.action, l.subject_type, l.subject_id, l.subject_label, l.changes, o.name AS organization
        FROM audit_log l LEFT JOIN organization o ON o.id = l.organization_id
        WHERE $where ORDER BY l.id DESC LIMIT :limit OFFSET :offset",
       $params + ['limit' => self::PER_PAGE, 'offset' => ($page - 1) * self::PER_PAGE],

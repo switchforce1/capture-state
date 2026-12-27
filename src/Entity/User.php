@@ -18,6 +18,10 @@ use Symfony\Component\Security\Core\User\UserInterface;
 class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFactorInterface, BackupCodeInterface
 {
   public const int BACKUP_CODES = 10;
+
+  /** Administers the application, unlike the admin role of an organization (OrganizationRoles). */
+  public const string ROLE_ADMINISTRATOR = 'ROLE_ADMIN';
+
   #[ORM\Id]
   #[ORM\GeneratedValue]
   #[ORM\Column]
@@ -42,6 +46,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
   #[ORM\Column(type: 'json', nullable: true)]
   private ?array $totpBackupCodes = null;
 
+  /** Given by the command app:user:administrator only. */
+  #[ORM\Column(options: ['default' => false])]
+  private bool $administrator = false;
+
+  /** Off, the account cannot be used at all, see App\Security\AccountChecker. */
+  #[ORM\Column(options: ['default' => true])]
+  private bool $enabled = true;
+
   public function __construct(string $email)
   {
     $this->email = self::normalizeEmail($email);
@@ -57,6 +69,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
     return $this->id;
   }
 
+  public function getEmail(): string
+  {
+    return $this->email;
+  }
+
   public function getUserIdentifier(): string
   {
     return $this->email;
@@ -64,7 +81,32 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
   public function getRoles(): array
   {
-    return ['ROLE_USER'];
+    if (!$this->enabled) {
+      // Unlike those of an open session, which ends there.
+      return [];
+    }
+
+    return $this->administrator ? ['ROLE_USER', self::ROLE_ADMINISTRATOR] : ['ROLE_USER'];
+  }
+
+  public function isEnabled(): bool
+  {
+    return $this->enabled;
+  }
+
+  public function setEnabled(bool $enabled): void
+  {
+    $this->enabled = $enabled;
+  }
+
+  public function isAdministrator(): bool
+  {
+    return $this->administrator;
+  }
+
+  public function setAdministrator(bool $administrator): void
+  {
+    $this->administrator = $administrator;
   }
 
   public function getPassword(): string

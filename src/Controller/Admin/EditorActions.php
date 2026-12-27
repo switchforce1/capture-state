@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Organization\CollectionAccess;
+use App\Permission\Restrictable;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 
 /**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
  * Hides the buttons that change or run something from members who only read the collection
@@ -19,6 +21,23 @@ trait EditorActions
   public static function getSubscribedServices(): array
   {
     return array_merge(parent::getSubscribedServices(), [CollectionAccess::class => '?'.CollectionAccess::class]);
+  }
+
+  /** The page of who sees and edits the element, for those who may change it. */
+  private function permissionsAction(string $type): Action
+  {
+    return Action::new('permissions', 'permission.action')
+      ->setIcon('fa fa-user-shield')
+      ->displayIf(fn (Restrictable $element): bool => !$this->container->has(CollectionAccess::class) || $this->container->get(CollectionAccess::class)->canManagePermissions($element))
+      ->linkToRoute('admin_permissions', static fn (Restrictable $element): array => ['type' => $type, 'id' => $element->getId()]);
+  }
+
+  /** Who sees and edits the element, on lists and detail pages. */
+  private function permissionsField(): Field
+  {
+    return Field::new('visibility', 'permission.column')
+      ->setSortable(false)
+      ->setTemplatePath('admin/field/permissions.html.twig');
   }
 
   /** @param list<string> $names actions to hide besides edit and delete */

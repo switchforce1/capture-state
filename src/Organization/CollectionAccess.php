@@ -20,11 +20,13 @@ use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
 use App\Entity\WebJourney;
 use App\Entity\WebJourneyRun;
+use App\Permission\Permissions;
+use App\Permission\Restrictable;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**⁠​‌‌​​​‌‌​​‌‌​​‌‌​‌‌​​‌​​​‌‌‌​​​​​‌‌​​‌​​​‌​​​‌‌‌​‌​​‌‌‌​​‌‌​‌‌‌‌​‌​‌‌​‌​​‌‌​‌‌​‌​​‌‌‌​​‌​‌‌‌‌​​‌​‌​‌‌​​‌​​‌‌​​‌​​‌​‌​‌​‌​‌‌‌‌​​​⁠
  * Whether the signed-in user may change something, from the role they hold on its collection
- * (OrganizationRoles). Called before an action sends requests (captures, endpoint tests), and by
+ * (OrganizationRoles) and the edit rights of the element (App\Permission\Permissions). Called before an action sends requests (captures, endpoint tests), and by
  * ReadOnlyGuard on every flush, so that the admin, the API and the MCP server refuse the same
  * changes. Without a signed-in user (the worker, commands), nothing is refused here.
  */
@@ -33,6 +35,7 @@ final class CollectionAccess
   public function __construct(
     private readonly OrganizationRoles $roles,
     private readonly Security $security,
+    private readonly Permissions $permissions,
   ) {
   }
 
@@ -54,6 +57,49 @@ final class CollectionAccess
     if ($group !== null && $this->roles->forCollection($user, $group) === OrganizationRoles::VIEWER) {
       throw new ReadOnlyException($group->getName());
     }
+    $element = self::elementOf($subject) ?? $group;
+    if ($element !== null && !$this->permissions->allowsEditing($user, $element)) {
+      throw new ReadOnlyException((string) $element, ReadOnlyException::RESTRICTED);
+    }
+  }
+
+  /**
+   * A new capture, which SnapshotBuilder's callers allowed on what they captured: its collection only,
+   * whose captures may hold sources the user sees without editing them.
+   */
+  public function denyUnlessCapturable(Snapshot $snapshot): void
+  {
+    $group = self::collectionOf($snapshot);
+    if ($group !== null) {
+      $this->denyUnlessEditable($group);
+    }
+  }
+
+  /** Whether the user may change who sees and edits it. */
+  public function canManagePermissions(Restrictable $element): bool
+  {
+    $user = $this->security->getUser();
+
+    return !$user instanceof User || $this->permissions->canManage($user, $element);
+  }
+
+  /** The closest element with an edit right of its own; null for what follows the collection's, comparisons included. */
+  private static function elementOf(object $entity): ?Restrictable
+  {
+    return match (true) {
+      $entity instanceof Restrictable => $entity,
+      $entity instanceof WebJourney => $entity->getSource(),
+      $entity instanceof WebJourneyRun => $entity->getJourney()->getSource(),
+      $entity instanceof ScenarioStep, $entity instanceof ScenarioRun => $entity->getScenario(),
+      $entity instanceof CaptureSchedule => match (true) {
+        $entity->isSourceTarget() => $entity->getSource(),
+        $entity->isJourneyTarget() => $entity->getWebJourney()?->getSource(),
+        $entity->isScenarioTarget() => $entity->getScenario(),
+        default => $entity->getSourceGroup(),
+      },
+      $entity instanceof CaptureScheduleRun => self::elementOf($entity->getSchedule()),
+      default => null,
+    };
   }
 
   /** For the admin's buttons: false when the user only reads it. */

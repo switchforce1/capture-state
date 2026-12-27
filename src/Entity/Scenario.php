@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Permission\Restrictable;
 use App\Repository\ScenarioRepository;
 use App\Scenario\StepExtractions;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -21,8 +22,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  */
 #[ORM\Entity(repositoryClass: ScenarioRepository::class)]
 #[ORM\HasLifecycleCallbacks]
-class Scenario
+class Scenario implements Restrictable
 {
+  use HasPermissions;
+
   /** The first failed step stops the scenario; the next ones are skipped. */
   public const ON_FAILURE_STOP = 'stop';
   /** Every step runs; the scenario fails if one of them failed. */
@@ -40,7 +43,7 @@ class Scenario
   #[Assert\Length(max: 100)]
   private ?string $name = null;
 
-  /** Who can see the scenario: the members of its collection, given access to the source of each step. */
+  /** Who can see the scenario: those who see its collection and the source of each step, unless it restricts them, see HasPermissions. */
   #[ORM\ManyToOne]
   #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
   #[Assert\NotNull]
@@ -168,6 +171,11 @@ class Scenario
     $this->sourceGroup = $sourceGroup;
 
     return $this;
+  }
+
+  public function getPermissionParent(): ?Restrictable
+  {
+    return $this->sourceGroup;
   }
 
   public function getOwner(): ?User

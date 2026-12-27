@@ -33,6 +33,7 @@ use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
+use App\Entity\User;
 
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
@@ -95,7 +96,9 @@ class DashboardController extends AbstractDashboardController
 
     public function configureUserMenu(UserInterface $user): UserMenu
     {
-        return parent::configureUserMenu($user)->addMenuItems([
+        // Without EasyAdmin's links to log out and to leave an impersonation: both only take POST, and are forms
+        // in admin/layout/_user_menu.html.twig and _impersonation.html.twig.
+        return parent::configureUserMenu($user)->setMenuItems([
             MenuItem::linkToRoute('notification.title', 'fa fa-bell', 'admin_notifications_index'),
             MenuItem::linkToRoute('channel.title', 'fa fa-paper-plane', 'admin_notification_channels_index'),
             MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index'),
@@ -137,6 +140,7 @@ class DashboardController extends AbstractDashboardController
             ->setAction('index');
 
         yield MenuItem::section('menu.settings');
+        yield MenuItem::linkTo(UserCrudController::class, 'entity.user.plural', 'fa fa-user')->setAction('index')->setPermission(User::ROLE_ADMINISTRATOR);
         yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
         yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
         yield MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index');

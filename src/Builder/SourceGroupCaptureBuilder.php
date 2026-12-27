@@ -25,14 +25,16 @@ class SourceGroupCaptureBuilder
   }
 
   /**
+   * @param iterable<Source>|null $sources those of the collection to capture, every one the user sees by default
+   *
    * @return array{snapshots: list<Snapshot>, errors: list<string>}
    */
-  public function capture(SourceGroupSnapshot $groupSnapshot): array
+  public function capture(SourceGroupSnapshot $groupSnapshot, ?iterable $sources = null): array
   {
     // In the environment chosen for it, else the collection's default one.
     $group = $groupSnapshot->getSourceGroup();
     $groupSnapshot->setEnvironment($groupSnapshot->getEnvironment() ?? $group->getDefaultEnvironment());
-    $result = $this->captureSources($group->getSources(), $groupSnapshot->getEnvironment());
+    $result = $this->captureSources($sources ?? $group->getSources(), $groupSnapshot->getEnvironment());
     foreach ($result['snapshots'] as $snapshot) {
       $groupSnapshot->addSnapshot($snapshot);
     }

@@ -284,9 +284,18 @@ class DashboardCest
       $organizationPath = (string) parse_url($owner->getRequest()->getUri(), PHP_URL_PATH);
       Assert::assertMatchesRegularExpression('#^/admin/organization/\d+$#', $organizationPath);
       $owner->submitForm('Créer un groupe', ['name' => 'Équipe de capture']);
+      // The members of a group are on its own page, opened from its card.
+      $owner->click($owner->getCrawler()->selectLink('Voir le groupe')->link());
+      $teamPath = (string) parse_url($owner->getRequest()->getUri(), PHP_URL_PATH);
+      Assert::assertMatchesRegularExpression('#^/admin/organizations/teams/\d+$#', $teamPath);
       $owner->submitForm('Ajouter le membre', ['email' => $accounts['member']->getUserIdentifier()]);
       $owner->submitForm('Rattacher au groupe', ['source_group' => (string) $group->getId()]);
-      Assert::assertCount(1, $owner->getCrawler()->filter('article.cs-team'));
+      Assert::assertSame($teamPath, parse_url($owner->getRequest()->getUri(), PHP_URL_PATH));
+      Assert::assertCount(1, $owner->getCrawler()->filter('[data-cs-list="members"] tr[data-cs-role="editor"]'));
+      Assert::assertCount(1, $owner->getCrawler()->filter(sprintf('[data-cs-list="collections"] tr a[href$="/admin/source-group/%d"]', $group->getId())));
+      $organizationPage = $this->get($owner, $organizationPath);
+      Assert::assertCount(1, $organizationPage->filter('article.cs-team'));
+      Assert::assertStringNotContainsString($accounts['member']->getUserIdentifier(), $organizationPage->filter('article.cs-team')->text());
 
       $roleFilter = static fn (string $role): string => '/admin/organization?'.http_build_query([
         'filters' => ['role' => ['comparison' => '=', 'value' => $role]],
@@ -308,6 +317,10 @@ class DashboardCest
       $memberView = $this->get($member, $organizationPath);
       Assert::assertStringContainsString('Équipe de capture', $memberView->text());
       Assert::assertCount(0, $memberView->filter('form[action*="/admin/organizations/"]'));
+      $memberTeam = $this->get($member, $teamPath);
+      Assert::assertStringContainsString($accounts['member']->getUserIdentifier(), $memberTeam->filter('[data-cs-list="members"] [data-cs-grid]')->text());
+      Assert::assertCount(0, $memberTeam->filter('form[method="post"][action*="/admin/organizations/"]'));
+      $this->get($outsider, $teamPath, 404);
       $this->get($member, $organizationPath.'/edit', 404);
       $this->get($outsider, $organizationPath, 404);
 
@@ -434,7 +447,7 @@ class DashboardCest
         ));
       }
 
-      $this->get($owner, $organizationPath);
+      $this->get($owner, $teamPath);
       $owner->submitForm('Retirer');
       $this->get($member, '/admin/snapshot/'.$snapshot->getId(), 404);
       $this->get($member, '/admin/organization');

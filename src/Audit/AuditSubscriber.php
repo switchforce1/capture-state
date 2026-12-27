@@ -9,6 +9,8 @@ use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\User;
 use App\Organization\CollectionAccess;
+use App\Permission\Permissions;
+use App\Permission\Scope;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
@@ -29,6 +31,8 @@ final class AuditSubscriber implements ResetInterface
   /** Fields a change of which alone is not worth an entry. */
   private const array IGNORED = [
     'updatedAt', 'createdAt', 'nextRunAt', 'lastRunAt', 'lastStatus', 'lastMessage', 'lastSnapshot', 'lastGroupSnapshot', 'aiLocale',
+    // Recorded by App\Permission\PermissionEditor.
+    'visibility', 'visibilityTeam', 'editing', 'editingTeam',
   ];
 
   /** @var list<array{string, object, ?int, ?string, ?int, ?array<string, mixed>}> action, entity, id, label, organization, changes */
@@ -91,7 +95,18 @@ final class AuditSubscriber implements ResetInterface
       $entity instanceof Source => $entity->getLabel(),
       $entity instanceof SourceGroup, $entity instanceof CaptureSchedule => $entity->getName(),
     };
-    $this->pending[] = ["$type.$verb", $entity, $id, $label, CollectionAccess::collectionOf($entity)?->getOrganization()?->getId(), $changes];
+    $this->pending[] = ["$type.$verb", $entity, $id, $label, self::organizationOf($entity), $changes];
+  }
+
+  /** Its organization, whose administrators read the entry; none for a source, or its schedule, that its owner keeps private. */
+  private static function organizationOf(object $entity): ?int
+  {
+    $source = $entity instanceof CaptureSchedule ? $entity->getSource() : $entity;
+    if ($source instanceof Source && Permissions::visibility($source)['scope'] === Scope::PRIVATE) {
+      return null;
+    }
+
+    return CollectionAccess::collectionOf($entity)?->getOrganization()?->getId();
   }
 
   private static function type(object $entity): string

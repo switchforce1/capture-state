@@ -16,6 +16,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Environment\EnvironmentResolver;
+use App\Permission\Permissions;
 
 /**
  * Turns entities into the arrays the API and the MCP server return. A source is
@@ -34,6 +35,8 @@ final class ApiNormalizer
       'owner' => $group->getOwner()?->getUserIdentifier(),
       'organization' => $group->getOrganizationName(),
       'team' => $group->getTeamName(),
+      // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
+      'permissions' => ['visibility' => Permissions::visibility($group), 'editing' => Permissions::editing($group)],
       'source_count' => $group->getSources()->count(),
       'default_environment' => $group->getDefaultEnvironment() === null ? null : ['id' => $group->getDefaultEnvironment()->getId(), 'name' => $group->getDefaultEnvironment()->getName()],
       'retention_days' => $group->getRetentionDays(),
@@ -79,6 +82,8 @@ final class ApiNormalizer
       'method' => $source->getMethod(),
       'url' => $source->getUrl(),
       'collection' => self::reference($source->getSourceGroup()),
+      // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
+      'permissions' => ['visibility' => Permissions::visibility($source), 'editing' => Permissions::editing($source)],
       'folder' => $source->getFolder() === null ? null : ['id' => $source->getFolder()->getId(), 'path' => (string) $source->getFolder()],
       'tags' => array_values(array_map(static fn ($tag): string => (string) $tag->getLabel(), $source->getTags()->toArray())),
       // Names only: the values often hold credentials.
@@ -110,6 +115,8 @@ final class ApiNormalizer
       'uuid' => (string) $snapshot->getUuid(),
       'created_at' => self::date($snapshot->getCreatedAt()),
       'source' => $source === null ? null : ['id' => $source->getId(), 'label' => $source->getLabel(), 'type' => $source->getTypeCode()],
+      // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
+      'permissions' => ['visibility' => Permissions::visibility($snapshot), 'editing' => Permissions::editing($snapshot)],
       'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getId(),
       'environment' => $snapshot->getEnvironmentName(),
       'status_code' => $snapshot->getStatusCode(),

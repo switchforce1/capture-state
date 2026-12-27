@@ -178,7 +178,7 @@ final class ScenarioExecutor
     if ($snapshot === null) {
       return ['status' => ScenarioRun::STATUS_FAILED, 'message' => 'scenario.error.capture_failed'];
     }
-    $this->entityManager->persist($snapshot);
+    $this->entityManager->persist($snapshot->setOwner($run->getStartedBy()));
     $this->entityManager->flush();
     $code = $snapshot->getStatusCode();
     $result = [
