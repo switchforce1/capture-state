@@ -3,20 +3,20 @@ App\Entity\User:
   user_demo:
     __construct: ['demo\@example.com']
     # Hashed by App\Fixtures\DemoProcessor.
-    password: 'capture-state-demo'
+    password: 'cheqgaps-demo'
   user_administrator:
     __construct: ['admin\@example.com']
-    password: 'capture-state-demo'
+    password: 'cheqgaps-demo'
     administrator: true
   user_developer_{1..2}:
     __construct: ['developer<current()>\@example.com']
-    password: 'capture-state-demo'
+    password: 'cheqgaps-demo'
   user_quality_{1..2}:
     __construct: ['quality<current()>\@example.com']
-    password: 'capture-state-demo'
+    password: 'cheqgaps-demo'
   user_product_{1..2}:
     __construct: ['product<current()>\@example.com']
-    password: 'capture-state-demo'
+    password: 'cheqgaps-demo'
 
 App\Entity\Organization:
   organization_mycompany:

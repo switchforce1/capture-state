@@ -8,7 +8,7 @@ scheb_two_factor:
         - Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
     totp:
         enabled: true
-        issuer: 'Capture State'
+        issuer: 'cheqGaps'
         leeway: 15
         template: security/two_factor.html.twig
     backup_codes:

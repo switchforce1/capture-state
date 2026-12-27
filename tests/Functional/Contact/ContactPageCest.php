@@ -62,7 +62,7 @@ final class ContactPageCest
 
     $mails = $this->mailsWith($marker);
     $I->assertCount(1, $mails);
-    $I->assertSame('contact@capture-state.test', $mails[0]['to'][0]['address']);
+    $I->assertSame('contact@cheqgaps.test', $mails[0]['to'][0]['address']);
     $I->assertSame('visiteur-'.$marker.'@example.test', $mails[0]['replyTo'][0]['address'] ?? $mails[0]['headers']['reply-to'] ?? null);
     $I->assertStringContainsString('une question sur les captures.', $mails[0]['text']);
   }

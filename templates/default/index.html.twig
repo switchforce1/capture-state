@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'home.title'|trans }}</title>
   {{ include('_partials/favicon.html.twig') }}
-  <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/home.css', 'public') }}">
 </head>
 <body>
   {% set signed_in = is_granted('ROLE_USER') %}
   {% set workspace = path(signed_in ? 'admin' : 'app_login') %}
   <header class="site-header">
     <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
-      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>Capture State</a>
+      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>cheqGaps</a>
       <div class="navigation-links">
         <a class="navigation-link" href="#fonctionnement">{{ 'home.how_it_works'|trans }}</a>
         <span class="navigation-separator" aria-hidden="true">|</span>

@@ -1,15 +1,15 @@
-name: Capture State run
-description: Runs a Capture State schedule through its API, waits for the result and fails the job when the run fails, its checks fail or a regression appears.
-author: Capture State
+name: cheqGaps run
+description: Runs a cheqGaps schedule through its API, waits for the result and fails the job when the run fails, its checks fail or a regression appears.
+author: cheqGaps
 branding:
   icon: camera
   color: blue
 inputs:
   url:
-    description: Base URL of the Capture State instance, such as https://capture.example.com
+    description: Base URL of the cheqGaps instance, such as https://capture.example.com
     required: true
   token:
-    description: Personal access token (cs_…), created in Capture State under API tokens. Keep it in a secret.
+    description: Personal access token (cs_…), created in cheqGaps under API tokens. Keep it in a secret.
     required: true
   schedule-id:
     description: Id of the schedule to run. To run a scenario or a journey, use a schedule that targets it (it may stay disabled).
@@ -34,7 +34,7 @@ outputs:
   outcome:
     description: passed, changed or failed.
   url:
-    description: The run in Capture State.
+    description: The run in cheqGaps.
 runs:
   using: node24
-  main: capture-state-run.mjs
+  main: cheqgaps-run.mjs

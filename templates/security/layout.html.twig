@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>{% block title %}{% endblock %} · Capture State</title>
+  <title>{% block title %}{% endblock %} · cheqGaps</title>
   {{ include('_partials/favicon.html.twig') }}
-  <link rel="stylesheet" href="{{ asset('css/account.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/account.css', 'public') }}">
 </head>
 <body>
   <main class="account">
     <header>
-      <a class="account-brand" href="{{ path('index') }}" title="{{ 'account.back_home'|trans }}"><span aria-hidden="true"></span>Capture State</a>
+      <a class="account-brand" href="{{ path('index') }}" title="{{ 'account.back_home'|trans }}"><span aria-hidden="true"></span>cheqGaps</a>
       {{ include('_partials/locale_switcher.html.twig') }}
     </header>
     <section class="account-card" aria-labelledby="account-title">

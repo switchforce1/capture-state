@@ -173,7 +173,7 @@ final class McpTools
     return [
       'whoami' => [
         'title' => 'Current user',
-        'description' => 'The Capture State account the access token belongs to, with its unread notifications.',
+        'description' => 'The cheqGaps account the access token belongs to, with its unread notifications.',
         'properties' => [],
         'readOnly' => true,
         'run' => fn (User $user): array => $this->reader->me($user),

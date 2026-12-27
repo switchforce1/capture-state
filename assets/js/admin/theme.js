@@ -5,7 +5,7 @@
 
 import { t } from './i18n';
 
-export const THEME_STORAGE_KEY = 'capture-state/theme';
+export const THEME_STORAGE_KEY = 'cheqgaps/theme';
 
 export const THEMES = [
     { id: 'default', label: 'theme_default' },
@@ -34,7 +34,7 @@ const applyTheme = (id) => {
 };
 
 // Display preferences are kept only if accepted in the cookie dialog.
-const preferencesAllowed = () => /(?:^|;\s*)capture_state_consent=preferences(?:;|$)/.test(document.cookie);
+const preferencesAllowed = () => /(?:^|;\s*)cheqgaps_consent=preferences(?:;|$)/.test(document.cookie);
 
 const saveTheme = (id) => {
     if (!preferencesAllowed()) {

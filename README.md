@@ -1,4 +1,4 @@
-# capture-state
+# cheqGaps
 ## Introduction
 
 Capture et stocke un etat d'une donnée à un instant T.
@@ -11,9 +11,9 @@ En cas de conflit, définissez `MAILDEV_HOST_WEB_PORT` et `MAILDEV_HOST_SMTP_POR
 
 ## pgAdmin en local
 
-Lancez le service avec `docker compose up -d pgadmin`, puis ouvrez [pgAdmin](http://127.0.0.1:18098). Le compte local initial est `admin@example.com` avec le mot de passe `capture-state-local`. Vous pouvez définir `PGADMIN_DEFAULT_EMAIL` et `PGADMIN_DEFAULT_PASSWORD` avant le premier démarrage, ainsi que `PGADMIN_HOST_PORT` pour changer le port hôte.
+Lancez le service avec `docker compose up -d pgadmin`, puis ouvrez [pgAdmin](http://127.0.0.1:18098). Le compte local initial est `admin@example.com` avec le mot de passe `cheqgaps-local`. Vous pouvez définir `PGADMIN_DEFAULT_EMAIL` et `PGADMIN_DEFAULT_PASSWORD` avant le premier démarrage, ainsi que `PGADMIN_HOST_PORT` pour changer le port hôte.
 
-Dans **Servers → Capture State**, saisissez le mot de passe PostgreSQL configuré dans `.docker/.env`. Le serveur préconfiguré accède à la base `snapshot` via `db:5432`. Le volume `pgadmin-data` conserve vos réglages pgAdmin.
+Dans **Servers → cheqGaps**, saisissez le mot de passe PostgreSQL configuré dans `.docker/.env`. Le serveur préconfiguré accède à la base `snapshot` via `db:5432`. Le volume `pgadmin-data` conserve vos réglages pgAdmin.
 
 ## Base PostgreSQL
 
@@ -135,7 +135,7 @@ docker compose exec php php bin/console app:user:link utilisateur@example.com --
 
 Utilisez `--base-url` si l’instance se trouve à une autre adresse que `http://localhost:8099`.
 
-Connectez-vous sur [Capture State](http://localhost:8099/login). Dans **Sécurité → Organisations**, vous pouvez ajouter un utilisateur à plusieurs organisations, directement ou via leurs groupes. Chaque groupe relève d’une seule organisation.
+Connectez-vous sur [cheqGaps](http://localhost:8099/login). Dans **Sécurité → Organisations**, vous pouvez ajouter un utilisateur à plusieurs organisations, directement ou via leurs groupes. Chaque groupe relève d’une seule organisation.
 
 Une collection de sources peut rester privée, être rattachée directement à une organisation, ou être rattachée à un ou plusieurs groupes de cette organisation. Les ressources rattachées uniquement à l’organisation sont partagées avec ses membres. Les ressources rattachées à des groupes sont partagées avec les membres de ces groupes et le propriétaire de l’organisation. Le propriétaire de la collection conserve son accès.
 
@@ -191,7 +191,7 @@ Le rapport de chaque exécution (statut, nombre de captures et de comparaisons, 
 
 ### Intégration continue (GitHub Action)
 
-Pour une non-régression avant mise en production, `ci/github-action` contient une GitHub Action, utilisable aussi en ligne de commande (`node ci/github-action/capture-state-run.mjs`). Elle lance une planification par l’API avec un jeton d’accès personnel, suit l’exécution jusqu’à sa fin et fait échouer le job si l’exécution échoue, si une vérification échoue, ou, selon `fail-on`, si une différence significative (`changes`, par défaut) ou un changement cassant (`breaking`) apparaît. Pour un scénario ou un parcours, utilisez une planification qui le cible ; elle peut rester désactivée pour ne tourner qu’à la demande. Le résumé du job liste les vérifications échouées et le lien vers l’exécution. Voir [ci/github-action/README.md](ci/github-action/README.md) et l’exemple de workflow.
+Pour une non-régression avant mise en production, `ci/github-action` contient une GitHub Action, utilisable aussi en ligne de commande (`node ci/github-action/cheqgaps-run.mjs`). Elle lance une planification par l’API avec un jeton d’accès personnel, suit l’exécution jusqu’à sa fin et fait échouer le job si l’exécution échoue, si une vérification échoue, ou, selon `fail-on`, si une différence significative (`changes`, par défaut) ou un changement cassant (`breaking`) apparaît. Pour un scénario ou un parcours, utilisez une planification qui le cible ; elle peut rester désactivée pour ne tourner qu’à la demande. Le résumé du job liste les vérifications échouées et le lien vers l’exécution. Voir [ci/github-action/README.md](ci/github-action/README.md) et l’exemple de workflow.
 
 L’exécution se suit par `GET /api/v1/runs/{id}` (outil MCP `get_run`) : `done`, `outcome` (`pending`, `passed`, `changed`, `failed`), comparaisons modifiées, changements cassants et vérifications échouées. `POST /api/v1/schedules/{id}/run` renvoie l’exécution créée. Migration `Version20270109100000` (changements cassants de chaque exécution).
 
@@ -205,17 +205,17 @@ Un webhook signé reçoit un `POST` JSON `{"event", "id", "created_at", "data"}`
 
 | En-tête | Valeur |
 | --- | --- |
-| `X-Capture-State-Event` | le type d’événement |
-| `X-Capture-State-Delivery` | l’identifiant unique de l’envoi (le champ `id`) |
-| `X-Capture-State-Timestamp` | l’horodatage Unix de l’envoi |
-| `X-Capture-State-Signature` | `sha256=` suivi du HMAC-SHA256 hexadécimal de `<horodatage>.<corps brut>`, avec le secret du canal |
+| `X-CheqGaps-Event` | le type d’événement |
+| `X-CheqGaps-Delivery` | l’identifiant unique de l’envoi (le champ `id`) |
+| `X-CheqGaps-Timestamp` | l’horodatage Unix de l’envoi |
+| `X-CheqGaps-Signature` | `sha256=` suivi du HMAC-SHA256 hexadécimal de `<horodatage>.<corps brut>`, avec le secret du canal |
 
 Le secret (`whsec_…`) n’est affiché qu’une fois, à la création ou avec **Nouveau secret**. Côté récepteur, recalculez la signature sur le corps brut, comparez-la en temps constant, refusez un horodatage de plus de 5 minutes et ignorez un identifiant déjà reçu :
 
 ```php
-$expected = 'sha256='.hash_hmac('sha256', $_SERVER['HTTP_X_CAPTURE_STATE_TIMESTAMP'].'.'.file_get_contents('php://input'), $secret);
-$valid = hash_equals($expected, $_SERVER['HTTP_X_CAPTURE_STATE_SIGNATURE'] ?? '')
-  && abs(time() - (int) $_SERVER['HTTP_X_CAPTURE_STATE_TIMESTAMP']) <= 300;
+$expected = 'sha256='.hash_hmac('sha256', $_SERVER['HTTP_X_CHEQGAPS_TIMESTAMP'].'.'.file_get_contents('php://input'), $secret);
+$valid = hash_equals($expected, $_SERVER['HTTP_X_CHEQGAPS_SIGNATURE'] ?? '')
+  && abs(time() - (int) $_SERVER['HTTP_X_CHEQGAPS_TIMESTAMP']) <= 300;
 ```
 
 Un canal e-mail peut aussi envoyer un **résumé** quotidien (chaque jour à 7 h UTC) ou hebdomadaire (le lundi à 7 h 05 UTC) des exécutions de toutes les planifications de son propriétaire depuis le résumé précédent : nombre d’exécutions par statut et liste des exécutions à examiner, avec leur lien. Rien n’est envoyé sur une période sans exécution. Avec un connecteur IA choisi sur le canal, le résumé commence par une courte synthèse ; seuls les noms, statuts et messages des exécutions sont envoyés au fournisseur. Les résumés sont planifiés par `CaptureScheduleProvider` : après la mise à jour, appliquez la migration et redémarrez le worker (`docker compose restart worker`).
@@ -253,17 +253,19 @@ Après une modification du code PHP, lancez `make worker-restart` : les workers 
 
 ### Sur Ubuntu
 
-Chaque worker est une instance du service systemd modèle [`deploy/systemd/capture-state-worker@.service`](deploy/systemd/capture-state-worker@.service), dont le nom d’instance est la file ; un suffixe `-2`, `-3`… en lance d’autres sur la même file (jamais pour `scheduler_default`). Adaptez `User` et `WorkingDirectory`, puis :
+Chaque worker est une instance du service systemd modèle [`deploy/systemd/cheqgaps-worker@.service`](deploy/systemd/cheqgaps-worker@.service), dont le nom d’instance est la file ; un suffixe `-2`, `-3`… en lance d’autres sur la même file (jamais pour `scheduler_default`). Adaptez `User` et `WorkingDirectory`, puis :
 
 ```bash
-sudo systemctl disable --now capture-state-worker      # l’ancien service unique, s’il est installé
-sudo rm -f /etc/systemd/system/capture-state-worker.service
-sudo cp deploy/systemd/capture-state-worker@.service /etc/systemd/system/
+# Les services installés sous l’ancien nom de l’application, s’il y en a (sinon le tick tournerait en double)
+sudo systemctl disable --now capture-state-worker
+sudo systemctl disable --now capture-state-worker@{scheduler_default,captures,browser,browser-2,ai}
+sudo rm -f /etc/systemd/system/capture-state-worker.service /etc/systemd/system/capture-state-worker@.service
+sudo cp deploy/systemd/cheqgaps-worker@.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now capture-state-worker@scheduler_default capture-state-worker@captures \
-  capture-state-worker@browser capture-state-worker@ai
-sudo systemctl enable --now capture-state-worker@browser-2   # un second worker navigateur
-journalctl -u 'capture-state-worker@*' -f
+sudo systemctl enable --now cheqgaps-worker@scheduler_default cheqgaps-worker@captures \
+  cheqgaps-worker@browser cheqgaps-worker@ai
+sudo systemctl enable --now cheqgaps-worker@browser-2   # un second worker navigateur
+journalctl -u 'cheqgaps-worker@*' -f
 ```
 
 À chaque déploiement, après les migrations, exécutez `php bin/console messenger:stop-workers --env=prod` : systemd relance chaque worker avec le nouveau code. `MESSENGER_TRANSPORT_DSN` vaut `doctrine://default` par défaut et réutilise la connexion PostgreSQL de l’application.
@@ -492,7 +494,7 @@ un autre connecteur actif prend sa place.
 Depuis la fiche d’une comparaison, choisissez l’action adaptée aux données à transmettre.
 
 - **Comparer avec une IA** envoie le contenu intégral des deux captures (JSON tel quel, HTML ou XML en texte brut), champs inchangés compris. L’IA compare la première capture, qui sert de référence, à la seconde.
-- **Analyser les résultats de comparaison** envoie les différences calculées par Capture State pour que l’IA les interprète. Si les captures sont identiques, ce mode le signale directement, sans appel au fournisseur.
+- **Analyser les résultats de comparaison** envoie les différences calculées par cheqGaps pour que l’IA les interprète. Si les captures sont identiques, ce mode le signale directement, sans appel au fournisseur.
 
 Choisissez le connecteur, puis cliquez sur **Prévisualiser le prompt**. La modale affiche les instructions système et le message JSON exact qui seront transmis. Faites défiler le contenu si nécessaire. **Envoyer et analyser** reste visible sous l’aperçu et déclenche l’appel, qui peut être facturé par le fournisseur. Les données transmises sont limitées à 64 000 octets par analyse.
 
@@ -553,7 +555,7 @@ Votre propre compte et ceux des administrateurs de l’application sont protég�
 
 ## API et serveur MCP
 
-Capture State s’utilise aussi depuis un programme ou un assistant IA, avec les droits de l’utilisateur : chacun ne voit, par l’API comme par le MCP, que ce que l’administration lui montre.
+cheqGaps s’utilise aussi depuis un programme ou un assistant IA, avec les droits de l’utilisateur : chacun ne voit, par l’API comme par le MCP, que ce que l’administration lui montre.
 
 ### Jetons d’accès
 
@@ -602,7 +604,7 @@ Le serveur MCP (Model Context Protocol, transport Streamable HTTP) répond sur `
 Avec Claude Code :
 
 ```bash
-claude mcp add --transport http capture-state http://localhost:8099/mcp --header "Authorization: Bearer cs_…"
+claude mcp add --transport http cheqgaps http://localhost:8099/mcp --header "Authorization: Bearer cs_…"
 ```
 
 Ou dans un fichier `.mcp.json` :
@@ -610,10 +612,10 @@ Ou dans un fichier `.mcp.json` :
 ```json
 {
   "mcpServers": {
-    "capture-state": {
+    "cheqgaps": {
       "type": "http",
       "url": "http://localhost:8099/mcp",
-      "headers": { "Authorization": "Bearer ${CAPTURE_STATE_TOKEN}" }
+      "headers": { "Authorization": "Bearer ${CHEQGAPS_TOKEN}" }
     }
   }
 }

@@ -2,7 +2,7 @@
    visit and from any .cs-cookie-settings element. Only the display preferences
    stored in the browser are optional; the cookies listed as necessary are
    exempt from consent. See /legal#cookies. #}
-<link rel="stylesheet" href="{{ asset('css/cookie-consent.css') }}">
+<link rel="stylesheet" href="{{ asset('css/cookie-consent.css', 'public') }}">
 <dialog id="cs-cookie-consent" class="cs-consent" aria-labelledby="cs-consent-title" aria-describedby="cs-consent-intro">
   <div class="cs-consent-body">
     <h2 id="cs-consent-title"><span aria-hidden="true">🍪</span> {{ 'consent.title'|trans }}</h2>
@@ -34,4 +34,4 @@
     <button type="button" class="cs-consent-button cs-consent-primary" data-cs-consent="accept">{{ 'consent.accept_all'|trans }}</button>
   </div>
 </dialog>
-<script src="{{ asset('js/cookie-consent.js') }}" defer></script>
+<script src="{{ asset('js/cookie-consent.js', 'public') }}" defer></script>

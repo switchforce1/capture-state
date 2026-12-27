@@ -71,7 +71,7 @@ class DashboardController extends AbstractDashboardController
         // Shows the language switcher in the settings menu (gear icon); the
         // ?_locale= choice it links to is handled by App\EventSubscriber\LocaleSubscriber.
         return Dashboard::new()
-            ->setTitle('Capture State')
+            ->setTitle('cheqGaps')
             ->setLocales(Locales::NAMES);
     }
 
@@ -88,9 +88,10 @@ class DashboardController extends AbstractDashboardController
     public function configureAssets(): Assets
     {
         // Applies the theme chosen in the settings menu before the first paint
-        // (see assets/js/admin/theme.js).
+        // (see assets/js/admin/theme.js),
+        // taking over the one saved under the application's former name.
         return parent::configureAssets()
-            ->addHtmlContentToHead('<script>try{var t=localStorage.getItem("capture-state/theme");if(t==="ocean"||t==="dusk"||t==="blue"){document.documentElement.dataset.csTheme=t}}catch(e){}</script>')
+            ->addHtmlContentToHead('<script>try{var t=localStorage.getItem("cheqgaps/theme"),f=localStorage.getItem("capture-state/theme");if(f){if(!t){t=f;localStorage.setItem("cheqgaps/theme",f)}localStorage.removeItem("capture-state/theme")}if(t==="ocean"||t==="dusk"||t==="blue"){document.documentElement.dataset.csTheme=t}}catch(e){}</script>')
             ->addWebpackEncoreEntry('admin');
     }
 

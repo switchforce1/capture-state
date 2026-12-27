@@ -61,7 +61,7 @@ final class ScreenshotDiffCest
     $image = imagecreatetruecolor($width, 200);
     imagefill($image, 0, 0, imagecolorallocate($image, 245, 245, 245));
     imagefilledrectangle($image, $blockX, 40, $blockX + 99, 89, imagecolorallocate($image, 20, 60, 200));
-    imagestring($image, 3, 10, 150, 'Capture State', imagecolorallocate($image, 30, 30, 30));
+    imagestring($image, 3, 10, 150, 'cheqGaps', imagecolorallocate($image, 30, 30, 30));
     ob_start();
     imagejpeg($image, null, $quality);
 

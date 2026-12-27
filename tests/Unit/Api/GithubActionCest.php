@@ -24,9 +24,9 @@ final class GithubActionCest
     $I->assertSame(['run-id', 'status', 'outcome', 'url'], array_keys($action['outputs']));
     // The example workflow uses the action with its required inputs only from secrets.
     $example = Yaml::parseFile(self::DIR.'/example-workflow.yml');
-    $step = $example['jobs']['capture-state']['steps'][0];
-    $I->assertSame('switchforce1/capture-state/ci/github-action@main', $step['uses']);
-    $I->assertSame('${{ secrets.CAPTURE_STATE_TOKEN }}', $step['with']['token']);
+    $step = $example['jobs']['cheqgaps']['steps'][0];
+    $I->assertSame('tech-check-tools/cheqgaps-web/ci/github-action@main', $step['uses']);
+    $I->assertSame('${{ secrets.CHEQGAPS_TOKEN }}', $step['with']['token']);
   }
 
   public function itsCommandLinePassesItsTests(UnitTester $I, Scenario $scenario): void
@@ -34,7 +34,7 @@ final class GithubActionCest
     if (trim((string) shell_exec('command -v node')) === '') {
       $scenario->skip('Node.js is needed.');
     }
-    $process = new Process(['node', '--test', '--test-reporter=tap', self::DIR.'/capture-state-run.test.mjs']);
+    $process = new Process(['node', '--test', '--test-reporter=tap', self::DIR.'/cheqgaps-run.test.mjs']);
     $process->run();
 
     $I->assertTrue($process->isSuccessful(), $process->getOutput().$process->getErrorOutput());

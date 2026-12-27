@@ -4,14 +4,28 @@
 // "preferences" keeps the display preferences stored in the browser,
 // "necessary" deletes them on each page (they still apply to the current one).
 (() => {
-  const COOKIE = 'capture_state_consent';
+  const COOKIE = 'cheqgaps_consent';
   const MAX_AGE = 60 * 60 * 24 * 183;
-  const PREFERENCE_KEYS = ['capture-state/theme', 'ea/colorScheme', 'ea/sidebar/width', 'ea/content/width'];
+  const PREFERENCE_KEYS = ['cheqgaps/theme', 'ea/colorScheme', 'ea/sidebar/width', 'ea/content/width'];
 
   const readChoice = () => {
-    const match = document.cookie.match(/(?:^|;\s*)capture_state_consent=(preferences|necessary)(?:;|$)/);
+    const match = document.cookie.match(/(?:^|;\s*)cheqgaps_consent=(preferences|necessary)(?:;|$)/);
     return match ? match[1] : null;
   };
+
+  const writeChoice = (choice) => {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${COOKIE}=${choice}; Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+  };
+
+  // The choice made under the application's former name is kept.
+  const former = document.cookie.match(/(?:^|;\s*)capture_state_consent=(preferences|necessary)(?:;|$)/);
+  if (former) {
+    if (readChoice() === null) {
+      writeChoice(former[1]);
+    }
+    document.cookie = 'capture_state_consent=; Max-Age=0; Path=/; SameSite=Lax';
+  }
 
   const forgetPreferences = () => {
     try {
@@ -42,8 +56,7 @@
     };
 
     const save = (choice) => {
-      const secure = location.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `${COOKIE}=${choice}; Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+      writeChoice(choice);
       if (choice !== 'preferences') {
         forgetPreferences();
       }

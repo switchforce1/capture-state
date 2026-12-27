@@ -106,13 +106,13 @@
       <li>{{ 'guide.mcp_1'|trans({url: path('admin_api_tokens_index')})|raw }}</li>
       <li>
         {{ 'guide.mcp_2'|trans|raw }}
-        <pre><code>claude mcp add --transport http capture-state {{ url('mcp') }} --header "Authorization: Bearer cs_…"</code></pre>
+        <pre><code>claude mcp add --transport http cheqgaps {{ url('mcp') }} --header "Authorization: Bearer cs_…"</code></pre>
       </li>
       <li>
         {{ 'guide.mcp_3'|trans|raw }}
         <pre><code>{
   "mcpServers": {
-    "capture-state": {
+    "cheqgaps": {
       "type": "http",
       "url": "{{ url('mcp') }}",
       "headers": { "Authorization": "Bearer cs_…" }

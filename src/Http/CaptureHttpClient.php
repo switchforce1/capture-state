@@ -29,7 +29,7 @@ final class CaptureHttpClient implements HttpClientInterface
   /** What NoPrivateNetworkHttpClient says when it refuses an address. */
   private const BLOCKED = '/^(?:Host|IP) "(?<host>[^"]*)" is blocked for "(?<url>[^"]*)"\.$/';
   /** Key of the "extra" option holding the organization's exceptions, see NetworkExceptions. */
-  public const string EXCEPTIONS = 'capture_state_network_exceptions';
+  public const string EXCEPTIONS = 'cheqgaps_network_exceptions';
 
   /** @var list<string> */
   private array $allowedIps = [];

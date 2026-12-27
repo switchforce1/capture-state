@@ -33,13 +33,13 @@ use Tests\Support\AcceptanceTester;
 class DashboardCest
 {
   private const BASE_URL = 'http://nginx';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
 
   public function dashboardRequiresLogin(AcceptanceTester $I): void
   {
     $I->amOnPage('/admin');
     $I->seeCurrentUrlEquals('/login');
-    $I->see('Connexion à Capture State');
+    $I->see('Connexion à cheqGaps');
     $I->click('Créer un compte');
     $I->seeCurrentUrlEquals('/register');
     $I->click('Retour à la connexion');
@@ -53,7 +53,7 @@ class DashboardCest
   {
     $client = new HttpBrowser(HttpClient::create());
     Assert::assertSame('fr', $this->get($client, '/login')->filter('html')->attr('lang'));
-    foreach (['en' => 'Sign in to Capture State', 'es' => 'Iniciar sesión en Capture State', 'pt' => 'Iniciar sessão no Capture State'] as $locale => $heading) {
+    foreach (['en' => 'Sign in to cheqGaps', 'es' => 'Iniciar sesión en cheqGaps', 'pt' => 'Iniciar sessão no cheqGaps'] as $locale => $heading) {
       $this->get($client, '/login?_locale='.$locale);
       // The cookie keeps the choice on the following pages.
       $page = $this->get($client, '/login');
@@ -61,7 +61,7 @@ class DashboardCest
       Assert::assertStringContainsString($heading, $page->text());
     }
     $this->get($client, '/?_locale=fr');
-    Assert::assertStringContainsString('Connexion à Capture State', $this->get($client, '/login')->text());
+    Assert::assertStringContainsString('Connexion à cheqGaps', $this->get($client, '/login')->text());
   }
 
   public function signedAccountLinksCanOnlyBeUsedOnce(): void
@@ -244,8 +244,8 @@ class DashboardCest
       $mcpGuide = $owner->getCrawler()->filter('section#mcp');
       Assert::assertStringContainsString('Connecter un assistant IA (MCP)', $mcpGuide->filter('h2')->text());
       Assert::assertCount(1, $mcpGuide->filter('a[href$="/admin/api-tokens"]'));
-      Assert::assertSame('claude mcp add --transport http capture-state '.self::BASE_URL.'/mcp --header "Authorization: Bearer cs_…"', $mcpGuide->filter('pre code')->eq(0)->text());
-      Assert::assertSame(self::BASE_URL.'/mcp', json_decode($mcpGuide->filter('pre code')->eq(1)->text(), true)['mcpServers']['capture-state']['url']);
+      Assert::assertSame('claude mcp add --transport http cheqgaps '.self::BASE_URL.'/mcp --header "Authorization: Bearer cs_…"', $mcpGuide->filter('pre code')->eq(0)->text());
+      Assert::assertSame(self::BASE_URL.'/mcp', json_decode($mcpGuide->filter('pre code')->eq(1)->text(), true)['mcpServers']['cheqgaps']['url']);
       // The capture list offers to capture a source; the page lists only the user's sources.
       // A capture with verification results shows passed / total in the list.
       $connection->update('snapshot', ['check_results' => json_encode([
@@ -1189,7 +1189,7 @@ class DashboardCest
       // Without a valid token, nothing.
       [$status, $body, $headers] = $call('GET', '/api/v1/me', null);
       Assert::assertSame([401, 'unauthorized'], [$status, $body['error']['code']]);
-      Assert::assertSame('Bearer realm="Capture State"', $headers['www-authenticate'][0]);
+      Assert::assertSame('Bearer realm="cheqGaps"', $headers['www-authenticate'][0]);
       Assert::assertSame(401, $call('GET', '/api/v1/me', 'cs_'.str_repeat('0', 48))[0]);
       Assert::assertSame(401, $call('GET', '/api/v1/me', null, null, ['Cookie' => implode('; ', array_map(
         static fn ($cookie): string => $cookie->getName().'='.$cookie->getValue(),
@@ -1225,7 +1225,7 @@ class DashboardCest
 
       // The MCP server offers the same reads and actions as tools.
       [$status, $body] = $mcp($token, 'initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [], 'clientInfo' => ['name' => 'acceptance', 'version' => '1']]);
-      Assert::assertSame([200, '2025-06-18', 'capture-state'], [$status, $body['result']['protocolVersion'], $body['result']['serverInfo']['name']]);
+      Assert::assertSame([200, '2025-06-18', 'cheqgaps'], [$status, $body['result']['protocolVersion'], $body['result']['serverInfo']['name']]);
       Assert::assertSame(202, $call('POST', '/mcp', $token, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])[0]);
       $tools = array_column($mcp($token, 'tools/list')[1]['result']['tools'], null, 'name');
       Assert::assertCount(32, $tools);

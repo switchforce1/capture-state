@@ -43,7 +43,7 @@ final class NotificationChannelsCest
 {
   private const BASE_URL = 'http://nginx';
   private const MAILDEV = 'http://maildev:1080';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
 
   private Kernel $kernel;
   private EntityManagerInterface $manager;
@@ -81,7 +81,7 @@ final class NotificationChannelsCest
     $client->submitForm('Se connecter', ['_username' => $this->user->getUserIdentifier(), '_password' => self::PASSWORD]);
     $page = $client->request('GET', self::BASE_URL.'/admin/notification-channels');
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
-    Assert::assertStringContainsString('X-Capture-State-Signature', $page->filter('#cs-channel-webhook-title')->ancestors()->first()->text());
+    Assert::assertStringContainsString('X-CheqGaps-Signature', $page->filter('#cs-channel-webhook-title')->ancestors()->first()->text());
 
     // A webhook: its secret is shown once, its URL is sealed and masked.
     $page = $client->submitForm('Ajouter le canal', ['name' => "$this->marker-hook", 'type' => Channels::TYPE_WEBHOOK, 'target' => 'https://unknown.invalid/hooks/secret-token']);
@@ -109,7 +109,7 @@ final class NotificationChannelsCest
       static fn (array $mail): bool => in_array($address, array_column($mail['to'] ?? [], 'address'), true),
     ));
     Assert::assertCount(1, $mails);
-    Assert::assertSame('Capture State · Message de test', $mails[0]['subject']);
+    Assert::assertSame('cheqGaps · Message de test', $mails[0]['subject']);
 
     // A webhook that cannot be reached says so, on the page and in the list.
     $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%d/test"]', $row['id']))->form());
@@ -171,7 +171,7 @@ final class NotificationChannelsCest
     Assert::assertSame('schedule_run.finished', $event['event']);
     Assert::assertSame('failed', $event['data']['run']['status']);
     Assert::assertStringEndsWith('/admin/capture-schedule/'.$schedule->getId().'#run-'.$run->getId(), $event['data']['run']['url']);
-    Assert::assertContains('X-Capture-State-Signature: '.ChannelSender::signature('whsec_test', (int) $received[1]['timestamp'], $received[1]['body']), $received[1]['headers']);
+    Assert::assertContains('X-CheqGaps-Signature: '.ChannelSender::signature('whsec_test', (int) $received[1]['timestamp'], $received[1]['body']), $received[1]['headers']);
     // A disabled channel receives nothing, even asked directly.
     Assert::assertFalse($handler(new SendChannelAlert($disabled, $run->getId())));
   }
@@ -196,7 +196,7 @@ final class NotificationChannelsCest
 
     /** @var Email $mail */
     $mail = $mails[0];
-    Assert::assertSame('Capture State · Résumé du jour : 3 exécutions, 1 problème', $mail->getSubject());
+    Assert::assertSame('cheqGaps · Résumé du jour : 3 exécutions, 1 problème', $mail->getSubject());
     $text = $mail->getTextBody();
     Assert::assertStringContainsString('- Réussie : 2', $text);
     Assert::assertStringContainsString("1 exécution à examiner :\n- $this->marker-api : Vérifications échouées", $text);
@@ -222,15 +222,15 @@ final class NotificationChannelsCest
     $client = new MockHttpClient(static function (string $method, string $url, array $options) use ($response, &$received): MockResponse {
       $timestamp = null;
       foreach ($options['headers'] as $line) {
-        if (str_starts_with($line, 'X-Capture-State-Timestamp: ')) {
-          $timestamp = substr($line, strlen('X-Capture-State-Timestamp: '));
+        if (str_starts_with($line, 'X-CheqGaps-Timestamp: ')) {
+          $timestamp = substr($line, strlen('X-CheqGaps-Timestamp: '));
         }
       }
       $received[] = ['url' => $url, 'body' => $options['body'], 'headers' => $options['headers'], 'timestamp' => $timestamp];
 
       return $response;
     });
-    $sender = new ChannelSender(new CaptureHttpClient($client, '', static fn (): array => ['93.184.216.34']), $this->mailer($unused), $this->vault, new MockClock(), 'no-reply@capture-state.test');
+    $sender = new ChannelSender(new CaptureHttpClient($client, '', static fn (): array => ['93.184.216.34']), $this->mailer($unused), $this->vault, new MockClock(), 'no-reply@cheqgaps.test');
 
     return new SendChannelAlertHandler($this->manager, $channels, $this->messages(), $sender, $container->get('translator'), new MockClock(), new NullLogger());
   }
@@ -238,7 +238,7 @@ final class NotificationChannelsCest
   /** @param list<RawMessage> $mails */
   private function digestSender(Channels $channels, array &$mails): DigestSender
   {
-    $sender = new ChannelSender(new MockHttpClient(), $this->mailer($mails), $this->vault, new MockClock(), 'no-reply@capture-state.test');
+    $sender = new ChannelSender(new MockHttpClient(), $this->mailer($mails), $this->vault, new MockClock(), 'no-reply@cheqgaps.test');
 
     return new DigestSender($channels, $sender, $this->messages(), $this->kernel->getContainer()->get('translator'), new MockClock(), new NullLogger());
   }

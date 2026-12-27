@@ -1,19 +1,19 @@
-# Capture State in CI
+# cheqGaps in CI
 
-A GitHub Action, usable as a plain command line too, that runs a Capture State schedule through the
+A GitHub Action, usable as a plain command line too, that runs a cheqGaps schedule through the
 API, waits for its result and fails the job when the run fails, its checks fail or a regression appears.
 
 ## GitHub Action
 
 Copy [example-workflow.yml](example-workflow.yml) to `.github/workflows/` of your repository and add two
-secrets: `CAPTURE_STATE_URL` (your instance) and `CAPTURE_STATE_TOKEN` (a personal access token created in
-Capture State, **Settings → API tokens**).
+secrets: `CHEQGAPS_URL` (your instance) and `CHEQGAPS_TOKEN` (a personal access token created in
+cheqGaps, **Settings → API tokens**).
 
 ```yaml
-- uses: switchforce1/capture-state/ci/github-action@main
+- uses: tech-check-tools/cheqgaps-web/ci/github-action@main
   with:
-    url: ${{ secrets.CAPTURE_STATE_URL }}
-    token: ${{ secrets.CAPTURE_STATE_TOKEN }}
+    url: ${{ secrets.CHEQGAPS_URL }}
+    token: ${{ secrets.CHEQGAPS_TOKEN }}
     schedule-id: 12
     fail-on: changes   # changes (default) | breaking | failures
     timeout: 900       # seconds
@@ -28,7 +28,7 @@ Capture State, **Settings → API tokens**).
 | `timeout` | `900` | Seconds to wait for the run. |
 | `interval` | `10` | Seconds between two checks of the run. |
 
-Outputs: `run-id`, `status`, `outcome` (`passed`, `changed`, `failed`) and `url` (the run in Capture State).
+Outputs: `run-id`, `status`, `outcome` (`passed`, `changed`, `failed`) and `url` (the run in cheqGaps).
 The job summary shows the run and the checks that failed.
 
 ## Command line
@@ -36,7 +36,7 @@ The job summary shows the run and the checks that failed.
 Node 20 or later, no dependency:
 
 ```bash
-CAPTURE_STATE_TOKEN=cs_… node ci/github-action/capture-state-run.mjs \
+CHEQGAPS_TOKEN=cs_… node ci/github-action/cheqgaps-run.mjs \
   --url https://capture.example.com --schedule 12 [--fail-on changes] [--timeout 900] [--interval 10]
 ```
 
@@ -51,4 +51,4 @@ It calls `POST /api/v1/schedules/{id}/run`, whose answer holds the queued `run`,
 `failed_checks` and `failed_check_details`. The MCP tool `get_run` gives the same run. A run is refused
 (409) while another one of the schedule is active, and (429) beyond 4 runs an hour.
 
-Its tests: `node --test --test-reporter=tap ci/github-action/capture-state-run.test.mjs`.
+Its tests: `node --test --test-reporter=tap ci/github-action/cheqgaps-run.test.mjs`.

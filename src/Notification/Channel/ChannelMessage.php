@@ -18,7 +18,7 @@ final readonly class ChannelMessage
     public string $text,
     public ?string $url,
     public array $event,
-    public string $linkLabel = 'Capture State',
+    public string $linkLabel = 'cheqGaps',
   ) {
   }
 }

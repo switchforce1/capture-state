@@ -35,7 +35,7 @@ services:
     # please note that last definitions always *replace* previous ones
 
     # Keep provider credentials and snapshot payloads out of HTTP profiler traces.
-    capture_state.ai_http_client:
+    cheqgaps.ai_http_client:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
 
@@ -52,7 +52,7 @@ services:
 
     App\Ai\AiComparison:
         arguments:
-            $client: '@capture_state.ai_http_client'
+            $client: '@cheqgaps.ai_http_client'
 
     # Captures never reach the internal network, unless CAPTURE_ALLOWED_HOSTS lets them.
     App\Http\CaptureHttpClient:
