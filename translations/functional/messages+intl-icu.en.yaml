@@ -1406,7 +1406,7 @@ permission:
     help: 'A group also includes the owner of the item and the owner of the organization. “Private” excludes everyone but the owner of the item.'
   editing:
     label: 'Who can edit it'
-    help: 'Edit, delete and run, among the people who see the item. A member with the Read only role never changes anything.'
+    help: 'Edit, delete and run. Same choices as the visibility, never beyond the people who see the item. A member with the Read only role never changes anything.'
     members: 'Everyone with access, as their role allows'
   choice:
     inherit: 'Inherited: {value}'
@@ -1421,5 +1421,6 @@ permission:
     unavailable: 'This choice is not available.'
     empty: 'Choose at least one option for each right.'
     combination: 'Only groups of the same organization can be chosen together.'
+    wider: 'Only people who see the item can edit it: choose the edit right within the visibility.'
     edit: 'You can see “{name}”, but not edit or run it.'
     schedule: 'The owner of the schedule no longer has access to what it captures or tests.'
