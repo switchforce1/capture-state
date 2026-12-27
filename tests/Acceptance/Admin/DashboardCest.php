@@ -352,8 +352,15 @@ class DashboardCest
       $this->asksAiAboutCapture($owner, $member, $outsider, $connection, $snapshot, $marker);
       $this->asksAiAboutComparison($owner, $member, $outsider, $connection, $comparison, $marker);
 
-      // Testing the endpoint opens a preview of the capture in a modal of the edit page and records nothing.
+      // Testing the endpoint opens a preview of the capture in a modal of the edit and detail pages and records nothing.
       $snapshotCount = (int) $connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$source->getId()]);
+      $detailPage = $this->get($owner, '/admin/source/'.$source->getId());
+      Assert::assertCount(1, $detailPage->filter('#cs-source-test-modal [data-cs-source-test-body]'));
+      Assert::assertCount(1, $detailPage->filter('#cs-source-test-modal .modal-header button.btn-close[data-bs-dismiss="modal"]'));
+      $detailButton = $detailPage->filter(sprintf('form[action$="/admin/source/%d/test-endpoint"] button[data-cs-source-test]', $source->getId()));
+      Assert::assertCount(1, $detailButton);
+      $preview = $owner->submit($detailButton->form(), [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+      Assert::assertStringContainsString('https://example.test/data', $preview->filter('.cs-source-test-request')->text());
       $editPage = $this->get($owner, '/admin/source/'.$source->getId().'/edit');
       Assert::assertCount(1, $editPage->filter('#cs-source-test-modal [data-cs-source-test-body]'));
       $testButton = $editPage->filter(sprintf('form[action$="/admin/source/%d/test-endpoint"] button[data-cs-source-test]:not([form])', $source->getId()));

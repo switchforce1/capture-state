@@ -1,7 +1,7 @@
 import { t } from './i18n';
 import { formatRawData } from './raw-data';
 
-// "Test endpoint" on the source edit page: the request is sent in the
+// "Test endpoint" on the source edit and detail pages: the request is sent in the
 // background and the preview of the capture opens in a modal. Without the
 // modal (or the script), the form leads to the preview page.
 const isTestForm = (form) => form.matches('[data-cs-source-test]') || form.querySelector('[data-cs-source-test]') !== null;

@@ -89,8 +89,11 @@ final class SourceFoldersCest
     // The tree: the source under API / v2, the folder just changed marked.
     Assert::assertSame("$this->marker-users", $page->filter("#folder-$api #folder-$v2 #source-{$this->source->getId()} a")->first()->text());
     Assert::assertCount(1, $page->filter("#folder-$v2.is-current"));
-    // The sidebar folds its sections and lists no collection.
+    // The sidebar folds its sections, all but the current one, and lists no collection.
     Assert::assertCount(1, $page->filter('[data-cs-menu-group="menu.configuration"].is-current [data-cs-menu-toggle="menu.configuration"]'));
+    Assert::assertCount(1, $page->filter('[data-cs-menu-toggle][aria-expanded="true"]'));
+    Assert::assertCount(0, $page->filter('.cs-menu-group.is-current.is-folded'));
+    Assert::assertCount(5, $page->filter('.cs-menu-group.is-folded [data-cs-menu-toggle][aria-expanded="false"]'));
     Assert::assertStringNotContainsString("$this->marker-collection", $page->filter('.ea-sidebar')->text());
 
     // The source's form offers this collection's folders, by path.

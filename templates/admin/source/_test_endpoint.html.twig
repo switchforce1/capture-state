@@ -1,5 +1,5 @@
 {# Preview of what a capture of the source would hold, shown in the modal of the
-   edit page or on its own page without script. Nothing is recorded. #}
+   edit and detail pages or on its own page without script. Nothing is recorded. #}
 <div class="cs-source-test" data-cs-source-test-result="{{ error ? 'error' : 'ok' }}">
   <p class="cs-source-test-request"><code>{{ source.method ?: 'GET' }} {{ source.url }}</code>
     {% if environment %}<span class="badge badge-secondary" data-cs-test-environment>{{ 'environment.entity.singular'|trans }} : {{ environment.name }}</span>{% endif %}</p>

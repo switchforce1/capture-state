@@ -76,6 +76,7 @@ class SourceCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('entity.source.singular')
             ->setEntityLabelInPlural('entity.source.plural')
             ->overrideTemplate('crud/index', 'admin/source/index.html.twig')
+            ->overrideTemplate('crud/detail', 'admin/source/detail.html.twig')
             ->overrideTemplate('crud/edit', 'admin/source/edit.html.twig')->setSearchFields(['label', 'url', 'method', 'sourceGroup.name', 'tags.label'])->setFormThemes([
             'form/source_header.html.twig',
             '@EasyAdmin/crud/form_theme.html.twig',
@@ -398,7 +399,7 @@ class SourceCrudController extends AbstractCrudController
             ->setTemplatePath('admin/security/capture_action.html.twig')
             // Its own form: without this, EasyAdmin binds the button to the edit form, which it would save.
             ->renderAsForm()
-            // The edit page shows the preview in a modal (assets/js/admin/source-test.js).
+            // The edit and detail pages show the preview in a modal (assets/js/admin/source-test.js).
             ->setHtmlAttributes(['data-cs-source-test' => ''])
             ->linkToCrudAction('testEndpointAction');
         $duplicateAction = Action::new('duplicate', 'action.duplicate')
@@ -438,6 +439,7 @@ class SourceCrudController extends AbstractCrudController
             ->add(Crud::PAGE_DETAIL, $journeysAction)
             ->add(Crud::PAGE_DETAIL, $newJourneyAction)
             ->add(Crud::PAGE_EDIT, $journeysAction)
+            ->add(Crud::PAGE_DETAIL, $testEndpointAction)
             ->add(Crud::PAGE_EDIT, $testEndpointAction), ['CreateSnapshot', 'duplicate', 'testEndpoint']);
     }
 
@@ -511,7 +513,7 @@ class SourceCrudController extends AbstractCrudController
     /**
      * Sends the saved request of the source and shows what its capture would
      * hold (status, headers, content), without recording anything: the preview
-     * alone for the modal of the edit page, a whole page otherwise.
+     * alone for the modal of the edit and detail pages, a whole page otherwise.
      */
     #[AdminRoute('/{id}/test-endpoint', name: 'test_endpoint', options: ['methods' => ['POST']])]
     #[IsCsrfTokenValid('capture_action')]

@@ -113,6 +113,9 @@ final class OrganizationRolesCest
     $list = $browser->request('GET', self::BASE_URL.'/admin/source?filters[sourceGroup][comparison]=%3D&filters[sourceGroup][value]='.$this->group->getId());
     Assert::assertStringContainsString($this->source->getLabel(), $list->text());
     Assert::assertCount(0, $list->filter('a[href*="/admin/source/'.$this->source->getId().'/edit"]'));
+    $detail = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId());
+    Assert::assertStringContainsString($this->source->getLabel(), $detail->filter('.cs-detail')->text());
+    Assert::assertCount(0, $detail->filter('[data-cs-source-test]'));
     $form = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit')->filter('form[name="Source"]')->form();
     $form['Source[label]'] = 'Renamed by a viewer';
     $page = $browser->submit($form);

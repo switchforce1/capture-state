@@ -1,6 +1,6 @@
 {# The sidebar, in place of EasyAdmin's menu.html.twig: each section of
    DashboardController::configureMenuItems() is a group that folds with its
-   chevron, its items are EasyAdmin's. assets/js/admin/sidebar.js folds and
+   title or its chevron, folded unless it holds the page shown, its items are EasyAdmin's. assets/js/admin/sidebar.js folds and
    unfolds, and remembers it. #}
 
 {# Sections start the groups, as in EasyAdmin's menu. #}
@@ -26,13 +26,14 @@
     {% set group_key = menu_group.section ? (menu_group.section.label.message ?? menu_group.section.label) : 'home' %}
     {% set group_label = menu_group.section ? menu_group.section.label|trans : null %}
     {% set group_active = menu_group.items|filter(item => item.isSelected)|length > 0 %}
-    <div class="ea-sidebar-group cs-menu-group{{ group_active ? ' is-current' }}" data-cs-menu-group="{{ group_key }}">
+    {% set group_open = group_active or group_label is null %}
+    <div class="ea-sidebar-group cs-menu-group{{ group_active ? ' is-current' }}{{ not group_open ? ' is-folded' }}" data-cs-menu-group="{{ group_key }}">
       {% if group_label is not null %}
         <div class="ea-sidebar-group-label cs-menu-group-label">
           {% if menu_group.section.icon %}<twig:ea:Icon name="{{ menu_group.section.icon }}" class="ea-sidebar-group-icon" />{% endif %}
           <span class="ea-sidebar-group-label-text">{{ group_label }}</span>
-          <button type="button" class="cs-menu-toggle" data-cs-menu-toggle="{{ group_key }}" aria-expanded="true"
-                  aria-label="{{ 'menu.fold'|trans({name: group_label}) }}"
+          <button type="button" class="cs-menu-toggle" data-cs-menu-toggle="{{ group_key }}" aria-expanded="{{ group_open ? 'true' : 'false' }}"
+                  aria-label="{{ (group_open ? 'menu.fold' : 'menu.unfold')|trans({name: group_label}) }}"
                   data-label-fold="{{ 'menu.fold'|trans({name: group_label}) }}" data-label-unfold="{{ 'menu.unfold'|trans({name: group_label}) }}">
             <twig:ea:Icon name="internal:chevron-right" class="cs-menu-chevron" />
           </button>
