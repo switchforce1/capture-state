@@ -139,6 +139,19 @@ Connectez-vous sur [Capture State](http://localhost:8099/login). Dans **Sécurit
 
 Une collection de sources peut rester privée, être rattachée directement à une organisation, ou être rattachée à un ou plusieurs groupes de cette organisation. Les ressources rattachées uniquement à l’organisation sont partagées avec ses membres. Les ressources rattachées à des groupes sont partagées avec les membres de ces groupes et le propriétaire de l’organisation. Le propriétaire de la collection conserve son accès.
 
+### Tags
+
+À sa création, un tag reçoit une **Visibilité**, qui dit qui peut l’utiliser sur ses sources. Le statut de son créateur à ce moment-là, conservé ensuite, dit qui peut le modifier :
+
+| Créé par | Utilisable par | Modifiable par |
+| --- | --- | --- |
+| Un administrateur de l’application | Tous les utilisateurs, ou une organisation au choix | Les administrateurs de l’application seulement |
+| Le propriétaire ou un administrateur de l’organisation | Toute l’organisation, ou un de ses groupes | Les administrateurs de cette organisation |
+| Un membre | Son organisation, ou un de ses groupes | Tous ceux qui peuvent l’utiliser, sauf en **Lecture seule** |
+| Un utilisateur sans organisation | Lui seul | Lui seul |
+
+Seul le créateur change la visibilité ; lui ou un administrateur supprime le tag. Un tag porté par une source reste affiché à ceux qui voient la source, même s’ils ne peuvent pas l’utiliser ailleurs. Les tags créés avant la migration `Version20270117100000` restent à leur propriétaire seul tant qu’il n’en change pas la visibilité.
+
 ### Visibilité et droit d’édition
 
 **Visibilité et édition**, dans les actions d’une collection de sources, d’une source, d’une capture ou d’un scénario, règle qui la voit et qui la modifie.

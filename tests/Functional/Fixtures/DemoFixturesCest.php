@@ -10,6 +10,7 @@ use App\Entity\Organization;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
+use App\Entity\Tag;
 use App\Entity\User;
 use App\Kernel;
 use Doctrine\ORM\EntityManagerInterface;
@@ -69,6 +70,18 @@ final class DemoFixturesCest
         array_map(static fn (SourceGroup $group): string => $group->getName(), $groups),
         array_map(static fn (SourceGroup $group): string => $group->getVisibility(), $groups),
       ));
+      $tags = array_filter($manager->getRepository(Tag::class)->findBy([], ['id' => 'DESC'], 4), static fn (Tag $tag): bool => $tag->getOwner() !== null);
+      $sharing = [];
+      foreach ($tags as $tag) {
+        $sharing[$tag->getLabel()] = [$tag->getOrigin(), $tag->isForEveryone(), $tag->getOrganization()?->getName(), $tag->getTeam()?->getName()];
+      }
+      ksort($sharing);
+      Assert::assertSame([
+        'démo' => ['member', false, null, null],
+        'développement' => ['member', false, 'MyCompany', 'Developers'],
+        'mycompany' => ['organization_admin', false, 'MyCompany', null],
+        'référence' => ['administrator', true, null, null],
+      ], $sharing);
       $restricted = $manager->getRepository(Source::class)->findOneBy(['sourceGroup' => $groups[1], 'label' => 'Commentaires']);
       Assert::assertSame(['team', 'Developers', 'private'], [$restricted->getVisibility(), $restricted->getVisibilityTeams()[0]->getName(), $restricted->getEditing()]);
       $sources = $manager->getRepository(Source::class)->findBy(['sourceGroup' => $groups[0]]);
