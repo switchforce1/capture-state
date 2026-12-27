@@ -1,8 +1,9 @@
 // Sidebar (templates/admin/layout/_main_menu.html.twig): each group folds or
-// unfolds with its chevron, and the browser remembers it. The group of the
-// page shown always comes open.
+// unfolds with its title or its chevron, and the browser remembers it. The template
+// folds them all but the group of the page shown, which always comes open.
 
-const STORAGE_KEY = 'cs-sidebar-folds';
+// Not the former 'cs-sidebar-folds', kept from when groups came open by default.
+const STORAGE_KEY = 'cs-sidebar-groups';
 
 const read = () => {
     try {

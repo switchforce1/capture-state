@@ -2545,16 +2545,32 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-variables-enhanced [data-cs-variable] { cursor: default; }
 .cs-variables-pending { color: var(--bs-warning-text-emphasis, #997404); }
 .cs-variables-empty[hidden], .cs-variables-pending[hidden] { display: none; }
+/* A red cross: Bootstrap's image as a mask, in the theme's danger colour. */
+.btn-close.cs-close-danger { position: relative; flex: none; background: transparent; filter: none; opacity: 1; border-radius: .375rem; }
+.btn-close.cs-close-danger::before {
+  content: ""; position: absolute; inset: 0; background: var(--bs-danger, #dc3545);
+  -webkit-mask: var(--bs-btn-close-bg) center / 1em auto no-repeat; mask: var(--bs-btn-close-bg) center / 1em auto no-repeat;
+}
+.btn-close.cs-close-danger:hover, .btn-close.cs-close-danger:focus-visible { background: color-mix(in srgb, var(--bs-danger, #dc3545) 15%, transparent); }
 /* Sidebar: foldable groups, see templates/admin/layout/_main_menu.html.twig. */
-.cs-menu-group-label { gap: .25rem; }
+.cs-menu-group-label { gap: .25rem; position: relative; }
 .cs-menu-group-label .cs-menu-toggle { margin-inline-start: auto; }
-.cs-menu-group.is-folded > .ea-sidebar-group-items { display: none; }
+body:not(.ea-sidebar-width-compact) .cs-menu-group.is-folded > .ea-sidebar-group-items { display: none; }
+/* The compact menu, on large screens only, has no titles to unfold: it shows every icon. */
+@media (max-width: 991.98px) { .cs-menu-group.is-folded > .ea-sidebar-group-items { display: none; } }
+@media (scripting: none) { .cs-menu-group.is-folded > .ea-sidebar-group-items { display: block !important; } }
+.ea-sidebar-item.is-active > .ea-sidebar-item-link .ea-sidebar-item-label { font-weight: 700; }
 .cs-menu-toggle {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: .375rem;
   background: transparent; color: inherit; opacity: .7; cursor: pointer;
 }
-.cs-menu-toggle:hover, .cs-menu-toggle:focus-visible { opacity: 1; background: rgba(127, 127, 127, .15); }
+/* The button covers its whole row, so that the section's title folds it like the chevron. */
+.cs-menu-toggle::after { content: ""; position: absolute; inset: 0; border-radius: .375rem; }
+.cs-menu-toggle:hover, .cs-menu-toggle:focus-visible { opacity: 1; }
+.cs-menu-toggle:hover::after, .cs-menu-toggle:focus-visible::after { background: rgba(127, 127, 127, .15); }
+.cs-menu-toggle:focus-visible { outline: 0; }
+.cs-menu-toggle:focus-visible::after { outline: 2px solid currentColor; outline-offset: -2px; }
 .cs-menu-chevron { transition: transform .15s ease-in-out; }
 .cs-menu-toggle[aria-expanded="true"] .cs-menu-chevron { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .cs-menu-chevron { transition: none; } }
