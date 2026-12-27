@@ -144,7 +144,6 @@ flash:
   member_removed: 'Member removed.'
   owner_has_access: 'The organization owner already has access to its groups.'
   collection_in_other_organization: 'This source collection is already attached to another organization.'
-  collection_in_other_team: 'This source collection is already attached to another group.'
   collection_attached: 'Source collection attached.'
   source_duplicated: 'Source “{name}” duplicated.'
   snapshot_created: 'Capture created.'
@@ -1396,6 +1395,10 @@ permission:
   intro_inherited: 'By default, the same people as for the {parent, select, source {source} other {collection}} “{name}”. You can restrict these rights, not extend them.'
   owner: 'Owner: {owner}.'
   save: 'Save'
+  search: 'Search for a group or an option'
+  no_result: 'No results'
+  remove: 'Remove'
+  several: 'You can choose several groups.'
   scope:
     private: 'Private (owner only)'
   visibility:
@@ -1407,7 +1410,6 @@ permission:
     members: 'Everyone with access, as their role allows'
   choice:
     inherit: 'Inherited: {value}'
-    team: 'Group: {name}'
     organization: 'Organization: {name}'
   note:
     collection: 'Making a shared collection private takes it away from its members, and the schedules they created on it fail.'
@@ -1417,5 +1419,7 @@ permission:
     unchanged: 'Nothing changed.'
   error:
     unavailable: 'This choice is not available.'
+    empty: 'Choose at least one option for each right.'
+    combination: 'Only groups of the same organization can be chosen together.'
     edit: 'You can see “{name}”, but not edit or run it.'
     schedule: 'The owner of the schedule no longer has access to what it captures or tests.'

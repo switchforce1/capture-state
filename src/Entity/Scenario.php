@@ -22,6 +22,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  */
 #[ORM\Entity(repositoryClass: ScenarioRepository::class)]
 #[ORM\HasLifecycleCallbacks]
+#[ORM\AssociationOverrides([
+  new ORM\AssociationOverride(name: 'visibilityTeams', joinTable: new ORM\JoinTable(name: 'scenario_visibility_team'), joinColumns: [new ORM\JoinColumn(name: 'scenario_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+  new ORM\AssociationOverride(name: 'editingTeams', joinTable: new ORM\JoinTable(name: 'scenario_editing_team'), joinColumns: [new ORM\JoinColumn(name: 'scenario_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+])]
 class Scenario implements Restrictable
 {
   use HasPermissions;
@@ -74,6 +78,7 @@ class Scenario implements Restrictable
 
   public function __construct()
   {
+    $this->initializePermissions();
     $this->steps = new ArrayCollection();
     $this->createdAt = new \DateTimeImmutable();
     $this->updatedAt = new \DateTimeImmutable();

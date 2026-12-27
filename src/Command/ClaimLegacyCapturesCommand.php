@@ -39,7 +39,7 @@ final class ClaimLegacyCapturesCommand extends Command
     $connection = $this->entityManager->getConnection();
     [$groups, $tags] = $connection->transactional(static fn ($connection): array => [
       $connection->executeStatement(
-        'UPDATE source_group SET owner_id = ? WHERE owner_id IS NULL AND team_id IS NULL',
+        'UPDATE source_group SET owner_id = ? WHERE owner_id IS NULL AND NOT EXISTS (SELECT 1 FROM source_group_team shared WHERE shared.source_group_id = source_group.id)',
         [$owner->getId()],
       ),
       $connection->executeStatement('UPDATE tag SET owner_id = ? WHERE owner_id IS NULL', [$owner->getId()]),

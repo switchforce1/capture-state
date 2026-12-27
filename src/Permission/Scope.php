@@ -11,7 +11,7 @@ final class Scope
   public const string INHERIT = 'inherit';
   /** A collection only: what it holds inherits its organization. */
   public const string ORGANIZATION = 'organization';
-  /** The members of one group, with the owner of the element and of the organization. */
+  /** The members of one or more groups, with the owner of the element and of the organization. */
   public const string TEAM = 'team';
   /** The owner of the element only. */
   public const string PRIVATE = 'private';

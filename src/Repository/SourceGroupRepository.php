@@ -48,7 +48,7 @@ class SourceGroupRepository extends ServiceEntityRepository
 
     private function ofTeam(Team $team, string $name): QueryBuilder
     {
-        $query = $this->createQueryBuilder('g')->andWhere('g.team = :team')->setParameter('team', $team);
+        $query = $this->createQueryBuilder('g')->andWhere(':team MEMBER OF g.teams')->setParameter('team', $team);
         if ($name !== '') {
             // What the user types is text, not a pattern.
             $query->andWhere('LOWER(g.name) LIKE LOWER(:name)')->setParameter('name', '%'.addcslashes($name, '%_\\').'%');

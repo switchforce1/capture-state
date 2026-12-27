@@ -31,8 +31,8 @@ final class AuditSubscriber implements ResetInterface
   /** Fields a change of which alone is not worth an entry. */
   private const array IGNORED = [
     'updatedAt', 'createdAt', 'nextRunAt', 'lastRunAt', 'lastStatus', 'lastMessage', 'lastSnapshot', 'lastGroupSnapshot', 'aiLocale',
-    // Recorded by App\Permission\PermissionEditor.
-    'visibility', 'visibilityTeam', 'editing', 'editingTeam',
+    // Recorded as permissions.changed, with the groups, which are not fields.
+    'visibility', 'editing', 'organization',
   ];
 
   /** @var list<array{string, object, ?int, ?string, ?int, ?array<string, mixed>}> action, entity, id, label, organization, changes */

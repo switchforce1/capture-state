@@ -8,7 +8,6 @@ use App\Entity\User;
 use App\Permission\PermissionEditor;
 use App\Permission\Permissions;
 use App\Permission\Restrictable;
-use App\Permission\Scope;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserRuntimeException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,13 +39,17 @@ final class PermissionController extends AbstractController
     if ($element === null || !$this->permissions->canManage($user, $element)) {
       throw $this->createNotFoundException();
     }
+    $visibility = PermissionEditor::visibilityOf($element);
+    $editing = PermissionEditor::editingOf($element);
     $error = null;
     if ($request->isMethod('POST')) {
       if (!$this->isCsrfTokenValid('permissions_'.$type.'_'.$id, $request->request->getString('_token'))) {
         throw $this->createAccessDeniedException();
       }
+      $visibility = self::submitted($request, 'visibility');
+      $editing = self::submitted($request, 'editing');
       try {
-        $changed = $this->editor->change($user, $element, $request->request->getString('visibility'), $request->request->getString('editing'));
+        $changed = $this->editor->change($user, $element, $visibility, $editing);
         $this->flash($changed ? 'success' : 'info', $changed ? 'permission.flash.saved' : 'permission.flash.unchanged', ['name' => (string) $element]);
 
         // Out of the user's sight now, for an administrator who chose another group: back to the list.
@@ -69,11 +72,18 @@ final class PermissionController extends AbstractController
       'parent_editing' => $parent === null ? null : Permissions::editing($parent),
       'visibility_choices' => $this->editor->visibilityChoices($user, $element),
       'editing_choices' => $this->editor->editingChoices($user, $element),
-      'visibility' => PermissionEditor::visibilityOf($element),
-      'editing' => PermissionEditor::editingOf($element),
-      'private' => Scope::PRIVATE,
+      'visibility' => $visibility,
+      'editing' => $editing,
       'error' => $error,
     ], new Response(status: $error === null ? 200 : 422));
+  }
+
+  /** @return list<string> */
+  private static function submitted(Request $request, string $field): array
+  {
+    $values = $request->request->all()[$field] ?? [];
+
+    return is_array($values) ? array_values(array_filter($values, is_string(...))) : [];
   }
 
   /** A query, unlike find(), always goes through the capture_access filter. */

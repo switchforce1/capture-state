@@ -11,6 +11,7 @@ import { initScenario } from './admin/scenario';
 import { initEnvironment } from './admin/environment';
 import { initFolders } from './admin/folders';
 import { initSourceFolder } from './admin/source-folder';
+import { initPermissions } from './admin/permissions';
 import { initSidebar } from './admin/sidebar';
 import { initNotifications } from './admin/notifications';
 import { formatRawData } from './admin/raw-data';
@@ -28,6 +29,7 @@ initScenario();
 initEnvironment();
 initFolders();
 initSourceFolder();
+initPermissions();
 initNotifications();
 
 formatRawData();

@@ -15,7 +15,7 @@ use App\Organization\OrganizationRoles;
 /**
  * Visibility and edit right of collections, sources, captures and scenarios. A source and a scenario
  * inherit from their collection, a capture from its source. An element may restrict what it inherits, to
- * a group or to its owner, never open it: what a user may do needs every element up to the collection.
+ * some groups or to its owner, never open it: what a user may do needs every element up to the collection.
  *
  * The visibility is applied by the capture_access filter (App\Security\CaptureAccessFilter), in SQL:
  * keep passes() in step with its restriction(). An element without an owner is its collection's owner's.
@@ -30,7 +30,7 @@ final class Permissions
   public function allowsEditing(User $user, Restrictable $element): bool
   {
     foreach (self::chain($element) as $link) {
-      if (!$this->passes($user, $link, $link->getEditing(), $link->getEditingTeam(), editing: true)) {
+      if (!$this->passes($user, $link, $link->getEditing(), $link->getEditingTeams(), editing: true)) {
         return false;
       }
     }
@@ -38,16 +38,16 @@ final class Permissions
     return true;
   }
 
-  /** Whether what restricts the element lets the user see it, given that they see its collection. */
+  /** Whether the user sees the element, by the rule of the filter, for the workers, which have none. */
   public function allowsSeeing(User $user, Restrictable $element): bool
   {
     foreach (self::chain($element) as $link) {
       if ($link instanceof SourceGroup) {
-        // The rights of a shared collection are the filter's; a private one is its owner's.
-        if ($link->getVisibility() === Scope::PRIVATE && self::ownerOf($link) !== $user) {
+        // Its owner, or someone it is shared with, now: they may have left the organization or the group.
+        if ($this->roles->forCollection($user, $link) === null) {
           return false;
         }
-      } elseif (!$this->passes($user, $link, $link->getVisibility(), $link->getVisibilityTeam())) {
+      } elseif (!$this->passes($user, $link, $link->getVisibility(), $link->getVisibilityTeams())) {
         return false;
       }
     }
@@ -116,7 +116,7 @@ final class Permissions
   /**
    * What applies to the element, its own or what it inherits, to display it.
    *
-   * @return array{scope: string, name: ?string, inherited: bool} the name of the organization, group or owner
+   * @return array{scope: string, name: ?string, inherited: bool, names: list<string>} the organization, the groups or the owner
    */
   public static function visibility(Restrictable $element): array
   {
@@ -126,23 +126,23 @@ final class Permissions
         continue;
       }
       if ($link->getVisibility() !== Scope::INHERIT) {
-        return self::describe($link, $link->getVisibility(), $link->getVisibilityTeam(), $link !== $element);
+        return self::describe($link, $link->getVisibility(), $link->getVisibilityTeams(), $link !== $element);
       }
     }
 
-    return ['scope' => Scope::PRIVATE, 'name' => null, 'inherited' => true];
+    return ['scope' => Scope::PRIVATE, 'name' => null, 'inherited' => true, 'names' => []];
   }
 
-  /** @return array{scope: string, name: ?string, inherited: bool} INHERIT: everyone who sees it, as their role lets them */
+  /** @return array{scope: string, name: ?string, inherited: bool, names: list<string>} INHERIT: everyone who sees it, as their role lets them */
   public static function editing(Restrictable $element): array
   {
     foreach (self::chain($element) as $link) {
       if ($link->getEditing() !== Scope::INHERIT) {
-        return self::describe($link, $link->getEditing(), $link->getEditingTeam(), $link !== $element);
+        return self::describe($link, $link->getEditing(), $link->getEditingTeams(), $link !== $element);
       }
     }
 
-    return ['scope' => Scope::INHERIT, 'name' => null, 'inherited' => !$element instanceof SourceGroup];
+    return ['scope' => Scope::INHERIT, 'name' => null, 'inherited' => !$element instanceof SourceGroup, 'names' => []];
   }
 
   /** @return list<Restrictable> the element, then its parents up to the collection */
@@ -156,29 +156,32 @@ final class Permissions
     return $chain;
   }
 
-  /** @return array{scope: string, name: ?string, inherited: bool} */
-  private static function describe(Restrictable $element, string $scope, ?Team $team, bool $inherited): array
+  /**
+   * @param list<Team> $teams
+   *
+   * @return array{scope: string, name: ?string, inherited: bool, names: list<string>}
+   */
+  private static function describe(Restrictable $element, string $scope, array $teams, bool $inherited): array
   {
-    return [
-      'scope' => $scope,
-      'name' => match ($scope) {
-        Scope::TEAM => $team?->getName(),
-        Scope::ORGANIZATION => $element->getPermissionCollection()?->getOrganizationName(),
-        default => self::ownerOf($element)?->getUserIdentifier(),
-      },
-      'inherited' => $inherited,
-    ];
+    $names = array_values(array_filter(match ($scope) {
+      Scope::TEAM => array_map(static fn (Team $team): string => $team->getName(), $teams),
+      Scope::ORGANIZATION => [$element->getPermissionCollection()?->getOrganizationName()],
+      default => [self::ownerOf($element)?->getUserIdentifier()],
+    }));
+
+    return ['scope' => $scope, 'name' => $names === [] ? null : implode(', ', $names), 'inherited' => $inherited, 'names' => $names];
   }
 
-  private function passes(User $user, Restrictable $element, string $scope, ?Team $team, bool $editing = false): bool
+  /** @param list<Team> $teams of one organization */
+  private function passes(User $user, Restrictable $element, string $scope, array $teams, bool $editing = false): bool
   {
     if ($scope === Scope::INHERIT || self::ownerOf($element) === $user) {
       return true;
     }
-    if ($scope !== Scope::TEAM || $team === null) {
+    if ($scope !== Scope::TEAM || $teams === []) {
       return false;
     }
-    $role = $this->roles->forScope($user, $team->getOrganization(), $team);
+    $role = $this->roles->forScope($user, $teams[0]->getOrganization(), ...$teams);
 
     return $role !== null && !($editing && $role === OrganizationRoles::VIEWER);
   }

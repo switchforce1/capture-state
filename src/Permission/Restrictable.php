@@ -18,14 +18,16 @@ interface Restrictable
   /** One of Scope. A collection's follows its organization and group; the others only restrict their parent's. */
   public function getVisibility(): string;
 
-  public function getVisibilityTeam(): ?Team;
+  /** @return list<Team> */
+  public function getVisibilityTeams(): array;
 
   /** INHERIT, TEAM or PRIVATE. */
   public function getEditing(): string;
 
-  public function getEditingTeam(): ?Team;
+  /** @return list<Team> */
+  public function getEditingTeams(): array;
 
-  public function restrictEditing(string $scope, ?Team $team = null): static;
+  public function restrictEditing(string $scope, Team ...$teams): static;
 
   /** What it inherits from: null for a collection. */
   public function getPermissionParent(): ?self;

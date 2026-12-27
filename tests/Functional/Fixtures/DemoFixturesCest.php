@@ -70,7 +70,7 @@ final class DemoFixturesCest
         array_map(static fn (SourceGroup $group): string => $group->getVisibility(), $groups),
       ));
       $restricted = $manager->getRepository(Source::class)->findOneBy(['sourceGroup' => $groups[1], 'label' => 'Commentaires']);
-      Assert::assertSame(['team', 'Developers', 'private'], [$restricted->getVisibility(), $restricted->getVisibilityTeam()->getName(), $restricted->getEditing()]);
+      Assert::assertSame(['team', 'Developers', 'private'], [$restricted->getVisibility(), $restricted->getVisibilityTeams()[0]->getName(), $restricted->getEditing()]);
       $sources = $manager->getRepository(Source::class)->findBy(['sourceGroup' => $groups[0]]);
       Assert::assertCount(3, $sources);
       Assert::assertCount(2, $groups[0]->getSourceGroupSnapshots());

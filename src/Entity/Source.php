@@ -13,6 +13,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: SourceRepository::class)]
+#[ORM\AssociationOverrides([
+  new ORM\AssociationOverride(name: 'visibilityTeams', joinTable: new ORM\JoinTable(name: 'source_visibility_team'), joinColumns: [new ORM\JoinColumn(name: 'source_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+  new ORM\AssociationOverride(name: 'editingTeams', joinTable: new ORM\JoinTable(name: 'source_editing_team'), joinColumns: [new ORM\JoinColumn(name: 'source_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+])]
 class Source implements Restrictable
 {
     use HasComparisonRules;
@@ -122,6 +126,7 @@ class Source implements Restrictable
 
     public function __construct()
     {
+        $this->initializePermissions();
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->comparisons = new ArrayCollection();
         $this->typeCode = SourceType::JSON_URL->value;

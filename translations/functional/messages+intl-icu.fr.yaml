@@ -144,7 +144,6 @@ flash:
   member_removed: 'Membre retiré.'
   owner_has_access: 'Le propriétaire de l’organisation a déjà accès à ses groupes.'
   collection_in_other_organization: 'Cette collection de sources est déjà rattachée à une autre organisation.'
-  collection_in_other_team: 'Cette collection de sources est déjà rattachée à un autre groupe.'
   collection_attached: 'Collection de sources rattachée.'
   source_duplicated: 'Source « {name} » dupliquée.'
   snapshot_created: 'Capture créée.'
@@ -1396,6 +1395,10 @@ permission:
   intro_inherited: 'Par défaut, les mêmes personnes que pour {parent, select, source {la source} other {la collection}} « {name} ». Vous pouvez restreindre ces droits, pas les élargir.'
   owner: 'Propriétaire : {owner}.'
   save: 'Enregistrer'
+  search: 'Rechercher un groupe ou une option'
+  no_result: 'Aucun résultat'
+  remove: 'Retirer'
+  several: 'Plusieurs groupes possibles.'
   scope:
     private: 'Privé (propriétaire uniquement)'
   visibility:
@@ -1407,7 +1410,6 @@ permission:
     members: 'Toutes les personnes ayant accès, selon leur rôle'
   choice:
     inherit: 'Hérité : {value}'
-    team: 'Groupe : {name}'
     organization: 'Organisation : {name}'
   note:
     collection: 'Rendre privée une collection partagée la retire à ses membres, et les planifications qu’ils y ont créées échouent.'
@@ -1417,5 +1419,7 @@ permission:
     unchanged: 'Aucun changement.'
   error:
     unavailable: 'Ce choix n’est pas disponible.'
+    empty: 'Choisissez au moins une option pour chaque droit.'
+    combination: 'Seuls des groupes d’une même organisation peuvent être choisis ensemble.'
     edit: 'Vous pouvez voir « {name} », mais pas le modifier ni le lancer.'
     schedule: 'Le propriétaire de la planification n’a plus accès à ce qu’elle capture ou teste.'

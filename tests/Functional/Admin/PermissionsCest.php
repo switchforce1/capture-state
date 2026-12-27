@@ -166,7 +166,7 @@ final class PermissionsCest
     Assert::assertStringContainsString('permissions renamed', $data['error']['message']);
     Assert::assertSame(200, $this->call('GET', $path, 'outside')[0], 'Still seen.');
     [, $data] = $this->call('GET', $path, 'outside');
-    Assert::assertSame(['scope' => 'team', 'name' => $this->team->getName(), 'inherited' => true], $data['data']['permissions']['editing'] ?? $data['permissions']['editing'] ?? array_keys($data));
+    Assert::assertSame(['scope' => 'team', 'name' => $this->team->getName(), 'inherited' => true, 'names' => [$this->team->getName()]], $data['data']['permissions']['editing'] ?? $data['permissions']['editing'] ?? array_keys($data));
 
     $this->group->restrictEditing(Scope::INHERIT);
     $this->source->restrictEditing(Scope::PRIVATE);
@@ -192,15 +192,18 @@ final class PermissionsCest
     $author = $this->login('author');
     $url = self::BASE_URL.'/admin/permissions/source/'.$this->source->getId();
     $page = $author->request('GET', $url);
-    // The author belongs to no group of the organization: none to name.
+    // A mere member of the organization names none of its groups, not even theirs.
+    $this->team->addMember($this->users['author']);
+    $this->manager->flush();
+    $page = $author->request('GET', $url);
     Assert::assertSame(['inherit', 'private'], $this->choices($page, 'visibility'));
-    Assert::assertStringContainsString($this->organization->getName(), $page->filter('select[name="visibility"] option[value="inherit"]')->text());
+    Assert::assertStringContainsString($this->organization->getName(), $page->filter('select[name="visibility[]"] option[value="inherit"]')->text());
     $boss = $this->login('boss');
     Assert::assertSame(['inherit', 'team:'.$this->team->getId()], $this->choices($boss->request('GET', $url), 'visibility'), 'Never private for someone else.');
 
     // A choice that is not offered is refused.
     $token = $page->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
-    $author->request('POST', $url, ['_token' => $token, 'visibility' => 'team:'.$this->team->getId(), 'editing' => 'inherit']);
+    $author->request('POST', $url, ['_token' => $token, 'visibility' => ['team:'.$this->team->getId()], 'editing' => ['inherit']]);
     Assert::assertSame(422, $author->getResponse()->getStatusCode());
     // Nor may a member change what is not theirs.
     $member = $this->login('inside');
@@ -211,8 +214,8 @@ final class PermissionsCest
     $this->source->restrictEditing(Scope::PRIVATE);
     $this->manager->flush();
     $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
-    $form['visibility'] = 'team:'.$this->team->getId();
-    $form['editing'] = 'inherit';
+    $form['visibility'] = ['team:'.$this->team->getId()];
+    $form['editing'] = ['inherit'];
     $page = $boss->submit($form);
     Assert::assertStringContainsString('enregistrés', $page->text());
     Assert::assertCount(1, $page->filter('[data-cs-visibility="team"]'));
@@ -224,12 +227,17 @@ final class PermissionsCest
 
     // The collection: its owner shares it, or keeps it.
     $collection = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getId();
-    Assert::assertContains('private', $this->choices($author->request('GET', $collection), 'visibility'));
+    $organization = 'organization:'.$this->organization->getId();
+    Assert::assertSame(['private', $organization], $this->choices($author->request('GET', $collection), 'visibility'), 'The current sharing only.');
+    $roles = new OrganizationRoles($this->connection);
+    $roles->setRole($this->organization, $this->users['author'], OrganizationRoles::ADMIN);
+    Assert::assertSame(['private', $organization, 'team:'.$this->team->getId()], $this->choices($author->request('GET', $collection), 'visibility'), 'An administrator, on their own collection.');
+    $roles->setRole($this->organization, $this->users['author'], OrganizationRoles::EDITOR);
     Assert::assertNotContains('private', $this->choices($boss->request('GET', $collection), 'visibility'));
     $form = $author->request('GET', $collection)->filter('form[data-cs-permissions]')->form();
-    $form['visibility'] = 'private';
+    $form['visibility'] = ['private'];
     $author->submit($form);
-    Assert::assertSame([null, null], array_values($this->connection->fetchAssociative('SELECT organization_id, team_id FROM source_group WHERE id = ?', [$this->group->getId()])));
+    Assert::assertNull($this->connection->fetchOne('SELECT organization_id FROM source_group WHERE id = ?', [$this->group->getId()]));
     $boss->request('GET', $collection);
     Assert::assertSame(404, $boss->getResponse()->getStatusCode());
 
@@ -242,6 +250,49 @@ final class PermissionsCest
     foreach (['capture' => $this->second, 'scenario' => $this->scenario] as $type => $element) {
       $author->request('GET', self::BASE_URL.'/admin/permissions/'.$type.'/'.$element->getId());
       Assert::assertSame(200, $author->getResponse()->getStatusCode(), $type);
+    }
+  }
+
+  public function severalGroupsShareARight(FunctionalTester $I): void
+  {
+    $second = new Team($this->team->getName().'-second', $this->organization);
+    $second->addMember($this->users['outside']);
+    $third = new Team($this->team->getName().'-third', $this->organization);
+    $this->manager->persist($second);
+    $this->manager->persist($third);
+    $this->manager->flush();
+    [$a, $b, $c] = array_map(static fn (Team $team): string => 'team:'.$team->getId(), [$this->team, $second, $third]);
+
+    $boss = $this->login('boss');
+    $url = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getId();
+    $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
+    $form['visibility'] = [$a, $b];
+    $form['editing'] = [$b, $c];
+    $page = $boss->submit($form);
+    Assert::assertStringContainsString($this->team->getName().', '.$second->getName(), $page->filter('[data-cs-visibility="team"]')->text());
+    $this->reloadGroups();
+    $everyone = self::USERS;
+    $this->assertSeen($everyone, $everyone, $everyone, 'A member of any of the groups.');
+    $path = '/api/v1/sources/'.$this->source->getId();
+    Assert::assertSame([200, 403], [$this->call('PATCH', $path, 'outside', ['label' => 'permissions'])[0], $this->call('PATCH', $path, 'inside', ['label' => 'permissions'])[0]]);
+
+    // One group for another: the scope is the same, the change is saved.
+    $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
+    Assert::assertSame([$a, $b], $form['visibility']->getValue());
+    $form['visibility'] = [$b, $c];
+    $boss->submit($form);
+    $this->reloadGroups();
+    $left = ['boss', 'author', 'outside'];
+    $this->assertSeen($left, $left, $left, 'Without the first group.');
+
+    // A source of it narrows to groups of the collection only.
+    Assert::assertSame(['inherit', $b, $c], $this->choices($boss->request('GET', self::BASE_URL.'/admin/permissions/source/'.$this->source->getId()), 'visibility'));
+
+    $token = $boss->request('GET', $url)->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
+    foreach (['au moins une option' => [], 'même organisation' => ['organization:'.$this->organization->getId(), $a]] as $message => $visibility) {
+      $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => ['inherit']]);
+      Assert::assertSame(422, $boss->getResponse()->getStatusCode());
+      Assert::assertStringContainsString($message, $page->filter('.alert-danger')->text());
     }
   }
 
@@ -258,7 +309,7 @@ final class PermissionsCest
 
     $author = $this->login('author');
     $form = $author->request('GET', self::BASE_URL.'/admin/permissions/capture/'.$this->first->getId())->filter('form[data-cs-permissions]')->form();
-    $form['visibility'] = 'private';
+    $form['visibility'] = ['private'];
     $author->submit($form);
     Assert::assertSame(200, $author->getResponse()->getStatusCode());
     Assert::assertSame(
@@ -308,6 +359,13 @@ final class PermissionsCest
     }
   }
 
+  /** What another process saved: refresh() leaves a loaded collection as it is. */
+  private function reloadGroups(): void
+  {
+    $this->manager->refresh($this->group);
+    (new \ReflectionProperty(SourceGroup::class, 'teams'))->getValue($this->group)->setInitialized(false);
+  }
+
   private function isFound(Restrictable $element, User $user): bool
   {
     $filters = $this->manager->getFilters();
@@ -322,7 +380,7 @@ final class PermissionsCest
   /** @return list<string> */
   private function choices(Crawler $page, string $field): array
   {
-    return $page->filter('select[name="'.$field.'"] option')->each(static fn (Crawler $option): string => (string) $option->attr('value'));
+    return $page->filter('select[name="'.$field.'[]"] option')->each(static fn (Crawler $option): string => (string) $option->attr('value'));
   }
 
   /** @return array{int, mixed} */

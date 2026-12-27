@@ -12,6 +12,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: SourceGroupRepository::class)]
 #[ORM\HasLifecycleCallbacks]
+#[ORM\AssociationOverrides([
+  new ORM\AssociationOverride(name: 'editingTeams', joinTable: new ORM\JoinTable(name: 'source_group_editing_team'), joinColumns: [new ORM\JoinColumn(name: 'source_group_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+])]
 class SourceGroup implements Restrictable
 {
     use HasComparisonRules;
@@ -62,8 +65,17 @@ class SourceGroup implements Restrictable
   #[ORM\ManyToOne]
   private ?User $owner = null;
 
-  #[ORM\ManyToOne]
-  private ?Team $team = null;
+  /**
+   * The groups of its organization it is shared with; none shares it with all of it. A group cannot be
+   * deleted while it is here: the collection would open.
+   *
+   * @var Collection<int, Team>
+   */
+  #[ORM\ManyToMany(targetEntity: Team::class)]
+  #[ORM\JoinTable(name: 'source_group_team')]
+  #[ORM\JoinColumn(name: 'source_group_id', onDelete: 'CASCADE')]
+  #[ORM\InverseJoinColumn(name: 'team_id')]
+  private Collection $teams;
 
   #[ORM\ManyToOne(inversedBy: 'sourceGroups')]
   private ?Organization $organization = null;
@@ -78,14 +90,15 @@ class SourceGroup implements Restrictable
     $this->owner = $owner;
   }
 
-  public function getTeam(): ?Team
+  /** @return list<Team> by name */
+  public function getTeams(): array
   {
-    return $this->team;
+    return self::sorted($this->teams);
   }
 
   public function getTeamName(): ?string
   {
-    return $this->team?->getName();
+    return $this->teams->isEmpty() ? null : implode(', ', array_map(static fn (Team $team): string => $team->getName(), $this->getTeams()));
   }
 
   public function getOrganizationName(): ?string
@@ -103,21 +116,26 @@ class SourceGroup implements Restrictable
   {
     return match (true) {
       $this->organization === null => Scope::PRIVATE,
-      $this->team === null => Scope::ORGANIZATION,
+      $this->teams->isEmpty() => Scope::ORGANIZATION,
       default => Scope::TEAM,
     };
   }
 
-  public function getVisibilityTeam(): ?Team
+  public function getVisibilityTeams(): array
   {
-    return $this->team;
+    return $this->getTeams();
   }
 
-  /** Shares it with an organization or one of its groups, null keeps it to its owner. Unlike assignTo*(), replaces the former sharing. */
-  public function shareWith(Organization|Team|null $audience): self
+  /** Shares it with an organization, or some of its groups only; null keeps it to its owner. Unlike assignTo*(), replaces the former sharing. */
+  public function shareWith(?Organization $organization, Team ...$teams): self
   {
-    $this->organization = $audience instanceof Team ? $audience->getOrganization() : $audience;
-    $this->team = $audience instanceof Team ? $audience : null;
+    foreach ($teams as $team) {
+      if ($team->getOrganization() !== $organization) {
+        throw new \InvalidArgumentException('A collection is shared with groups of one organization.');
+      }
+    }
+    $this->organization = $organization;
+    self::replace($this->teams, $teams);
 
     return $this;
   }
@@ -141,18 +159,19 @@ class SourceGroup implements Restrictable
     $this->organization = $organization;
   }
 
+  /** Adds one of its organization's groups; the first one takes it from the rest of the organization. */
   public function assignToTeam(Team $team): void
   {
-    if ($this->team !== null && $this->team !== $team) {
-      throw new \LogicException('Cette collection de sources est déjà rattachée à un groupe.');
-    }
-
     $this->assignToOrganization($team->getOrganization());
-    $this->team = $team;
+    if (!$this->teams->contains($team)) {
+      $this->teams->add($team);
+    }
   }
 
     public function __construct()
     {
+        $this->initializeEditing();
+        $this->teams = new ArrayCollection();
         $this->sources = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
