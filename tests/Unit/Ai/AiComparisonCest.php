@@ -38,6 +38,8 @@ final class AiComparisonCest
         $I->assertStringContainsString('Markdown CommonMark', $body['system'] ?? $body['messages'][0]['content']);
         if ($provider === AiProvider::Claude) {
           $I->assertArrayHasKey('system', $body);
+          // Room for the thinking, which counts in the ceiling.
+          $I->assertSame(16000, $body['max_tokens']);
           $I->assertArrayHasKey('x-api-key', $options['normalized_headers']);
           return new MockResponse(json_encode(['content' => [['type' => 'text', 'text' => "```markdown\n## Synthèse\n```"]]], JSON_THROW_ON_ERROR));
         }

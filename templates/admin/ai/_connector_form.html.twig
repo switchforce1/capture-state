@@ -12,9 +12,21 @@
           {% endfor %}
         </select>
       </label>
-      <label class="mb-2">{{ 'ai.model'|trans }}
-        <input class="form-control" placeholder="{{ 'ai.model_placeholder'|trans }}" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
-      </label>
+      <div class="mb-2">
+        <label class="d-block">{{ 'ai.model'|trans }}
+          <input class="form-control" placeholder="{{ 'ai.model_placeholder'|trans }}" name="model" maxlength="160" required autocomplete="off" spellcheck="false" value="{{ item.model ?? '' }}">
+        </label>
+        {# One group per provider, the chosen one shown: assets/js/admin/connector-models.js. #}
+        {% set chosen = item.provider ?? (providers|first).value %}
+        {% for provider in providers %}
+          <div class="ai-models" role="group" aria-label="{{ 'ai.model_suggestions'|trans({provider: provider.label()}) }}" data-cs-models="{{ provider.value }}"{{ provider.value != chosen ? ' hidden' }}>
+            <span class="ai-models-label" aria-hidden="true">{{ 'ai.model_suggested'|trans }}</span>
+            {% for model, role in provider.suggestedModels() %}
+              <button type="button" class="ai-model" data-cs-model="{{ model }}" aria-pressed="{{ item and item.model == model ? 'true' : 'false' }}"><span class="ai-model-id">{{ model }}</span> <span class="ai-model-role">{{ ('ai.model_role.' ~ role)|trans }}</span></button>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
       <label class="mb-2">{{ 'ai.api_key'|trans }}
         {% if item %}<span class="ai-key-saved"><i class="fa fa-lock" aria-hidden="true"></i> {{ 'ai.key_saved'|trans }}</span>{% endif %}
         {# The saved key never comes back to the page: dots stand for it, and an empty field keeps it. #}

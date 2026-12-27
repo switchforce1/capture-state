@@ -57,6 +57,9 @@ final class AiComparison
   }
 
   /** @param AiUsage|null $usage records each call's tokens and enforces the schedules' ceilings; null in some tests */
+  /** Claude's ceiling for an answer and the thinking before it, which current models always do. */
+  private const int CLAUDE_MAX_TOKENS = 16000;
+
   public function __construct(private readonly HttpClientInterface $client, private readonly ?AiUsage $usage = null)
   {
   }
@@ -138,7 +141,7 @@ final class AiComparison
     $messages = [['role' => 'user', 'content' => $this->userContent($provider, $content, $files)]];
     if ($provider === AiProvider::Claude) {
       $headers = ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
-      $body = ['system' => $prompt, 'max_tokens' => 2048];
+      $body = ['system' => $prompt, 'max_tokens' => self::CLAUDE_MAX_TOKENS];
     } else {
       $headers = ['Authorization' => 'Bearer '.$key];
       array_unshift($messages, ['role' => 'system', 'content' => $prompt]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Acceptance\Admin;
 
+use App\Ai\AiProvider;
 use App\Entity\Comparison;
 use App\Entity\CaptureSchedule;
 use App\Entity\CaptureScheduleRun;
@@ -425,7 +426,12 @@ class DashboardCest
       Assert::assertSame(self::BASE_URL.$analysisPath.'?mode=captures', $member->getRequest()->getUri());
       Assert::assertSame(1, $analyses->countFor($comparison));
       Assert::assertSame('/admin/comparison/'.$comparison->getId(), $analysisPage->filter('.cs-back-link')->attr('href'));
-      Assert::assertSame('/admin/settings/ai', $this->get($member, '/admin/settings/ai/new')->filter('.cs-back-link')->attr('href'));
+      $newConnector = $this->get($member, '/admin/settings/ai/new');
+      Assert::assertSame('/admin/settings/ai', $newConnector->filter('.cs-back-link')->attr('href'));
+      // Suggested models, those of the first provider shown.
+      Assert::assertSame(['openai'], $newConnector->filter('[data-cs-models]:not([hidden])')->extract(['data-cs-models']));
+      Assert::assertSame(array_keys(AiProvider::Claude->suggestedModels()), $newConnector->filter('[data-cs-models="claude"] [data-cs-model]')->extract(['data-cs-model']));
+      Assert::assertStringContainsString('le plus performant', $newConnector->filter('[data-cs-models="openai"]')->text());
 
       $comparisonPage = $this->get($member, '/admin/comparison/'.$comparison->getId());
       // The technical comparison and the AI history fold on the detail page.

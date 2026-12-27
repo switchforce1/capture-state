@@ -486,7 +486,7 @@ Appliquez les migrations Doctrine puis définissez `AI_CONNECTOR_KEY` dans le fi
 sur toutes les instances et lors des redéploiements pour pouvoir relire les clés API et les secrets des sources chiffrés.
 
 Dans le **menu latéral → Paramètres → Connecteurs IA** (ou le menu utilisateur en haut à droite), chaque utilisateur peut enregistrer plusieurs clés nommées pour un même fournisseur et choisir la clé active à utiliser (OpenAI, Anthropic, xAI, DeepSeek et Google Gemini). Indiquez une clé API et l’identifiant
-d’un modèle accessible à ce compte. Une clé laissée vide lors d’une modification est conservée.
+d’un modèle accessible à ce compte : le formulaire suggère les modèles courants du fournisseur choisi (le plus performant, polyvalent, rapide, économique) et accepte tout autre identifiant. Une clé laissée vide lors d’une modification est conservée.
 **Tester la clé** envoie un court message au modèle enregistré, même si le connecteur est désactivé, et affiche la réponse ou la cause du refus (clé, modèle, crédit) ; le fournisseur peut facturer quelques jetons.
 Le premier connecteur actif devient le choix par défaut. Si vous désactivez le choix par défaut,
 un autre connecteur actif prend sa place.
