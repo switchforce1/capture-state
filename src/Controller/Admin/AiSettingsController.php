@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Ai\AiProvider;
+use App\Ai\ConnectorTester;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
 use App\Repository\AiConnectorRepository;
@@ -10,8 +11,10 @@ use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
@@ -19,6 +22,9 @@ use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 final class AiSettingsController extends AbstractController
 {
   use TranslatesMessages;
+
+  /** The outcome of the last test, shown once on its connector. */
+  private const string TESTED = 'ai_settings.tested';
 
   #[AdminRoute('', name: 'index', options: ['methods' => ['GET']])]
   public function index(Request $request, #[CurrentUser] User $user, AiConnectorRepository $repository): Response
@@ -36,6 +42,7 @@ final class AiSettingsController extends AbstractController
     }
     return $this->render('admin/ai/settings.html.twig', [
       'providers' => AiProvider::cases(), 'connectors' => $connectors, 'search' => $search, 'connectorId' => $mode,
+      'tested' => $request->getSession()->remove(self::TESTED),
     ]);
   }
 
@@ -78,5 +85,31 @@ final class AiSettingsController extends AbstractController
       $this->flash('warning', 'flash.connector_save_failed');
     }
     return $this->redirectToRoute('admin_ai_settings_index', ['connector' => $id ?: 'new'], status: 303);
+  }
+
+  /** Tests the saved key. The outcome stays on the page, not in a message that fades. */
+  #[AdminRoute('/{id}/test', name: 'test', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+  #[IsCsrfTokenValid('ai_settings')]
+  public function test(
+    Request $request,
+    int $id,
+    #[CurrentUser] User $user,
+    ConnectorTester $tester,
+    #[Autowire(service: 'limiter.ai_connector_test')] RateLimiterFactoryInterface $limiter,
+  ): Response {
+    if (!$limiter->create('user-'.$user->getId())->consume()->isAccepted()) {
+      $tested = ['passed' => false, 'message' => $this->trans('ai.test.limited')];
+    } else {
+      try {
+        $seconds = $tester->test($user, $id) ?? throw $this->createNotFoundException();
+        $tested = ['passed' => true, 'message' => $this->trans('ai.test.passed', ['seconds' => round($seconds, 1)])];
+      } catch (UserMessageException $error) {
+        $tested = ['passed' => false, 'message' => $this->errorMessage($error)];
+      }
+    }
+    $request->getSession()->set(self::TESTED, $tested + ['id' => $id]);
+    $search = trim($request->query->getString('q'));
+
+    return $this->redirectToRoute('admin_ai_settings_index', ($search === '' ? [] : ['q' => $search]) + ['_fragment' => 'connector-'.$id], Response::HTTP_SEE_OTHER);
   }
 }

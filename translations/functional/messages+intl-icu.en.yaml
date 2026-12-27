@@ -295,6 +295,12 @@ snapshot:
   unchanged_help: 'Same response as the previous capture of the source: its content is not stored a second time.'
 
 ai:
+  test:
+    action: 'Test the key'
+    running: 'Testing…'
+    help: '“Test the key” sends a short message to the saved model: the provider may bill a few tokens.'
+    passed: 'The key and the model work (answer in {seconds, number} s).'
+    limited: 'Too many tests in a short time. Try again in a few minutes.'
   diff_title: 'AI analysis of the differences'
   full_title: 'AI comparison of the full captures'
   confirm_title: 'Confirm sending to the AI'
@@ -1277,6 +1283,7 @@ ai_usage:
     planning: "Prepared schedules"
     journey: "Journeys"
     digest: "Digest summaries"
+    test: "Connector tests"
   field:
     schedule_limit: "Monthly AI ceiling (tokens)"
     schedule_limit_placeholder: "No ceiling"

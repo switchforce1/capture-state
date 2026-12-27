@@ -159,6 +159,21 @@
   font-weight: 600;
 }
 .ai-connector-status.is-active { color: #22815d; background: color-mix(in srgb, #30b57d 12%, var(--ai-surface)); }
+.ai-key-saved { margin-inline-start: .5rem; color: #22815d; font-size: .78rem; font-weight: 600; }
+.ea-dark-scheme .ai-key-saved { color: #4ade80; }
+.ai-key-masked::placeholder { color: var(--text-color); opacity: 1; letter-spacing: .08em; }
+.ai-key-masked:focus::placeholder { opacity: .4; }
+.ai-connector-tested { display: block; margin-top: .5rem; font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.ai-connector-tested.is-passed { color: #22815d; }
+.ai-connector-tested.is-failed { color: #dc2626; }
+.ea-dark-scheme .ai-connector-tested.is-passed { color: #4ade80; }
+.ea-dark-scheme .ai-connector-tested.is-failed { color: #f87171; }
+.ai-connector summary .btn { flex-shrink: 0; }
+.ai-connector summary .btn[aria-busy] { opacity: .7; cursor: progress; }
+@media (max-width: 575.98px) {
+  .ai-connector summary { flex-wrap: wrap; }
+  .ai-connector-heading { flex-basis: 100%; }
+}
 .ai-connector-new summary strong { color: var(--ai-accent); }
 .ai-connector-new .ai-connector-status { color: var(--ai-accent); background: color-mix(in srgb, var(--ai-accent) 9%, var(--ai-surface)); }
 .ai-connector[open] summary { border-bottom: 1px solid var(--ai-line); border-radius: 16px 16px 0 0; }
