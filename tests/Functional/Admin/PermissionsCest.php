@@ -267,7 +267,7 @@ final class PermissionsCest
     $url = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getId();
     $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
     $form['visibility'] = [$a, $b];
-    $form['editing'] = [$b, $c];
+    $form['editing'] = [$b];
     $page = $boss->submit($form);
     Assert::assertStringContainsString($this->team->getName().', '.$second->getName(), $page->filter('[data-cs-visibility="team"]')->text());
     $this->reloadGroups();
@@ -279,6 +279,7 @@ final class PermissionsCest
     // One group for another: the scope is the same, the change is saved.
     $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
     Assert::assertSame([$a, $b], $form['visibility']->getValue());
+    Assert::assertSame([$b], $form['editing']->getValue());
     $form['visibility'] = [$b, $c];
     $boss->submit($form);
     $this->reloadGroups();
@@ -288,9 +289,28 @@ final class PermissionsCest
     // A source of it narrows to groups of the collection only.
     Assert::assertSame(['inherit', $b, $c], $this->choices($boss->request('GET', self::BASE_URL.'/admin/permissions/source/'.$this->source->getId()), 'visibility'));
 
-    $token = $boss->request('GET', $url)->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
+    // Both rights offer the same; whoever edits also sees.
+    $page = $boss->request('GET', $url);
+    Assert::assertSame($this->choices($page, 'visibility'), $this->choices($page, 'editing'));
+    $token = $page->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
+    foreach ([[[$b], [$a]], [[$b, $c], ['organization:'.$this->organization->getId()]]] as [$visibility, $editing]) {
+      $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => $editing]);
+      Assert::assertSame(422, $boss->getResponse()->getStatusCode());
+      Assert::assertStringContainsString('parmi la visibilité', $page->filter('.alert-danger')->text());
+    }
+    $stored = fn (): array => [
+      $this->connection->fetchOne('SELECT editing FROM source_group WHERE id = ?', [$this->group->getId()]),
+      $this->connection->fetchFirstColumn('SELECT team_id FROM source_group_editing_team WHERE source_group_id = ?', [$this->group->getId()]),
+    ];
+    Assert::assertSame(['team', [$second->getId()]], $stored());
+    // The same choices: everyone who sees it edits, and goes on doing so when only the visibility changes.
+    $boss->request('POST', $url, ['_token' => $token, 'visibility' => [$b, $c], 'editing' => [$c, $b]]);
+    Assert::assertSame(['inherit', []], $stored());
+    $boss->request('POST', $url, ['_token' => $token, 'visibility' => [$a], 'editing' => [$b, $c]]);
+    Assert::assertSame(['inherit', []], $stored());
+
     foreach (['au moins une option' => [], 'même organisation' => ['organization:'.$this->organization->getId(), $a]] as $message => $visibility) {
-      $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => ['inherit']]);
+      $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => [$a]]);
       Assert::assertSame(422, $boss->getResponse()->getStatusCode());
       Assert::assertStringContainsString($message, $page->filter('.alert-danger')->text());
     }

@@ -1406,7 +1406,7 @@ permission:
     help: 'Un grupo incluye también al propietario del elemento y al de la organización. «Privado» excluye a todos salvo al propietario del elemento.'
   editing:
     label: 'Quién puede modificarlo'
-    help: 'Modificar, eliminar y lanzar, entre las personas que ven el elemento. Un miembro con el rol de solo lectura nunca modifica nada.'
+    help: 'Modificar, eliminar y lanzar. Las mismas opciones que la visibilidad, sin superar a las personas que ven el elemento. Un miembro con el rol de solo lectura nunca modifica nada.'
     members: 'Todas las personas con acceso, según su rol'
   choice:
     inherit: 'Heredado: {value}'
@@ -1421,5 +1421,6 @@ permission:
     unavailable: 'Esta opción no está disponible.'
     empty: 'Elija al menos una opción para cada derecho.'
     combination: 'Solo se pueden elegir juntos grupos de una misma organización.'
+    wider: 'Solo las personas que ven el elemento pueden modificarlo: elija la edición dentro de la visibilidad.'
     edit: 'Puede ver «{name}», pero no modificarlo ni lanzarlo.'
     schedule: 'El propietario de la planificación ya no tiene acceso a lo que captura o prueba.'

@@ -22,7 +22,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * The choices of the permissions page and what they change. A choice is a text: inherit, private,
  * organization:<id> or team:<id>; several groups of one organization go together, the others stand
- * alone. Only offered choices, or the current ones, are accepted.
+ * alone. Only offered choices, or the current ones, are accepted, and only people who see may edit.
  */
 final class PermissionEditor
 {
@@ -69,6 +69,13 @@ final class PermissionEditor
   /** @return array<string, array{scope: string, name: ?string, organization: ?string}> */
   public function editingChoices(User $user, Restrictable $element): array
   {
+    if ($element instanceof SourceGroup) {
+      // The same choices, plus its own once it no longer matches them.
+      return $this->visibilityChoices($user, $element)
+        + ($element->getEditing() === Scope::PRIVATE ? [Scope::PRIVATE => self::offer(Scope::PRIVATE)] : [])
+        + self::offerTeams($element->getEditingTeams());
+    }
+
     return $this->restrictions($user, $element, $element->getEditing(), $element->getEditingTeams());
   }
 
@@ -80,9 +87,13 @@ final class PermissionEditor
       : self::chosen($element->getVisibility(), $element->getVisibilityTeams());
   }
 
-  /** @return list<string> */
+  /** @return list<string> a collection edited by everyone who sees it has the choices of its visibility */
   public static function editingOf(Restrictable $element): array
   {
+    if ($element instanceof SourceGroup && $element->getEditing() === Scope::INHERIT) {
+      return self::visibilityOf($element);
+    }
+
     return self::chosen($element->getEditing(), $element->getEditingTeams());
   }
 
@@ -96,9 +107,14 @@ final class PermissionEditor
   {
     [$seenBy, $visibilityTeams] = $this->audience($visibility, $this->visibilityChoices($user, $element));
     [$editedBy, $editingTeams] = $this->audience($editing, $this->editingChoices($user, $element));
+    if ($element instanceof SourceGroup && $this->followsVisibility($element, $visibility, $editing, $seenBy)) {
+      [$editedBy, $editingTeams] = [Scope::INHERIT, []];
+    } elseif (!self::isWithin($editing, $visibility, $seenBy, $editingTeams)) {
+      throw new UserRuntimeException('permission.error.wider');
+    }
     $changed = array_values(array_filter([
       self::same($visibility, self::visibilityOf($element)) ? null : 'visibility',
-      self::same($editing, self::editingOf($element)) ? null : 'editing',
+      $editedBy === $element->getEditing() && self::same(self::chosen($editedBy, $editingTeams), self::chosen($editedBy, $element->getEditingTeams())) ? null : 'editing',
     ]));
     if ($changed === []) {
       return false;
@@ -135,6 +151,44 @@ final class PermissionEditor
     );
 
     return true;
+  }
+
+  /**
+   * Whether everyone who sees the collection edits it: the same choices, or the ones it had, left as they
+   * were while the visibility changed under them. Kept to its owner on purpose, it stays so once shared.
+   *
+   * @param list<string> $visibility
+   * @param list<string> $editing
+   */
+  private function followsVisibility(SourceGroup $element, array $visibility, array $editing, string|Organization $seenBy): bool
+  {
+    if (self::same($editing, $visibility)) {
+      return !($editing === [Scope::PRIVATE] && $element->getEditing() === Scope::PRIVATE);
+    }
+
+    return $element->getEditing() === Scope::INHERIT
+      && self::same($editing, self::editingOf($element))
+      && !self::isWithin($editing, $visibility, $seenBy, $element->getTeams());
+  }
+
+  /**
+   * Whether those who edit are among those who see.
+   *
+   * @param list<string> $editing
+   * @param list<string> $visibility
+   * @param list<Team>   $editingTeams
+   */
+  private static function isWithin(array $editing, array $visibility, string|Organization $seenBy, array $editingTeams): bool
+  {
+    if ($editing === [Scope::PRIVATE] || $editing === [Scope::INHERIT] || array_diff($editing, $visibility) === []) {
+      return true;
+    }
+    if ($editingTeams === []) {
+      return false;
+    }
+
+    // Inherited, the offered groups are already those of the collection.
+    return $seenBy === Scope::INHERIT || ($seenBy instanceof Organization && $editingTeams[0]->getOrganization() === $seenBy);
   }
 
   /**

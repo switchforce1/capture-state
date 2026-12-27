@@ -9,17 +9,16 @@
   </div>
 {% endblock %}
 {% block main %}
-  {% macro choice_label(choice, type, inherited) %}
+  {% macro choice_label(choice, inherited) %}
     {%- if choice.scope == 'inherit' -%}
-      {%- if type == 'collection' -%}{{ 'permission.editing.members'|trans }}
-      {%- else -%}{{ 'permission.choice.inherit'|trans({value: inherited.scope == 'inherit' ? 'permission.editing.members'|trans : inherited.scope == 'private' ? 'permission.scope.private'|trans : inherited.name ?? '—'}) }}{%- endif -%}
+      {{- 'permission.choice.inherit'|trans({value: inherited.scope == 'private' ? 'permission.scope.private'|trans : inherited.name ?? '—'}) -}}
     {%- elseif choice.scope == 'private' -%}{{ 'permission.scope.private'|trans }}
     {%- elseif choice.scope == 'organization' -%}{{ 'permission.choice.organization'|trans({name: choice.name}) }}
     {%- else -%}{{ choice.name }}
     {%- endif -%}
   {% endmacro %}
-  {% macro option(value, choice, selected, type, inherited) %}
-    <option value="{{ value }}" data-scope="{{ choice.scope }}"{{ value in selected ? ' selected' }}>{{ _self.choice_label(choice, type, inherited) }}</option>
+  {% macro option(value, choice, selected, inherited) %}
+    <option value="{{ value }}" data-scope="{{ choice.scope }}"{{ value in selected ? ' selected' }}>{{ _self.choice_label(choice, inherited) }}</option>
   {% endmacro %}
   {% import _self as ui %}
   <div class="cs-permission-page">
@@ -31,21 +30,21 @@
       {% if parent %}{{ 'permission.intro_inherited'|trans({parent: type == 'capture' ? 'source' : 'collection', name: type == 'capture' ? parent.label : parent.name}) }}{% else %}{{ 'permission.intro_collection'|trans }}{% endif %}
     </p>
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" data-cs-permissions>
+    <form method="post" data-cs-permissions{{ follows ? ' data-follows' }}>
       <input type="hidden" name="_token" value="{{ csrf_token('permissions_' ~ type ~ '_' ~ element.id) }}">
       <div class="cs-permission-cards">
         {% for kind, set in {
           visibility: {icon: 'fa-eye', choices: visibility_choices, selected: visibility, inherited: parent_visibility},
-          editing: {icon: 'fa-pen', choices: editing_choices, selected: editing, inherited: parent_editing},
+          editing: {icon: 'fa-pen', choices: editing_choices, selected: editing, inherited: parent_editing and parent_editing.scope == 'inherit' ? parent_visibility : parent_editing},
         } %}
           {% set organizations = set.choices|map(choice => choice.organization)|filter(name => name is not null)|reduce((names, name) => name in names ? names : names|merge([name]), []) %}
           <section class="cs-permission-card">
             <label class="cs-permission-label" for="cs-permission-{{ kind }}"><i class="fa {{ set.icon }}" aria-hidden="true"></i> {{ ('permission.' ~ kind ~ '.label')|trans }}</label>
             <select id="cs-permission-{{ kind }}" class="form-select" name="{{ kind }}[]" multiple data-ea-widget="ea-autocomplete" data-ea-i18n-no-results-found="{{ 'permission.no_result'|trans }}" data-search="{{ 'permission.search'|trans }}" data-remove="{{ 'permission.remove'|trans }}" aria-describedby="cs-permission-{{ kind }}-help">
-              {% for value, choice in set.choices|filter(choice => choice.organization is null) %}{{ ui.option(value, choice, set.selected, type, set.inherited) }}{% endfor %}
+              {% for value, choice in set.choices|filter(choice => choice.organization is null) %}{{ ui.option(value, choice, set.selected, set.inherited) }}{% endfor %}
               {% for organization in organizations %}
                 <optgroup label="{{ organization }}">
-                  {% for value, choice in set.choices|filter(choice => choice.organization == organization) %}{{ ui.option(value, choice, set.selected, type, set.inherited) }}{% endfor %}
+                  {% for value, choice in set.choices|filter(choice => choice.organization == organization) %}{{ ui.option(value, choice, set.selected, set.inherited) }}{% endfor %}
                 </optgroup>
               {% endfor %}
             </select>

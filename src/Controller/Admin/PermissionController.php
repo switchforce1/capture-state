@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Entity\SourceGroup;
 use App\Entity\User;
 use App\Permission\PermissionEditor;
 use App\Permission\Permissions;
 use App\Permission\Restrictable;
+use App\Permission\Scope;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserRuntimeException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -74,6 +76,8 @@ final class PermissionController extends AbstractController
       'editing_choices' => $this->editor->editingChoices($user, $element),
       'visibility' => $visibility,
       'editing' => $editing,
+      // A collection edited by everyone who sees it: the second list follows the first.
+      'follows' => $element instanceof SourceGroup && $element->getEditing() === Scope::INHERIT,
       'error' => $error,
     ], new Response(status: $error === null ? 200 : 422));
   }
