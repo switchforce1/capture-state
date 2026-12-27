@@ -1,5 +1,9 @@
 {% extends '@!EasyAdmin/layout.html.twig' %}
 
+{% block head_favicon %}
+  {{ include('_partials/favicon.html.twig') }}
+{% endblock head_favicon %}
+
 {# Texts for the admin scripts, read by assets/js/admin/i18n.js. A {count}
    placeholder is filled by the script. #}
 {% block configured_head_contents %}
