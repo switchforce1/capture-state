@@ -201,6 +201,17 @@
 }
 .ai-fields input::placeholder { color: var(--text-muted, #68758a); opacity: .75; }
 .ai-secret-help { font-size: .8rem; margin: .25rem 0 1.5rem; }
+.ai-models { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
+.ai-models[hidden] { display: none; }
+.ai-models-label { color: var(--text-muted, #68758a); font-size: .75rem; }
+.ai-model {
+  padding: .3rem .65rem; border: 1px solid var(--ai-line); border-radius: 999px;
+  background: var(--ai-surface); color: inherit; font-size: .75rem; line-height: 1.4; cursor: pointer;
+}
+.ai-model-id { font-weight: 600; }
+.ai-model-role { color: var(--text-muted, #68758a); }
+.ai-model:hover, .ai-model:focus-visible { border-color: var(--ai-accent); }
+.ai-model[aria-pressed="true"] { border-color: var(--ai-accent); background: color-mix(in srgb, var(--ai-accent) 10%, var(--ai-surface)); }
 .ai-options {
   display: flex;
   flex-wrap: wrap;
