@@ -35,7 +35,7 @@ use Tests\Support\FunctionalTester;
 final class PermissionsCest
 {
   private const BASE_URL = 'http://nginx';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
   /** The organization's owner; the owner of the collection and its content; a member of the group, one of no group, one reading only. */
   private const USERS = ['boss', 'author', 'inside', 'outside', 'reader'];
 

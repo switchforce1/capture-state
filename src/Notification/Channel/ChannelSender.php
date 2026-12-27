@@ -23,10 +23,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class ChannelSender
 {
-  public const string SIGNATURE_HEADER = 'X-Capture-State-Signature';
-  public const string TIMESTAMP_HEADER = 'X-Capture-State-Timestamp';
-  public const string EVENT_HEADER = 'X-Capture-State-Event';
-  public const string DELIVERY_HEADER = 'X-Capture-State-Delivery';
+  public const string SIGNATURE_HEADER = 'X-CheqGaps-Signature';
+  public const string TIMESTAMP_HEADER = 'X-CheqGaps-Timestamp';
+  public const string EVENT_HEADER = 'X-CheqGaps-Event';
+  public const string DELIVERY_HEADER = 'X-CheqGaps-Delivery';
   public const int TIMEOUT_SECONDS = 10;
   /** Discord refuses a longer message. */
   public const int DISCORD_MAX_LENGTH = 2000;
@@ -71,7 +71,7 @@ final class ChannelSender
       return;
     }
 
-    $headers = ['Content-Type' => 'application/json', 'User-Agent' => 'CaptureState-Notifier/1'];
+    $headers = ['Content-Type' => 'application/json', 'User-Agent' => 'cheqGaps-Notifier/1'];
     $body = json_encode(match ($channel['type']) {
       Channels::TYPE_SLACK => $this->slack($message),
       Channels::TYPE_TEAMS => $this->teams($message),

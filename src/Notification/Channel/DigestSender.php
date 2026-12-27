@@ -32,7 +32,7 @@ final class DigestSender
   public const int MESSAGE_LINES = 3;
 
   public const string AI_PROMPT = <<<'PROMPT'
-    You summarise the monitoring report of Capture State for its user. You receive, as JSON, the runs
+    You summarise the monitoring report of cheqGaps for its user. You receive, as JSON, the runs
     of their capture schedules over a period: schedule name, status and message. Write 3 to 6 short
     sentences of plain text, no Markdown: what went wrong, which schedules need attention, what is
     stable. Use only the data given, invent nothing, and write in the language given as "locale".

@@ -2535,6 +2535,12 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-menu-chevron { transition: transform .15s ease-in-out; }
 .cs-menu-toggle[aria-expanded="true"] .cs-menu-chevron { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .cs-menu-chevron { transition: none; } }
+/* EasyAdmin's handles that resize the menu and the content: a dot instead of a bar, still an arrow on hover. */
+.ea-layout-toggle:not(:hover, :focus-visible) .ea-layout-toggle-marker::before {
+  block-size: 6px; inline-size: 6px; border-radius: 50%;
+  inset-block-start: calc(50% - 3px); inset-inline-start: calc(50% - 3px);
+}
+.ea-layout-toggle:not(:hover, :focus-visible) .ea-layout-toggle-marker::after { opacity: 0; }
 
 /* Folders of a collection, see templates/admin/source_group/_folders.html.twig. */
 .cs-folders { display: grid; gap: .75rem; }

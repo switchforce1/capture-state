@@ -23,7 +23,7 @@ use Tests\Support\FunctionalTester;
 final class ImpersonationCest
 {
   private const string BASE_URL = 'http://nginx';
-  private const string PASSWORD = 'capture-state-test-password';
+  private const string PASSWORD = 'cheqgaps-test-password';
 
   private Kernel $kernel;
   private EntityManagerInterface $manager;

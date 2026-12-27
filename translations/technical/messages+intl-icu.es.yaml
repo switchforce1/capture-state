@@ -200,7 +200,7 @@ ai:
 
 account:
   login_title: 'Iniciar sesión'
-  login_heading: 'Iniciar sesión en Capture State'
+  login_heading: 'Iniciar sesión en cheqGaps'
   email: 'Correo electrónico'
   email_placeholder: 'nombre@ejemplo.es'
   password: 'Contraseña'
@@ -218,7 +218,7 @@ account:
   send_reset_link: 'Enviar el enlace de restablecimiento'
   back_to_login: 'Volver al inicio de sesión'
   back_home: 'Volver al inicio'
-  reset_subject: 'Restablecimiento de su contraseña de Capture State'
+  reset_subject: 'Restablecimiento de su contraseña de cheqGaps'
   reset_body: "Para elegir una nueva contraseña, abra este enlace, válido durante 30 minutos:\n\n{link}\n\nSi no ha solicitado este restablecimiento, ignore este correo."
 
 home:
@@ -256,7 +256,7 @@ js:
 
 consent:
   title: 'Gestión de cookies'
-  intro: 'Capture State no utiliza cookies publicitarias ni de medición de audiencia. Algunas cookies son necesarias para el funcionamiento del servicio; sus preferencias de visualización solo se guardan en su navegador si las acepta.'
+  intro: 'cheqGaps no utiliza cookies publicitarias ni de medición de audiencia. Algunas cookies son necesarias para el funcionamiento del servicio; sus preferencias de visualización solo se guardan en su navegador si las acepta.'
   necessary_title: 'Cookies necesarias'
   necessary_text: 'Inicio de sesión, seguridad de los formularios, idioma de la interfaz y memorización de esta elección.'
   always_on: 'Siempre activas'
@@ -287,7 +287,7 @@ contact:
   send_failed: "No se ha podido enviar el mensaje. Inténtelo más tarde."
   name_too_long: "El nombre no debe superar {max, number} caracteres."
   message_length: "El mensaje debe tener entre {min, number} y {max, number} caracteres."
-  mail_subject: "[Capture State] Mensaje de {name}"
+  mail_subject: "[cheqGaps] Mensaje de {name}"
   mail_body: "Nombre: {name}\nCorreo electrónico: {email}\n\n{message}"
 
 notification:
@@ -317,7 +317,7 @@ notification:
   pages: "Páginas de notificaciones"
 api_token:
   title: 'Tokens de acceso a la API'
-  intro: 'Un token de acceso personal permite que un programa o un asistente de IA (servidor MCP) actúe en su nombre: ve lo que usted ve en Capture State, puede lanzar capturas, comparaciones y planificaciones, y leer sus notificaciones. Nunca lee los encabezados, cookies, parámetros ni cuerpos de las peticiones de sus fuentes.'
+  intro: 'Un token de acceso personal permite que un programa o un asistente de IA (servidor MCP) actúe en su nombre: ve lo que usted ve en cheqGaps, puede lanzar capturas, comparaciones y planificaciones, y leer sus notificaciones. Nunca lee los encabezados, cookies, parámetros ni cuerpos de las peticiones de sus fuentes.'
   new: 'Nuevo token'
   name: 'Nombre'
   name_placeholder: 'Ej.: Claude Code en mi equipo'

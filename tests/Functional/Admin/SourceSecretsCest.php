@@ -22,7 +22,7 @@ use Tests\Support\FunctionalTester;
 final class SourceSecretsCest
 {
   private const BASE_URL = 'http://nginx';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
   private const COLUMNS = ['headers', 'cookies', 'query', 'body', 'options'];
 
   public function sourceSecretsAreSealedInTheDatabase(FunctionalTester $I): void

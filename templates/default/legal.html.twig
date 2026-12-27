@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ 'legal.title'|trans }} · Capture State</title>
+  <title>{{ 'legal.title'|trans }} · cheqGaps</title>
   {{ include('_partials/favicon.html.twig') }}
-  <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/home.css', 'public') }}">
 </head>
 <body>
   {% set signed_in = is_granted('ROLE_USER') %}
   <header class="site-header">
     <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
-      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>Capture State</a>
+      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>cheqGaps</a>
       <a class="button button-outline" href="{{ path(signed_in ? 'admin' : 'app_login') }}">{{ (signed_in ? 'home.my_workspace' : 'home.sign_in')|trans }}</a>
       {{ include('_partials/locale_switcher.html.twig') }}
     </nav>
@@ -100,8 +100,8 @@
             {% set rows = [
               {names: ['PHPSESSID'], kind: 'cookie', category: 'necessary', purpose: 'session_purpose', duration: 'session_duration'},
               {names: [constant('App\\EventSubscriber\\LocaleSubscriber::COOKIE')], kind: 'cookie', category: 'necessary', purpose: 'locale_purpose', duration: 'locale_duration'},
-              {names: ['capture_state_consent'], kind: 'cookie', category: 'necessary', purpose: 'consent_purpose', duration: 'consent_duration'},
-              {names: ['capture-state/theme'], kind: 'storage', category: 'preferences', purpose: 'theme_purpose', duration: 'until_removed'},
+              {names: ['cheqgaps_consent'], kind: 'cookie', category: 'necessary', purpose: 'consent_purpose', duration: 'consent_duration'},
+              {names: ['cheqgaps/theme'], kind: 'storage', category: 'preferences', purpose: 'theme_purpose', duration: 'until_removed'},
               {names: ['ea/colorScheme'], kind: 'storage', category: 'preferences', purpose: 'scheme_purpose', duration: 'until_removed'},
               {names: ['ea/sidebar/width', 'ea/content/width'], kind: 'storage', category: 'preferences', purpose: 'layout_purpose', duration: 'until_removed'},
             ] %}

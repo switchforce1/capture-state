@@ -22,7 +22,7 @@ use Tests\Support\FunctionalTester;
 final class CaptureNetworkCest
 {
   private const BASE_URL = 'http://nginx';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
 
   public function capturesNeverReachTheInternalNetwork(FunctionalTester $I): void
   {

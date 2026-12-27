@@ -21,7 +21,7 @@ final class LegalPageCest
       $I->seeElement($section);
     }
     // Every cookie and stored preference of the application is listed.
-    foreach (['PHPSESSID', 'capture_state_locale', 'capture_state_consent', 'capture-state/theme', 'ea/colorScheme', 'ea/sidebar/width', 'ea/content/width'] as $name) {
+    foreach (['PHPSESSID', 'cheqgaps_locale', 'cheqgaps_consent', 'cheqgaps/theme', 'ea/colorScheme', 'ea/sidebar/width', 'ea/content/width'] as $name) {
       $I->see($name, '#cookies table');
     }
     $I->see('22 décembre 2026', '.legal-updated');
@@ -47,7 +47,7 @@ final class LegalPageCest
       }
       $I->seeElement('#cs-cookie-consent input[name="cs-consent-preferences"]');
       $I->seeElement('.cs-cookie-settings');
-      $I->seeElement('script[src$="/js/cookie-consent.js"]');
+      $I->seeElement('script[src*="/js/cookie-consent.js?v="]');
     }
   }
 }

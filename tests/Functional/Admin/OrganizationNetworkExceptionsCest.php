@@ -25,7 +25,7 @@ use Tests\Support\FunctionalTester;
 final class OrganizationNetworkExceptionsCest
 {
   private const BASE_URL = 'http://nginx';
-  private const PASSWORD = 'capture-state-test-password';
+  private const PASSWORD = 'cheqgaps-test-password';
 
   private Kernel $kernel;
   private EntityManagerInterface $manager;

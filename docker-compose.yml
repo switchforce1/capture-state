@@ -80,7 +80,7 @@ services:
       - db
     environment:
       PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL:-admin@example.com}"
-      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:-capture-state-local}"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:-cheqgaps-local}"
     ports:
       - "127.0.0.1:${PGADMIN_HOST_PORT:-18098}:80"
     volumes:

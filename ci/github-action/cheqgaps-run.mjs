@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Runs a Capture State schedule and waits for its result, for a CI pipeline.
+// Runs a cheqGaps schedule and waits for its result, for a CI pipeline.
 //
 // As a GitHub Action (action.yml): the inputs come as INPUT_* variables; the outputs and a summary of
 // the run are written to GITHUB_OUTPUT and GITHUB_STEP_SUMMARY.
 // As a command line:
-//   CAPTURE_STATE_TOKEN=cs_… node capture-state-run.mjs --url https://capture.example.com --schedule 12 \
+//   CHEQGAPS_TOKEN=cs_… node cheqgaps-run.mjs --url https://capture.example.com --schedule 12 \
 //     [--fail-on changes|breaking|failures] [--timeout 900] [--interval 10]
 //
 // It queues the run (POST /api/v1/schedules/{id}/run), then reads it (GET /api/v1/runs/{id}) until it is done.
@@ -26,7 +26,7 @@ export const options = (argv, env) => {
   const input = (name) => env[`INPUT_${name.toUpperCase()}`] ?? '';
   const values = {
     url: input('url'),
-    token: input('token') || env.CAPTURE_STATE_TOKEN || '',
+    token: input('token') || env.CHEQGAPS_TOKEN || '',
     schedule: input('schedule-id'),
     failOn: input('fail-on') || 'changes',
     timeout: input('timeout') || '900',
@@ -49,7 +49,7 @@ export const options = (argv, env) => {
     throw new UsageError('Give the instance URL with --url (input url), such as https://capture.example.com.');
   }
   if (!values.token.trim()) {
-    throw new UsageError('Give an access token in CAPTURE_STATE_TOKEN (input token).');
+    throw new UsageError('Give an access token in CHEQGAPS_TOKEN (input token).');
   }
   if (!/^[1-9]\d*$/.test(String(values.schedule).trim())) {
     throw new UsageError('Give the schedule id with --schedule (input schedule-id).');
@@ -84,7 +84,7 @@ export const fails = (run, failOn) => {
 /** The run as a Markdown summary. */
 export const summary = (run, failed) => {
   const lines = [
-    `### ${failed ? '❌' : '✅'} Capture State: ${run.schedule?.name ?? 'schedule'} (run #${run.id})`,
+    `### ${failed ? '❌' : '✅'} cheqGaps: ${run.schedule?.name ?? 'schedule'} (run #${run.id})`,
     '',
     `| Status | Outcome | Changed comparisons | Breaking changes | Failed checks |`,
     `| --- | --- | --- | --- | --- |`,
@@ -102,7 +102,7 @@ export const summary = (run, failed) => {
     }
   }
   if (run.url) {
-    lines.push('', `[Open the run in Capture State](${run.url})`);
+    lines.push('', `[Open the run in cheqGaps](${run.url})`);
   }
 
   return `${lines.join('\n')}\n`;
@@ -134,7 +134,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
   const call = async (method, path) => {
     const response = await doFetch(`${config.url}/api/v1${path}`, {
       method,
-      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json', 'User-Agent': 'capture-state-ci' },
+      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json', 'User-Agent': 'cheqgaps-ci' },
     });
     const body = await response.json().catch(() => null);
 
@@ -161,7 +161,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
     return EXIT_ERROR;
   }
   let run = started.body.data.run;
-  io.log(`Capture State: run #${run.id} of "${run.schedule?.name ?? config.schedule}" queued, ${run.url ?? ''}`.trim());
+  io.log(`cheqGaps: run #${run.id} of "${run.schedule?.name ?? config.schedule}" queued, ${run.url ?? ''}`.trim());
   output('run-id', run.id);
   output('url', run.url);
 
@@ -194,7 +194,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
     run = response.body.data;
     if (run.status !== status) {
       status = run.status;
-      io.log(`Capture State: run #${run.id} ${status}`);
+      io.log(`cheqGaps: run #${run.id} ${status}`);
     }
   }
 
@@ -208,7 +208,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
   io.log(text);
   if (failed) {
     const reason = run.outcome === 'failed' ? `the run ended ${run.status}` : `${run.changed_comparisons ?? 0} comparison(s) changed, ${run.breaking_changes ?? 0} breaking change(s)`;
-    io.log(env.GITHUB_ACTIONS === 'true' ? `::error title=Capture State::${reason}` : `Failed: ${reason}`);
+    io.log(env.GITHUB_ACTIONS === 'true' ? `::error title=cheqGaps::${reason}` : `Failed: ${reason}`);
 
     return EXIT_FAILED;
   }

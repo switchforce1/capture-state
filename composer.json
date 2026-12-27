@@ -1,6 +1,6 @@
 {
-    "name": "switchforce1/capture-state",
-    "description": "switchforce1/capture-state help to capture and compare data.",
+    "name": "tech-check-tools/cheqgaps-web",
+    "description": "cheqGaps helps to capture and compare data.",
     "type": "project",
     "license": "proprietary",
     "require": {

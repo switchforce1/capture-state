@@ -22,7 +22,7 @@ use Tests\Support\FunctionalTester;
 /** The collections and members of a group as two lists: filters, sorting, paging, and actions that come back to them. */
 final class TeamListsCest
 {
-  private const string PASSWORD = 'capture-state-test-password';
+  private const string PASSWORD = 'cheqgaps-test-password';
 
   public function membersAreFilteredSortedAndPaged(FunctionalTester $I): void
   {

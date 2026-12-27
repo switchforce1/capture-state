@@ -36,7 +36,7 @@ final class CaptureRetentionCest
     $connection = $manager->getConnection();
     $marker = 'retention-form-'.bin2hex(random_bytes(6));
     $user = new User("$marker@example.test");
-    $user->setPassword(password_hash('capture-state-test-password', PASSWORD_BCRYPT, ['cost' => 4]));
+    $user->setPassword(password_hash('cheqgaps-test-password', PASSWORD_BCRYPT, ['cost' => 4]));
     $group = (new SourceGroup())->setName($marker);
     $group->setOwner($user);
     $manager->persist($user);
@@ -46,7 +46,7 @@ final class CaptureRetentionCest
     try {
       $client = new HttpBrowser(HttpClient::create());
       $client->request('GET', 'http://nginx/login');
-      $client->submitForm('Se connecter', ['_username' => $user->getUserIdentifier(), '_password' => 'capture-state-test-password']);
+      $client->submitForm('Se connecter', ['_username' => $user->getUserIdentifier(), '_password' => 'cheqgaps-test-password']);
       $detail = $client->request('GET', 'http://nginx/admin/source-group/'.$group->getId());
       Assert::assertStringContainsString('Illimitée', $detail->text());
 

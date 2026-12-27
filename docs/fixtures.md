@@ -10,7 +10,7 @@ Une fois les services démarrés, les dépendances installées et les migrations
 make fixtures
 ```
 
-Connectez-vous ensuite sur <http://localhost:8099/login> avec `demo@example.com` et le mot de passe `capture-state-demo`.
+Connectez-vous ensuite sur <http://localhost:8099/login> avec `demo@example.com` et le mot de passe `cheqgaps-demo`.
 
 - Si le compte existe déjà, la commande s’arrête avec un message et rien n’est modifié ni ajouté.
 - `make fixtures` lance `hautelook:fixtures:load --append --no-bundles`. **Sans `--append`, cette commande vide d’abord la base.**

@@ -1,4 +1,4 @@
-# Functional texts: the business vocabulary of Capture State (sources, collections,
+# Functional texts: the business vocabulary of cheqGaps (sources, collections,
 # captures, comparisons, organizations, AI analyses, guide, home page pitch).
 # Buttons and other interface mechanics belong to the technical/ catalog of the
 # same language; both load into the same "messages" domain.
@@ -348,7 +348,7 @@ guide:
   source_5: 'Para una API JSON, una insignia <strong>Cambio incompatible</strong> señala un campo eliminado o un tipo cambiado, que puede romper un cliente; <strong>Cambios compatibles</strong> indica solo adiciones y valores distintos.'
   ai_title: 'Usar la IA en una comparación'
   ai_1: 'Configure un conector activo en el menú, sección <strong>Ajustes</strong>, en <a href="{url}">Conectores de IA</a>.'
-  ai_2: 'En la ficha de la comparación, use <strong>Comparar con una IA</strong> para enviar las dos capturas completas, o <strong>Analizar los resultados de la comparación</strong> para enviar las diferencias calculadas por Capture State. En este segundo modo, las capturas idénticas se señalan sin llamar al proveedor.'
+  ai_2: 'En la ficha de la comparación, use <strong>Comparar con una IA</strong> para enviar las dos capturas completas, o <strong>Analizar los resultados de la comparación</strong> para enviar las diferencias calculadas por cheqGaps. En este segundo modo, las capturas idénticas se señalan sin llamar al proveedor.'
   ai_3: 'Elija el conector y haga clic en <strong>Iniciar el análisis</strong>. Desplácese por las instrucciones y los datos en la ventana. El botón <strong>Enviar y analizar</strong> permanece visible bajo la vista previa. Los datos enviados están limitados a 64 000 bytes por análisis y la llamada puede ser facturada por el proveedor. El análisis se redacta en el idioma de la interfaz.'
   ai_4: 'Cada análisis se añade automáticamente al historial de la comparación, con su fecha, autor, modo y modelo. Encuéntrelos bajo el formulario y en la ficha de la comparación; son visibles para todos los que tienen acceso a la comparación, y cada uno puede eliminar los suyos.'
   group_title: 'Capturar y comparar una colección'
@@ -368,7 +368,7 @@ guide:
   mcp_security: 'Trate el token como una contraseña y revóquelo si ha podido quedar expuesto. Los encabezados, cookies, parámetros y cuerpos de las peticiones de sus fuentes nunca se envían al asistente. Las capturas, comparaciones y ejecuciones que lanza están limitadas a 30 cada 10 minutos.'
 
 home:
-  title: 'Capture State · Siga los cambios de sus API'
+  title: 'cheqGaps · Siga los cambios de sus API'
   hero: 'Vea qué cambia<br>en sus <em>respuestas de API.</em>'
   hero_text: 'Capture sus respuestas JSON, HTML o XML y compare dos versiones para detectar los campos añadidos, eliminados o modificados.'
   example: 'Ejemplo de comparación'
@@ -395,7 +395,7 @@ legal:
   link: 'Aviso legal'
   title: 'Aviso legal y condiciones de uso'
   updated: 'Última actualización: {date, date, long}'
-  intro: 'Esta página reúne la información legal del servicio Capture State, sus condiciones de uso, cómo se tratan sus datos personales y las cookies utilizadas. El uso del servicio implica la aceptación de estas condiciones.'
+  intro: 'Esta página reúne la información legal del servicio cheqGaps, sus condiciones de uso, cómo se tratan sus datos personales y las cookies utilizadas. El uso del servicio implica la aceptación de estas condiciones.'
   contents: 'Índice'
   missing: 'A completar por el operador'
   publisher:
@@ -410,7 +410,7 @@ legal:
     address: 'Dirección'
   service:
     title: 'Objeto del servicio'
-    text: 'Capture State permite registrar fuentes (endpoints HTTP que devuelven JSON, HTML o XML), capturar sus respuestas en un momento dado, comparar dos capturas y, si así lo decide, hacer analizar una comparación por un proveedor de inteligencia artificial con su propia clave API. El servicio está reservado a usuarios con cuenta.'
+    text: 'cheqGaps permite registrar fuentes (endpoints HTTP que devuelven JSON, HTML o XML), capturar sus respuestas en un momento dado, comparar dos capturas y, si así lo decide, hacer analizar una comparación por un proveedor de inteligencia artificial con su propia clave API. El servicio está reservado a usuarios con cuenta.'
   terms:
     title: 'Condiciones de uso'
     access: '<strong>Acceso.</strong> Las cuentas se crean por invitación del operador o, si la instancia lo ofrece, con una cuenta de Google. Se compromete a facilitar un correo electrónico exacto y a mantener su contraseña en secreto; toda acción realizada desde su cuenta se considera hecha por usted.'
@@ -444,7 +444,7 @@ legal:
     necessary: 'Necesaria'
     category: 'Categoría'
     title: 'Cookies y almacenamiento local'
-    intro: 'Capture State no utiliza cookies publicitarias, de medición de audiencia ni de seguimiento, y ningún servicio de terceros instala rastreadores. Las cookies necesarias para el servicio o que recuerdan el idioma elegido están exentas de consentimiento (artículo 82 de la ley francesa de protección de datos, Directiva sobre la privacidad electrónica). Las preferencias de visualización guardadas en el navegador solo se conservan si las acepta en la ventana de gestión de cookies que aparece en su primera visita.'
+    intro: 'cheqGaps no utiliza cookies publicitarias, de medición de audiencia ni de seguimiento, y ningún servicio de terceros instala rastreadores. Las cookies necesarias para el servicio o que recuerdan el idioma elegido están exentas de consentimiento (artículo 82 de la ley francesa de protección de datos, Directiva sobre la privacidad electrónica). Las preferencias de visualización guardadas en el navegador solo se conservan si las acepta en la ventana de gestión de cookies que aparece en su primera visita.'
     name: 'Nombre'
     purpose: 'Finalidad'
     duration: 'Duración'
@@ -1008,18 +1008,18 @@ channel:
     delivery: 'envío rechazado ({details})'
     private_network: 'la dirección «{host}» pertenece a la red interna'
   message:
-    run_subject: 'Capture State · {name}: {status}'
-    open: 'Abrir en Capture State'
-    test_subject: 'Capture State · Mensaje de prueba'
-    test_text: 'El canal «{name}» recibe correctamente las notificaciones de Capture State.'
+    run_subject: 'cheqGaps · {name}: {status}'
+    open: 'Abrir en cheqGaps'
+    test_subject: 'cheqGaps · Mensaje de prueba'
+    test_text: 'El canal «{name}» recibe correctamente las notificaciones de cheqGaps.'
   summary:
     period: 'Ejecuciones del {since} al {until}:'
     synthesis: 'Síntesis de la IA:'
     no_problem: 'Ningún problema en el periodo.'
     problems: '{count, plural, one {# ejecución que revisar:} other {# ejecuciones que revisar:}}'
     more: '{count, plural, one {y # más.} other {y # más.}}'
-    subject_daily: 'Capture State · Resumen del día: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
-    subject_weekly: 'Capture State · Resumen de la semana: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
+    subject_daily: 'cheqGaps · Resumen del día: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
+    subject_weekly: 'cheqGaps · Resumen de la semana: {runs, plural, one {# ejecución} other {# ejecuciones}}, {problems, plural, =0 {ningún problema} one {# problema} other {# problemas}}'
 
 comparison_rules:
   none: 'Ninguna regla'

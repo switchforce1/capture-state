@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final class LocaleSubscriber implements EventSubscriberInterface
 {
-  public const string COOKIE = 'capture_state_locale';
+  public const string COOKIE = 'cheqgaps_locale';
   private const string CHOSEN = '_cs_chosen_locale';
 
   public static function getSubscribedEvents(): array

@@ -171,9 +171,8 @@ html[data-cs-theme] .ea-sidebar-footer {
   background: transparent;
 }
 
-/* Active menu item: a short rounded accent bar, centred on the start edge of
-   its row. A drawn element rather than an inset shadow, which the rounded
-   corners of the item bent and which ran along a whole open submenu. */
+/* Active menu item: an accent dot just past each end of its row, clear of the
+   icon and of the longest labels. */
 html[data-cs-theme] .ea-sidebar-item.is-active {
   font-weight: 600;
 }
@@ -181,16 +180,23 @@ html[data-cs-theme] .ea-sidebar-item.is-active {
 html[data-cs-theme] .ea-sidebar-item.is-active:not(.is-expanded)::before {
   content: "";
   position: absolute;
-  inset-block: 0.55rem;
-  inset-inline-start: 0.3rem;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--ea-primary);
+  inset-block-start: calc(50% - 2.5px);
+  inset-inline: -7px;
+  height: 5px;
+  background:
+    radial-gradient(circle closest-side, var(--ea-primary) 85%, transparent) left / 5px 5px no-repeat,
+    radial-gradient(circle closest-side, var(--ea-primary) 85%, transparent) right / 5px 5px no-repeat;
+  pointer-events: none;
   animation: cs-menu-marker 0.2s ease-out;
 }
 
+/* In the compact menu the row is wider than its icon tile. */
+html[data-cs-theme] body.ea-sidebar-width-compact .ea-sidebar-item.is-active:not(.is-expanded)::before {
+  inset-inline: 0.2rem;
+}
+
 @keyframes cs-menu-marker {
-  from { transform: scaleY(0.3); opacity: 0; }
+  from { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

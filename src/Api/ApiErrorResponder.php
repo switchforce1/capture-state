@@ -50,7 +50,7 @@ final class ApiErrorResponder
   public function unauthorized(): JsonResponse
   {
     $response = $this->respond(401, 'unauthorized', $this->translator->trans('api.error.unauthorized'));
-    $response->headers->set('WWW-Authenticate', 'Bearer realm="Capture State"');
+    $response->headers->set('WWW-Authenticate', 'Bearer realm="cheqGaps"');
 
     return $response;
   }

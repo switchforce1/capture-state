@@ -65,11 +65,11 @@ final class ChannelSenderCest
     $request = $this->requests[0];
     $headers = $this->headers($request['options']['headers']);
     $body = $request['options']['body'];
-    $I->assertSame('1797681600', $headers['x-capture-state-timestamp']);
-    $I->assertSame('schedule_run.finished', $headers['x-capture-state-event']);
-    $I->assertSame('d1', $headers['x-capture-state-delivery']);
+    $I->assertSame('1797681600', $headers['x-cheqgaps-timestamp']);
+    $I->assertSame('schedule_run.finished', $headers['x-cheqgaps-event']);
+    $I->assertSame('d1', $headers['x-cheqgaps-delivery']);
     // What a receiver computes with the secret it was shown.
-    $I->assertSame('sha256='.hash_hmac('sha256', '1797681600.'.$body, $secret), $headers['x-capture-state-signature']);
+    $I->assertSame('sha256='.hash_hmac('sha256', '1797681600.'.$body, $secret), $headers['x-cheqgaps-signature']);
     $I->assertSame(['event' => 'schedule_run.finished', 'id' => 'd1', 'data' => ['run' => ['status' => 'failed']]], json_decode($body, true));
     $I->assertStringStartsWith('whsec_', $secret);
     $I->assertNotSame($secret, ChannelSender::newSecret());
@@ -145,7 +145,7 @@ final class ChannelSenderCest
       $mailer,
       $this->vault,
       new MockClock('2026-12-19 12:00:00 UTC'),
-      'no-reply@capture-state.test',
+      'no-reply@cheqgaps.test',
     );
   }
 

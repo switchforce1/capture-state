@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EXIT_ERROR, EXIT_FAILED, EXIT_PASSED, fails, main } from './capture-state-run.mjs';
+import { EXIT_ERROR, EXIT_FAILED, EXIT_PASSED, fails, main } from './cheqgaps-run.mjs';
 
 const run = (fields) => ({ id: 7, schedule: { id: 12, name: 'Recette' }, status: 'success', outcome: 'passed', done: true, changed_comparisons: 0, breaking_changes: 0, failed_checks: 0, url: 'https://cs.test/admin/capture-schedule/12#run-7', ...fields });
 
@@ -23,7 +23,7 @@ const io = (fetch) => {
   return { lines, io: { log: (line) => lines.push(line), fetch, sleep: async () => {} } };
 };
 const ARGS = ['--url', 'https://cs.test/', '--schedule', '12'];
-const ENV = { CAPTURE_STATE_TOKEN: 'cs_secret' };
+const ENV = { CHEQGAPS_TOKEN: 'cs_secret' };
 
 test('passes when the run passes, after following it', async () => {
   const { fetch, calls } = api([
@@ -40,7 +40,7 @@ test('passes when the run passes, after following it', async () => {
     'GET https://cs.test/api/v1/runs/7',
   ]);
   assert.equal(calls[0][2], 'Bearer cs_secret');
-  assert.ok(out.lines.some((line) => line.includes('✅ Capture State: Recette (run #7)')));
+  assert.ok(out.lines.some((line) => line.includes('✅ cheqGaps: Recette (run #7)')));
 });
 
 test('fails on failed checks, with their details', async () => {
@@ -69,9 +69,9 @@ test('writes the outputs and the summary of a GitHub job, and masks the token', 
   const out = io(api([{ status: 200, body: { data: run({ outcome: 'changed', changed_comparisons: 1 }) } }]).fetch);
   assert.equal(await main([], env, out.io), EXIT_FAILED);
   assert.equal(out.lines[0], '::add-mask::cs_secret');
-  assert.ok(out.lines.some((line) => line.startsWith('::error title=Capture State::1 comparison(s) changed')));
+  assert.ok(out.lines.some((line) => line.startsWith('::error title=cheqGaps::1 comparison(s) changed')));
   assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'run-id=7\nurl=https://cs.test/admin/capture-schedule/12#run-7\nstatus=success\noutcome=changed\n');
-  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^### ❌ Capture State: Recette \(run #7\)/);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^### ❌ cheqGaps: Recette \(run #7\)/);
 });
 
 test('cannot run or follow: exit code 2', async () => {

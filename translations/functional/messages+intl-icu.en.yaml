@@ -1,4 +1,4 @@
-# Functional texts: the business vocabulary of Capture State (sources, collections,
+# Functional texts: the business vocabulary of cheqGaps (sources, collections,
 # captures, comparisons, organizations, AI analyses, guide, home page pitch).
 # Buttons and other interface mechanics belong to the technical/ catalog of the
 # same language; both load into the same "messages" domain.
@@ -348,7 +348,7 @@ guide:
   source_5: 'For a JSON API, a <strong>Breaking change</strong> badge points out a field removed or a type changed, which may break a client; <strong>Compatible changes</strong> means only additions and different values.'
   ai_title: 'Use AI on a comparison'
   ai_1: 'Set up an active connector in the menu, <strong>Settings</strong> section, under <a href="{url}">AI connectors</a>.'
-  ai_2: 'On the comparison page, use <strong>Compare with AI</strong> to send both full captures, or <strong>Analyze the comparison results</strong> to send the differences computed by Capture State. In this second mode, identical captures are reported without calling the provider.'
+  ai_2: 'On the comparison page, use <strong>Compare with AI</strong> to send both full captures, or <strong>Analyze the comparison results</strong> to send the differences computed by cheqGaps. In this second mode, identical captures are reported without calling the provider.'
   ai_3: 'Choose the connector and click <strong>Start the analysis</strong>. Scroll through the instructions and data in the dialog. The <strong>Send and analyze</strong> button stays visible below the preview. The data sent is limited to 64,000 bytes per analysis and the call may be billed by the provider. The analysis is written in the interface language.'
   ai_4: 'Each analysis is automatically added to the comparison history, with its date, author, mode and model. Find them below the form and on the comparison page; they are visible to everyone with access to the comparison, and each person can delete their own.'
   group_title: 'Capture and compare a collection'
@@ -368,7 +368,7 @@ guide:
   mcp_security: 'Treat the token like a password and revoke it if it may have been exposed. The headers, cookies, parameters and bodies of your sources’ requests are never sent to the assistant. The captures, comparisons and runs it starts are limited to 30 per 10 minutes.'
 
 home:
-  title: 'Capture State · Track changes in your APIs'
+  title: 'cheqGaps · Track changes in your APIs'
   hero: 'See what changes<br>in your <em>API responses.</em>'
   hero_text: 'Capture your JSON, HTML or XML responses and compare two versions to spot added, removed or modified fields.'
   example: 'Comparison example'
@@ -395,7 +395,7 @@ legal:
   link: 'Legal notice'
   title: 'Legal notice and terms of use'
   updated: 'Last updated: {date, date, long}'
-  intro: 'This page gathers the legal information about the Capture State service, its terms of use, how your personal data is processed and the cookies in use. Using the service means you accept these terms.'
+  intro: 'This page gathers the legal information about the cheqGaps service, its terms of use, how your personal data is processed and the cookies in use. Using the service means you accept these terms.'
   contents: 'Contents'
   missing: 'To be completed by the operator'
   publisher:
@@ -410,7 +410,7 @@ legal:
     address: 'Address'
   service:
     title: 'Purpose of the service'
-    text: 'Capture State lets you register sources (HTTP endpoints returning JSON, HTML or XML), capture their responses at a given time, compare two captures and, if you choose to, have a comparison analysed by an artificial intelligence provider using your own API key. The service is restricted to users with an account.'
+    text: 'cheqGaps lets you register sources (HTTP endpoints returning JSON, HTML or XML), capture their responses at a given time, compare two captures and, if you choose to, have a comparison analysed by an artificial intelligence provider using your own API key. The service is restricted to users with an account.'
   terms:
     title: 'Terms of use'
     access: '<strong>Access.</strong> Accounts are created on invitation by the operator or, if the instance offers it, with a Google account. You agree to provide an accurate email address and to keep your password confidential; any action taken from your account is deemed to be yours.'
@@ -444,7 +444,7 @@ legal:
     necessary: 'Necessary'
     category: 'Category'
     title: 'Cookies and local storage'
-    intro: 'Capture State uses no advertising, audience measurement or tracking cookies, and no third-party service sets trackers. Cookies needed for the service or remembering the chosen language are exempt from consent (article 82 of the French Data Protection Act, ePrivacy Directive). Display preferences stored in the browser are kept only if you accept them in the cookie settings dialog shown on your first visit.'
+    intro: 'cheqGaps uses no advertising, audience measurement or tracking cookies, and no third-party service sets trackers. Cookies needed for the service or remembering the chosen language are exempt from consent (article 82 of the French Data Protection Act, ePrivacy Directive). Display preferences stored in the browser are kept only if you accept them in the cookie settings dialog shown on your first visit.'
     name: 'Name'
     purpose: 'Purpose'
     duration: 'Duration'
@@ -1008,18 +1008,18 @@ channel:
     delivery: 'delivery refused ({details})'
     private_network: 'the address “{host}” belongs to the internal network'
   message:
-    run_subject: 'Capture State · {name}: {status}'
-    open: 'Open in Capture State'
-    test_subject: 'Capture State · Test message'
-    test_text: 'The channel “{name}” receives the notifications of Capture State.'
+    run_subject: 'cheqGaps · {name}: {status}'
+    open: 'Open in cheqGaps'
+    test_subject: 'cheqGaps · Test message'
+    test_text: 'The channel “{name}” receives the notifications of cheqGaps.'
   summary:
     period: 'Runs from {since} to {until}:'
     synthesis: 'AI synthesis:'
     no_problem: 'No problem over the period.'
     problems: '{count, plural, one {# run to look at:} other {# runs to look at:}}'
     more: '{count, plural, one {and # more.} other {and # more.}}'
-    subject_daily: 'Capture State · Daily digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
-    subject_weekly: 'Capture State · Weekly digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
+    subject_daily: 'cheqGaps · Daily digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
+    subject_weekly: 'cheqGaps · Weekly digest: {runs, plural, one {# run} other {# runs}}, {problems, plural, =0 {no problem} one {# problem} other {# problems}}'
 
 comparison_rules:
   none: 'No rule'

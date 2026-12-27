@@ -97,7 +97,7 @@ final class AiSchedulePlanner
     JSON;
 
   public const PROMPT = <<<'PROMPT'
-    Tu prépares une planification de captures pour Capture State à partir d’une demande en langage naturel. Elle ne sera enregistrée qu’après la relecture de l’utilisateur.
+    Tu prépares une planification de captures pour cheqGaps à partir d’une demande en langage naturel. Elle ne sera enregistrée qu’après la relecture de l’utilisateur.
     Le message donne la demande, la date et le fuseau de l’utilisateur, puis ce qu’il peut choisir : ses sources (id, nom, méthode, URL, type, collection), ses collections (id, nom), ses environnements (id, nom) et ses canaux de notification (id, nom, type).
 
     Réponds uniquement par un objet JSON, sans texte autour ni bloc de code, avec exactement ces champs :

@@ -50,7 +50,7 @@ final class DemoFixturesCest
       $manager->clear();
       $user = $manager->getRepository(User::class)->findOneBy(['email' => $email]);
       Assert::assertNotNull($user);
-      Assert::assertTrue(password_verify('capture-state-demo', $user->getPassword()));
+      Assert::assertTrue(password_verify('cheqgaps-demo', $user->getPassword()));
       Assert::assertFalse($user->isAdministrator());
       Assert::assertTrue($manager->getRepository(User::class)->findOneBy(['email' => 'admin@example.com'])?->isAdministrator());
       $organizations = $manager->getRepository(Organization::class)->findBy(['owner' => $user]);
@@ -61,7 +61,7 @@ final class DemoFixturesCest
         $loaded[$team->getName()] = $team->getMembers()->map(static fn (User $member): string => $member->getUserIdentifier())->getValues();
         sort($loaded[$team->getName()]);
         foreach ($team->getMembers() as $member) {
-          Assert::assertTrue(password_verify('capture-state-demo', $member->getPassword()));
+          Assert::assertTrue(password_verify('cheqgaps-demo', $member->getPassword()));
         }
       }
       Assert::assertSame($members, $loaded);

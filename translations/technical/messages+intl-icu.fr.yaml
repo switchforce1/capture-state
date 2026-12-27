@@ -200,7 +200,7 @@ ai:
 
 account:
   login_title: 'Connexion'
-  login_heading: 'Connexion à Capture State'
+  login_heading: 'Connexion à cheqGaps'
   email: 'Adresse e-mail'
   email_placeholder: 'nom@exemple.fr'
   password: 'Mot de passe'
@@ -218,7 +218,7 @@ account:
   send_reset_link: 'Envoyer le lien de réinitialisation'
   back_to_login: 'Retour à la connexion'
   back_home: 'Retour à l’accueil'
-  reset_subject: 'Réinitialisation de votre mot de passe Capture State'
+  reset_subject: 'Réinitialisation de votre mot de passe cheqGaps'
   reset_body: "Pour choisir un nouveau mot de passe, ouvrez ce lien valable 30 minutes :\n\n{link}\n\nSi vous n’avez pas demandé cette réinitialisation, ignorez cet e-mail."
 
 home:
@@ -256,7 +256,7 @@ js:
 
 consent:
   title: 'Gestion des cookies'
-  intro: 'Capture State n’utilise aucun cookie publicitaire ni de mesure d’audience. Certains cookies sont nécessaires au fonctionnement du service ; vos préférences d’affichage ne sont conservées dans votre navigateur que si vous les acceptez.'
+  intro: 'cheqGaps n’utilise aucun cookie publicitaire ni de mesure d’audience. Certains cookies sont nécessaires au fonctionnement du service ; vos préférences d’affichage ne sont conservées dans votre navigateur que si vous les acceptez.'
   necessary_title: 'Cookies nécessaires'
   necessary_text: 'Connexion, sécurité des formulaires, langue de l’interface et mémorisation de ce choix.'
   always_on: 'Toujours actifs'
@@ -287,7 +287,7 @@ contact:
   send_failed: "Le message n’a pas pu être envoyé. Réessayez plus tard."
   name_too_long: "Le nom ne doit pas dépasser {max, number} caractères."
   message_length: "Le message doit contenir entre {min, number} et {max, number} caractères."
-  mail_subject: "[Capture State] Message de {name}"
+  mail_subject: "[cheqGaps] Message de {name}"
   mail_body: "Nom : {name}\nAdresse e-mail : {email}\n\n{message}"
 
 notification:
@@ -317,7 +317,7 @@ notification:
   pages: "Pages de notifications"
 api_token:
   title: 'Jetons d’accès API'
-  intro: 'Un jeton d’accès personnel permet à un programme ou à un assistant IA (serveur MCP) d’agir en votre nom : il voit ce que vous voyez dans Capture State, peut lancer des captures, des comparaisons et des planifications, et lire vos notifications. Il ne lit jamais les en-têtes, cookies, paramètres ni corps des requêtes de vos sources.'
+  intro: 'Un jeton d’accès personnel permet à un programme ou à un assistant IA (serveur MCP) d’agir en votre nom : il voit ce que vous voyez dans cheqGaps, peut lancer des captures, des comparaisons et des planifications, et lire vos notifications. Il ne lit jamais les en-têtes, cookies, paramètres ni corps des requêtes de vos sources.'
   new: 'Nouveau jeton'
   name: 'Nom'
   name_placeholder: 'Ex. : Claude Code sur mon poste'
