@@ -144,7 +144,6 @@ flash:
   member_removed: 'Miembro retirado.'
   owner_has_access: 'El propietario de la organización ya tiene acceso a sus grupos.'
   collection_in_other_organization: 'Esta colección de fuentes ya está vinculada a otra organización.'
-  collection_in_other_team: 'Esta colección de fuentes ya está vinculada a otro grupo.'
   collection_attached: 'Colección de fuentes vinculada.'
   source_duplicated: 'Fuente «{name}» duplicada.'
   snapshot_created: 'Captura creada.'
@@ -1396,6 +1395,10 @@ permission:
   intro_inherited: 'Por defecto, las mismas personas que para {parent, select, source {la fuente} other {la colección}} «{name}». Puede restringir estos derechos, no ampliarlos.'
   owner: 'Propietario: {owner}.'
   save: 'Guardar'
+  search: 'Buscar un grupo o una opción'
+  no_result: 'Sin resultados'
+  remove: 'Quitar'
+  several: 'Puede elegir varios grupos.'
   scope:
     private: 'Privado (solo el propietario)'
   visibility:
@@ -1407,7 +1410,6 @@ permission:
     members: 'Todas las personas con acceso, según su rol'
   choice:
     inherit: 'Heredado: {value}'
-    team: 'Grupo: {name}'
     organization: 'Organización: {name}'
   note:
     collection: 'Hacer privada una colección compartida la retira a sus miembros, y las planificaciones que crearon en ella fallan.'
@@ -1417,5 +1419,7 @@ permission:
     unchanged: 'Ningún cambio.'
   error:
     unavailable: 'Esta opción no está disponible.'
+    empty: 'Elija al menos una opción para cada derecho.'
+    combination: 'Solo se pueden elegir juntos grupos de una misma organización.'
     edit: 'Puede ver «{name}», pero no modificarlo ni lanzarlo.'
     schedule: 'El propietario de la planificación ya no tiene acceso a lo que captura o prueba.'

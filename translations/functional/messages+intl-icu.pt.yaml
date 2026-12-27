@@ -144,7 +144,6 @@ flash:
   member_removed: 'Membro removido.'
   owner_has_access: 'O proprietário da organização já tem acesso aos seus grupos.'
   collection_in_other_organization: 'Esta coleção de fontes já está associada a outra organização.'
-  collection_in_other_team: 'Esta coleção de fontes já está associada a outro grupo.'
   collection_attached: 'Coleção de fontes associada.'
   source_duplicated: 'Fonte «{name}» duplicada.'
   snapshot_created: 'Captura criada.'
@@ -1396,6 +1395,10 @@ permission:
   intro_inherited: 'Por predefinição, as mesmas pessoas que para {parent, select, source {a fonte} other {a coleção}} «{name}». Pode restringir estes direitos, não alargá-los.'
   owner: 'Proprietário: {owner}.'
   save: 'Guardar'
+  search: 'Pesquisar um grupo ou uma opção'
+  no_result: 'Sem resultados'
+  remove: 'Remover'
+  several: 'Pode escolher vários grupos.'
   scope:
     private: 'Privado (só o proprietário)'
   visibility:
@@ -1407,7 +1410,6 @@ permission:
     members: 'Todas as pessoas com acesso, conforme a sua função'
   choice:
     inherit: 'Herdado: {value}'
-    team: 'Grupo: {name}'
     organization: 'Organização: {name}'
   note:
     collection: 'Tornar privada uma coleção partilhada retira-a aos seus membros, e os agendamentos que nela criaram falham.'
@@ -1417,5 +1419,7 @@ permission:
     unchanged: 'Nenhuma alteração.'
   error:
     unavailable: 'Esta opção não está disponível.'
+    empty: 'Escolha pelo menos uma opção para cada direito.'
+    combination: 'Só podem ser escolhidos em conjunto grupos da mesma organização.'
     edit: 'Pode ver «{name}», mas não modificá-lo nem iniciá-lo.'
     schedule: 'O proprietário do agendamento já não tem acesso ao que este captura ou testa.'

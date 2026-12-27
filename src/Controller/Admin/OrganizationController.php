@@ -178,16 +178,13 @@ final class OrganizationController extends AbstractController
         $this->flash('warning', 'flash.collection_in_other_organization');
         return;
       }
-      if ($team !== null && $sourceGroup->getTeam() !== null && $sourceGroup->getTeam() !== $team) {
-        $this->flash('warning', 'flash.collection_in_other_team');
-        return;
-      }
 
       if ($team === null) {
         $sourceGroup->assignToOrganization($organization);
       } else {
         $sourceGroup->assignToTeam($team);
       }
+      $this->audit->record(AuditLog::PERMISSIONS_CHANGED, 'collection', $sourceGroup->getId(), $sourceGroup->getName(), $organization, ['permissions' => ['visibility']]);
       $this->flash('success', 'flash.collection_attached');
     });
 

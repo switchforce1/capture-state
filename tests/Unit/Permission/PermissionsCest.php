@@ -44,11 +44,11 @@ final class PermissionsCest
   {
     [$source] = $this->sharedSource();
     $snapshot = (new Snapshot())->setSource($source);
-    $I->assertSame(['scope' => 'organization', 'name' => 'Acme', 'inherited' => true], Permissions::visibility($snapshot));
-    $I->assertSame(['scope' => 'organization', 'name' => 'Acme', 'inherited' => false], Permissions::visibility($source->getSourceGroup()));
+    $I->assertSame(['scope' => 'organization', 'name' => 'Acme', 'inherited' => true, 'names' => ['Acme']], Permissions::visibility($snapshot));
+    $I->assertSame(['scope' => 'organization', 'name' => 'Acme', 'inherited' => false, 'names' => ['Acme']], Permissions::visibility($source->getSourceGroup()));
     $source->restrictVisibility(Scope::PRIVATE);
-    $I->assertSame(['scope' => 'private', 'name' => 'author@example.test', 'inherited' => true], Permissions::visibility($snapshot));
-    $I->assertSame(['scope' => 'inherit', 'name' => null, 'inherited' => true], Permissions::editing($snapshot));
+    $I->assertSame(['scope' => 'private', 'name' => 'author@example.test', 'inherited' => true, 'names' => ['author@example.test']], Permissions::visibility($snapshot));
+    $I->assertSame(['scope' => 'inherit', 'name' => null, 'inherited' => true, 'names' => []], Permissions::editing($snapshot));
   }
 
   /** Its secrets go with it. */

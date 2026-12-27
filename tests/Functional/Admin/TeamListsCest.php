@@ -117,8 +117,8 @@ final class TeamListsCest
     } finally {
       $ids = array_map(static fn (User $user): int => (int) $user->getId(), array_values($users));
       $connection->executeStatement('DELETE FROM audit_log WHERE actor_id IN (?)', [$ids], [ArrayParameterType::INTEGER]);
-      $connection->executeStatement('DELETE FROM source WHERE source_group_id IN (SELECT id FROM source_group WHERE team_id = ?)', [$team->getId()]);
-      $connection->delete('source_group', ['team_id' => $team->getId()]);
+      $connection->executeStatement('DELETE FROM source WHERE source_group_id IN (SELECT source_group_id FROM source_group_team WHERE team_id = ?)', [$team->getId()]);
+      $connection->executeStatement('DELETE FROM source_group WHERE id IN (SELECT source_group_id FROM source_group_team WHERE team_id = ?)', [$team->getId()]);
       $connection->delete('team', ['id' => $team->getId()]);
       $connection->delete('organization', ['id' => $organization->getId()]);
       $connection->executeStatement('DELETE FROM app_user WHERE id IN (?)', [$ids], [ArrayParameterType::INTEGER]);

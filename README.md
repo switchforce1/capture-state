@@ -137,21 +137,21 @@ Utilisez `--base-url` si l’instance se trouve à une autre adresse que `http:/
 
 Connectez-vous sur [Capture State](http://localhost:8099/login). Dans **Sécurité → Organisations**, vous pouvez ajouter un utilisateur à plusieurs organisations, directement ou via leurs groupes. Chaque groupe relève d’une seule organisation.
 
-Une collection de sources peut rester privée, être rattachée directement à une organisation, ou être rattachée à un groupe de cette organisation. Les ressources rattachées uniquement à l’organisation sont partagées avec ses membres. Les ressources rattachées à un groupe sont partagées avec les membres de ce groupe et le propriétaire de l’organisation. Le propriétaire de la collection conserve son accès.
+Une collection de sources peut rester privée, être rattachée directement à une organisation, ou être rattachée à un ou plusieurs groupes de cette organisation. Les ressources rattachées uniquement à l’organisation sont partagées avec ses membres. Les ressources rattachées à des groupes sont partagées avec les membres de ces groupes et le propriétaire de l’organisation. Le propriétaire de la collection conserve son accès.
 
 ### Visibilité et droit d’édition
 
 **Visibilité et édition**, dans les actions d’une collection de sources, d’une source, d’une capture ou d’un scénario, règle qui la voit et qui la modifie.
 
-- **Visibilité d’une collection** : privée (son propriétaire uniquement), une organisation, ou un groupe.
+- **Visibilité d’une collection** : privée (son propriétaire uniquement), une organisation, ou un ou plusieurs de ses groupes.
 - **Héritage** : une source et un scénario héritent de leur collection, une capture de sa source. Par défaut, rien ne change donc pour les éléments existants. Un parcours, un dossier, une comparaison ou une planification suit ce qu’il utilise ; une collection de captures suit sa collection.
-- **Restriction** : un élément peut réduire ce qu’il hérite, à un groupe (quand la collection est partagée avec toute l’organisation) ou à son propriétaire, jamais l’élargir. Un scénario demande aussi l’accès à la source de chaque étape.
-- **Édition** : mêmes portées et même héritage, parmi les personnes qui voient l’élément. « Éditer » comprend modifier, supprimer et lancer (capture, test, exécution). Le rôle **Lecture seule** ne modifie jamais rien, même dans le groupe choisi. L’API et le MCP répondent 403 `read_only`.
+- **Restriction** : un élément peut réduire ce qu’il hérite, à un ou plusieurs groupes (parmi ceux de la collection, ou tous si elle est partagée avec toute l’organisation) ou à son propriétaire, jamais l’élargir. Un scénario demande aussi l’accès à la source de chaque étape.
+- **Édition** : mêmes portées et même héritage, parmi les personnes qui voient l’élément. « Éditer » comprend modifier, supprimer et lancer (capture, test, exécution). Le rôle **Lecture seule** ne modifie jamais rien, même dans un groupe choisi. L’API et le MCP répondent 403 `read_only`.
 - **Groupe** : ses membres, le propriétaire de l’élément et celui de l’organisation. **Privé** : le propriétaire de l’élément seulement ; un élément sans propriétaire (créé avant cette fonction) est à celui de sa collection.
-- **Qui change ces droits** : le propriétaire de l’élément, celui de sa collection, et les administrateurs de l’organisation. Seul le propriétaire d’un élément peut le rendre privé. Chaque changement est dans le journal d’audit.
+- **Qui change ces droits** : le propriétaire de l’élément, celui de sa collection, et les administrateurs de l’organisation. Seul le propriétaire d’un élément peut le rendre privé. Une organisation à la fois, et un ou plusieurs de ses groupes : le propriétaire de l’organisation peut choisir tous ses groupes ; un administrateur, tous pour ses propres éléments et les siens pour les autres ; les autres personnes ne se voient proposer ni organisation ni groupe, en dehors du choix en place. Chaque changement est dans le journal d’audit.
 - **Planifications** : celle d’une collection ne capture pas une source que certains de ses membres ne voient pas (planifiez-la à part) ; une planification dont le propriétaire ne voit plus la cible échoue avec un message.
 
-L’API et le MCP renvoient ces droits (`permissions`) sans permettre de les changer. Migration `Version20270115100000` ; redémarrez ensuite les workers.
+L’API et le MCP renvoient ces droits (`permissions`) sans permettre de les changer. Migrations `Version20270115100000` et `Version20270116100000` ; redémarrez ensuite les workers.
 
 Les nouvelles collections de sources sont privées jusqu’à leur rattachement. Pour récupérer les données créées avant l’ajout des comptes, attribuez-les explicitement au compte chargé de les gérer.
 

@@ -9,6 +9,7 @@ use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -17,8 +18,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * roles) or admin (also manages members, groups and roles, and reads the audit log). A member holds a
  * role in the organization (organization_member.role) and in each of its groups (team_member.role).
  *
- * The role on a collection is the highest of those that let the user see it: its group's for a collection
- * shared with a group, the organization's and those of all its groups for one shared with the whole
+ * The role on a collection is the highest of those that let the user see it: the highest of its groups' for a
+ * collection shared with groups, the organization's and those of all its groups for one shared with the whole
  * organization; an organization admin keeps that role in the groups they belong to. The owner of the
  * collection and the owner of the organization have every right. Visibility itself stays with the
  * capture_access filter: a role only takes rights away.
@@ -50,7 +51,7 @@ final class OrganizationRoles implements ResetInterface
       return self::OWNER;
     }
 
-    return $this->forScope($user, $group->getOrganization(), $group->getTeam());
+    return $this->forScope($user, $group->getOrganization(), ...$group->getTeams());
   }
 
   public function forEnvironment(User $user, Environment $environment): ?string
@@ -59,7 +60,7 @@ final class OrganizationRoles implements ResetInterface
       return self::OWNER;
     }
 
-    return $this->forScope($user, $environment->getOrganization(), $environment->getTeam());
+    return $this->forScope($user, $environment->getOrganization(), ...array_filter([$environment->getTeam()]));
   }
 
   /** Whether the user may change what the collection holds and run its captures. */
@@ -74,7 +75,8 @@ final class OrganizationRoles implements ResetInterface
     return $organization->getOwner() === $user || $this->direct($user, $organization) === self::ADMIN;
   }
 
-  public function forScope(User $user, ?Organization $organization, ?Team $team): ?string
+  /** @param Team ...$teams the groups of the organization it is shared with, none for all of it */
+  public function forScope(User $user, ?Organization $organization, Team ...$teams): ?string
   {
     if ($organization === null) {
       return null;
@@ -82,14 +84,16 @@ final class OrganizationRoles implements ResetInterface
     if ($organization->getOwner() === $user) {
       return self::OWNER;
     }
-    $key = $user->getId().':'.$organization->getId().':'.($team?->getId() ?? '-');
+    $ids = array_map(static fn (Team $team): ?int => $team->getId(), array_values($teams));
+    sort($ids);
+    $key = $user->getId().':'.$organization->getId().':'.implode(',', $ids);
     if (array_key_exists($key, $this->cache)) {
       return $this->cache[$key];
     }
     $direct = $this->direct($user, $organization);
-    if ($team !== null) {
-      $role = $this->db->fetchOne('SELECT role FROM team_member WHERE team_id = ? AND user_id = ?', [$team->getId(), $user->getId()]);
-      $roles = $role === false ? [] : [$role, ...($direct === self::ADMIN ? [self::ADMIN] : [])];
+    if ($ids !== []) {
+      $roles = $this->db->fetchFirstColumn('SELECT role FROM team_member WHERE team_id IN (?) AND user_id = ?', [$ids, $user->getId()], [ArrayParameterType::INTEGER]);
+      $roles = $roles === [] ? [] : [...$roles, ...($direct === self::ADMIN ? [self::ADMIN] : [])];
     } else {
       $roles = $this->db->fetchFirstColumn(
         'SELECT m.role FROM team_member m JOIN team t ON t.id = m.team_id WHERE t.organization_id = ? AND m.user_id = ?',

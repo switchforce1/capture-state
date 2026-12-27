@@ -56,6 +56,14 @@ final class CaptureAccessFilter extends SQLFilter
 
   private function sourceGroupAccess(string $alias): string
   {
+    $shared = "SELECT access_shared.team_id FROM source_group_team access_shared WHERE access_shared.source_group_id = $alias.id";
+
+    return $this->sharedAccess($alias, "access_member.team_id IN ($shared)", "NOT EXISTS ($shared)");
+  }
+
+  /** Its owner, the organization's, and the members of its groups or, without any, of the whole organization. */
+  private function sharedAccess(string $alias, string $inTeams, string $withoutTeam): string
+  {
     $userId = $this->getParameter('user_id');
 
     return "$alias.owner_id = $userId OR EXISTS (
@@ -63,8 +71,8 @@ final class CaptureAccessFilter extends SQLFilter
       WHERE access_org.id = $alias.organization_id AND (
         access_org.owner_id = $userId OR EXISTS (
           SELECT 1 FROM team_member access_member
-          WHERE access_member.team_id = $alias.team_id AND access_member.user_id = $userId
-        ) OR ($alias.team_id IS NULL AND (
+          WHERE $inTeams AND access_member.user_id = $userId
+        ) OR ($withoutTeam AND (
           EXISTS (
             SELECT 1 FROM organization_member access_org_member
             WHERE access_org_member.organization_id = access_org.id AND access_org_member.user_id = $userId
@@ -86,7 +94,7 @@ final class CaptureAccessFilter extends SQLFilter
     $stepSource = 'COALESCE(access_step.source_id, access_step_journey.source_id)';
 
     return $this->accessibleGroup("$alias.source_group_id")
-      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id")
+      .' AND '.$this->restriction($alias, 'scenario', "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id")
       ." AND NOT EXISTS (SELECT 1 FROM scenario_step access_step"
       .' LEFT JOIN web_journey access_step_journey ON access_step_journey.id = access_step.journey_id'
       ." WHERE access_step.scenario_id = $alias.id AND $stepSource IS NOT NULL AND NOT "
@@ -107,7 +115,7 @@ final class CaptureAccessFilter extends SQLFilter
    */
   private function environmentAccess(string $alias): string
   {
-    return '('.$this->sourceGroupAccess($alias)
+    return '('.$this->sharedAccess($alias, "access_member.team_id = $alias.team_id", "$alias.team_id IS NULL")
       ." OR EXISTS (SELECT 1 FROM source_group env_group WHERE env_group.default_environment_id = $alias.id AND ".$this->sourceGroupAccess('env_group').')'
       ." OR EXISTS (SELECT 1 FROM source_group_snapshot env_group_snapshot WHERE env_group_snapshot.environment_id = $alias.id AND ".$this->accessibleGroup('env_group_snapshot.source_group_id').')'
       ." OR EXISTS (SELECT 1 FROM snapshot env_snapshot WHERE env_snapshot.environment_id = $alias.id AND ".$this->accessibleSource('env_snapshot.source_id').')'
@@ -124,21 +132,21 @@ final class CaptureAccessFilter extends SQLFilter
   private function sourceAccess(string $alias): string
   {
     return $this->accessibleGroup("$alias.source_group_id")
-      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id");
+      .' AND '.$this->restriction($alias, 'source', "SELECT access_owned.owner_id FROM source_group access_owned WHERE access_owned.id = $alias.source_group_id");
   }
 
   /**
-   * What a source, a capture or a scenario adds to what it inherits: nothing, one group (with the owner of
+   * What a source, a capture or a scenario adds to what it inherits: nothing, some groups (with the owner of
    * its organization) or its owner, who is its collection's ($collectionOwner) when it has none. In step
    * with App\Permission\Permissions::passes().
    */
-  private function restriction(string $alias, string $collectionOwner): string
+  private function restriction(string $alias, string $table, string $collectionOwner): string
   {
     $userId = $this->getParameter('user_id');
 
     return "($alias.visibility = 'inherit' OR COALESCE($alias.owner_id, ($collectionOwner)) = $userId OR ($alias.visibility = 'team' AND EXISTS (
       SELECT 1 FROM team access_scope JOIN organization access_scope_org ON access_scope_org.id = access_scope.organization_id
-      WHERE access_scope.id = $alias.visibility_team_id AND (access_scope_org.owner_id = $userId OR EXISTS (
+      WHERE access_scope.id IN (SELECT access_scope_link.team_id FROM {$table}_visibility_team access_scope_link WHERE access_scope_link.{$table}_id = $alias.id) AND (access_scope_org.owner_id = $userId OR EXISTS (
         SELECT 1 FROM team_member access_scope_member WHERE access_scope_member.team_id = access_scope.id AND access_scope_member.user_id = $userId
       ))
     )))";
@@ -153,7 +161,7 @@ final class CaptureAccessFilter extends SQLFilter
   private function snapshotAccess(string $alias): string
   {
     return $this->accessibleSource("$alias.source_id")
-      .' AND '.$this->restriction($alias, "SELECT access_owned.owner_id FROM source_group access_owned JOIN source access_owned_source ON access_owned_source.source_group_id = access_owned.id WHERE access_owned_source.id = $alias.source_id")
+      .' AND '.$this->restriction($alias, 'snapshot', "SELECT access_owned.owner_id FROM source_group access_owned JOIN source access_owned_source ON access_owned_source.source_group_id = access_owned.id WHERE access_owned_source.id = $alias.source_id")
       ." AND ($alias.source_group_snapshot_id IS NULL OR "
       .$this->accessibleGroupSnapshot("$alias.source_group_snapshot_id").')';
   }

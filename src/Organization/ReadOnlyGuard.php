@@ -20,7 +20,7 @@ use Doctrine\ORM\Events;
 final class ReadOnlyGuard
 {
   /** What App\Permission\PermissionEditor changes, by who may, even without the edit right. */
-  private const array PERMISSIONS = ['visibility', 'visibilityTeam', 'editing', 'editingTeam', 'organization', 'team'];
+  private const array PERMISSIONS = ['visibility', 'editing', 'organization'];
 
   public function __construct(private readonly CollectionAccess $access)
   {

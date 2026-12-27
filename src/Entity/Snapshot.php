@@ -9,6 +9,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity(repositoryClass: SnapshotRepository::class)]
+#[ORM\AssociationOverrides([
+  new ORM\AssociationOverride(name: 'visibilityTeams', joinTable: new ORM\JoinTable(name: 'snapshot_visibility_team'), joinColumns: [new ORM\JoinColumn(name: 'snapshot_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+  new ORM\AssociationOverride(name: 'editingTeams', joinTable: new ORM\JoinTable(name: 'snapshot_editing_team'), joinColumns: [new ORM\JoinColumn(name: 'snapshot_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
+])]
 class Snapshot implements Restrictable
 {
     use HasPermissions;
@@ -127,6 +131,7 @@ class Snapshot implements Restrictable
 
     public function __construct()
     {
+        $this->initializePermissions();
         $this->uuid = Uuid::v4()->toRfc4122();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();

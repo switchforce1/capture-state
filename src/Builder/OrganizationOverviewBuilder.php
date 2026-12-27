@@ -49,11 +49,13 @@ final class OrganizationOverviewBuilder
     $organizationSources = [];
     $sourcesByTeam = [];
     foreach ($organization->getSourceGroups() as $sourceGroup) {
-      $team = $sourceGroup->getTeam();
-      if ($team === null) {
+      if ($sourceGroup->getTeams() === []) {
         $organizationSources[] = $sourceGroup;
-      } elseif (in_array($team, $teams, true)) {
-        $sourcesByTeam[$team->getId()][] = $sourceGroup;
+      }
+      foreach ($sourceGroup->getTeams() as $team) {
+        if (in_array($team, $teams, true)) {
+          $sourcesByTeam[$team->getId()][] = $sourceGroup;
+        }
       }
     }
 
@@ -70,7 +72,7 @@ final class OrganizationOverviewBuilder
     return [
       'can_manage' => $canManage,
       'is_owner' => $isOwner,
-      'my_role' => $this->roles?->forScope($user, $organization, null),
+      'my_role' => $this->roles?->forScope($user, $organization),
       'member_roles' => $this->roles?->organizationRoles($organization) ?? [],
       'team_roles' => $teamRoles,
       'teams' => $teams,

@@ -34,6 +34,7 @@ final class ApiNormalizer
       'description' => $group->getDescription(),
       'owner' => $group->getOwner()?->getUserIdentifier(),
       'organization' => $group->getOrganizationName(),
+      // The names together; one by one in permissions.visibility.names.
       'team' => $group->getTeamName(),
       // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
       'permissions' => ['visibility' => Permissions::visibility($group), 'editing' => Permissions::editing($group)],

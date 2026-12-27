@@ -27,8 +27,8 @@ final class SourceFactory
 
         // A copy, secrets included, is never seen by more people than the source.
         $duplicate
-            ->restrictVisibility($source->getVisibility(), $source->getVisibilityTeam())
-            ->restrictEditing($source->getEditing(), $source->getEditingTeam());
+            ->restrictVisibility($source->getVisibility(), ...$source->getVisibilityTeams())
+            ->restrictEditing($source->getEditing(), ...$source->getEditingTeams());
         $duplicate->setFolder($source->getFolder());
 
         foreach ($source->getTags() as $tag) {
