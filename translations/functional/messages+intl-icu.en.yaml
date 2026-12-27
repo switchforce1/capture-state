@@ -1431,3 +1431,16 @@ permission:
     wider: 'Only people who see the item can edit it: choose the edit right within the visibility.'
     edit: 'You can see “{name}”, but not edit or run it.'
     schedule: 'The owner of the schedule no longer has access to what it captures or tests.'
+tag:
+  visibility: "Visibility"
+  choose: "Choose who can use the tag"
+  everyone: "All users"
+  private: "Only you"
+  organization: "{organization} · whole organization"
+  team: "{organization} · group {team}"
+  elsewhere: "Not shared with you"
+  created_by: "Created by"
+  administrator: "Application administrator"
+  help: "The whole organization or one group. Its members can use and change the tag, unless you administer the organization: only its administrators then change it."
+  help_administrator: "All users, or one organization. Only application administrators can change this tag."
+  help_creator: "Only the person who created the tag chooses who can use it."

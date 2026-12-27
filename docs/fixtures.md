@@ -29,7 +29,7 @@ Le mot de passe est public : rien de tout cela ne doit être accessible en produ
 | Emplacement | Rôle |
 | --- | --- |
 | `fixtures/data/01_accounts.yaml` | Compte, organisation, groupes |
-| `fixtures/data/02_sources.yaml` | Environnement, collection de sources, dossier, étiquette, sources |
+| `fixtures/data/02_sources.yaml` | Environnement, collection de sources, dossier, tags, sources |
 | `fixtures/data/03_captures.yaml` | Captures et comparaisons |
 | `fixtures/data/04_schedules.yaml` | Planification |
 | `fixtures/responses/` | Réponses capturées, nommées dans `rawData` |
@@ -49,7 +49,10 @@ Le mot de passe est public : rien de tout cela ne doit être accessible en produ
 | Collection de sources | Démo | Utilise l’environnement Démo par défaut |
 | Collection de sources | Partagée | Visible par toute l’organisation MyCompany |
 | Dossier | API | Range les deux sources JSON |
-| Étiquette | démo | Portée par les sources |
+| Tag | démo | Au compte de démonstration seulement ; porté par les sources |
+| Tag | référence | Créé par l’administrateur de l’application : utilisable par tous |
+| Tag | mycompany | Créé par le propriétaire de MyCompany : utilisable par toute l’organisation |
+| Tag | développement | Créé par `developer1@example.com` : utilisable et modifiable par le groupe Developers |
 | Source JSON | Utilisateur | `{{baseUrl}}/users/1` |
 | Source JSON | Tâche | `{{baseUrl}}/todos/1` |
 | Source JSON | Articles | Dans Partagée : `{{baseUrl}}/posts/1`, droits hérités |

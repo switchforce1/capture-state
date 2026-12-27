@@ -29,6 +29,22 @@ App\Entity\Tag:
   tag_demo:
     label: 'démo'
     owner: '@user_demo'
+  # One for each way of sharing a tag: App\Tag\TagAccess.
+  tag_everyone:
+    label: 'référence'
+    owner: '@user_administrator'
+    __calls:
+      - shareWith: [null, 'administrator']
+  tag_organization:
+    label: 'mycompany'
+    owner: '@user_demo'
+    __calls:
+      - shareWith: ['@organization_mycompany', 'organization_admin']
+  tag_team:
+    label: 'développement'
+    owner: '@user_developer_1'
+    __calls:
+      - shareWith: ['@team_developers', 'member']
 
 App\Entity\Source:
   source (template):

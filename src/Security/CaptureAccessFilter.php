@@ -47,7 +47,9 @@ final class CaptureAccessFilter extends SQLFilter
         .' AND '.$this->accessibleSnapshot("$alias.snapshot2_id"),
       SourceGroupComparison::class => $this->accessibleGroupSnapshot("$alias.source_group_snapshot1_id")
         .' AND '.$this->accessibleGroupSnapshot("$alias.source_group_snapshot2_id"),
-      Tag::class => "$alias.owner_id = ".$this->getParameter('user_id')
+      // Those the user may use, see App\Tag\TagAccess, and those of the sources they see.
+      Tag::class => $this->sharedAccess($alias, "access_member.team_id = $alias.team_id", "$alias.team_id IS NULL")
+        ." OR ($alias.origin = 'administrator' AND $alias.organization_id IS NULL)"
         ." OR EXISTS (SELECT 1 FROM source_tag access_tag WHERE access_tag.tag_id = $alias.id AND "
         .$this->accessibleSource('access_tag.source_id').')',
       default => '',

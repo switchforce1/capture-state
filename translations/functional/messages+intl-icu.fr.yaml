@@ -1431,3 +1431,16 @@ permission:
     wider: 'Seules des personnes qui voient l’élément peuvent le modifier : choisissez l’édition parmi la visibilité.'
     edit: 'Vous pouvez voir « {name} », mais pas le modifier ni le lancer.'
     schedule: 'Le propriétaire de la planification n’a plus accès à ce qu’elle capture ou teste.'
+tag:
+  visibility: "Visibilité"
+  choose: "Choisir qui peut utiliser le tag"
+  everyone: "Tous les utilisateurs"
+  private: "Vous uniquement"
+  organization: "{organization} · toute l’organisation"
+  team: "{organization} · groupe {team}"
+  elsewhere: "Non partagé avec vous"
+  created_by: "Créé par"
+  administrator: "Administrateur de l’application"
+  help: "Toute l’organisation ou un groupe. Ses membres peuvent utiliser le tag et le modifier, sauf si vous administrez l’organisation : seuls ses administrateurs le modifient alors."
+  help_administrator: "Tous les utilisateurs, ou une organisation. Seuls les administrateurs de l’application peuvent modifier ce tag."
+  help_creator: "Seule la personne qui a créé le tag choisit qui peut l’utiliser."

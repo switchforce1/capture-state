@@ -1431,3 +1431,16 @@ permission:
     wider: 'Só as pessoas que veem o elemento o podem modificar: escolha a edição dentro da visibilidade.'
     edit: 'Pode ver «{name}», mas não modificá-lo nem iniciá-lo.'
     schedule: 'O proprietário do agendamento já não tem acesso ao que este captura ou testa.'
+tag:
+  visibility: "Visibilidade"
+  choose: "Escolha quem pode usar a etiqueta"
+  everyone: "Todos os utilizadores"
+  private: "Apenas você"
+  organization: "{organization} · toda a organização"
+  team: "{organization} · grupo {team}"
+  elsewhere: "Não partilhada consigo"
+  created_by: "Criada por"
+  administrator: "Administrador da aplicação"
+  help: "Toda a organização ou um grupo. Os seus membros podem usar e alterar a etiqueta, exceto se administrar a organização: nesse caso só os administradores a alteram."
+  help_administrator: "Todos os utilizadores ou uma organização. Só os administradores da aplicação podem alterar esta etiqueta."
+  help_creator: "Só a pessoa que criou a etiqueta escolhe quem a pode usar."

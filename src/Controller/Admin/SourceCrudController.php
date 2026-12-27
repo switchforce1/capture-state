@@ -2,6 +2,8 @@
 
 namespace App\Controller\Admin;
 
+use App\Entity\Tag;
+use App\Entity\User;
 use App\Organization\CollectionAccess;
 use App\Builder\SnapshotBuilder;
 use App\Check\JsonSchemaChecker;
@@ -9,6 +11,7 @@ use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
 use App\Entity\SourceType;
+use App\Repository\TagRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
@@ -301,17 +304,11 @@ class SourceCrudController extends AbstractCrudController
         $owner = $this->getUser();
         yield DateTimeField::new('updatedAt', 'field.updated_at')->onlyOnIndex();
         yield AssociationField::new('tags', 'field.tags')
-            ->setQueryBuilder(static function (QueryBuilder $query) use ($owner, $source): QueryBuilder {
-                $alias = $query->getRootAliases()[0];
-                $query->andWhere($source instanceof Source && $source->getId() !== null
-                    ? "$alias.owner = :owner OR :source MEMBER OF $alias.sources"
-                    : "$alias.owner = :owner");
-                $query->setParameter('owner', $owner);
-                if ($source instanceof Source && $source->getId() !== null) {
-                    $query->setParameter('source', $source);
-                }
+            ->setQueryBuilder(function (QueryBuilder $query) use ($owner, $source): QueryBuilder {
+                $tags = $this->container->get('doctrine')->getRepository(Tag::class);
+                \assert($tags instanceof TagRepository && $owner instanceof User);
 
-                return $query;
+                return $tags->offeredTo($query, $owner, $source instanceof Source ? $source : null);
             });
         yield FormField::addFieldset('field.request_parameters', 'fa fa-sliders')
             ->collapsible()
