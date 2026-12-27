@@ -1,0 +1,19 @@
+{# Who sees the element, then who edits it when that is restricted; "inherited" when its parent decides. #}
+{% set element = entity.instance %}
+{% if element %}
+  {% set visibility = cs_visibility(element) %}
+  {% set editing = cs_editing(element) %}
+  <span class="cs-permissions">
+    <span>
+      {{ include('admin/permission/_scope.html.twig', {permission: visibility, kind: 'visibility'}, with_context: false) }}
+      {% if visibility.inherited %}<span class="small text-body-secondary">{{ 'permission.inherited'|trans }}</span>{% endif %}
+    </span>
+    {% if editing.scope != 'inherit' or ea().crud.currentPage == 'detail' %}
+      <span>
+        <span class="small">{{ 'permission.editing_short'|trans }}</span>
+        {{ include('admin/permission/_scope.html.twig', {permission: editing, kind: 'editing'}, with_context: false) }}
+        {% if editing.inherited %}<span class="small text-body-secondary">{{ 'permission.inherited'|trans }}</span>{% endif %}
+      </span>
+    {% endif %}
+  </span>
+{% endif %}

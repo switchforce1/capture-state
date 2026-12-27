@@ -39,11 +39,12 @@
             {% for entry in entries %}
               <tr data-cs-audit-action="{{ entry.action }}">
                 <td><time datetime="{{ entry.created_at|date('c') }}">{{ entry.created_at|format_datetime('short', 'short') }}</time></td>
-                <td>{{ entry.actor_email ?? '—' }}</td>
+                <td>{{ entry.actor_email ?? '—' }}{% if entry.impersonator_email %} <span class="d-block small text-body-secondary" data-cs-impersonator>{{ 'audit.impersonator'|trans({administrator: entry.impersonator_email}) }}</span>{% endif %}</td>
                 <td>{{ ('audit.actions.' ~ entry.action)|trans }}</td>
                 <td>{{ entry.subject_label ?? '—' }}{% if entry.subject_id %} <span class="text-body-secondary">#{{ entry.subject_id }}</span>{% endif %}</td>
                 <td class="small">
                   {% if entry.changes.fields is defined %}{{ 'audit.fields'|trans({fields: entry.changes.fields|join(', ')}) }}{% endif %}
+                  {% if entry.changes.permissions is defined %}{{ entry.changes.permissions|map(kind => ('permission.' ~ kind ~ '.label')|trans)|join(' · ') }}{% endif %}
                   {% if entry.changes.role is defined %}{{ ('organization.role.' ~ entry.changes.role)|trans }}{% endif %}
                   {% if entry.changes.team is defined and entry.changes.team %} · {{ entry.changes.team }}{% endif %}
                   {% if entry.changes.days is defined %}{{ 'api_token.days'|trans({days: entry.changes.days}) }}{% endif %}

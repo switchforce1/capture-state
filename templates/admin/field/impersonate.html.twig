@@ -1,0 +1,10 @@
+{# Signs in as the user of the row, see App\Security\AccountVoter. #}
+{% if is_granted(constant('App\\Security\\AccountVoter::IMPERSONATE'), entity.instance) %}
+  {% set form = impersonation_form(entity.instance.userIdentifier, path('admin')) %}
+  <form method="post" action="{{ form.action }}" class="m-0">
+    {% for name, value in form.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <button type="submit" class="btn btn-sm btn-secondary"><i class="fa fa-user-secret" aria-hidden="true"></i> {{ 'impersonation.start'|trans }}<span class="visually-hidden"> {{ entity.instance.userIdentifier }}</span></button>
+  </form>
+{% else %}
+  <span class="text-body-secondary">—</span>
+{% endif %}

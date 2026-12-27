@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Audit\AuditLog;
+use App\Builder\OrganizationOverviewBuilder;
+use App\Builder\TeamListBuilder;
 use App\Entity\Organization;
 use App\Entity\SourceGroup;
 use App\Entity\Team;
@@ -55,6 +57,30 @@ final class OrganizationController extends AbstractController
     }
 
     return $this->redirectToOrganization($organization);
+  }
+
+  /** A group, its members and collections: for those who manage its organization and for its members. */
+  #[AdminRoute('/teams/{id}', name: 'team_detail', options: ['methods' => ['GET']])]
+  public function team(int $id, Request $request, #[CurrentUser] User $user, OrganizationOverviewBuilder $overviewBuilder, TeamListBuilder $lists): Response
+  {
+    $team = $this->entityManager->getRepository(Team::class)->find($id) ?? throw $this->createNotFoundException();
+    $organization = $team->getOrganization();
+    $overview = $overviewBuilder->build($organization, $user);
+    if (!in_array($team, $overview['teams'], true)) {
+      throw $this->createNotFoundException();
+    }
+
+    return $this->render('admin/organization/team.html.twig', [
+      'team' => $team,
+      'organization' => $organization,
+      'can_manage' => $overview['can_manage'],
+      'collection_count' => count($overview['sources_by_team'][$id] ?? []),
+      'members' => $lists->members($team, $request->query->all()),
+      'collections' => $lists->collections($team, $request->query->all()),
+      // Each list keeps the criteria of the other in its links.
+      'list_params' => ['id' => $id] + TeamListBuilder::criteria($request->query->all()),
+      'attachable' => [...$overview['unassigned'], ...$overview['organization_sources']],
+    ]);
   }
 
   #[AdminRoute('/teams/{id}/membership', name: 'membership', options: ['methods' => ['POST']])]
@@ -119,7 +145,7 @@ final class OrganizationController extends AbstractController
       }
     });
 
-    return $this->redirectToOrganization($target instanceof Team ? $target->getOrganization() : $target);
+    return $target instanceof Team ? $this->redirectToTeam($target, $request) : $this->redirectToOrganization($target);
   }
 
   #[AdminRoute('/teams/{id}/sources', name: 'attach', options: ['methods' => ['POST']])]
@@ -152,20 +178,17 @@ final class OrganizationController extends AbstractController
         $this->flash('warning', 'flash.collection_in_other_organization');
         return;
       }
-      if ($team !== null && $sourceGroup->getTeam() !== null && $sourceGroup->getTeam() !== $team) {
-        $this->flash('warning', 'flash.collection_in_other_team');
-        return;
-      }
 
       if ($team === null) {
         $sourceGroup->assignToOrganization($organization);
       } else {
         $sourceGroup->assignToTeam($team);
       }
+      $this->audit->record(AuditLog::PERMISSIONS_CHANGED, 'collection', $sourceGroup->getId(), $sourceGroup->getName(), $organization, ['permissions' => ['visibility']]);
       $this->flash('success', 'flash.collection_attached');
     });
 
-    return $this->redirectToOrganization($organization);
+    return $team === null ? $this->redirectToOrganization($organization) : $this->redirectToTeam($team, $request);
   }
 
   /**
@@ -202,6 +225,12 @@ final class OrganizationController extends AbstractController
   private function redirectToOrganization(Organization $organization): Response
   {
     return $this->redirectToRoute('admin_organization_detail', ['entityId' => $organization->getId()]);
+  }
+
+  /** Back to the group, its lists as they were: the forms keep their criteria in their URL. */
+  private function redirectToTeam(Team $team, Request $request): Response
+  {
+    return $this->redirectToRoute('admin_organizations_team_detail', ['id' => $team->getId()] + TeamListBuilder::criteria($request->query->all()));
   }
 
   /** Its owner, or a member given the admin role. */

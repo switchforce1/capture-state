@@ -14,6 +14,7 @@ use App\Entity\CaptureScheduleRun;
 use App\Entity\Comparison;
 use App\Entity\Environment;
 use App\Entity\Snapshot;
+use App\Entity\Source;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\ScenarioRun;
@@ -21,6 +22,7 @@ use App\Entity\WebJourneyRun;
 use App\Journey\BrowserSlots;
 use App\Journey\JourneyLauncher;
 use App\Journey\JourneyTester;
+use App\Permission\Permissions;
 use App\Repository\ScenarioRunRepository;
 use App\Repository\WebJourneyRunRepository;
 use App\Scenario\ScenarioExecutor;
@@ -68,6 +70,7 @@ final class RunCaptureScheduleHandler
     private readonly ScenarioRunRepository $scenarioRuns,
     private readonly BrowserSlots $slots,
     private readonly MessageBusInterface $bus,
+    private readonly ?Permissions $permissions = null,
   ) {
   }
 
@@ -95,6 +98,13 @@ final class RunCaptureScheduleHandler
       $run->finish(CaptureSchedule::STATUS_CANCELLED, null, $now);
       $schedule->markAs(CaptureSchedule::STATUS_CANCELLED);
       $this->entityManager->flush();
+
+      return;
+    }
+    // The worker has no capture_access filter: what its owner no longer sees is not reported to them.
+    if ($this->permissions?->allowsSchedule($schedule) === false) {
+      $run->start($now);
+      $this->finish($run, CaptureSchedule::STATUS_FAILED, $this->translator->trans('permission.error.schedule'));
 
       return;
     }
@@ -350,7 +360,11 @@ final class RunCaptureScheduleHandler
     $groupSnapshot = new SourceGroupSnapshot()
       ->setSourceGroup($schedule->getSourceGroup())
       ->setEnvironment($environment);
-    ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture($groupSnapshot);
+    ['snapshots' => $snapshots, 'errors' => $errors] = $this->captureBuilder->capture(
+      $groupSnapshot,
+      // Everyone who sees the collection reads the run: not the sources some of them do not see.
+      array_filter($schedule->getSourceGroup()->getSources()->toArray(), static fn (Source $source): bool => !Permissions::isHiddenInCollection($source)),
+    );
     $groupSnapshot->setName(implode(' · ', array_filter([$schedule->getName(), $groupSnapshot->getEnvironmentName(), $now->format('Y-m-d H:i')])));
     if ($snapshots === []) {
       return [null, [], $errors];
@@ -358,7 +372,7 @@ final class RunCaptureScheduleHandler
 
     $this->entityManager->persist($groupSnapshot);
     foreach ($snapshots as $snapshot) {
-      $this->entityManager->persist($snapshot);
+      $this->entityManager->persist($snapshot->setOwner($schedule->getOwner()));
     }
     $this->entityManager->flush();
 
@@ -385,7 +399,7 @@ final class RunCaptureScheduleHandler
       array_push($errors, ...$otherErrors);
     }
     foreach ($snapshots as $snapshot) {
-      $this->entityManager->persist($snapshot);
+      $this->entityManager->persist($snapshot->setOwner($schedule->getOwner()));
     }
     $this->entityManager->flush();
 
@@ -417,6 +431,10 @@ final class RunCaptureScheduleHandler
       }
     } elseif ($schedule->getComparisonMode() === CaptureSchedule::COMPARE_REFERENCE) {
       $base = $schedule->getReference();
+      // A reference since kept from the schedule's owner.
+      if ($base instanceof Snapshot && $schedule->getOwner() !== null && $this->permissions?->allowsSeeing($schedule->getOwner(), $base) === false) {
+        $base = null;
+      }
       if ($base === null) {
         $errors[] = $this->translator->trans('schedule.reference_deleted');
       }

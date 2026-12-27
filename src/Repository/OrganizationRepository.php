@@ -38,6 +38,16 @@ class OrganizationRepository extends ServiceEntityRepository
       ->setParameter('participant', $user);
   }
 
+  /** @return list<Organization> those the user owns or belongs to, by name */
+  public function participatedBy(User $user): array
+  {
+    return $this->restrictToParticipant($this->createQueryBuilder('organization'), $user)
+      ->orderBy('organization.name', 'ASC')
+      ->addOrderBy('organization.id', 'ASC')
+      ->getQuery()
+      ->getResult();
+  }
+
   /**
    * The network exceptions of every organization the user owns or belongs to, directly
    * or through a team: what the webhooks of their notification channels may reach.

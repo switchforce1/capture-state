@@ -159,6 +159,21 @@
   font-weight: 600;
 }
 .ai-connector-status.is-active { color: #22815d; background: color-mix(in srgb, #30b57d 12%, var(--ai-surface)); }
+.ai-key-saved { margin-inline-start: .5rem; color: #22815d; font-size: .78rem; font-weight: 600; }
+.ea-dark-scheme .ai-key-saved { color: #4ade80; }
+.ai-key-masked::placeholder { color: var(--text-color); opacity: 1; letter-spacing: .08em; }
+.ai-key-masked:focus::placeholder { opacity: .4; }
+.ai-connector-tested { display: block; margin-top: .5rem; font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.ai-connector-tested.is-passed { color: #22815d; }
+.ai-connector-tested.is-failed { color: #dc2626; }
+.ea-dark-scheme .ai-connector-tested.is-passed { color: #4ade80; }
+.ea-dark-scheme .ai-connector-tested.is-failed { color: #f87171; }
+.ai-connector summary .btn { flex-shrink: 0; }
+.ai-connector summary .btn[aria-busy] { opacity: .7; cursor: progress; }
+@media (max-width: 575.98px) {
+  .ai-connector summary { flex-wrap: wrap; }
+  .ai-connector-heading { flex-basis: 100%; }
+}
 .ai-connector-new summary strong { color: var(--ai-accent); }
 .ai-connector-new .ai-connector-status { color: var(--ai-accent); background: color-mix(in srgb, var(--ai-accent) 9%, var(--ai-surface)); }
 .ai-connector[open] summary { border-bottom: 1px solid var(--ai-line); border-radius: 16px 16px 0 0; }
@@ -546,10 +561,12 @@
 }
 .cs-team-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
 }
 .cs-team-actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.9rem;
@@ -638,7 +655,92 @@
   font-size: 0.75rem;
 }
 .cs-chip .cs-role-form .btn {
-  padding: 0 0.2rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+}
+/* A group: its collections and its members, two lists side by side when there is room. */
+.cs-team-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.cs-team-list {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+.cs-team-list .source-filters-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.cs-team-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.cs-team-add .form-control,
+.cs-team-add .form-select {
+  flex: 1 1 9rem;
+  width: auto;
+  min-width: 0;
+}
+.cs-team-add .form-control + label + .form-select {
+  flex: 0 1 8.5rem;
+}
+/* One of several lists on a page (admin/_embedded_list.html.twig). */
+.cs-embedded-list td {
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+/* The other columns take what they need, the first one the rest. */
+.cs-embedded-list th:first-child {
+  width: 100%;
+}
+.cs-embedded-list form {
+  margin: 0;
+}
+.cs-embedded-list .cs-role-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cs-embedded-list .cs-role-form select {
+  width: auto;
+}
+[data-cs-list] .content-panel-footer {
+  padding-inline: 0;
+}
+/* A member with their forms: the whole width, the email and its removal above the role. */
+.cs-chip-managed {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  gap: 0.2rem 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.6rem;
+}
+.cs-chip-managed .cs-avatar {
+  grid-row: 1 / 3;
+}
+.cs-chip-managed .cs-chip-label {
+  grid-column: 2 / 4;
+  grid-row: 1;
+}
+.cs-chip-managed .cs-chip-remove {
+  grid-column: 4;
+  grid-row: 1;
+}
+.cs-chip-managed .cs-role-form select {
+  grid-column: 2;
+  grid-row: 2;
+}
+.cs-chip-managed .cs-role-form .btn {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: start;
 }
 .cs-chip-remove:hover,
 .cs-chip-remove:focus-visible {
@@ -2233,6 +2335,26 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-ai-chat-expanded .cs-ai-markdown-rendered table { display: table; }
 
 /* ---- Notifications: bell of the header and page (templates/admin/notification) ---- */
+/* Its own message says whether a batch action can be undone, not EasyAdmin's sentence. */
+#modal-batch-action .modal-message:not(.d-none) + p { display: none; }
+/* While an administrator is signed in as another user (layout/_impersonation.html.twig). */
+.cs-impersonation {
+  position: sticky;
+  top: 0;
+  z-index: 1031;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem 1rem;
+  padding: .5rem 1rem;
+  background: #fde68a;
+  color: #422006;
+  font-size: .875rem;
+}
+.cs-impersonation p,
+.cs-impersonation form { margin: 0; }
+.cs-impersonation p { overflow-wrap: anywhere; }
 .cs-header-actions { display: flex; align-items: center; gap: .35rem; }
 .cs-notifications-trigger {
   position: relative;
@@ -2494,4 +2616,78 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
   margin-block: 0.5rem;
   border-radius: 4px;
   background: #fff;
+}
+/* Visibility and edit right of an element, see templates/admin/field/permissions.html.twig. */
+.cs-permissions { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.cs-permissions .badge { max-width: 18rem; overflow-wrap: anywhere; text-align: start; vertical-align: middle; white-space: normal; }
+.cs-permission-page { max-width: 960px; }
+.cs-permission-subject { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; overflow-wrap: anywhere; }
+.cs-permission-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.cs-permission-card { padding: 1rem 1.25rem; border: 1px solid var(--border-color); border-radius: .75rem; box-shadow: var(--cs-card-shadow, none); }
+.cs-permission-label { display: block; margin-bottom: .6rem; font-weight: 600; }
+.cs-permission-label .fa { width: 1.25rem; opacity: .7; }
+.cs-permission-card .ts-wrapper.multi .ts-control > .item { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.cs-permission-note { display: flex; gap: .5rem; align-items: baseline; margin: 1rem 0; padding: .6rem .85rem; border-radius: .5rem; background: rgba(127, 127, 127, .1); font-size: .875rem; }
+@media (max-width: 767.98px) {
+  .cs-permission-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Toasts: the messages after an action, see templates/bundles/EasyAdminBundle/flash_messages.html.twig.
+   They hold for --cs-toast-delay, then fade; the bar shows the time left. */
+#flash-messages.cs-toasts {
+  --cs-toast-delay: 5s;
+  position: fixed;
+  top: 4rem;
+  right: 0;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: min(26rem, 100vw);
+  max-height: calc(100dvh - 4rem);
+  /* Room for the shadows. */
+  padding: .5rem 1rem 2rem;
+  overflow: hidden auto;
+  background: none;
+  pointer-events: none;
+}
+#flash-messages .cs-toast {
+  --cs-toast-accent: var(--bs-alert-color);
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: .75rem;
+  margin: 0;
+  padding: .9rem .75rem 1rem 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-inline-start: 5px solid var(--cs-toast-accent);
+  border-radius: .6rem;
+  background: var(--body-bg, #fff);
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18);
+  color: var(--text-color);
+  font-weight: 500;
+  pointer-events: auto;
+  animation: cs-toast-in .25s ease-out, cs-toast-out .4s ease-in var(--cs-toast-delay) forwards;
+}
+#flash-messages .cs-toast.alert-success { --cs-toast-accent: #16a34a; }
+#flash-messages .cs-toast.alert-info { --cs-toast-accent: #2563eb; }
+#flash-messages .cs-toast.alert-warning { --cs-toast-accent: #d97706; }
+#flash-messages .cs-toast.alert-danger { --cs-toast-accent: #dc2626; }
+.cs-toast-icon { color: var(--cs-toast-accent); font-size: 1.25rem; line-height: 1.5rem; }
+.cs-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cs-toast-close { flex-shrink: 0; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: .35rem; background: none; color: inherit; opacity: .65; }
+.cs-toast-close:hover,
+.cs-toast-close:focus-visible { background: rgba(127, 127, 127, .18); opacity: 1; }
+.cs-toast-time { position: absolute; inset: auto 0 0; height: 3px; background: var(--cs-toast-accent); transform-origin: left; animation: cs-toast-time var(--cs-toast-delay) linear forwards; }
+/* Never its arrival: it would stay invisible under a pointer already there. */
+#flash-messages.cs-toasts:is(:hover, :focus-within, .is-held) .cs-toast { animation-play-state: running, paused; }
+.cs-toasts:is(:hover, :focus-within, .is-held) .cs-toast-time { animation-play-state: paused; }
+@keyframes cs-toast-in { from { opacity: 0; transform: translateX(2rem); } }
+@keyframes cs-toast-out { to { opacity: 0; transform: translateX(2rem); visibility: hidden; } }
+@keyframes cs-toast-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cs-toast-in { from { opacity: 0; } }
+  @keyframes cs-toast-out { to { opacity: 0; visibility: hidden; } }
 }

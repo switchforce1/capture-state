@@ -64,6 +64,8 @@ class CaptureSchedule
   public const MAX_RUNS_PER_HOUR = 4;
   public const MIN_INTERVAL_SECONDS = 3600 / self::MAX_RUNS_PER_HOUR;
 
+  use ReadsVisibleOnly;
+
   #[ORM\Id]
   #[ORM\GeneratedValue]
   #[ORM\Column]
@@ -322,7 +324,7 @@ class CaptureSchedule
   public function getReference(): SourceGroupSnapshot|Snapshot|null
   {
     return match ($this->targetType) {
-      self::TARGET_SOURCE => $this->referenceSnapshot,
+      self::TARGET_SOURCE => $this->getReferenceSnapshot(),
       self::TARGET_COLLECTION => $this->referenceGroupSnapshot,
       default => null,
     };
@@ -691,7 +693,7 @@ class CaptureSchedule
 
   public function getReferenceSnapshot(): ?Snapshot
   {
-    return $this->referenceSnapshot;
+    return self::visible($this->referenceSnapshot);
   }
 
   public function setReferenceSnapshot(?Snapshot $referenceSnapshot): self
@@ -917,7 +919,7 @@ class CaptureSchedule
 
   public function getLastSnapshot(): ?Snapshot
   {
-    return $this->lastSnapshot;
+    return self::visible($this->lastSnapshot);
   }
 
   public function getCreatedAt(): \DateTimeImmutable

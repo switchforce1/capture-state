@@ -147,6 +147,12 @@ final class OrganizationRolesCest
     $actions = $audit->filter('[data-cs-audit-action]')->each(static fn ($row): string => $row->attr('data-cs-audit-action'));
     Assert::assertContains('member.role_changed', $actions);
     Assert::assertContains('source.updated', $actions);
+    // The filter form sends "All organizations" as an empty value; a broken page number is the first page.
+    $browser->submit($audit->filter('#cs-audit-organization')->closest('form')->form(['organization' => '']));
+    Assert::assertSame(200, $browser->getResponse()->getStatusCode());
+    Assert::assertStringContainsString('organization=', $browser->getRequest()->getUri());
+    $browser->request('GET', self::BASE_URL.'/admin/settings/audit?organization='.$this->organization->getId().'&page=x');
+    Assert::assertSame(200, $browser->getResponse()->getStatusCode());
 
     // An editor is not an admin: only their own entries, and no member management.
     $editor = $this->login($this->editor);

@@ -1,0 +1,95 @@
+{# One of several dynamic lists on a page, with the hooks of the CRUD lists for assets/js/admin/datatable.js,
+   and plain links and forms without the script. To embed, with the blocks filters and row (and actions_head).
+   Parameters:
+   - name: the list's name, which prefixes its criteria in the URL
+   - list: rows, paging and sorting, see App\Builder\TeamListBuilder::page()
+   - route, params: the page, with the criteria of every list
+   - columns: label keys by sortable column
+   - empty, no_match: text keys without any row, and without any matching the filters #}
+{% set own = params[name]|default({}) %}
+{% set size_parameter = constant('App\\EventSubscriber\\PageSizeSubscriber::PARAMETER') %}
+<div data-cs-list="{{ name }}">
+  <details class="card cs-filters" data-cs-filters{% if list.filters is not empty %} open{% endif %}>
+    <summary class="card-header">
+      <i class="fa fa-filter" aria-hidden="true"></i>
+      {{ 'datatable.filters'|trans }}
+      <span class="badge cs-filters-count" data-cs-filters-count{% if list.filters is empty %} hidden{% endif %}>{{ list.filters|length }}</span>
+    </summary>
+    <div class="card-body">
+      <form method="get" action="{{ path(route, {id: params.id}) }}" data-cs-filters-form>
+        {% for key, value in params|filter((value, key) => key != 'id')|merge({(name): own|filter((value, key) => key not in ['filters', 'page'])})|ea_flatten_array %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <div class="source-filters-grid">{% block filters %}{% endblock %}</div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-sm btn-primary" data-cs-filters-apply>{{ 'datatable.apply_filters'|trans }}</button>
+          <a class="btn btn-sm btn-secondary" data-cs-filters-reset href="{{ path(route, params|filter((value, key) => key != name)) }}">{{ 'datatable.reset_filters'|trans }}</a>
+        </div>
+      </form>
+    </div>
+  </details>
+  <ul class="cs-filter-chips" data-cs-filter-chips hidden></ul>
+  <p class="visually-hidden" role="status" data-cs-grid-status></p>
+
+  <div class="cs-grid" data-cs-grid tabindex="-1">
+    {% if list.rows is empty %}
+      <p class="cs-empty">{{ (list.filters is empty ? empty : no_match)|trans }}</p>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table datagrid cs-embedded-list">
+          <thead>
+            <tr>
+              {% for column, label in columns %}
+                {% set sorted = list.sort == column %}
+                {% set next = sorted and not list.descending ? 'DESC' : 'ASC' %}
+                <th scope="col" data-column="{{ column }}" class="{{ sorted ? 'sorted' }}"{% if sorted %} aria-sort="{{ list.descending ? 'descending' : 'ascending' }}"{% endif %}>
+                  <a href="{{ path(route, params|merge({(name): own|filter((value, key) => key != 'page')|merge({sort: {(column): next}})})) }}">
+                    {{ label|trans }} <i class="fa {{ sorted ? (list.descending ? 'fa-arrow-down' : 'fa-arrow-up') : 'fa-sort' }}" aria-hidden="true"></i>
+                  </a>
+                </th>
+              {% endfor %}
+              {% block actions_head %}{% endblock %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in list.rows %}
+              {% block row %}{% endblock %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+  <div class="content-panel-footer">
+    <div class="cs-pager" data-cs-pager data-cs-count="{{ list.total }}">
+      <p class="cs-pager-range">{{ 'datatable.range'|trans({first: list.first, last: list.last, total: list.total}) }}</p>
+      <form method="get" action="{{ path(route, {id: params.id}) }}" class="cs-pager-form">
+        {% for key, value in params|filter((value, key) => key != 'id')|merge({(name): own|filter((value, key) => key not in ['page', size_parameter])})|ea_flatten_array %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <label for="cs-page-size-{{ name }}">{{ 'datatable.page_size'|trans }}</label>
+        <select id="cs-page-size-{{ name }}" name="{{ name }}[{{ size_parameter }}]" class="form-select form-select-sm" data-cs-page-size>
+          {% for size in constant('App\\EventSubscriber\\PageSizeSubscriber::SIZES') %}
+            <option value="{{ size }}"{% if size == list.size %} selected{% endif %}>{{ size }}</option>
+          {% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-sm btn-secondary">{{ 'datatable.go'|trans }}</button></noscript>
+      </form>
+      {% if list.pages > 1 %}
+        <nav aria-label="{{ 'paginator.label'|trans({}, 'EasyAdminBundle') }}">
+          <ul class="pagination pagination-sm mb-0">
+            {% if list.page > 1 %}
+              <li class="page-item"><a class="page-link" rel="prev" href="{{ path(route, params|merge({(name): own|merge({page: list.page - 1})})) }}">{{ 'paginator.previous'|trans({}, 'EasyAdminBundle') }}</a></li>
+            {% endif %}
+            {% for page in max(1, list.page - 2)..min(list.pages, list.page + 2) %}
+              <li class="page-item{{ page == list.page ? ' active' }}"><a class="page-link" href="{{ path(route, params|merge({(name): own|merge({page: page})})) }}"{% if page == list.page %} aria-current="page"{% endif %}>{{ page }}</a></li>
+            {% endfor %}
+            {% if list.page < list.pages %}
+              <li class="page-item"><a class="page-link" rel="next" href="{{ path(route, params|merge({(name): own|merge({page: list.page + 1})})) }}">{{ 'paginator.next'|trans({}, 'EasyAdminBundle') }}</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+    </div>
+  </div>
+</div>

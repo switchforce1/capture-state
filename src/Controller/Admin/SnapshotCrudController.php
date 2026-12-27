@@ -45,6 +45,7 @@ class SnapshotCrudController extends AbstractCrudController
 {
     use InlineFilters;
     use TranslatesMessages;
+    use EditorActions;
 
     /** Session key of a question that failed, per capture. */
     private const DRAFT = 'ai_chat_draft_';
@@ -80,11 +81,13 @@ class SnapshotCrudController extends AbstractCrudController
             ->setIcon('fa fa-wand-magic-sparkles')
             ->linkToRoute('admin_snapshot_suggest_checks', static fn (Snapshot $snapshot): array => ['id' => $snapshot->getId()]);
 
-        return $actions
+        return $this->forEditorsOnly($actions
             ->disable(Action::NEW, Action::EDIT)
             ->add(Crud::PAGE_INDEX, $capture)
             ->add(Crud::PAGE_DETAIL, $ask)
-            ->add(Crud::PAGE_DETAIL, $suggest);
+            ->add(Crud::PAGE_DETAIL, $suggest)
+            ->add(Crud::PAGE_INDEX, $this->permissionsAction('capture'))
+            ->add(Crud::PAGE_DETAIL, $this->permissionsAction('capture')));
     }
 
     /**
@@ -400,6 +403,7 @@ class SnapshotCrudController extends AbstractCrudController
                 TextField::new('uuid', 'field.uuid'),
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
+                $this->permissionsField(),
                 IntegerField::new('statusCode', 'field.http_status')->setNumberFormat('%d'),
                 Field::new('unchanged', 'field.snapshot_unchanged')
                     ->setSortable(false)
@@ -417,6 +421,7 @@ class SnapshotCrudController extends AbstractCrudController
                 TextField::new('uuid', 'field.uuid'),
                 AssociationField::new('source', 'field.source'),
                 AssociationField::new('sourceGroupSnapshot', 'field.group_snapshot'),
+                $this->permissionsField(),
                 Field::new('unchanged', 'field.snapshot_unchanged')
                     ->setTemplatePath('admin/field/snapshot_unchanged.html.twig'),
                 DateTimeField::new('createdAt', 'field.captured_at'),

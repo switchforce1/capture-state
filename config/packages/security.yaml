@@ -15,6 +15,7 @@ security:
             pattern: '^/(?:api|mcp)(?:/|$)'
             stateless: true
             provider: app_users
+            user_checker: App\Security\AccountChecker
             access_token:
                 token_handler: App\Security\ApiTokenHandler
                 failure_handler: App\Security\ApiAuthenticationResponder
@@ -22,6 +23,7 @@ security:
         main:
             lazy: true
             provider: app_users
+            user_checker: App\Security\AccountChecker
             form_login:
                 login_path: app_login
                 check_path: app_login
@@ -33,6 +35,11 @@ security:
             logout:
                 path: app_logout
                 target: app_login
+                enable_csrf: true
+            # Application administrators sign in as another user (App\Security\AccountVoter), by POST.
+            switch_user:
+                path: admin_impersonation
+                role: IMPERSONATE
                 enable_csrf: true
             # The second step of the login for users who turned it on, see config/packages/scheb_2fa.yaml.
             two_factor:

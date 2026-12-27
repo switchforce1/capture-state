@@ -27,11 +27,12 @@ final class AuditController extends AbstractController
   public function index(Request $request, #[CurrentUser] User $user): Response
   {
     $organizations = $this->audit->administeredBy($user);
-    $organization = $request->query->getInt('organization') ?: null;
+    // "All organizations" sends an empty value, which getInt() refuses with a 400.
+    $organization = (int) $request->query->getString('organization') ?: null;
     if ($organization !== null && !isset($organizations[$organization])) {
       $organization = null;
     }
-    $page = max(1, $request->query->getInt('page', 1));
+    $page = max(1, (int) $request->query->getString('page', '1'));
     ['entries' => $entries, 'total' => $total] = $this->audit->readableBy($user, $organization, $page);
 
     return $this->render('admin/audit/index.html.twig', [

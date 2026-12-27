@@ -1,0 +1,26 @@
+{# Messages after an action, as toasts on the side that fade by themselves: see "Toasts" in admin.css for the
+   delay and assets/js/admin/toasts.js. Texts are escaped, unlike EasyAdmin's: they quote names people typed. #}
+{% set flash_messages = app.flashes %}
+{% if flash_messages|length > 0 %}
+  {% set icons = {success: 'fa-circle-check', info: 'fa-circle-info', warning: 'fa-triangle-exclamation', danger: 'fa-circle-xmark'} %}
+  <div id="flash-messages" class="cs-toasts">
+    {% for type, messages in flash_messages %}
+      {% set variant = type in icons|keys ? type : 'info' %}
+      {% for message in messages %}
+        <div class="alert alert-{{ variant }} cs-toast" role="{{ variant in ['danger', 'warning'] ? 'alert' : 'status' }}" data-cs-toast>
+          <i class="fa {{ icons[variant] }} cs-toast-icon" aria-hidden="true"></i>
+          <div class="cs-toast-text">
+            {% if message is iterable %}
+              {% if message.title|default %}<strong class="d-block">{{ message.title|trans }}</strong>{% endif %}
+              {{ message.message|default|trans }}
+            {% else %}
+              {{ message|trans }}
+            {% endif %}
+          </div>
+          <button type="button" class="cs-toast-close" data-bs-dismiss="alert" aria-label="{{ 'common.close'|trans }}"><i class="fa fa-xmark" aria-hidden="true"></i></button>
+          <span class="cs-toast-time" aria-hidden="true"></span>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+{% endif %}

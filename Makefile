@@ -14,6 +14,7 @@ help :
 	@echo "$(STRING_COLOR)ssh-api .......................: Connect to php container$(NO_COLOR)"
 	@echo "$(STRING_COLOR)prune .........................: Clean all that is not actively used$(NO_COLOR)"
 	@echo "$(STRING_COLOR)clean-db ......................: Clean DB$(NO_COLOR)"
+	@echo "$(STRING_COLOR)fixtures ......................: Load the demo data (docs/fixtures.md)$(NO_COLOR)"
 	@echo "$(STRING_COLOR)clean-vendor ..................: Clean DB$(NO_COLOR)"
 	@echo "$(STRING_COLOR)func-test .....................: Launch func tests$(NO_COLOR)"
 	@echo "$(STRING_COLOR)unit-test .....................: Launch unit test$(NO_COLOR)"
@@ -62,18 +63,23 @@ cc-test:
 cc-hard:
 	docker compose exec php rm -fR var/cache/*
 
+.PHONY: fixtures
+fixtures:
+	docker compose exec php php bin/console hautelook:fixtures:load --append --no-bundles
+
 clean-db:
+	docker compose stop worker worker-browser worker-ai
 	docker compose exec php bin/console doctrine:database:drop --force
 	docker compose exec php bin/console doctrine:database:create
 	docker compose exec php bin/console doctrine:migrations:migrate --no-interaction
-	docker compose exec php bin/console hautelook:fixtures:load --no-interaction
-	docker compose exec php bin/console naiades:update-attributes
+	docker compose exec php bin/console hautelook:fixtures:load --append --no-bundles
+	docker compose up -d worker worker-browser worker-ai
 
 clean-db-test: cc-hard cc-test
 	- docker compose exec php bin/console doctrine:database:drop --force --env=test
 	docker compose exec php bin/console doctrine:database:create --env=test
 	docker compose exec php bin/console doctrine:migrations:migrate --no-interaction --env=test
-	docker compose exec php php -d memory_limit=-1 bin/console hautelook:fixtures:load --no-interaction --env=test
+	docker compose exec php bin/console hautelook:fixtures:load --append --no-bundles --env=test
 
 composer-install:
 	docker compose exec php composer install

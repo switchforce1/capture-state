@@ -3,6 +3,9 @@
 // of truth, so a list can be bookmarked, shared and browsed with Back/Forward.
 // Anything unexpected (expired session, server error) falls back to a real
 // navigation to the same URL.
+//
+// A page may hold several lists, each in a [data-cs-list="name"] element with its
+// criteria under that name in the URL (name[filters], name[sort], name[page]...).
 import { t, tPlural } from './i18n';
 
 const TYPING_DELAY = 350;
@@ -72,20 +75,25 @@ const inputText = (input) => {
 
 // --- List -------------------------------------------------------------------
 
+// Shared by the lists of the page: they have one URL, so one request at a time.
+// A new one replaces the running one, whose criteria it includes.
+const current = { lists: [], pending: null, targetUrl: null, loadedUrl: window.location.href };
+
 class Datatable {
     constructor(grid) {
         this.grid = grid;
-        this.status = document.querySelector('[data-cs-grid-status]');
-        this.proxy = document.querySelector('[data-cs-action-proxy]');
-        this.filters = document.querySelector('[data-cs-filters]');
-        this.chips = document.querySelector('[data-cs-filter-chips]');
-        this.search = document.querySelector('.form-action-search');
+        const list = grid.closest('[data-cs-list]');
+        this.name = list?.dataset.csList ?? null;
+        this.root = list ?? document;
+        this.status = this.root.querySelector('[data-cs-grid-status]');
+        this.proxy = this.root.querySelector('[data-cs-action-proxy]');
+        this.filters = this.root.querySelector('[data-cs-filters]');
+        this.chips = this.root.querySelector('[data-cs-filter-chips]');
+        this.search = this.root.querySelector('.form-action-search');
         // EasyAdmin binds the batch actions on load, and only when there are rows.
         this.batchIsBound = grid.querySelector('.form-batch-checkbox-all') !== null;
         // Until the first refresh, the rows still have EasyAdmin's own listeners.
         this.refreshed = false;
-        this.loadedUrl = window.location.href;
-
         this.bindNavigation();
         this.bindSearch();
         this.bindFilters();
@@ -95,14 +103,26 @@ class Datatable {
     }
 
     get footer() {
-        return document.querySelector('.content-panel-footer:has([data-cs-pager])');
+        return this.root.querySelector('.content-panel-footer:has([data-cs-pager])');
+    }
+
+    // The name in the URL of one of this list's criteria.
+    param(name) {
+        return this.name ? `${this.name}[${name}]` : name;
+    }
+
+    // The same list in a page just fetched.
+    findIn(page) {
+        const root = this.name ? page.querySelector(`[data-cs-list="${CSS.escape(this.name)}"]`) : page;
+
+        return { root, grid: root?.querySelector('[data-cs-grid]') ?? null };
     }
 
     // Current list URL with other criteria, back on the first page.
     urlWith(change) {
-        const url = new URL(this.targetUrl ?? window.location.href);
+        const url = new URL(current.targetUrl ?? window.location.href);
         url.hash = '';
-        url.searchParams.delete('page');
+        url.searchParams.delete(this.param('page'));
         change(url.searchParams);
 
         return url;
@@ -111,11 +131,11 @@ class Datatable {
     async load(url, { history = 'push', focus = null, scroll = false, silent = false } = {}) {
         window.clearTimeout(this.timer);
         this.timer = null;
-        this.pending?.abort();
+        current.pending?.abort();
         const controller = new AbortController();
-        this.pending = controller;
+        current.pending = controller;
         // Criteria changed while a request is running add up.
-        this.targetUrl = String(url);
+        current.targetUrl = String(url);
         if (!silent) {
             this.setBusy(true);
         }
@@ -126,7 +146,7 @@ class Datatable {
             if (controller.signal.aborted) {
                 return;
             }
-            const grid = page.querySelector('[data-cs-grid]');
+            const { root, grid } = this.findIn(page);
             if (silent && (!response.ok || !grid || this.isInUse())) {
                 return;
             }
@@ -142,8 +162,16 @@ class Datatable {
             } else if (history === 'replace') {
                 window.history.replaceState(null, '', finalUrl);
             }
-            this.loadedUrl = finalUrl;
-            this.render(page, grid, silent);
+            current.loadedUrl = finalUrl;
+            this.render(root, grid, silent);
+            // The links and forms of the other lists carry the criteria of this one.
+            current.lists.filter((other) => other !== this).forEach((other) => {
+                const found = other.findIn(page);
+                if (found.grid) {
+                    other.setBusy(false);
+                    other.render(found.root, found.grid, true);
+                }
+            });
             this.restoreFocus(focus);
             if (scroll && this.grid.getBoundingClientRect().top < 0) {
                 this.grid.scrollIntoView({ block: 'start' });
@@ -153,9 +181,9 @@ class Datatable {
                 window.location.assign(url);
             }
         } finally {
-            if (this.pending === controller) {
-                this.pending = null;
-                this.targetUrl = null;
+            if (current.pending === controller) {
+                current.pending = null;
+                current.targetUrl = null;
                 this.setBusy(false);
             }
         }
@@ -165,7 +193,7 @@ class Datatable {
         window.clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
             this.timer = null;
-            if (String(url()) !== this.loadedUrl || this.pending) {
+            if (String(url()) !== current.loadedUrl || current.pending) {
                 this.load(url(), options);
             }
         }, TYPING_DELAY);
@@ -174,8 +202,8 @@ class Datatable {
     // Rows with a run waiting or in progress are refreshed until it is over,
     // unless that would disturb what the user is doing.
     refreshLive() {
-        if (this.grid.querySelector('[data-cs-live]') && !document.hidden && !this.pending && !this.timer && !this.isInUse()) {
-            this.load(this.loadedUrl, { history: 'none', silent: true });
+        if (this.grid.querySelector('[data-cs-live]') && !document.hidden && !current.pending && !this.timer && !this.isInUse()) {
+            this.load(current.loadedUrl, { history: 'none', silent: true });
         }
     }
 
@@ -234,7 +262,7 @@ class Datatable {
     }
 
     highlightSearch() {
-        const query = new URL(this.loadedUrl).searchParams.get('query') ?? '';
+        const query = new URL(current.loadedUrl).searchParams.get('query') ?? '';
         const terms = (query.match(/"[^"]+"|\S+/g) ?? []).map((term) => term.replaceAll('"', '').trim()).filter(Boolean);
         if (terms.length === 0) {
             return;
@@ -272,7 +300,7 @@ class Datatable {
                 return;
             }
             const link = event.target.closest('a');
-            if (!link) {
+            if (!link || !this.root.contains(link)) {
                 return;
             }
             const sorted = link.closest('[data-cs-grid] thead th, .datagrid-sort-fields');
@@ -295,21 +323,21 @@ class Datatable {
         });
 
         document.addEventListener('change', ({ target }) => {
-            if (target.matches('[data-cs-page-size]')) {
+            if (target.matches('[data-cs-page-size]') && this.root.contains(target)) {
                 this.load(this.urlWith((params) => params.set(target.name, target.value)), { focus: '[data-cs-page-size]' });
             }
         });
 
         document.addEventListener('submit', (event) => {
-            if (event.target.matches('[data-cs-go-to-page]')) {
+            if (event.target.matches('[data-cs-go-to-page]') && this.root.contains(event.target)) {
                 event.preventDefault();
                 const page = event.target.elements.page.value;
-                this.load(this.urlWith((params) => params.set('page', page)), { focus: '#cs-page', scroll: true });
+                this.load(this.urlWith((params) => params.set(this.param('page'), page)), { focus: '#cs-page', scroll: true });
             }
         });
 
         window.addEventListener('popstate', () => {
-            if (window.location.href.split('#')[0] === this.loadedUrl.split('#')[0]) {
+            if (window.location.href.split('#')[0] === current.loadedUrl.split('#')[0]) {
                 return;
             }
             // The filters form must show the criteria of the restored URL.
@@ -360,10 +388,11 @@ class Datatable {
         form.addEventListener('formdata', ({ formData }) => pruneFilters(form, formData));
         form.querySelector('[data-cs-filters-apply]').hidden = true;
 
+        const prefix = `${this.param('filters')}[`;
         const url = () => this.urlWith((params) => {
-            [...new Set(params.keys())].filter((key) => key.startsWith('filters[')).forEach((key) => params.delete(key));
+            [...new Set(params.keys())].filter((key) => key.startsWith(prefix)).forEach((key) => params.delete(key));
             for (const [key, value] of new FormData(form)) {
-                if (key.startsWith('filters[')) {
+                if (key.startsWith(prefix)) {
                     params.append(key, value);
                 }
             }
@@ -561,8 +590,5 @@ class Datatable {
 }
 
 export const initDatatable = () => {
-    const grid = document.querySelector('[data-cs-grid]');
-    if (grid) {
-        new Datatable(grid);
-    }
+    document.querySelectorAll('[data-cs-grid]').forEach((grid) => current.lists.push(new Datatable(grid)));
 };

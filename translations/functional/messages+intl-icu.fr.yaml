@@ -18,6 +18,9 @@ menu:
   comparisons: 'Comparaisons'
 
 entity:
+  user:
+    singular: 'Utilisateur'
+    plural: 'Utilisateurs'
   capture_schedule:
     singular: 'Planification'
     plural: 'Planifications'
@@ -141,7 +144,6 @@ flash:
   member_removed: 'Membre retiré.'
   owner_has_access: 'Le propriétaire de l’organisation a déjà accès à ses groupes.'
   collection_in_other_organization: 'Cette collection de sources est déjà rattachée à une autre organisation.'
-  collection_in_other_team: 'Cette collection de sources est déjà rattachée à un autre groupe.'
   collection_attached: 'Collection de sources rattachée.'
   source_duplicated: 'Source « {name} » dupliquée.'
   snapshot_created: 'Capture créée.'
@@ -260,13 +262,19 @@ organization:
   members_title: 'Membres'
   collections_title: 'Collections'
   no_team_members: 'Aucun membre ajouté.'
+  no_matching_members: 'Aucun membre ne correspond à ces filtres.'
+  member_email: 'Adresse e-mail'
+  member_actions: 'Actions sur le membre'
   no_team_collections: 'Aucune collection rattachée.'
+  no_matching_collections: 'Aucune collection ne correspond à ces filtres.'
   not_in_any_team: 'Vous ne faites partie d’aucun groupe de cette organisation.'
   new_team: 'Nouveau groupe'
+  view_team: 'Voir le groupe'
+  team_of: 'Groupe de l’organisation {name}'
 
   role_label: 'Rôle'
   role_help: 'Lecture seule : voit sans rien modifier ni lancer. Éditeur : modifie et capture. Administrateur : gère aussi les membres, les groupes et les rôles, et lit le journal d’audit.'
-  change_role: 'Changer le rôle de'
+  save_role: 'Changer le rôle'
   role:
     viewer: 'Lecture seule'
     editor: 'Éditeur'
@@ -287,6 +295,12 @@ snapshot:
   unchanged_help: 'Même réponse que la capture précédente de la source : son contenu n’est pas enregistré une seconde fois.'
 
 ai:
+  test:
+    action: 'Tester la clé'
+    running: 'Test en cours…'
+    help: '« Tester la clé » envoie un court message au modèle enregistré : le fournisseur peut facturer quelques jetons.'
+    passed: 'La clé et le modèle fonctionnent (réponse en {seconds, number} s).'
+    limited: 'Trop de tests en peu de temps. Réessayez dans quelques minutes.'
   diff_title: 'Analyse IA des différences'
   full_title: 'Comparaison IA des captures intégrales'
   confirm_title: 'Confirmer l’envoi à l’IA'
@@ -1269,6 +1283,7 @@ ai_usage:
     planning: "Planifications préparées"
     journey: "Parcours"
     digest: "Synthèses des récapitulatifs"
+    test: "Tests de connecteurs"
   field:
     schedule_limit: "Plafond IA mensuel (jetons)"
     schedule_limit_placeholder: "Sans plafond"
@@ -1294,6 +1309,7 @@ audit:
   page: 'Page {page} sur {pages}'
   newer: 'Plus récentes'
   older: 'Plus anciennes'
+  impersonator: 'par {administrator}, administrateur'
   vias:
     admin: 'Administration'
     api: 'API'
@@ -1325,3 +1341,106 @@ audit:
     google:
       registered: 'Compte créé avec Google'
       linked: 'Compte relié à Google'
+    permissions:
+      changed: 'Visibilité ou édition modifiée'
+    administrator:
+      granted: 'Administration de l’application donnée'
+      revoked: 'Administration de l’application retirée'
+    account:
+      disabled: 'Compte désactivé'
+      enabled: 'Compte réactivé'
+      deleted: 'Compte supprimé'
+    impersonation:
+      started: 'Connexion en tant qu’un autre utilisateur'
+      ended: 'Fin de la connexion en tant qu’un autre utilisateur'
+
+user_list:
+  email: 'Adresse e-mail'
+  administrator: 'Administre l’application'
+  access: 'Accès'
+  enabled: 'Actif'
+  action:
+    enable: 'Réactiver'
+    disable: 'Désactiver'
+    remove: 'Supprimer'
+  confirm:
+    enable: 'Réactiver le compte {user} ? Cette personne pourra de nouveau se connecter.'
+    disable: 'Désactiver le compte {user} ? Cette personne sera déconnectée et ne pourra plus se connecter ni utiliser ses jetons d’accès. Ses données et ses planifications restent en place.'
+    remove: 'Supprimer définitivement le compte {user}, avec ses jetons d’accès, connecteurs IA, canaux de notification et environnements privés ? Cette action est irréversible.'
+  confirm_selected:
+    enable: 'Réactiver les comptes sélectionnés (%num_items%) ?'
+    disable: 'Désactiver les comptes sélectionnés (%num_items%) ? Ces personnes seront déconnectées et ne pourront plus se connecter ni utiliser leurs jetons d’accès. Leurs données et leurs planifications restent en place.'
+    remove: 'Supprimer définitivement les comptes sélectionnés (%num_items%), avec leurs jetons d’accès, connecteurs IA, canaux de notification et environnements privés ? Cette action est irréversible.'
+  done:
+    enable: '{count, plural, one {Compte réactivé.} other {# comptes réactivés.}}'
+    disable: '{count, plural, one {Compte désactivé.} other {# comptes désactivés.}}'
+    remove: '{count, plural, one {Compte supprimé.} other {# comptes supprimés.}}'
+  refused:
+    protected: 'Non modifié, car c’est votre compte ou celui d’un administrateur de l’application : {users}.'
+    owner: 'Non supprimé, car propriétaire de collections, d’organisations, de tags ou d’environnements partagés : {users}. Désactivez le compte, ou supprimez d’abord ces éléments.'
+  error:
+    disabled: 'Ce compte est désactivé. Contactez un administrateur de l’application.'
+
+impersonation:
+  start: 'Se connecter en tant que'
+  stop: 'Revenir à mon compte'
+  banner: 'Vous êtes connecté en tant que {user}, depuis le compte administrateur {administrator}. Vos actions sont enregistrées dans le journal d’audit.'
+  own_access: 'La double authentification et les jetons d’accès d’un compte ne sont modifiables que par son titulaire.'
+
+permission:
+  action: 'Visibilité et édition'
+  column: 'Visibilité'
+  editing_short: 'Édition :'
+  inherited: '(héritée)'
+  title: 'Visibilité et droit d’édition'
+  type:
+    collection: 'Collection de sources'
+    source: 'Source'
+    capture: 'Capture'
+    scenario: 'Scénario'
+  intro_collection: 'Ses sources, leurs captures et ses scénarios héritent de ces choix, sauf s’ils les restreignent.'
+  intro_inherited: 'Par défaut, les mêmes personnes que pour {parent, select, source {la source} other {la collection}} « {name} ». Vous pouvez restreindre ces droits, pas les élargir.'
+  owner: 'Propriétaire : {owner}.'
+  save: 'Enregistrer'
+  search: 'Rechercher un groupe ou une option'
+  no_result: 'Aucun résultat'
+  remove: 'Retirer'
+  several: 'Plusieurs groupes possibles.'
+  scope:
+    private: 'Privé (propriétaire uniquement)'
+  visibility:
+    label: 'Qui peut voir'
+    help: 'Un groupe comprend aussi le propriétaire de l’élément et celui de l’organisation. « Privé » exclut tout le monde sauf le propriétaire de l’élément.'
+  editing:
+    label: 'Qui peut modifier'
+    help: 'Modifier, supprimer et lancer. Mêmes choix que la visibilité, sans dépasser les personnes qui voient l’élément. Un membre au rôle Lecture seule ne modifie jamais rien.'
+    members: 'Toutes les personnes ayant accès, selon leur rôle'
+  choice:
+    inherit: 'Hérité : {value}'
+    organization: 'Organisation : {name}'
+  note:
+    collection: 'Rendre privée une collection partagée la retire à ses membres, et les planifications qu’ils y ont créées échouent.'
+    source: 'Une planification de la collection ne capture pas une source que certains de ses membres ne voient pas : planifiez-la à part.'
+  flash:
+    saved: 'Droits de « {name} » enregistrés.'
+    unchanged: 'Aucun changement.'
+  error:
+    unavailable: 'Ce choix n’est pas disponible.'
+    empty: 'Choisissez au moins une option pour chaque droit.'
+    combination: 'Seuls des groupes d’une même organisation peuvent être choisis ensemble.'
+    wider: 'Seules des personnes qui voient l’élément peuvent le modifier : choisissez l’édition parmi la visibilité.'
+    edit: 'Vous pouvez voir « {name} », mais pas le modifier ni le lancer.'
+    schedule: 'Le propriétaire de la planification n’a plus accès à ce qu’elle capture ou teste.'
+tag:
+  visibility: "Visibilité"
+  choose: "Choisir qui peut utiliser le tag"
+  everyone: "Tous les utilisateurs"
+  private: "Vous uniquement"
+  organization: "{organization} · toute l’organisation"
+  team: "{organization} · groupe {team}"
+  elsewhere: "Non partagé avec vous"
+  created_by: "Créé par"
+  administrator: "Administrateur de l’application"
+  help: "Toute l’organisation ou un groupe. Ses membres peuvent utiliser le tag et le modifier, sauf si vous administrez l’organisation : seuls ses administrateurs le modifient alors."
+  help_administrator: "Tous les utilisateurs, ou une organisation. Seuls les administrateurs de l’application peuvent modifier ce tag."
+  help_creator: "Seule la personne qui a créé le tag choisit qui peut l’utiliser."
