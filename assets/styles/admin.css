@@ -9,6 +9,18 @@
   --dropdown-item-radius: 2px;
 }
 
+/* The logo (templates/_partials/logo.html.twig), in the sidebar and in the header of small screens.
+   Its colors are too dark for the dark scheme, which lightens them. */
+.cs-logo {
+  display: block;
+  width: auto;
+  height: 4.25rem;
+}
+#responsive-header-logo .cs-logo { height: 2.5rem; }
+.ea-dark-scheme .cs-logo-blue { color: #a9c4ff; }
+.ea-dark-scheme .cs-logo-green { color: #2fb98d; }
+.ea-dark-scheme .cs-logo-red { color: #f0627a; }
+
 .snapshot-raw-data {
     overflow: hidden;
     border: 1px solid var(--bs-border-color);

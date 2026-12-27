@@ -11,7 +11,7 @@
   {% set signed_in = is_granted('ROLE_USER') %}
   <header class="site-header">
     <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
-      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>cheqGaps</a>
+      <a class="brand" href="{{ path('index') }}">{{ include('_partials/logo.html.twig') }}</a>
       <a class="button button-outline" href="{{ path(signed_in ? 'admin' : 'app_login') }}">{{ (signed_in ? 'home.my_workspace' : 'home.sign_in')|trans }}</a>
       {{ include('_partials/locale_switcher.html.twig') }}
     </nav>

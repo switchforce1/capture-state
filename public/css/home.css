@@ -30,20 +30,14 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 }
 
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .65rem;
   margin-inline-end: auto;
-  font-weight: 750;
-  text-decoration: none;
 }
 
-.brand span {
-  width: 1.4rem;
-  aspect-ratio: 1;
-  border: 2px solid var(--accent);
-  border-radius: .35rem;
-  box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px var(--accent);
+/* The logo (templates/_partials/logo.html.twig) */
+.cs-logo {
+  display: block;
+  width: auto;
+  height: 3.5rem;
 }
 
 .navigation-links {

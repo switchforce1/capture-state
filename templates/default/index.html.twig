@@ -12,7 +12,7 @@
   {% set workspace = path(signed_in ? 'admin' : 'app_login') %}
   <header class="site-header">
     <nav class="navigation container" aria-label="{{ 'home.main_navigation'|trans }}">
-      <a class="brand" href="{{ path('index') }}"><span aria-hidden="true"></span>cheqGaps</a>
+      <a class="brand" href="{{ path('index') }}">{{ include('_partials/logo.html.twig') }}</a>
       <div class="navigation-links">
         <a class="navigation-link" href="#fonctionnement">{{ 'home.how_it_works'|trans }}</a>
         <span class="navigation-separator" aria-hidden="true">|</span>

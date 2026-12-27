@@ -22,29 +22,11 @@ body {
   padding-block: 2rem;
 }
 
-.account-brand {
-  display: flex;
-  color: inherit;
-  text-decoration: none;
-  align-items: center;
-  gap: .75rem;
-  margin-bottom: 1.25rem;
-  font-size: 1.125rem;
-  font-weight: 750;
-}
-
-.account-brand:hover,
-.account-brand:focus-visible {
-  text-decoration: underline;
-}
-
-.account-brand span {
-  width: 2.25rem;
-  height: 2.25rem;
-  border: .45rem solid #344cc4;
-  border-radius: .65rem;
-  box-shadow: inset 0 0 0 2px #fff;
-  background: #42b6a7;
+/* The logo (templates/_partials/logo.html.twig) */
+.cs-logo {
+  display: block;
+  width: auto;
+  height: 4.5rem;
 }
 
 .account-card {
@@ -127,10 +109,6 @@ a { color: #3047b7; font-weight: 650; text-underline-offset: .2em; }
   justify-content: space-between;
   gap: .5rem 1rem;
   margin-bottom: 1.25rem;
-}
-
-.account > header .account-brand {
-  margin-bottom: 0;
 }
 
 .locale-switcher {

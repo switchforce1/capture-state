@@ -43,13 +43,21 @@
   {{ include('admin/layout/_main_menu.html.twig') }}
 {% endblock main_menu_wrapper %}
 
+{# The logo in place of the application's name; the compact sidebar keeps EasyAdmin's home icon. #}
+{% block header_logo %}
+  <a class="logo" title="{{ ea.dashboardTitle|striptags }}" href="{{ path(ea.dashboardRouteName) }}">
+    <span class="logo-custom">{{ include('_partials/logo.html.twig') }}</span>
+    <span class="logo-compact"><twig:ea:Icon name="internal:home" /></span>
+  </a>
+{% endblock header_logo %}
+
 {% block responsive_header %}
   <twig:ea:Button type="button" variant="ghost" icon="internal:menu-bars" id="navigation-toggler" aria-label="Toggle navigation" aria-expanded="false"></twig:ea:Button>
 
   <div id="responsive-header-logo" class="text-truncate">
     {% block responsive_header_logo %}
       <a class="responsive-logo" title="{{ ea.dashboardTitle|striptags }}" href="{{ path(ea.dashboardRouteName) }}">
-        {{ ea.dashboardTitle|raw }}
+        {{ include('_partials/logo.html.twig') }}
       </a>
     {% endblock responsive_header_logo %}
   </div>
