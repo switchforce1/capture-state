@@ -1,0 +1,34 @@
+# The demo account, its organization, groups and their members. Listed in docs/fixtures.md.
+App\Entity\User:
+  user_demo:
+    __construct: ['demo\@example.com']
+    # Hashed by App\Fixtures\DemoProcessor.
+    password: 'capture-state-demo'
+  user_administrator:
+    __construct: ['admin\@example.com']
+    password: 'capture-state-demo'
+    administrator: true
+  user_developer_{1..2}:
+    __construct: ['developer<current()>\@example.com']
+    password: 'capture-state-demo'
+  user_quality_{1..2}:
+    __construct: ['quality<current()>\@example.com']
+    password: 'capture-state-demo'
+  user_product_{1..2}:
+    __construct: ['product<current()>\@example.com']
+    password: 'capture-state-demo'
+
+App\Entity\Organization:
+  organization_mycompany:
+    __construct: ['MyCompany', '@user_demo']
+
+App\Entity\Team:
+  team_developers:
+    __construct: ['Developers', '@organization_mycompany']
+    members: ['@user_developer_1', '@user_developer_2']
+  team_quality_analyst:
+    __construct: ['Quality Analyst', '@organization_mycompany']
+    members: ['@user_quality_1', '@user_quality_2']
+  team_product_owners:
+    __construct: ['Product Owners', '@organization_mycompany']
+    members: ['@user_product_1', '@user_product_2']

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Organization;
 
 use App\Entity\Environment;
+use App\Entity\Snapshot;
+use App\Permission\Restrictable;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
@@ -17,6 +19,9 @@ use Doctrine\ORM\Events;
 #[AsDoctrineListener(event: Events::onFlush)]
 final class ReadOnlyGuard
 {
+  /** What App\Permission\PermissionEditor changes, by who may, even without the edit right. */
+  private const array PERMISSIONS = ['visibility', 'editing', 'organization'];
+
   public function __construct(private readonly CollectionAccess $access)
   {
   }
@@ -29,9 +34,23 @@ final class ReadOnlyGuard
       ...$unitOfWork->getScheduledEntityUpdates(),
       ...$unitOfWork->getScheduledEntityDeletions(),
     ] as $entity) {
-      if ($entity instanceof Environment || CollectionAccess::collectionOf($entity) !== null) {
+      if ($entity instanceof Snapshot && $unitOfWork->isScheduledForInsert($entity)) {
+        $this->access->denyUnlessCapturable($entity);
+      } elseif ($entity instanceof Restrictable && $unitOfWork->isScheduledForUpdate($entity)
+        && self::onlyPermissions(array_keys($unitOfWork->getEntityChangeSet($entity)))) {
+        if (!$this->access->canManagePermissions($entity)) {
+          $this->access->denyUnlessEditable($entity);
+          throw new ReadOnlyException((string) $entity, ReadOnlyException::RESTRICTED);
+        }
+      } elseif ($entity instanceof Environment || CollectionAccess::collectionOf($entity) !== null) {
         $this->access->denyUnlessEditable($entity);
       }
     }
+  }
+
+  /** @param list<string> $fields */
+  private static function onlyPermissions(array $fields): bool
+  {
+    return array_intersect($fields, self::PERMISSIONS) !== [] && array_diff($fields, self::PERMISSIONS, ['updatedAt']) === [];
   }
 }

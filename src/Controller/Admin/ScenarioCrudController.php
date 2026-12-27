@@ -45,6 +45,7 @@ class ScenarioCrudController extends AbstractCrudController
 {
   use InlineFilters;
   use TranslatesMessages;
+  use EditorActions;
 
   public function __construct(private readonly ScenarioRunRepository $runs)
   {
@@ -107,12 +108,14 @@ class ScenarioCrudController extends AbstractCrudController
       ->setIcon('fa fa-list')
       ->linkToRoute('admin_capture_schedule_index', static fn (Scenario $scenario): array => RelatedListLink::filter('scenario', $scenario->getId()));
 
-    return parent::configureActions($actions)
+    return $this->forEditorsOnly(parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $run)
       ->add(Crud::PAGE_INDEX, $schedule)
       ->add(Crud::PAGE_DETAIL, $run)
       ->add(Crud::PAGE_DETAIL, $schedule)
-      ->add(Crud::PAGE_DETAIL, $schedules);
+      ->add(Crud::PAGE_DETAIL, $schedules)
+      ->add(Crud::PAGE_INDEX, $this->permissionsAction('scenario'))
+      ->add(Crud::PAGE_DETAIL, $this->permissionsAction('scenario')), ['runScenario', 'scheduleScenario']);
   }
 
   /** The detail page also shows the latest runs, see crud/detail.html.twig. */
@@ -142,6 +145,7 @@ class ScenarioCrudController extends AbstractCrudController
     yield AssociationField::new('sourceGroup', 'field.source_group')
       ->setHelp('scenario.field.source_group_help')
       ->setColumns(6);
+    yield $this->permissionsField()->hideOnForm();
     yield ChoiceField::new('onFailure', 'scenario.field.on_failure')
       ->setChoices([
         'scenario.on_failure.stop' => Scenario::ON_FAILURE_STOP,

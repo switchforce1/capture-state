@@ -24,6 +24,16 @@
 
       {{ user_menu }}
 
+      {# A form: the logout route only takes POST. #}
+      <twig:ea:ActionMenu:ActionList:Divider/>
+      {% set cs_logout = logout_form() %}
+      <li>
+        <form method="post" action="{{ cs_logout.action }}" class="m-0" data-cs-logout>
+          {% for name, value in cs_logout.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          <button type="submit" class="dropdown-item user-action"><twig:ea:Icon name="internal:sign-out" /><span>{{ 'user.sign_out'|trans(domain: 'EasyAdminBundle') }}</span></button>
+        </form>
+      </li>
+
       {% if ea.dashboardLocales %}
         <twig:ea:ActionMenu:ActionList:Divider/>
         <twig:ea:ActionMenu:ActionList:RadioList label="{{ 'settings.locale'|trans(domain: 'EasyAdminBundle') }}" labelClass="dropdown-locales-label">

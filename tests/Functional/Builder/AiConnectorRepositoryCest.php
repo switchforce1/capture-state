@@ -33,6 +33,8 @@ final class AiConnectorRepositoryCest
       $I->assertNull($repo->activeKey($other, $second));
       $repo->save($user, $second, 'B', AiProvider::OpenAI, 'model', null, false, false);
       $I->assertNull($repo->activeKey($user, $second));
+      $I->assertSame('cipher2', $repo->savedKey($user, $second)['sealed_key']);
+      $I->assertNull($repo->savedKey($other, $second));
       $I->assertSame(1, (int) $repo->listFor($user)[$first]['preferred']);
       $repo->save($user, $second, 'B', AiProvider::OpenAI, 'model', null, true, false);
       $I->assertSame('cipher2', $repo->activeKey($user, $second)['sealed_key']);

@@ -28,9 +28,10 @@ final class AiUsage implements ResetInterface
   public const FEATURE_PLANNING = 'planning';
   public const FEATURE_JOURNEY = 'journey';
   public const FEATURE_DIGEST = 'digest';
+  public const FEATURE_TEST = 'test';
   public const FEATURES = [
     self::FEATURE_ANALYSIS, self::FEATURE_CHAT, self::FEATURE_CHECK, self::FEATURE_SUGGESTION,
-    self::FEATURE_PLANNING, self::FEATURE_JOURNEY, self::FEATURE_DIGEST,
+    self::FEATURE_PLANNING, self::FEATURE_JOURNEY, self::FEATURE_DIGEST, self::FEATURE_TEST,
   ];
 
   /** @var list<array{user: int, connector: ?int, feature: string, schedule: ?int, limit: ?int}> the calls being made, innermost last */

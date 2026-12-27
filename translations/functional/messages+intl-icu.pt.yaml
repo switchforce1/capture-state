@@ -18,6 +18,9 @@ menu:
   comparisons: 'Comparações'
 
 entity:
+  user:
+    singular: 'Utilizador'
+    plural: 'Utilizadores'
   capture_schedule:
     singular: 'Agendamento'
     plural: 'Agendamentos'
@@ -141,7 +144,6 @@ flash:
   member_removed: 'Membro removido.'
   owner_has_access: 'O proprietário da organização já tem acesso aos seus grupos.'
   collection_in_other_organization: 'Esta coleção de fontes já está associada a outra organização.'
-  collection_in_other_team: 'Esta coleção de fontes já está associada a outro grupo.'
   collection_attached: 'Coleção de fontes associada.'
   source_duplicated: 'Fonte «{name}» duplicada.'
   snapshot_created: 'Captura criada.'
@@ -260,13 +262,19 @@ organization:
   members_title: 'Membros'
   collections_title: 'Coleções'
   no_team_members: 'Nenhum membro adicionado.'
+  no_matching_members: 'Nenhum membro corresponde a estes filtros.'
+  member_email: 'Endereço de e-mail'
+  member_actions: 'Ações do membro'
   no_team_collections: 'Nenhuma coleção associada.'
+  no_matching_collections: 'Nenhuma coleção corresponde a estes filtros.'
   not_in_any_team: 'Não faz parte de nenhum grupo desta organização.'
   new_team: 'Novo grupo'
+  view_team: 'Ver o grupo'
+  team_of: 'Grupo da organização {name}'
 
   role_label: 'Função'
   role_help: 'Só leitura: vê sem alterar nem iniciar nada. Editor: altera e captura. Administrador: também gere os membros, os grupos e as funções, e lê o registo de auditoria.'
-  change_role: 'Alterar a função de'
+  save_role: 'Alterar a função'
   role:
     viewer: 'Só leitura'
     editor: 'Editor'
@@ -287,6 +295,12 @@ snapshot:
   unchanged_help: 'Mesma resposta que a captura anterior da fonte: o seu conteúdo não é guardado uma segunda vez.'
 
 ai:
+  test:
+    action: 'Testar a chave'
+    running: 'A testar…'
+    help: '«Testar a chave» envia uma mensagem curta ao modelo guardado: o fornecedor pode faturar alguns tokens.'
+    passed: 'A chave e o modelo funcionam (resposta em {seconds, number} s).'
+    limited: 'Demasiados testes em pouco tempo. Tente novamente dentro de alguns minutos.'
   diff_title: 'Análise por IA das diferenças'
   full_title: 'Comparação por IA das capturas completas'
   confirm_title: 'Confirmar o envio para a IA'
@@ -1269,6 +1283,7 @@ ai_usage:
     planning: "Agendamentos preparados"
     journey: "Percursos"
     digest: "Sínteses dos resumos"
+    test: "Testes de conectores"
   field:
     schedule_limit: "Limite mensal de IA (tokens)"
     schedule_limit_placeholder: "Sem limite"
@@ -1294,6 +1309,7 @@ audit:
   page: 'Página {page} de {pages}'
   newer: 'Mais recentes'
   older: 'Mais antigas'
+  impersonator: 'por {administrator}, administrador'
   vias:
     admin: 'Administração'
     api: 'API'
@@ -1325,3 +1341,106 @@ audit:
     google:
       registered: 'Conta criada com o Google'
       linked: 'Conta associada ao Google'
+    permissions:
+      changed: 'Visibilidade ou edição alterada'
+    administrator:
+      granted: 'Administração da aplicação concedida'
+      revoked: 'Administração da aplicação retirada'
+    account:
+      disabled: 'Conta desativada'
+      enabled: 'Conta reativada'
+      deleted: 'Conta eliminada'
+    impersonation:
+      started: 'Sessão iniciada como outro utilizador'
+      ended: 'Fim da sessão como outro utilizador'
+
+user_list:
+  email: 'Endereço de e-mail'
+  administrator: 'Administra a aplicação'
+  access: 'Acesso'
+  enabled: 'Ativo'
+  action:
+    enable: 'Reativar'
+    disable: 'Desativar'
+    remove: 'Eliminar'
+  confirm:
+    enable: 'Reativar a conta {user}? Esta pessoa poderá voltar a iniciar sessão.'
+    disable: 'Desativar a conta {user}? A sessão desta pessoa será terminada e ela deixará de poder iniciar sessão ou usar os seus tokens de acesso. Os seus dados e planificações mantêm-se.'
+    remove: 'Eliminar definitivamente a conta {user}, com os seus tokens de acesso, conectores de IA, canais de notificação e ambientes privados? Esta ação é irreversível.'
+  confirm_selected:
+    enable: 'Reativar as contas selecionadas (%num_items%)?'
+    disable: 'Desativar as contas selecionadas (%num_items%)? As sessões destas pessoas serão terminadas e elas deixarão de poder iniciar sessão ou usar os seus tokens de acesso. Os seus dados e planificações mantêm-se.'
+    remove: 'Eliminar definitivamente as contas selecionadas (%num_items%), com os seus tokens de acesso, conectores de IA, canais de notificação e ambientes privados? Esta ação é irreversível.'
+  done:
+    enable: '{count, plural, one {Conta reativada.} other {# contas reativadas.}}'
+    disable: '{count, plural, one {Conta desativada.} other {# contas desativadas.}}'
+    remove: '{count, plural, one {Conta eliminada.} other {# contas eliminadas.}}'
+  refused:
+    protected: 'Sem alterações, por ser a sua conta ou a de um administrador da aplicação: {users}.'
+    owner: 'Não eliminado, por ser proprietário de coleções, organizações, etiquetas ou ambientes partilhados: {users}. Desative a conta ou elimine primeiro estes elementos.'
+  error:
+    disabled: 'Esta conta está desativada. Contacte um administrador da aplicação.'
+
+impersonation:
+  start: 'Iniciar sessão como'
+  stop: 'Voltar à minha conta'
+  banner: 'Tem sessão iniciada como {user}, a partir da conta de administrador {administrator}. As suas ações ficam no registo de auditoria.'
+  own_access: 'Só o titular de uma conta pode alterar a sua autenticação de dois fatores e os seus tokens de acesso.'
+
+permission:
+  action: 'Visibilidade e edição'
+  column: 'Visibilidade'
+  editing_short: 'Edição:'
+  inherited: '(herdada)'
+  title: 'Visibilidade e direito de edição'
+  type:
+    collection: 'Coleção de fontes'
+    source: 'Fonte'
+    capture: 'Captura'
+    scenario: 'Cenário'
+  intro_collection: 'As suas fontes, as capturas destas e os seus cenários herdam estas opções, exceto se as restringirem.'
+  intro_inherited: 'Por predefinição, as mesmas pessoas que para {parent, select, source {a fonte} other {a coleção}} «{name}». Pode restringir estes direitos, não alargá-los.'
+  owner: 'Proprietário: {owner}.'
+  save: 'Guardar'
+  search: 'Pesquisar um grupo ou uma opção'
+  no_result: 'Sem resultados'
+  remove: 'Remover'
+  several: 'Pode escolher vários grupos.'
+  scope:
+    private: 'Privado (só o proprietário)'
+  visibility:
+    label: 'Quem pode ver'
+    help: 'Um grupo inclui também o proprietário do elemento e o da organização. «Privado» exclui todos exceto o proprietário do elemento.'
+  editing:
+    label: 'Quem pode modificar'
+    help: 'Modificar, eliminar e iniciar. As mesmas opções que a visibilidade, sem ultrapassar as pessoas que veem o elemento. Um membro com a função só de leitura nunca modifica nada.'
+    members: 'Todas as pessoas com acesso, conforme a sua função'
+  choice:
+    inherit: 'Herdado: {value}'
+    organization: 'Organização: {name}'
+  note:
+    collection: 'Tornar privada uma coleção partilhada retira-a aos seus membros, e os agendamentos que nela criaram falham.'
+    source: 'Um agendamento da coleção não captura uma fonte que alguns dos seus membros não veem: agende-a à parte.'
+  flash:
+    saved: 'Direitos de «{name}» guardados.'
+    unchanged: 'Nenhuma alteração.'
+  error:
+    unavailable: 'Esta opção não está disponível.'
+    empty: 'Escolha pelo menos uma opção para cada direito.'
+    combination: 'Só podem ser escolhidos em conjunto grupos da mesma organização.'
+    wider: 'Só as pessoas que veem o elemento o podem modificar: escolha a edição dentro da visibilidade.'
+    edit: 'Pode ver «{name}», mas não modificá-lo nem iniciá-lo.'
+    schedule: 'O proprietário do agendamento já não tem acesso ao que este captura ou testa.'
+tag:
+  visibility: "Visibilidade"
+  choose: "Escolha quem pode usar a etiqueta"
+  everyone: "Todos os utilizadores"
+  private: "Apenas você"
+  organization: "{organization} · toda a organização"
+  team: "{organization} · grupo {team}"
+  elsewhere: "Não partilhada consigo"
+  created_by: "Criada por"
+  administrator: "Administrador da aplicação"
+  help: "Toda a organização ou um grupo. Os seus membros podem usar e alterar a etiqueta, exceto se administrar a organização: nesse caso só os administradores a alteram."
+  help_administrator: "Todos os utilizadores ou uma organização. Só os administradores da aplicação podem alterar esta etiqueta."
+  help_creator: "Só a pessoa que criou a etiqueta escolhe quem a pode usar."

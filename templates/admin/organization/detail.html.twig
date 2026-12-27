@@ -1,54 +1,7 @@
 {% extends '@EasyAdmin/crud/detail.html.twig' %}
 
-{# A member, their role, and for managers the forms to change the role or remove them. #}
-{% macro member_chip(email, action, token, label, role) %}
-  <li class="cs-chip">
-    <span class="cs-avatar" aria-hidden="true">{{ email|first|upper }}</span>
-    <span class="cs-chip-label" title="{{ email }}">{{ email }}</span>
-    {% if role %}<span class="badge badge-secondary" data-cs-role="{{ role }}">{{ ('organization.role.' ~ role)|trans }}</span>{% endif %}
-    {% if action %}
-      <form method="post" action="{{ action }}" class="cs-role-form">
-        <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
-        <input type="hidden" name="email" value="{{ email }}">
-        <label class="visually-hidden" for="role-{{ token }}-{{ email|e('html_attr') }}">{{ 'organization.role_label'|trans }} {{ email }}</label>
-        <select id="role-{{ token }}-{{ email|e('html_attr') }}" name="role" class="form-select form-select-sm">
-          {% for choice in ['viewer', 'editor', 'admin'] %}
-            <option value="{{ choice }}"{% if choice == role %} selected{% endif %}>{{ ('organization.role.' ~ choice)|trans }}</option>
-          {% endfor %}
-        </select>
-        <button class="btn btn-sm btn-link" name="operation" value="role" type="submit" title="{{ 'organization.change_role'|trans }} {{ email }}">
-          <i class="fa fa-check" aria-hidden="true"></i><span class="visually-hidden">{{ 'organization.change_role'|trans }} {{ email }}</span>
-        </button>
-      </form>
-      <form method="post" action="{{ action }}">
-        <input type="hidden" name="_token" value="{{ csrf_token(token) }}">
-        <input type="hidden" name="email" value="{{ email }}">
-        <button class="cs-chip-remove" name="operation" value="remove" type="submit" title="{{ label }} {{ email }}">
-          <i class="fa fa-xmark" aria-hidden="true"></i><span class="visually-hidden">{{ label }} {{ email }}</span>
-        </button>
-      </form>
-    {% endif %}
-  </li>
-{% endmacro %}
-
-{% macro role_select(id) %}
-  <label for="{{ id }}" class="visually-hidden">{{ 'organization.role_label'|trans }}</label>
-  <select id="{{ id }}" name="role" class="form-select" title="{{ 'organization.role_help'|trans }}">
-    {% for choice in ['viewer', 'editor', 'admin'] %}
-      <option value="{{ choice }}"{% if choice == 'editor' %} selected{% endif %}>{{ ('organization.role.' ~ choice)|trans }}</option>
-    {% endfor %}
-  </select>
-{% endmacro %}
-
-{% macro collection_chip(source_group) %}
-  <li class="cs-chip cs-chip-collection">
-    <i class="fa fa-layer-group" aria-hidden="true"></i>
-    <a class="cs-chip-label" href="{{ path('admin_source_group_detail', {entityId: source_group.id}) }}" title="{{ source_group.name }}">{{ source_group.name }}</a>
-  </li>
-{% endmacro %}
-
 {% block main %}
-  {% import _self as ui %}
+  {% import 'admin/organization/_macros.html.twig' as ui %}
   {% set organization = entity.instance %}
 
   <div class="cs-orgs">
@@ -159,7 +112,6 @@
       <div class="cs-team-grid">
         {% for team in teams %}
           {% set team_sources = sources_by_team[team.id]|default([]) %}
-          {% set membership_action = can_manage ? path('admin_organizations_membership', {id: team.id}) : null %}
           <article class="cs-team" aria-labelledby="team-title-{{ team.id }}">
             <header class="cs-team-header">
               <span class="cs-team-icon" aria-hidden="true"><i class="fa fa-users"></i></span>
@@ -168,17 +120,6 @@
                 <p>{{ 'organization.members'|trans({count: team.members|length}) }} · {{ 'organization.collections'|trans({count: team_sources|length}) }}</p>
               </div>
             </header>
-
-            <div class="cs-team-block">
-              <h5>{{ 'organization.members_title'|trans }}</h5>
-              <ul class="cs-chips">
-                {% for member in team.members %}
-                  {{ ui.member_chip(member.userIdentifier, membership_action, 'team_membership', 'organization.remove_member'|trans, team_roles[team.id][member.id]|default('editor')) }}
-                {% else %}
-                  <li class="cs-empty">{{ 'organization.no_team_members'|trans }}</li>
-                {% endfor %}
-              </ul>
-            </div>
 
             <div class="cs-team-block">
               <h5>{{ 'organization.collections_title'|trans }}</h5>
@@ -191,34 +132,10 @@
               </ul>
             </div>
 
-            {% if can_manage %}
-              <footer class="cs-team-actions">
-                <form method="post" action="{{ membership_action }}">
-                  <input type="hidden" name="_token" value="{{ csrf_token('team_membership') }}">
-                  <label for="member-email-{{ team.id }}" class="visually-hidden">{{ 'organization.email_label'|trans }}</label>
-                  <div class="input-group input-group-sm">
-                    <input id="member-email-{{ team.id }}" name="email" type="email" class="form-control" maxlength="180" required placeholder="{{ 'organization.email_placeholder'|trans }}">
-                    {{ ui.role_select('member-role-' ~ team.id) }}
-                    <button class="btn btn-secondary" name="operation" value="add" type="submit">{{ 'organization.add_member'|trans }}</button>
-                  </div>
-                </form>
-                {% if unassigned is not empty or organization_sources is not empty %}
-                  <form method="post" action="{{ path('admin_organizations_attach', {id: team.id}) }}">
-                    <input type="hidden" name="_token" value="{{ csrf_token('attach_source_group') }}">
-                    <label for="source-group-{{ team.id }}" class="visually-hidden">{{ 'organization.collection_label'|trans }}</label>
-                    <div class="input-group input-group-sm">
-                      <select id="source-group-{{ team.id }}" name="source_group" class="form-select" required>
-                        <option value="">{{ 'organization.choose_collection'|trans }}</option>
-                        {% for source_group in unassigned|merge(organization_sources) %}
-                          <option value="{{ source_group.id }}">{{ source_group.name }}</option>
-                        {% endfor %}
-                      </select>
-                      <button class="btn btn-secondary" type="submit">{{ 'organization.attach_to_team'|trans }}</button>
-                    </div>
-                  </form>
-                {% endif %}
-              </footer>
-            {% endif %}
+            {# Its members are on its own page. #}
+            <footer class="cs-team-actions">
+              <a class="btn btn-sm btn-secondary justify-content-center text-center" href="{{ path('admin_organizations_team_detail', {id: team.id}) }}" aria-describedby="team-title-{{ team.id }}">{{ 'organization.view_team'|trans }}</a>
+            </footer>
           </article>
         {% else %}
           {% if not can_manage %}

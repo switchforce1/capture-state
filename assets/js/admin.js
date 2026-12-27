@@ -11,6 +11,9 @@ import { initScenario } from './admin/scenario';
 import { initEnvironment } from './admin/environment';
 import { initFolders } from './admin/folders';
 import { initSourceFolder } from './admin/source-folder';
+import { initPermissions } from './admin/permissions';
+import { initConnectorTest } from './admin/connector-test';
+import { initToasts } from './admin/toasts';
 import { initSidebar } from './admin/sidebar';
 import { initNotifications } from './admin/notifications';
 import { formatRawData } from './admin/raw-data';
@@ -18,6 +21,8 @@ import { t, tPlural } from './admin/i18n';
 
 initThemePicker();
 initSidebar();
+initToasts();
+initConnectorTest();
 initDashboard();
 initDatatable();
 initSchedule();
@@ -28,6 +33,7 @@ initScenario();
 initEnvironment();
 initFolders();
 initSourceFolder();
+initPermissions();
 initNotifications();
 
 formatRawData();

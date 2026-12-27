@@ -49,6 +49,8 @@ class SnapshotRepository extends ServiceEntityRepository
     {
         $query = $this->createQueryBuilder('snapshot')
             ->andWhere('snapshot.source = :source')
+            // A restricted capture is not compared with, nor shares its content, behind others' backs.
+            ->andWhere("snapshot.visibility = 'inherit'")
             ->setParameter('source', $source);
         self::sameEnvironment($query, $environment);
 
@@ -70,6 +72,7 @@ class SnapshotRepository extends ServiceEntityRepository
 
         return $query
             ->andWhere('snapshot.source = :source')
+            ->andWhere("snapshot.visibility = 'inherit'")
             ->andWhere('snapshot.id < :current')
             ->setParameter('source', $current->getSource())
             ->setParameter('current', $current->getId())

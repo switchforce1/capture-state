@@ -1881,6 +1881,45 @@
                 },
                 "additionalProperties": false
             },
+            "fidry_alice_data_fixtures": {
+                "$ref": "#/$defs/types/object_null",
+                "properties": {
+                    "default_purge_mode": {
+                        "$ref": "#/$defs/types/scalar",
+                        "default": "delete"
+                    },
+                    "db_drivers": {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "doctrine_orm": {
+                                "$ref": "#/$defs/types/boolean_null",
+                                "default": null
+                            },
+                            "doctrine_mongodb_odm": {
+                                "$ref": "#/$defs/types/boolean_null",
+                                "default": null
+                            },
+                            "doctrine_phpcr_odm": {
+                                "$ref": "#/$defs/types/boolean_null",
+                                "default": null
+                            },
+                            "eloquent_orm": {
+                                "$ref": "#/$defs/types/boolean_null",
+                                "default": null
+                            }
+                        },
+                        "additionalProperties": false,
+                        "default": {
+                            "doctrine_orm": null,
+                            "doctrine_mongodb_odm": null,
+                            "doctrine_phpcr_odm": null,
+                            "eloquent_orm": null
+                        },
+                        "description": "The list of enabled drivers."
+                    }
+                },
+                "additionalProperties": false
+            },
             "framework": {
                 "$ref": "#/$defs/types/object_null",
                 "properties": {
@@ -2950,6 +2989,29 @@
                     },
                     "^exception$": {
                         "$ref": "#/$defs/types/variable"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "hautelook_alice": {
+                "$ref": "#/$defs/types/object_null",
+                "properties": {
+                    "fixtures_path": {
+                        "$ref": "#/$defs/types/variable",
+                        "default": [
+                            "Resources/fixtures"
+                        ],
+                        "description": "Path(s) to which to look for fixtures relative to the bundle/root directory paths."
+                    },
+                    "root_dirs": {
+                        "$ref": "#/$defs/types/array_null",
+                        "items": {
+                            "$ref": "#/$defs/types/scalar"
+                        },
+                        "default": [
+                            "%kernel.project_dir%"
+                        ],
+                        "description": "List of root directories into which to look for the fixtures."
                     }
                 },
                 "additionalProperties": false
@@ -5459,6 +5521,42 @@
                         }
                     }
                 }
+            },
+            "nelmio_alice": {
+                "$ref": "#/$defs/types/object_null",
+                "properties": {
+                    "locale": {
+                        "$ref": "#/$defs/types/scalar",
+                        "default": "en_US",
+                        "description": "Default locale for the Faker Generator"
+                    },
+                    "seed": {
+                        "$ref": "#/$defs/types/scalar",
+                        "default": 1,
+                        "description": "Value used make sure Faker generates data consistently across runs, set to null to disable."
+                    },
+                    "functions_blacklist": {
+                        "$ref": "#/$defs/types/array_null",
+                        "items": {
+                            "$ref": "#/$defs/types/scalar"
+                        },
+                        "default": [
+                            "current"
+                        ],
+                        "description": "Some PHP native functions may conflict with Faker formatters. By default, PHP native functions are used over Faker formatters. If you want to change that, simply blacklist the PHP function."
+                    },
+                    "loading_limit": {
+                        "$ref": "#/$defs/types/integer",
+                        "default": 5,
+                        "description": "Alice may do some recursion to resolve certain values. This parameter defines a limit which will stop the resolution once reached."
+                    },
+                    "max_unique_values_retry": {
+                        "$ref": "#/$defs/types/integer",
+                        "default": 150,
+                        "description": "Maximum number of time Alice can try to generate a unique value before stopping and failing."
+                    }
+                },
+                "additionalProperties": false
             },
             "property_access": {
                 "anyOf": [
@@ -10844,8 +10942,14 @@
                 "doctrine_migrations": {
                     "$ref": "#/$defs/nodes/doctrine_migrations"
                 },
+                "fidry_alice_data_fixtures": {
+                    "$ref": "#/$defs/nodes/fidry_alice_data_fixtures"
+                },
                 "framework": {
                     "$ref": "#/$defs/nodes/framework"
+                },
+                "hautelook_alice": {
+                    "$ref": "#/$defs/nodes/hautelook_alice"
                 },
                 "html_sanitizer": {
                     "$ref": "#/$defs/nodes/html_sanitizer"
@@ -10862,6 +10966,99 @@
                 },
                 "messenger": {
                     "$ref": "#/$defs/nodes/messenger"
+                },
+                "nelmio_alice": {
+                    "$ref": "#/$defs/nodes/nelmio_alice"
+                },
+                "parameters": true,
+                "property_access": {
+                    "$ref": "#/$defs/nodes/property_access"
+                },
+                "property_info": {
+                    "$ref": "#/$defs/nodes/property_info"
+                },
+                "rate_limiter": {
+                    "$ref": "#/$defs/nodes/rate_limiter"
+                },
+                "router": {
+                    "$ref": "#/$defs/nodes/router"
+                },
+                "scheb_two_factor": {
+                    "$ref": "#/$defs/nodes/scheb_two_factor"
+                },
+                "scheduler": {
+                    "$ref": "#/$defs/nodes/scheduler"
+                },
+                "security": {
+                    "$ref": "#/$defs/nodes/security"
+                },
+                "services": true,
+                "translation": {
+                    "$ref": "#/$defs/nodes/translation"
+                },
+                "twig": {
+                    "$ref": "#/$defs/nodes/twig"
+                },
+                "twig_component": {
+                    "$ref": "#/$defs/nodes/twig_component"
+                },
+                "twig_extra": {
+                    "$ref": "#/$defs/nodes/twig_extra"
+                },
+                "type_info": {
+                    "$ref": "#/$defs/nodes/type_info"
+                },
+                "uid": {
+                    "$ref": "#/$defs/nodes/uid"
+                },
+                "validation": {
+                    "$ref": "#/$defs/nodes/validation"
+                },
+                "webpack_encore": {
+                    "$ref": "#/$defs/nodes/webpack_encore"
+                }
+            },
+            "additionalProperties": false
+        },
+        "when@test": {
+            "$ref": "#/$defs/types/object_null",
+            "properties": {
+                "asset": {
+                    "$ref": "#/$defs/nodes/asset"
+                },
+                "cache": {
+                    "$ref": "#/$defs/nodes/cache"
+                },
+                "doctrine": {
+                    "$ref": "#/$defs/nodes/doctrine"
+                },
+                "doctrine_migrations": {
+                    "$ref": "#/$defs/nodes/doctrine_migrations"
+                },
+                "fidry_alice_data_fixtures": {
+                    "$ref": "#/$defs/nodes/fidry_alice_data_fixtures"
+                },
+                "framework": {
+                    "$ref": "#/$defs/nodes/framework"
+                },
+                "hautelook_alice": {
+                    "$ref": "#/$defs/nodes/hautelook_alice"
+                },
+                "html_sanitizer": {
+                    "$ref": "#/$defs/nodes/html_sanitizer"
+                },
+                "http_client": {
+                    "$ref": "#/$defs/nodes/http_client"
+                },
+                "imports": true,
+                "mailer": {
+                    "$ref": "#/$defs/nodes/mailer"
+                },
+                "messenger": {
+                    "$ref": "#/$defs/nodes/messenger"
+                },
+                "nelmio_alice": {
+                    "$ref": "#/$defs/nodes/nelmio_alice"
                 },
                 "parameters": true,
                 "property_access": {

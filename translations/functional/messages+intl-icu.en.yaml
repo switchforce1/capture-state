@@ -18,6 +18,9 @@ menu:
   comparisons: 'Comparisons'
 
 entity:
+  user:
+    singular: 'User'
+    plural: 'Users'
   capture_schedule:
     singular: 'Schedule'
     plural: 'Schedules'
@@ -141,7 +144,6 @@ flash:
   member_removed: 'Member removed.'
   owner_has_access: 'The organization owner already has access to its groups.'
   collection_in_other_organization: 'This source collection is already attached to another organization.'
-  collection_in_other_team: 'This source collection is already attached to another group.'
   collection_attached: 'Source collection attached.'
   source_duplicated: 'Source “{name}” duplicated.'
   snapshot_created: 'Capture created.'
@@ -260,13 +262,19 @@ organization:
   members_title: 'Members'
   collections_title: 'Collections'
   no_team_members: 'No members added.'
+  no_matching_members: 'No member matches these filters.'
+  member_email: 'Email address'
+  member_actions: 'Member actions'
   no_team_collections: 'No collections attached.'
+  no_matching_collections: 'No collection matches these filters.'
   not_in_any_team: 'You are not a member of any group in this organization.'
   new_team: 'New group'
+  view_team: 'View the group'
+  team_of: 'Group of the {name} organization'
 
   role_label: 'Role'
   role_help: 'Read only: sees without changing or running anything. Editor: changes and captures. Admin: also manages members, groups and roles, and reads the audit log.'
-  change_role: 'Change the role of'
+  save_role: 'Change role'
   role:
     viewer: 'Read only'
     editor: 'Editor'
@@ -287,6 +295,12 @@ snapshot:
   unchanged_help: 'Same response as the previous capture of the source: its content is not stored a second time.'
 
 ai:
+  test:
+    action: 'Test the key'
+    running: 'Testing…'
+    help: '“Test the key” sends a short message to the saved model: the provider may bill a few tokens.'
+    passed: 'The key and the model work (answer in {seconds, number} s).'
+    limited: 'Too many tests in a short time. Try again in a few minutes.'
   diff_title: 'AI analysis of the differences'
   full_title: 'AI comparison of the full captures'
   confirm_title: 'Confirm sending to the AI'
@@ -1269,6 +1283,7 @@ ai_usage:
     planning: "Prepared schedules"
     journey: "Journeys"
     digest: "Digest summaries"
+    test: "Connector tests"
   field:
     schedule_limit: "Monthly AI ceiling (tokens)"
     schedule_limit_placeholder: "No ceiling"
@@ -1294,6 +1309,7 @@ audit:
   page: 'Page {page} of {pages}'
   newer: 'Newer'
   older: 'Older'
+  impersonator: 'by {administrator}, administrator'
   vias:
     admin: 'Admin'
     api: 'API'
@@ -1325,3 +1341,106 @@ audit:
     google:
       registered: 'Account created with Google'
       linked: 'Account linked to Google'
+    permissions:
+      changed: 'Visibility or editing changed'
+    administrator:
+      granted: 'Application administration granted'
+      revoked: 'Application administration revoked'
+    account:
+      disabled: 'Account disabled'
+      enabled: 'Account enabled'
+      deleted: 'Account deleted'
+    impersonation:
+      started: 'Signed in as another user'
+      ended: 'Stopped being signed in as another user'
+
+user_list:
+  email: 'Email address'
+  administrator: 'Administers the application'
+  access: 'Access'
+  enabled: 'Active'
+  action:
+    enable: 'Enable'
+    disable: 'Disable'
+    remove: 'Delete'
+  confirm:
+    enable: 'Enable the account {user}? This person will be able to sign in again.'
+    disable: 'Disable the account {user}? This person will be signed out and will no longer be able to sign in or use their access tokens. Their data and schedules stay in place.'
+    remove: 'Permanently delete the account {user}, with its access tokens, AI connectors, notification channels and private environments? This cannot be undone.'
+  confirm_selected:
+    enable: 'Enable the selected accounts (%num_items%)?'
+    disable: 'Disable the selected accounts (%num_items%)? These people will be signed out and will no longer be able to sign in or use their access tokens. Their data and schedules stay in place.'
+    remove: 'Permanently delete the selected accounts (%num_items%), with their access tokens, AI connectors, notification channels and private environments? This cannot be undone.'
+  done:
+    enable: '{count, plural, one {Account enabled.} other {# accounts enabled.}}'
+    disable: '{count, plural, one {Account disabled.} other {# accounts disabled.}}'
+    remove: '{count, plural, one {Account deleted.} other {# accounts deleted.}}'
+  refused:
+    protected: 'Not changed, as it is your account or that of an application administrator: {users}.'
+    owner: 'Not deleted, as the owner of collections, organizations, tags or shared environments: {users}. Disable the account, or delete these items first.'
+  error:
+    disabled: 'This account is disabled. Contact an application administrator.'
+
+impersonation:
+  start: 'Sign in as'
+  stop: 'Back to my account'
+  banner: 'You are signed in as {user}, from the administrator account {administrator}. Your actions are recorded in the audit log.'
+  own_access: 'Only the owner of an account can change its two-factor authentication and access tokens.'
+
+permission:
+  action: 'Visibility and editing'
+  column: 'Visibility'
+  editing_short: 'Editing:'
+  inherited: '(inherited)'
+  title: 'Visibility and edit right'
+  type:
+    collection: 'Source collection'
+    source: 'Source'
+    capture: 'Capture'
+    scenario: 'Scenario'
+  intro_collection: 'Its sources, their captures and its scenarios inherit these choices, unless they restrict them.'
+  intro_inherited: 'By default, the same people as for the {parent, select, source {source} other {collection}} “{name}”. You can restrict these rights, not extend them.'
+  owner: 'Owner: {owner}.'
+  save: 'Save'
+  search: 'Search for a group or an option'
+  no_result: 'No results'
+  remove: 'Remove'
+  several: 'You can choose several groups.'
+  scope:
+    private: 'Private (owner only)'
+  visibility:
+    label: 'Who can see it'
+    help: 'A group also includes the owner of the item and the owner of the organization. “Private” excludes everyone but the owner of the item.'
+  editing:
+    label: 'Who can edit it'
+    help: 'Edit, delete and run. Same choices as the visibility, never beyond the people who see the item. A member with the Read only role never changes anything.'
+    members: 'Everyone with access, as their role allows'
+  choice:
+    inherit: 'Inherited: {value}'
+    organization: 'Organization: {name}'
+  note:
+    collection: 'Making a shared collection private takes it away from its members, and the schedules they created on it fail.'
+    source: 'A schedule of the collection does not capture a source that some of its members cannot see: schedule it on its own.'
+  flash:
+    saved: 'Rights of “{name}” saved.'
+    unchanged: 'Nothing changed.'
+  error:
+    unavailable: 'This choice is not available.'
+    empty: 'Choose at least one option for each right.'
+    combination: 'Only groups of the same organization can be chosen together.'
+    wider: 'Only people who see the item can edit it: choose the edit right within the visibility.'
+    edit: 'You can see “{name}”, but not edit or run it.'
+    schedule: 'The owner of the schedule no longer has access to what it captures or tests.'
+tag:
+  visibility: "Visibility"
+  choose: "Choose who can use the tag"
+  everyone: "All users"
+  private: "Only you"
+  organization: "{organization} · whole organization"
+  team: "{organization} · group {team}"
+  elsewhere: "Not shared with you"
+  created_by: "Created by"
+  administrator: "Application administrator"
+  help: "The whole organization or one group. Its members can use and change the tag, unless you administer the organization: only its administrators then change it."
+  help_administrator: "All users, or one organization. Only application administrators can change this tag."
+  help_creator: "Only the person who created the tag chooses who can use it."

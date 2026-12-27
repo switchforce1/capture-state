@@ -16,7 +16,9 @@
         <input class="form-control" placeholder="{{ 'ai.model_placeholder'|trans }}" name="model" maxlength="160" required value="{{ item.model ?? '' }}">
       </label>
       <label class="mb-2">{{ 'ai.api_key'|trans }}
-        <input class="form-control" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? '' : 'required' }}>
+        {% if item %}<span class="ai-key-saved"><i class="fa fa-lock" aria-hidden="true"></i> {{ 'ai.key_saved'|trans }}</span>{% endif %}
+        {# The saved key never comes back to the page: dots stand for it, and an empty field keeps it. #}
+        <input class="form-control{{ item ? ' ai-key-masked' }}" type="password" name="secret" maxlength="2048" autocomplete="new-password" {{ item ? 'placeholder="••••••••••••••••••••••••"'|raw : 'required' }}>
       </label>
       </div>
       <p class="ai-secret-help">{{ (item ? 'ai.key_saved_help' : 'ai.key_help')|trans }}</p>
