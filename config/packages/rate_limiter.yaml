@@ -37,6 +37,11 @@ framework:
       policy: sliding_window
       limit: 20
       interval: '10 minutes'
+    # Tests of the AI connectors, per user: each one is billed on their API key.
+    ai_connector_test:
+      policy: sliding_window
+      limit: 10
+      interval: '10 minutes'
     # Test messages of the notification channels, per user: each one sends an e-mail or calls a webhook.
     channel_test:
       policy: sliding_window

@@ -8,6 +8,7 @@ use App\Ai\AiComparison;
 use App\Ai\AiContentVerifier;
 use App\Ai\AiProvider;
 use App\Ai\AiUsage;
+use App\Ai\ConnectorTester;
 use App\Ai\ConnectorVault;
 use App\Ai\ScheduleConnectorResolver;
 use App\Check\ContentChecker;
@@ -166,6 +167,58 @@ final class AiUsageCest
       new UserMessageException('ai_usage.error.schedule_limit', ['used' => 2200, 'limit' => 1000]),
       fn () => $this->usage->within((int) $this->user->getId(), $this->connector, AiUsage::FEATURE_CHECK, $this->schedule, fn () => $ai->complete(AiProvider::Claude, 'claude-test', 'k', 'Q', 'P')),
     );
+  }
+
+  public function aSavedKeyIsTestedByItsOwner(FunctionalTester $I): void
+  {
+    $vault = $this->vault();
+    $this->connection->update('ai_connector', ['sealed_key' => $vault->seal('saved-key'), 'enabled' => 0, 'preferred' => 0], ['id' => $this->connector]);
+    $before = $this->testCalls();
+    $answers = new MockHttpClient([
+      function (string $method, string $url, array $options) use ($I): MockResponse {
+        $I->assertStringContainsString('saved-key', json_encode($options['normalized_headers']));
+
+        return new MockResponse('{"content":[{"type":"text","text":"OK"}],"choices":[{"message":{"content":"OK"}}],"usage":{"input_tokens":9,"output_tokens":1,"prompt_tokens":9,"completion_tokens":1}}');
+      },
+      new MockResponse('{"error":{"type":"authentication_error"}}', ['http_code' => 401]),
+    ]);
+    $tester = new ConnectorTester(new AiConnectorRepository($this->connection), $vault, new AiComparison($answers, $this->usage), $this->usage);
+    $I->assertNull($tester->test($this->outsider, $this->connector));
+    $I->assertGreaterThan(0, $tester->test($this->user, $this->connector), 'A disabled one too.');
+    $I->assertSame($before + 1, $this->testCalls());
+    try {
+      $tester->test($this->user, $this->connector);
+      $I->fail('The key is refused.');
+    } catch (UserMessageException $error) {
+      $I->assertSame('error.ai_key_refused', $error->trans(new IdentityTranslator()));
+    }
+    // Sealed with another key: no call.
+    $this->connection->update('ai_connector', ['sealed_key' => (new ConnectorVault(base64_encode(random_bytes(32))))->seal('x')], ['id' => $this->connector]);
+    $I->expectThrowable(UserMessageException::class, fn () => $tester->test($this->user, $this->connector));
+    $I->assertSame(2, $answers->getRequestsCount());
+
+    $client = $this->login($this->user);
+    $page = $client->request('GET', self::BASE_URL.'/admin/settings/ai');
+    $button = $page->filter('#connector-'.$this->connector.' summary button[data-cs-connector-test]');
+    Assert::assertCount(1, $button);
+    // The key is shown as saved, never sent back.
+    $field = $page->filter('#connector-'.$this->connector.' input[name="secret"]');
+    Assert::assertStringContainsString('•', (string) $field->attr('placeholder'));
+    Assert::assertNull($field->attr('value'));
+    Assert::assertStringNotContainsString('saved-key', $page->html());
+    $token = $page->filter('#'.$button->attr('form').' input[name="_token"]')->attr('value');
+    $page = $client->request('POST', self::BASE_URL.'/admin/settings/ai/'.$this->connector.'/test', ['_token' => $token]);
+    Assert::assertStringContainsString('illisible', $page->filter('#connector-'.$this->connector.' .ai-connector-tested.is-failed')->text());
+    Assert::assertCount(0, $client->request('GET', self::BASE_URL.'/admin/settings/ai')->filter('.ai-connector-tested'), 'Shown once.');
+    $outsider = $this->login($this->outsider);
+    $token = $outsider->request('GET', self::BASE_URL.'/admin/settings/ai/new')->filter('input[name="_token"]')->attr('value');
+    $outsider->request('POST', self::BASE_URL.'/admin/settings/ai/'.$this->connector.'/test', ['_token' => $token]);
+    Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
+  }
+
+  private function testCalls(): int
+  {
+    return (int) $this->connection->fetchOne('SELECT COUNT(*) FROM ai_usage WHERE user_id = ? AND feature = ?', [$this->user->getId(), AiUsage::FEATURE_TEST]);
   }
 
   public function thePageShowsOnlyTheUsersOwnUsage(FunctionalTester $I): void

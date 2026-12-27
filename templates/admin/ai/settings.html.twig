@@ -16,6 +16,7 @@
         <a class="btn btn-primary" href="{{ path('admin_ai_settings_new') }}">{{ 'ai.add_connector_button'|trans }}</a>
       </div>
       <p>{{ 'ai.settings_intro'|trans }}</p>
+      {% if connectors %}<p>{{ 'ai.test.help'|trans }}</p>{% endif %}
     </div>
     <form method="get" action="{{ path('admin_ai_settings_index') }}" class="d-flex flex-wrap align-items-end gap-2 mb-4" role="search" data-ai-search>
       <label class="flex-grow-1">{{ 'ai.search_label'|trans }}
@@ -27,16 +28,24 @@
     <p data-ai-search-status role="status" class="ai-secret-help"></p>
     <div data-ai-results>
   {% for id, item in connectors %}
-    <details class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null or connectorId == id ? 'open' : '' }}>
+    <details id="connector-{{ id }}" class="ai-connector {{ item ? '' : 'ai-connector-new' }}" {{ item is null or connectorId == id ? 'open' : '' }}>
       <summary>
         <span class="ai-connector-heading"><strong>{{ item ? item.name : 'ai.new_assistant'|trans }}</strong>
           <span class="ai-connector-description">{{ item ? item.model : 'ai.new_assistant_help'|trans }}</span>
           <span class="ai-connector-description">{% if item.created_at %}<time datetime="{{ item.created_at|date('c') }}">{{ 'ai.created_at'|trans({date: item.created_at|format_datetime('medium', 'short')}) }}</time>{% else %}{{ 'ai.created_unknown'|trans }}{% endif %}</span>
+          {% if tested and tested.id == id %}
+            <span class="ai-connector-tested {{ tested.passed ? 'is-passed' : 'is-failed' }}" role="{{ tested.passed ? 'status' : 'alert' }}"><i class="fa {{ tested.passed ? 'fa-circle-check' : 'fa-circle-xmark' }}" aria-hidden="true"></i> {{ tested.message }}</span>
+          {% endif %}
         </span>
+        <button type="submit" class="btn btn-sm btn-secondary" form="ai-connector-test-{{ id }}" title="{{ 'ai.test.help'|trans }}" data-cs-connector-test data-running="{{ 'ai.test.running'|trans }}"><i class="fa fa-plug" aria-hidden="true"></i> {{ 'ai.test.action'|trans }}<span class="visually-hidden"> {{ item.name }}</span></button>
         <span class="ai-connector-status {{ item and item.enabled ? 'is-active' : '' }}">{{ item ? (item.preferred ? 'ai.status_default' : (item.enabled ? 'ai.status_active' : 'ai.status_disabled'))|trans : '+' }}</span>
       </summary>
       {% include 'admin/ai/_connector_form.html.twig' %}
     </details>
+    {# Outside: its button is in the summary, usable while the connector is folded. #}
+    <form id="ai-connector-test-{{ id }}" method="post" action="{{ path('admin_ai_settings_test', {id: id}|merge(search ? {q: search} : {})) }}" hidden>
+      <input type="hidden" name="_token" value="{{ csrf_token('ai_settings') }}">
+    </form>
   {% else %}
     <p class="ai-empty">{{ (search ? 'ai.no_match' : 'ai.no_connectors')|trans }}</p>
   {% endfor %}

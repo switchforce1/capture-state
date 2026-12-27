@@ -295,6 +295,12 @@ snapshot:
   unchanged_help: 'Misma respuesta que la captura anterior de la fuente: su contenido no se guarda una segunda vez.'
 
 ai:
+  test:
+    action: 'Probar la clave'
+    running: 'Probando…'
+    help: '«Probar la clave» envía un mensaje corto al modelo guardado: el proveedor puede facturar algunos tokens.'
+    passed: 'La clave y el modelo funcionan (respuesta en {seconds, number} s).'
+    limited: 'Demasiadas pruebas en poco tiempo. Inténtelo de nuevo en unos minutos.'
   diff_title: 'Análisis por IA de las diferencias'
   full_title: 'Comparación por IA de las capturas completas'
   confirm_title: 'Confirmar el envío a la IA'
@@ -1277,6 +1283,7 @@ ai_usage:
     planning: "Planificaciones preparadas"
     journey: "Recorridos"
     digest: "Síntesis de los resúmenes"
+    test: "Pruebas de conectores"
   field:
     schedule_limit: "Límite mensual de IA (tokens)"
     schedule_limit_placeholder: "Sin límite"

@@ -295,6 +295,12 @@ snapshot:
   unchanged_help: 'Même réponse que la capture précédente de la source : son contenu n’est pas enregistré une seconde fois.'
 
 ai:
+  test:
+    action: 'Tester la clé'
+    running: 'Test en cours…'
+    help: '« Tester la clé » envoie un court message au modèle enregistré : le fournisseur peut facturer quelques jetons.'
+    passed: 'La clé et le modèle fonctionnent (réponse en {seconds, number} s).'
+    limited: 'Trop de tests en peu de temps. Réessayez dans quelques minutes.'
   diff_title: 'Analyse IA des différences'
   full_title: 'Comparaison IA des captures intégrales'
   confirm_title: 'Confirmer l’envoi à l’IA'
@@ -1277,6 +1283,7 @@ ai_usage:
     planning: "Planifications préparées"
     journey: "Parcours"
     digest: "Synthèses des récapitulatifs"
+    test: "Tests de connecteurs"
   field:
     schedule_limit: "Plafond IA mensuel (jetons)"
     schedule_limit_placeholder: "Sans plafond"

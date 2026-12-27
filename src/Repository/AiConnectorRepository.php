@@ -30,6 +30,15 @@ final class AiConnectorRepository
     ) ?: null;
   }
 
+  /** To test it: a disabled connector too. */
+  public function savedKey(User $user, int $id): ?array
+  {
+    return $this->db->fetchAssociative(
+      'SELECT provider, model, sealed_key FROM ai_connector WHERE user_id = ? AND id = ?',
+      [$user->getId(), $id]
+    ) ?: null;
+  }
+
   public function save(User $user, int $id, string $name, AiProvider $provider, string $model, ?string $sealed, bool $enabled, bool $preferred): void
   {
     $this->db->transactional(function () use ($user, $id, $name, $provider, $model, $sealed, $enabled, $preferred) {
