@@ -2604,7 +2604,7 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 }
 /* Visibility and edit right of an element, see templates/admin/field/permissions.html.twig. */
 .cs-permissions { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
-.cs-permissions .badge { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.cs-permissions .badge { max-width: 18rem; overflow-wrap: anywhere; text-align: start; vertical-align: middle; white-space: normal; }
 .cs-permission-page { max-width: 960px; }
 .cs-permission-subject { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; overflow-wrap: anywhere; }
 .cs-permission-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -2615,4 +2615,64 @@ body.ea-dark-scheme .cs-home { --cs-series-1: #338ced; --cs-series-2: #e76624; }
 .cs-permission-note { display: flex; gap: .5rem; align-items: baseline; margin: 1rem 0; padding: .6rem .85rem; border-radius: .5rem; background: rgba(127, 127, 127, .1); font-size: .875rem; }
 @media (max-width: 767.98px) {
   .cs-permission-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Toasts: the messages after an action, see templates/bundles/EasyAdminBundle/flash_messages.html.twig.
+   They hold for --cs-toast-delay, then fade; the bar shows the time left. */
+#flash-messages.cs-toasts {
+  --cs-toast-delay: 5s;
+  position: fixed;
+  top: 4rem;
+  right: 0;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: min(26rem, 100vw);
+  max-height: calc(100dvh - 4rem);
+  /* Room for the shadows. */
+  padding: .5rem 1rem 2rem;
+  overflow: hidden auto;
+  background: none;
+  pointer-events: none;
+}
+#flash-messages .cs-toast {
+  --cs-toast-accent: var(--bs-alert-color);
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: .75rem;
+  margin: 0;
+  padding: .9rem .75rem 1rem 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-inline-start: 5px solid var(--cs-toast-accent);
+  border-radius: .6rem;
+  background: var(--body-bg, #fff);
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18);
+  color: var(--text-color);
+  font-weight: 500;
+  pointer-events: auto;
+  animation: cs-toast-in .25s ease-out, cs-toast-out .4s ease-in var(--cs-toast-delay) forwards;
+}
+#flash-messages .cs-toast.alert-success { --cs-toast-accent: #16a34a; }
+#flash-messages .cs-toast.alert-info { --cs-toast-accent: #2563eb; }
+#flash-messages .cs-toast.alert-warning { --cs-toast-accent: #d97706; }
+#flash-messages .cs-toast.alert-danger { --cs-toast-accent: #dc2626; }
+.cs-toast-icon { color: var(--cs-toast-accent); font-size: 1.25rem; line-height: 1.5rem; }
+.cs-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cs-toast-close { flex-shrink: 0; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: .35rem; background: none; color: inherit; opacity: .65; }
+.cs-toast-close:hover,
+.cs-toast-close:focus-visible { background: rgba(127, 127, 127, .18); opacity: 1; }
+.cs-toast-time { position: absolute; inset: auto 0 0; height: 3px; background: var(--cs-toast-accent); transform-origin: left; animation: cs-toast-time var(--cs-toast-delay) linear forwards; }
+/* Never its arrival: it would stay invisible under a pointer already there. */
+#flash-messages.cs-toasts:is(:hover, :focus-within, .is-held) .cs-toast { animation-play-state: running, paused; }
+.cs-toasts:is(:hover, :focus-within, .is-held) .cs-toast-time { animation-play-state: paused; }
+@keyframes cs-toast-in { from { opacity: 0; transform: translateX(2rem); } }
+@keyframes cs-toast-out { to { opacity: 0; transform: translateX(2rem); visibility: hidden; } }
+@keyframes cs-toast-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes cs-toast-in { from { opacity: 0; } }
+  @keyframes cs-toast-out { to { opacity: 0; visibility: hidden; } }
 }

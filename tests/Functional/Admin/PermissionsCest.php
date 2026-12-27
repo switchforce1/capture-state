@@ -217,7 +217,7 @@ final class PermissionsCest
     $form['visibility'] = ['team:'.$this->team->getId()];
     $form['editing'] = ['inherit'];
     $page = $boss->submit($form);
-    Assert::assertStringContainsString('enregistrés', $page->text());
+    Assert::assertStringContainsString('enregistrés', $page->filter('#flash-messages .cs-toast.alert-success[role="status"]')->text());
     Assert::assertCount(1, $page->filter('[data-cs-visibility="team"]'));
     Assert::assertSame(['team', 'inherit'], array_values($this->connection->fetchAssociative('SELECT visibility, editing FROM source WHERE id = ?', [$this->source->getId()])));
     $entry = $this->connection->fetchAssociative('SELECT action, subject_type, changes FROM audit_log WHERE actor_id = ? ORDER BY id DESC LIMIT 1', [$this->users['boss']->getId()]);
