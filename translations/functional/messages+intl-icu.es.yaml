@@ -1444,3 +1444,18 @@ tag:
   help: "Toda la organización o un grupo. Sus miembros pueden usar y modificar la etiqueta, salvo si usted administra la organización: entonces solo la modifican sus administradores."
   help_administrator: "Todos los usuarios o una organización. Solo los administradores de la aplicación pueden modificar esta etiqueta."
   help_creator: "Solo la persona que creó la etiqueta elige quién puede usarla."
+
+# Current organization and environment, chosen in the header (App\Workspace\Workspace).
+workspace:
+  organization: "Organización: {name}"
+  environment: "Entorno: {name}"
+  all_organizations: "Todas las organizaciones"
+  all_environments: "Todos los entornos"
+  organization_help: "Las listas, el panel y los formularios se limitan a esta organización."
+  environment_help: "Las capturas y comparaciones se limitan a este entorno, propuesto para las nuevas capturas."
+  personal: "Personal"
+  outside: "Esta página muestra un elemento fuera de la organización o del entorno seleccionado en el encabezado."
+  collection_private: "Privada (solo usted)"
+  collection_help: "La colección será visible para todos los participantes de la organización. Puede cambiarlo después en sus permisos."
+  flash:
+    collection_outside: "La colección «{name}» no pertenece a {organization}: elija «Todas las organizaciones» en el encabezado para encontrarla."

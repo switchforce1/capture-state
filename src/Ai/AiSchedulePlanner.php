@@ -14,8 +14,10 @@ use App\Entity\User;
 use App\Repository\EnvironmentRepository;
 use App\Repository\NotificationChannelRepository;
 use App\Translation\UserMessageException;
+use App\Workspace\Workspace;
 use Cron\CronExpression;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 
 /**
  * Turns a monitoring request written in plain language ("watch the products API every morning
@@ -127,6 +129,7 @@ final class AiSchedulePlanner
     private readonly EntityManagerInterface $entityManager,
     private readonly EnvironmentRepository $environments,
     private readonly NotificationChannelRepository $channels,
+    private readonly ?Workspace $workspace = null,
   ) {
   }
 
@@ -154,7 +157,7 @@ final class AiSchedulePlanner
 
   /**
    * What the user can choose from: through the ORM and the user-scoped repositories,
-   * so only what they see; channels without their address.
+   * so only what they see, in their current organization; channels without their address.
    *
    * @return array{
    *   sources: array<int, array{label: string, method: string, url: string, type: string, collection: ?string}>,
@@ -165,7 +168,7 @@ final class AiSchedulePlanner
   {
     $sources = [];
     /** @var list<Source> $found */
-    $found = $this->entityManager->getRepository(Source::class)->findBy([], ['label' => 'ASC'], self::MAX_SOURCES);
+    $found = $this->visible(Source::class)->orderBy('e.label', 'ASC')->setMaxResults(self::MAX_SOURCES)->getQuery()->getResult();
     foreach ($found as $source) {
       // Web pages too: a schedule captures them like HTML.
       $sources[(int) $source->getId()] = [
@@ -177,7 +180,7 @@ final class AiSchedulePlanner
       ];
     }
     $collections = [];
-    foreach ($this->entityManager->getRepository(SourceGroup::class)->findBy([], ['name' => 'ASC']) as $group) {
+    foreach ($this->visible(SourceGroup::class)->orderBy('e.name', 'ASC')->getQuery()->getResult() as $group) {
       $collections[(int) $group->getId()] = (string) $group->getName();
     }
     $environments = [];
@@ -192,6 +195,14 @@ final class AiSchedulePlanner
     }
 
     return ['sources' => $sources, 'collections' => $collections, 'environments' => $environments, 'channels' => $channels];
+  }
+
+  /** @param class-string $class */
+  private function visible(string $class): QueryBuilder
+  {
+    $query = $this->entityManager->getRepository($class)->createQueryBuilder('e');
+
+    return $this->workspace?->restrict($query) ?? $query;
   }
 
   /** The user message: the request, the date, then the lists to choose from. */

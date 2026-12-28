@@ -4,6 +4,10 @@ namespace App\Controller\Admin;
 
 use App\Organization\CollectionAccess;
 use App\Entity\Environment;
+use App\Entity\Organization;
+use App\Organization\OrganizationRoles;
+use Doctrine\ORM\EntityManagerInterface;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
@@ -19,6 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 use App\Entity\User;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
+use App\Workspace\Workspace;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -43,6 +48,12 @@ class SourceGroupCrudController extends AbstractCrudController
     use TranslatesMessages;
     use EditorActions;
 
+    public function __construct(
+        private readonly Workspace $workspace,
+        private readonly OrganizationRoles $roles,
+    ) {
+    }
+
   public function configureCrud(Crud $crud): Crud
   {
     return $crud
@@ -56,8 +67,45 @@ class SourceGroupCrudController extends AbstractCrudController
         $user = $this->getUser();
         $entity = new SourceGroup();
         $entity->setOwner($user);
+        // Proposed by the form, which may change it.
+        $entity->shareWith($this->proposedOrganization());
 
         return $entity;
+    }
+
+    public function persistEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        parent::persistEntity($entityManager, $entityInstance);
+        $this->warnOutsideWorkspace($entityInstance);
+    }
+
+    /** A new collection the current organization does not hold is missing from the list the user goes back to. */
+    private function warnOutsideWorkspace(SourceGroup $group): void
+    {
+        $organization = $this->workspace->organization();
+        if ($organization !== null && $group->getOrganization() !== $organization) {
+            $this->flash('info', 'workspace.flash.collection_outside', ['name' => (string) $group->getName(), 'organization' => $organization->getName()]);
+        }
+    }
+
+    /** @return array<int, Organization> by id, those the user may share a collection with: as PermissionEditor, the ones they administer */
+    private function shareableOrganizations(): array
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        $organizations = [];
+        foreach ($this->workspace->organizations() as $organization) {
+            if ($this->roles->isAdmin($user, $organization)) {
+                $organizations[(int) $organization->getId()] = $organization;
+            }
+        }
+
+        return $organizations;
+    }
+
+    private function proposedOrganization(): ?Organization
+    {
+        return $this->shareableOrganizations()[$this->workspace->organization()?->getId() ?? 0] ?? null;
     }
 
     public static function getEntityFqcn(): string
@@ -107,7 +155,9 @@ class SourceGroupCrudController extends AbstractCrudController
             'name' => trim($request->request->getString('name')),
             'base_url' => trim($request->request->getString('base_url')),
             'unsafe' => $request->request->getBoolean('unsafe'),
+            'organization' => (int) $request->request->getString('organization', (string) $this->proposedOrganization()?->getId()),
         ];
+        $organizations = $this->shareableOrganizations();
         $error = null;
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('import_collection', $request->request->getString('_token'))) {
@@ -121,7 +171,8 @@ class SourceGroupCrudController extends AbstractCrudController
                 $imported = $importer->read($content, $values['unsafe'], $values['base_url'] ?: null);
                 /** @var User $user */
                 $user = $this->getUser();
-                $group = $importer->create($imported, $user, $values['name']);
+                $group = $importer->create($imported, $user, $values['name'], $organizations[$values['organization']] ?? null);
+                $this->warnOutsideWorkspace($group);
                 $this->flash($imported->skipped > 0 ? 'warning' : 'success', 'import.flash.imported', [
                     'format' => $imported->format === 'openapi' ? 'OpenAPI' : 'Postman',
                     'count' => $group->getSources()->count(),
@@ -143,6 +194,7 @@ class SourceGroupCrudController extends AbstractCrudController
 
         return $this->render('admin/source_group/import.html.twig', [
             'values' => $values,
+            'organizations' => $organizations,
             'error' => $error,
             'max_megabytes' => CollectionImporter::MAX_BYTES / 1_000_000,
             'max_sources' => CollectionImporter::MAX_SOURCES,
@@ -328,6 +380,21 @@ class SourceGroupCrudController extends AbstractCrudController
             ->generateUrl().($folder === null ? '#folders' : '#folder-'.$folder->getId()));
     }
 
+    /**
+     * Labels of a list, where two organizations may be named alike.
+     *
+     * @param array<int, Organization> $organizations
+     *
+     * @return list<string>
+     */
+    private static function names(array $organizations): array
+    {
+        $names = array_map(static fn (Organization $organization): string => $organization->getName(), $organizations);
+        $counts = array_count_values($names);
+
+        return array_values(array_map(static fn (string $name, int $id): string => $counts[$name] > 1 ? "$name (#$id)" : $name, $names, array_keys($names)));
+    }
+
     private function retentionField(): IntegerField
     {
         return IntegerField::new('retentionDays', 'field.retention_days')
@@ -398,8 +465,22 @@ class SourceGroupCrudController extends AbstractCrudController
                     ->setTemplatePath('admin/source_group/_folders.html.twig'),
             ];
         }
+        $organizations = $pageName === Crud::PAGE_NEW ? $this->shareableOrganizations() : [];
+
         return [
             TextField::new('name', 'field.name'),
+            // Afterwards, on the page of its permissions.
+            ...($organizations === [] ? [] : [ChoiceField::new('organization', 'field.organization')
+                ->setChoices(static fn (): array => array_map(static fn (Organization $organization): int => (int) $organization->getId(), array_combine(self::names($organizations), $organizations)))
+                ->setRequired(false)
+                ->setHelp('workspace.collection_help')
+                ->setFormTypeOptions([
+                    'placeholder' => 'workspace.collection_private',
+                    'getter' => static fn (SourceGroup $group): ?int => $group->getOrganization()?->getId(),
+                    'setter' => static function (SourceGroup $group, ?int $id) use ($organizations): void {
+                        $group->shareWith($organizations[$id ?? 0] ?? null);
+                    },
+                ])]),
             TextEditorField::new('description', 'field.description')
                 ->setRequired(false)
                 ->setFormTypeOption('sanitize_html', true),

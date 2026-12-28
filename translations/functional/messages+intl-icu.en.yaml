@@ -1444,3 +1444,18 @@ tag:
   help: "The whole organization or one group. Its members can use and change the tag, unless you administer the organization: only its administrators then change it."
   help_administrator: "All users, or one organization. Only application administrators can change this tag."
   help_creator: "Only the person who created the tag chooses who can use it."
+
+# Current organization and environment, chosen in the header (App\Workspace\Workspace).
+workspace:
+  organization: "Organization: {name}"
+  environment: "Environment: {name}"
+  all_organizations: "All organizations"
+  all_environments: "All environments"
+  organization_help: "Lists, dashboard and forms are limited to this organization."
+  environment_help: "Captures and comparisons are limited to this environment, which is suggested for new captures."
+  personal: "Personal"
+  outside: "This page shows an item outside the organization or environment selected in the header."
+  collection_private: "Private (only you)"
+  collection_help: "The collection will be visible to every participant of the organization. You can change this later in its permissions."
+  flash:
+    collection_outside: "The collection “{name}” does not belong to {organization}: choose “All organizations” in the header to find it."

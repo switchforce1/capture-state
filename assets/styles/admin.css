@@ -2736,3 +2736,44 @@ body:not(.ea-sidebar-width-compact) .cs-menu-group.is-folded > .ea-sidebar-group
   @keyframes cs-toast-in { from { opacity: 0; } }
   @keyframes cs-toast-out { to { opacity: 0; visibility: hidden; } }
 }
+
+/* Current organization and environment (templates/admin/layout/_workspace.html.twig). */
+.cs-workspace-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  max-width: 16rem;
+  height: 2.25rem;
+  padding: 0 .65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: transparent;
+  font-size: .85rem;
+}
+.cs-workspace-trigger:hover,
+.cs-workspace-trigger:focus-visible,
+.cs-workspace-trigger[aria-expanded="true"] {
+  color: var(--text-color);
+  background: color-mix(in srgb, var(--text-color, #000) 6%, transparent);
+}
+.cs-workspace-trigger.is-chosen {
+  border-color: color-mix(in srgb, var(--ea-primary) 45%, var(--border-color));
+  color: var(--text-color);
+  background: color-mix(in srgb, var(--ea-primary) 8%, transparent);
+  font-weight: 600;
+}
+.cs-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-workspace-caret { font-size: .65rem; }
+.cs-workspace-menu { width: min(20rem, calc(100vw - 1.5rem)); max-height: min(26rem, 75vh); overflow-y: auto; }
+.cs-workspace-help { margin: 0; padding: .35rem 1rem .6rem; color: var(--text-muted); font-size: .8rem; }
+.cs-workspace-menu .dropdown-item { display: flex; align-items: baseline; gap: .6rem; white-space: normal; overflow-wrap: anywhere; }
+.cs-workspace-menu .dropdown-item > .fa-check { visibility: hidden; font-size: .75rem; }
+.cs-workspace-menu .dropdown-item.is-current { font-weight: 600; }
+.cs-workspace-menu .dropdown-item.is-current > .fa-check { visibility: visible; color: var(--ea-primary); }
+.cs-workspace-menu .dropdown-item small { display: block; color: var(--text-muted); font-weight: 400; }
+/* Icons alone where the header is narrow: the label stays in the button's name. */
+@media (max-width: 991.98px) {
+  .cs-workspace-trigger { padding: 0 .55rem; }
+  .cs-workspace-name, .cs-workspace-caret { display: none; }
+}

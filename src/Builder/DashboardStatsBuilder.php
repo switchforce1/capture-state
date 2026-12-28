@@ -7,12 +7,15 @@ namespace App\Builder;
 use App\Entity\Comparison;
 use App\Entity\Snapshot;
 use App\Entity\Source;
+use App\Workspace\Workspace;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 
 /**
  * Figures of the admin home page. Every entity query goes through the ORM, so
- * the capture_access filter limits them to what the user can see; the AI
+ * the capture_access filter limits them to what the user can see, and
+ * Workspace to the current organization and environment; the AI
  * analyses (no entity) are counted only for the comparisons it lets through.
  */
 final class DashboardStatsBuilder
@@ -21,8 +24,10 @@ final class DashboardStatsBuilder
   public const int TREND_DAYS = 7;
   public const int TOP_SOURCE_DAYS = 30;
 
-  public function __construct(private readonly EntityManagerInterface $entityManager)
-  {
+  public function __construct(
+    private readonly EntityManagerInterface $entityManager,
+    private readonly ?Workspace $workspace = null,
+  ) {
   }
 
   /**
@@ -64,11 +69,19 @@ final class DashboardStatsBuilder
   }
 
   /** @param class-string $class */
+  private function query(string $class, string $alias): QueryBuilder
+  {
+    $query = $this->entityManager->createQueryBuilder()->from($class, $alias);
+
+    return $this->workspace?->restrict($query) ?? $query;
+  }
+
+  /** @param class-string $class */
   private function count(string $class, ?\DateTimeImmutable $since = null): int
   {
-    $query = $this->entityManager->createQueryBuilder()->select('COUNT(e.id)')->from($class, 'e');
+    $query = $this->query($class, 'e')->select('COUNT(e.id)');
     if ($since !== null) {
-      $query->where('e.createdAt >= :since')->setParameter('since', $since);
+      $query->andWhere('e.createdAt >= :since')->setParameter('since', $since);
     }
 
     return (int) $query->getQuery()->getSingleScalarResult();
@@ -82,9 +95,9 @@ final class DashboardStatsBuilder
       $days[$day->format('Y-m-d')] = ['date' => $day, 'snapshots' => 0, 'comparisons' => 0];
     }
     foreach ([Snapshot::class => 'snapshots', Comparison::class => 'comparisons'] as $class => $series) {
-      $dates = $this->entityManager->createQueryBuilder()
-        ->select('e.createdAt')->from($class, 'e')
-        ->where('e.createdAt >= :since')->setParameter('since', $start)
+      $dates = $this->query($class, 'e')
+        ->select('e.createdAt')
+        ->andWhere('e.createdAt >= :since')->setParameter('since', $start)
         ->getQuery()->getSingleColumnResult();
       foreach ($dates as $date) {
         // Scalar results come back as database strings.
@@ -101,11 +114,10 @@ final class DashboardStatsBuilder
   /** @return list<array{id: int, label: string, count: int}> the sources captured most often over the period */
   private function topSources(\DateTimeImmutable $since): array
   {
-    $rows = $this->entityManager->createQueryBuilder()
+    $rows = $this->query(Snapshot::class, 'snapshot')
       ->select('source.id AS id, source.label AS label, COUNT(snapshot.id) AS count')
-      ->from(Snapshot::class, 'snapshot')
       ->join('snapshot.source', 'source')
-      ->where('snapshot.createdAt >= :since')->setParameter('since', $since)
+      ->andWhere('snapshot.createdAt >= :since')->setParameter('since', $since)
       ->groupBy('source.id, source.label')
       ->orderBy('count', 'DESC')->addOrderBy('source.label', 'ASC')
       ->setMaxResults(5)
@@ -124,9 +136,9 @@ final class DashboardStatsBuilder
     if ($commented === []) {
       return [];
     }
-    $visible = $this->entityManager->createQueryBuilder()
-      ->select('c.id')->from(Comparison::class, 'c')
-      ->where('c.id IN (:ids)')->setParameter('ids', array_map('intval', $commented))
+    $visible = $this->query(Comparison::class, 'c')
+      ->select('c.id')
+      ->andWhere('c.id IN (:ids)')->setParameter('ids', array_map('intval', $commented))
       ->getQuery()->getSingleColumnResult();
     if ($visible === []) {
       return [];

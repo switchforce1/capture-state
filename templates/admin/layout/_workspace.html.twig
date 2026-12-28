@@ -1,0 +1,40 @@
+{# The current organization and environment (App\Workspace\Workspace): each choice is a
+   button of a form, so that it works without script. Hidden without anything to choose. #}
+{% set workspace = cs_workspace() %}
+{% set token = csrf_token('workspace') %}
+{# The list of the current section: the element shown may be out of the new organization. #}
+{% set list_url = ea.crud is not null ? ea_url().unsetAll().setController(ea.crud.controllerFqcn).setAction('index').generateUrl() : path('admin') %}
+{% set list_url = list_url starts with '/' ? list_url : path('admin') %}
+{% set page_url = app.request.isMethodSafe ? app.request.requestUri : list_url %}
+{% for selector in [
+  {name: 'organization', other: 'environment', icon: 'fa fa-building', items: workspace.organizations, current: workspace.organization, kept: workspace.environment, return: list_url},
+  {name: 'environment', other: 'organization', icon: 'fa fa-server', items: workspace.environments, current: workspace.environment, kept: workspace.organization, return: page_url},
+] %}
+  {% if selector.items is not empty %}
+    {% set all = ('workspace.all_' ~ selector.name ~ 's')|trans %}
+    {% set label = ('workspace.' ~ selector.name)|trans({name: selector.current ? selector.current.name : all}) %}
+    <div class="dropdown cs-workspace" data-cs-workspace="{{ selector.name }}">
+      <button type="button" class="cs-workspace-trigger{{ selector.current ? ' is-chosen' }}" data-bs-toggle="dropdown" data-bs-offset="0,8"
+        aria-expanded="false" aria-label="{{ label }}" title="{{ label }}">
+        <i class="{{ selector.icon }}" aria-hidden="true"></i>
+        <span class="cs-workspace-name">{{ selector.current ? selector.current.name : all }}</span>
+        <i class="fa fa-chevron-down cs-workspace-caret" aria-hidden="true"></i>
+      </button>
+      <form method="post" action="{{ path('admin_workspace_choose') }}" class="dropdown-menu dropdown-menu-end cs-workspace-menu">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <input type="hidden" name="return" value="{{ selector.return }}">
+        <input type="hidden" name="{{ selector.other }}" value="{{ selector.kept ? selector.kept.id }}">
+        <p class="cs-workspace-help">{{ ('workspace.' ~ selector.name ~ '_help')|trans }}</p>
+        {% for item in [null]|merge(selector.items) %}
+          {% set active = item is same as(selector.current) %}
+          <button type="submit" name="{{ selector.name }}" value="{{ item ? item.id }}" class="dropdown-item{{ active ? ' is-current' }}"{% if active %} aria-current="true"{% endif %}>
+            <i class="fa fa-check" aria-hidden="true"></i>
+            <span>{{ item ? item.name : all }}
+              {%- if item and selector.name == 'environment' and not workspace.organization %}<small>{{ item.organization ? item.organization.name : 'workspace.personal'|trans }}</small>{% endif -%}
+            </span>
+          </button>
+        {% endfor %}
+      </form>
+    </div>
+  {% endif %}
+{% endfor %}

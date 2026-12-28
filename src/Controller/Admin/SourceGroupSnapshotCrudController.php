@@ -6,6 +6,7 @@ use App\Organization\CollectionAccess;
 use App\Builder\SourceGroupCaptureBuilder;
 use App\Entity\SourceGroupSnapshot;
 use App\Translation\TranslatesMessages;
+use App\Workspace\Workspace;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -32,6 +33,16 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('entity.group_snapshot.singular')
             ->setEntityLabelInPlural('entity.group_snapshot.plural')
             ->setDefaultSort(['id' => 'DESC']);
+    }
+
+    public function __construct(private readonly Workspace $workspace)
+    {
+    }
+
+    /** In the current environment at first. */
+    public function createEntity(string $entityFqcn): SourceGroupSnapshot
+    {
+        return (new SourceGroupSnapshot())->setEnvironment($this->workspace->isElsewhere() ? null : $this->workspace->environment());
     }
 
     public function configureFilters(Filters $filters): Filters
