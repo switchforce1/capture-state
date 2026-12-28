@@ -11,6 +11,7 @@ common:
 role:
   owner: 'Propriétaire'
   member: 'Membre'
+  none: 'Aucun'
 
 menu:
   captures: 'Captures'
@@ -252,6 +253,7 @@ organization:
   teams: '{count, plural, one {# groupe} other {# groupes}}'
   collections: '{count, plural, one {# collection} other {# collections}}'
   managed_by: 'Gérée par {email}'
+  supervisor_notice: 'Vous gérez cette organisation en tant qu’administrateur de l’application. Vous pouvez consulter, capturer, exécuter et supprimer le contenu de ses collections, sans le modifier.'
   direct_members: 'Membres directs'
   no_direct_members: 'Aucun membre direct.'
   shared_collections: 'Collections partagées avec l’organisation'
@@ -283,6 +285,7 @@ organization:
     role_changed: '{email} a maintenant le rôle {role}.'
   error:
     read_only: 'Votre rôle sur « {name} » est en lecture seule : vous ne pouvez rien y modifier ni lancer.'
+    read_only_administrator: 'En tant qu’administrateur de l’application, vous pouvez utiliser et supprimer « {name} », mais pas le modifier.'
 snapshot:
   content: 'Contenu de la capture'
   no_content: 'Aucun contenu enregistré pour cette capture.'
@@ -775,6 +778,7 @@ journey:
     browser_unavailable: "Le navigateur de test est indisponible : vérifiez que le service browser est démarré."
     too_many_steps: "Le parcours a dépassé le nombre maximal d’étapes."
     navigation_refused: "Seules les adresses http et https peuvent être ouvertes."
+    url_blocked: 'Le parcours a voulu ouvrir une adresse interdite par l’application, l’organisation ou le groupe.'
     runner_unavailable: "Le parcours n’a pas pu s’exécuter."
     interrupted: "Le test a été interrompu par l’arrêt du worker."
     ai_invalid_answer: "L’IA a répondu autre chose qu’une des actions possibles."
@@ -1135,6 +1139,47 @@ folder:
     name: "Donnez au dossier un nom de {max} caractères au plus."
     slash: "Le nom d’un dossier ne peut pas contenir « / »."
     name_taken: "Un dossier « {name} » existe déjà à cet endroit."
+url_rule:
+  title: 'Adresses interdites'
+  singular: 'Adresse interdite'
+  intro: 'Domaines, URLs et motifs d’URL que les sources ne peuvent pas utiliser, dans toute l’application, une organisation ou un groupe.'
+  organization_intro: 'Domaines, URLs et motifs d’URL que les sources de l’organisation ou d’un de ses groupes ne peuvent pas utiliser.'
+  effect: 'Une source interdite ne peut pas être enregistrée ni importée. Si elle existe déjà, ses captures, ses tests et ses parcours sont refusés, y compris quand une redirection y mène.'
+  manage: 'Gérer les adresses interdites'
+  view: 'Consulter les adresses interdites'
+  manage_team: 'Adresses interdites du groupe'
+  new: 'Interdire une adresse'
+  kind: 'Type'
+  value: 'Adresse'
+  reason: 'Raison (facultatif)'
+  reason_column: 'Raison'
+  reason_help: 'Affiché à qui la règle bloque.'
+  scope: 'Portée'
+  whole_organization: 'Toute l’organisation'
+  everyone: 'Toutes les organisations'
+  all_teams: 'Tous les groupes'
+  scope_help_everyone: 'Par défaut, l’interdiction vaut pour tout le monde. Choisissez une organisation ou un groupe pour la limiter.'
+  scope_help: 'Par défaut, l’interdiction vaut pour toute l’organisation. Choisissez un groupe pour la limiter.'
+  author: 'Ajoutée par'
+  help_same: 'http et https, majuscules et minuscules sont équivalents.'
+  kinds:
+    domain: 'Domaine'
+    url: 'URL'
+    pattern: 'Motif'
+  help:
+    domain: 'le domaine et tous ses sous-domaines : <code>example.com</code>'
+    url: 'cette adresse exacte, quels que soient ses paramètres si vous n’en indiquez pas : <code>https://example.com/prive</code>'
+    pattern: '<code>*</code> remplace n’importe quel texte : <code>example.com/admin/*</code>, <code>*/export/*.csv</code>. Sans « / », il porte sur l’hôte : <code>*.example.*</code>'
+  error:
+    blocked: 'Source « {name} » : adresse interdite par {scope, select, application {l’administrateur de l’application} organization {l’organisation {by}} other {le groupe {by}}} (règle « {rule} »).{explained, select, yes { Raison : {reason}} other {}}'
+    kind: 'Choisissez un type de règle.'
+    value: 'Indiquez une adresse sans espace, de 500 caractères au plus.'
+    domain: '« {value} » n’est pas un nom de domaine ni une adresse IP valide.'
+    url: '« {value} » n’est pas une URL valide. Pour utiliser « * », choisissez le type Motif.'
+    pattern_star: 'Un motif doit contenir au moins un « * ».'
+    pattern_all: 'Ce motif interdirait toutes les adresses.'
+    too_many: 'Il y a déjà {max} règles, le maximum.'
+    duplicate: '« {value} » est déjà interdite pour cette portée.'
 network_exception:
   title: 'Exceptions réseau'
   intro: 'Adresses du réseau interne que les captures des collections de l’organisation et les webhooks de ses membres peuvent joindre malgré la protection contre le réseau interne.'
@@ -1174,7 +1219,7 @@ import:
   environment_note: 'L’URL de base, les paramètres de chemin et les variables Postman vont dans un nouvel environnement, environnement par défaut de la collection ; les jetons d’authentification y deviennent des secrets à renseigner. Le schéma de chaque réponse OpenAPI devient le schéma de réponse de sa source.'
   submit: 'Importer'
   flash:
-    imported: '{count, plural, one {# source importée} other {# sources importées}} depuis le fichier {format}{skipped, plural, =0 {} one { ; # requête écartée (méthode non importée, URL trop longue ou limite atteinte)} other { ; # requêtes écartées (méthode non importée, URL trop longue ou limite atteinte)}}.'
+    imported: '{count, plural, one {# source importée} other {# sources importées}} depuis le fichier {format}{skipped, plural, =0 {} one { ; # requête écartée (méthode non importée, URL trop longue, adresse interdite ou limite atteinte)} other { ; # requêtes écartées (méthode non importée, URL trop longue, adresse interdite ou limite atteinte)}}.'
     environment: 'Les variables du fichier sont dans l’environnement « {name} », environnement par défaut de la collection : renseignez ses valeurs et ses secrets avant de capturer.'
   error:
     no_file: 'Choisissez un fichier ou collez son contenu.'
@@ -1328,6 +1373,10 @@ audit:
       created: 'Planification créée'
       updated: 'Planification modifiée'
       deleted: 'Planification supprimée'
+    url_rule:
+      added: 'Adresse interdite'
+      updated: 'Interdiction d’adresse modifiée'
+      removed: 'Interdiction d’adresse levée'
     api_token:
       created: 'Jeton d’accès créé'
       revoked: 'Jeton d’accès révoqué'
@@ -1341,6 +1390,8 @@ audit:
     google:
       registered: 'Compte créé avec Google'
       linked: 'Compte relié à Google'
+    organization:
+      updated: 'Organisation modifiée'
     permissions:
       changed: 'Visibilité ou édition modifiée'
     administrator:
@@ -1459,3 +1510,6 @@ workspace:
   collection_help: "La collection sera visible par tous les participants de l’organisation. Modifiable ensuite dans ses autorisations."
   flash:
     collection_outside: "La collection « {name} » n’est pas rattachée à {organization} : choisissez « Toutes les organisations » dans l’en-tête pour la retrouver."
+
+source_group:
+  delete_all_confirm: 'Supprimer définitivement la collection « {name} » de {owner} et tout ce qu’elle contient ({count, plural, =0 {aucune source} one {# source} other {# sources}}, leurs captures, comparaisons, parcours, scénarios et planifications) ? Cette action est irréversible.'

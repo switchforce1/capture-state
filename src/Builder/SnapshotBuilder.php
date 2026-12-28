@@ -11,7 +11,9 @@ use App\Environment\SourceRequest;
 use App\Factory\SnapshotFactory;
 use App\Formatter\ResponseHeaders;
 use App\Formatter\SourceContentNormalizer;
+use App\Http\BlockedUrlException;
 use App\Http\CaptureHttpClient;
+use App\Http\UrlBlocklist;
 use App\Translation\UserRuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -33,6 +35,7 @@ class SnapshotBuilder
         ?ResponseHeaders $responseHeaders = null,
         ?SnapshotDeduplicator $deduplicator = null,
         ?EnvironmentResolver $environments = null,
+        private readonly UrlBlocklist $blocklist = new UrlBlocklist(),
     ) {
         $this->environments = $environments ?? new EnvironmentResolver();
         $this->client = $client;
@@ -82,6 +85,10 @@ class SnapshotBuilder
             $total = $response->getInfo('total_time');
             $durationMs = (int) round(is_float($total) || is_int($total) ? $total * 1000 : (hrtime(true) - $started) / 1e6);
         } catch (ExceptionInterface $exception) {
+            // An address forbidden by a rule, the source's or one it redirects to.
+            if (null !== $forbidden = BlockedUrlException::in($exception)) {
+                throw UrlBlocklist::refusal($forbidden->rule, (string) $source->getLabel());
+            }
             // The internal network, refused by CaptureHttpClient, at the source's URL or after a redirect.
             if (null !== $blocked = CaptureHttpClient::blockedTarget($exception)) {
                 throw new UserRuntimeException('error.private_network', [
@@ -125,6 +132,7 @@ class SnapshotBuilder
         // The network exceptions of the collection's organization, never the source's own options.
         $options['extra'] = (is_array($options['extra'] ?? null) ? $options['extra'] : []);
         $options['extra'][CaptureHttpClient::EXCEPTIONS] = $source->getSourceGroup()?->getOrganization()?->getNetworkExceptions() ?? [];
+        $options['extra'][CaptureHttpClient::BLOCKED_URLS] = $this->blocklist->rulesFor($source->getSourceGroup());
 
         $headers = $this->decodeObject($request->headers, 'headers');
         if ($headers !== []) {

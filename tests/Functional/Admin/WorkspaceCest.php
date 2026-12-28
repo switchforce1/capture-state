@@ -58,7 +58,7 @@ final class WorkspaceCest
     $this->manager = $this->kernel->getContainer()->get('doctrine')->getManager();
     $this->connection = $this->manager->getConnection();
     $this->marker = 'workspace-'.bin2hex(random_bytes(6));
-    foreach (['member', 'outsider'] as $name) {
+    foreach (['member', 'outsider', 'administrator'] as $name) {
       $this->users[$name] = new User("$this->marker-$name@example.test");
       $this->users[$name]->setPassword(password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]));
       $this->manager->persist($this->users[$name]);
@@ -238,6 +238,48 @@ final class WorkspaceCest
     Assert::assertSame(['alpha', 'beta', 'private'], $this->listed($client, 'source', 'source'));
   }
 
+  /** Without belonging to any: every organization and what it holds, but no personal environment. */
+  public function anApplicationAdministratorChoosesAnyOrganization(FunctionalTester $I): void
+  {
+    $this->users['administrator']->setAdministrator(true);
+    $this->manager->flush();
+    $client = $this->login('administrator');
+    $this->choose($client, 'organization', 'alpha');
+    $offered = $client->request('GET', self::BASE_URL.'/admin')->filter('[data-cs-workspace="environment"] button[name="environment"]')->extract(['value']);
+    foreach (['staging' => true, 'prod' => true, 'remote' => false, 'mine' => false] as $name => $expected) {
+      Assert::assertSame($expected, in_array((string) $this->environments[$name]->getId(), $offered, true), $name);
+    }
+    $this->choose($client, 'environment', 'staging');
+    Assert::assertSame([$this->organizations['alpha']->getId(), $this->environments['staging']->getId()], $this->saved('administrator'));
+    foreach (self::LISTS as $list) {
+      $client->request('GET', self::BASE_URL."/admin/$list");
+      Assert::assertSame(200, $client->getResponse()->getStatusCode(), $list);
+    }
+    Assert::assertSame(['alpha'], $this->listed($client, 'source-group', 'collection'));
+
+    // Both are proposed in the forms, and a new collection goes to the organization.
+    $staging = (string) $this->environments['staging']->getId();
+    Assert::assertSame($staging, $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new')->filter('form[name="CaptureSchedule"]')->form()['CaptureSchedule[environment]']->getValue());
+    $alpha = (string) $this->organizations['alpha']->getId();
+    Assert::assertSame($alpha, $client->request('GET', self::BASE_URL.'/admin/environment/new')->filter('form[name="Environment"]')->form()['Environment[organization]']->getValue());
+    $form = $client->request('GET', self::BASE_URL.'/admin/source-group/new')->filter('form[name="SourceGroup"]')->form();
+    Assert::assertSame($alpha, $form['SourceGroup[organization]']->getValue());
+    $client->submit($form, ['SourceGroup[name]' => "$this->marker-supervised-collection"]);
+    Assert::assertSame(['alpha', 'supervised'], $this->listed($client, 'source-group', 'collection'));
+
+    // The environment itself opens; the member's own does not.
+    foreach (['staging' => 200, 'mine' => 404] as $name => $status) {
+      $client->request('GET', self::BASE_URL.'/admin/environment/'.$this->environments[$name]->getId());
+      Assert::assertSame($status, $client->getResponse()->getStatusCode(), $name);
+    }
+
+    // The status withdrawn, the choice no longer applies.
+    $this->users['administrator']->setAdministrator(false);
+    $this->manager->flush();
+    $again = $this->login('administrator');
+    Assert::assertCount(0, $again->request('GET', self::BASE_URL.'/admin')->filter('[data-cs-workspace="organization"]'));
+  }
+
   private function choose(HttpBrowser $client, string $name, ?string $value): void
   {
     $id = $value === null ? '' : ($name === 'organization' ? $this->organizations : $this->environments)[$value]->getId();
@@ -252,9 +294,9 @@ final class WorkspaceCest
   }
 
   /** @return array{?int, ?int} */
-  private function saved(): array
+  private function saved(string $user = 'member'): array
   {
-    return array_values($this->connection->fetchAssociative('SELECT organization_id, environment_id FROM user_workspace WHERE user_id = ?', [$this->users['member']->getId()]) ?: [null, null]);
+    return array_values($this->connection->fetchAssociative('SELECT organization_id, environment_id FROM user_workspace WHERE user_id = ?', [$this->users[$user]->getId()]) ?: [null, null]);
   }
 
   /** @return list<string> the test's elements the list shows, by their short name */
@@ -269,11 +311,11 @@ final class WorkspaceCest
     return $names;
   }
 
-  private function login(): HttpBrowser
+  private function login(string $user = 'member'): HttpBrowser
   {
     $client = new HttpBrowser(HttpClient::create());
     $client->request('GET', self::BASE_URL.'/login');
-    $client->submitForm('Se connecter', ['_username' => $this->users['member']->getUserIdentifier(), '_password' => self::PASSWORD]);
+    $client->submitForm('Se connecter', ['_username' => $this->users[$user]->getUserIdentifier(), '_password' => self::PASSWORD]);
 
     return $client;
   }

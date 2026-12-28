@@ -87,7 +87,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
         $sourceGroupSnapshot = $this->container->get('doctrine')
             ->getRepository(SourceGroupSnapshot::class)
             ->find($id) ?? throw $this->createNotFoundException();
-        $access->denyUnlessEditable($sourceGroupSnapshot);
+        $access->denyUnlessActionable($sourceGroupSnapshot);
         $existingSnapshots =  $sourceGroupSnapshot->getSnapshots();
         if (!$existingSnapshots->isEmpty()) {
             $this->flash('warning', 'flash.group_snapshot_not_empty');

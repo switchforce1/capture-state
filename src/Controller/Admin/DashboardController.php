@@ -26,6 +26,7 @@ use App\Controller\Admin\SourceGroupComparisonCrudController;
 use App\Controller\Admin\SourceGroupSnapshotCrudController;
 use App\Controller\Admin\TagCrudController;
 use App\Entity\Comparison;
+use App\Entity\Organization;
 use App\Builder\AvailabilityBuilder;
 use App\Builder\DashboardStatsBuilder;
 use App\Translation\Locales;
@@ -148,6 +149,11 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('menu.settings');
         yield MenuItem::linkTo(UserCrudController::class, 'entity.user.plural', 'fa fa-user')->setAction('index')->setPermission(User::ROLE_ADMINISTRATOR);
         yield MenuItem::linkTo(OrganizationCrudController::class, 'entity.organization.plural', 'fa fa-users')->setAction('index');
+        // Also for the members of an organization, see UrlRuleCrudController.
+        $user = $this->getUser();
+        if ($user instanceof User && ($user->isAdministrator() || $this->entityManager->getRepository(Organization::class)->participatedBy($user) !== [])) {
+            yield MenuItem::linkTo(UrlRuleCrudController::class, 'url_rule.title', 'fa fa-ban')->setAction('index');
+        }
         yield MenuItem::linkToRoute('menu.ai_connectors', 'fa fa-robot', 'admin_ai_settings_index');
         yield MenuItem::linkToRoute('ai_usage.title', 'fa fa-gauge-high', 'admin_ai_usage_index');
         yield MenuItem::linkToRoute('api_token.title', 'fa fa-key', 'admin_api_tokens_index');

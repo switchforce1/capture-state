@@ -330,7 +330,7 @@ class SnapshotCrudController extends AbstractCrudController
                 throw $this->createAccessDeniedException();
             }
             $source = $manager->getRepository(Source::class)->findOneBy(['id' => $chosen]) ?? throw $this->createNotFoundException();
-            $access->denyUnlessEditable($source);
+            $access->denyUnlessActionable($source);
             try {
                 $environment = $this->chosenEnvironment($source, $chosenEnvironment, $manager) ?? $source->getSourceGroup()?->getDefaultEnvironment();
                 $snapshot = $snapshotBuilder->buildSnapshot($source, null, $environment) ?? throw new UserRuntimeException('error.no_snapshot');

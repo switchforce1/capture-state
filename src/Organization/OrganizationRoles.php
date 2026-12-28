@@ -44,8 +44,17 @@ final class OrganizationRoles implements ResetInterface
   {
   }
 
-  /** The user's role on a collection, null when nothing shares it with them. */
+  /**
+   * The user's role on a collection, null when they do not see it. An application administrator reads those
+   * nothing shares with them.
+   */
   public function forCollection(User $user, SourceGroup $group): ?string
+  {
+    return $this->sharedRole($user, $group) ?? ($user->isAdministrator() ? self::VIEWER : null);
+  }
+
+  /** The role its owner, its organization or its groups give, null when nothing shares it with the user. */
+  public function sharedRole(User $user, SourceGroup $group): ?string
   {
     if ($group->getOwner() === $user) {
       return self::OWNER;
@@ -73,6 +82,15 @@ final class OrganizationRoles implements ResetInterface
   public function isAdmin(User $user, Organization $organization): bool
   {
     return $organization->getOwner() === $user || $this->direct($user, $organization) === self::ADMIN;
+  }
+
+  /**
+   * Whether the user manages the organization itself, its groups, members and roles: its admins, and the
+   * application administrators for all of them. It gives no right to change its collections.
+   */
+  public function manages(User $user, Organization $organization): bool
+  {
+    return $user->isAdministrator() || $this->isAdmin($user, $organization);
   }
 
   /** @param Team ...$teams the groups of the organization it is shared with, none for all of it */

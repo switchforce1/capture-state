@@ -1,0 +1,173 @@
+# A second organization, with business groups and public APIs that need no key.
+# It refers to nothing in the other files. Listed in docs/fixtures.md.
+App\Entity\User:
+  atlas_user (template):
+    # Hashed by App\Fixtures\DemoProcessor.
+    password: 'cheqgaps-demo'
+  atlas_owner (extends atlas_user):
+    __construct: ['atlas\@example.com']
+  atlas_quality_{1..2} (extends atlas_user):
+    __construct: ['atlas-quality<current()>\@example.com']
+  atlas_finance_{1..3} (extends atlas_user):
+    __construct: ['atlas-finance<current()>\@example.com']
+  atlas_merchandising_{1..3} (extends atlas_user):
+    __construct: ['atlas-merchandising<current()>\@example.com']
+  atlas_supply_{1..2} (extends atlas_user):
+    __construct: ['atlas-supply<current()>\@example.com']
+  atlas_marketing_{1..2} (extends atlas_user):
+    __construct: ['atlas-marketing<current()>\@example.com']
+
+App\Entity\Organization:
+  organization_atlas:
+    __construct: ['Atlas Retail', '@atlas_owner']
+
+App\Entity\Team:
+  atlas_team_quality:
+    __construct: ['Quality Analysts', '@organization_atlas']
+    members: ['@atlas_quality_1', '@atlas_quality_2']
+  atlas_team_finance:
+    __construct: ['Financial Services', '@organization_atlas']
+    members: ['@atlas_finance_1', '@atlas_finance_2', '@atlas_finance_3']
+  atlas_team_merchandising:
+    __construct: ['Merchandising', '@organization_atlas']
+    members: ['@atlas_merchandising_1', '@atlas_merchandising_2', '@atlas_merchandising_3']
+  atlas_team_supply:
+    __construct: ['Supply Chain', '@organization_atlas']
+    members: ['@atlas_supply_1', '@atlas_supply_2']
+  atlas_team_marketing:
+    __construct: ['Marketing', '@organization_atlas']
+    members: ['@atlas_marketing_1', '@atlas_marketing_2']
+
+App\Entity\Environment:
+  atlas_environment:
+    name: 'API publiques'
+    owner: '@atlas_owner'
+    organization: '@organization_atlas'
+    variables:
+      ratesUrl: 'https://api.frankfurter.dev/v1'
+      worldBankUrl: 'https://api.worldbank.org/v2'
+      shopUrl: 'https://dummyjson.com'
+      foodUrl: 'https://world.openfoodfacts.org/api/v2'
+      holidaysUrl: 'https://date.nager.at/api/v3'
+
+App\Entity\SourceGroup:
+  atlas_collection (template):
+    owner: '@atlas_owner'
+    defaultEnvironment: '@atlas_environment'
+  atlas_collection_finance (extends atlas_collection):
+    name: 'Finance'
+    description: 'Taux de change et indicateurs économiques.'
+    __calls:
+      - shareWith: ['@organization_atlas', '@atlas_team_finance']
+  # Shared with two groups.
+  atlas_collection_merchandising (extends atlas_collection):
+    name: 'Merchandising'
+    description: 'Catalogue, fiches produits et vitrine en ligne.'
+    __calls:
+      - shareWith: ['@organization_atlas', '@atlas_team_merchandising', '@atlas_team_marketing']
+  atlas_collection_supply (extends atlas_collection):
+    name: 'Logistique'
+    description: 'Commandes et jours fériés à prévoir pour les livraisons.'
+    __calls:
+      - shareWith: ['@organization_atlas', '@atlas_team_supply']
+  atlas_collection_quality (extends atlas_collection):
+    name: 'Recette'
+    description: 'Boutique de test, partagée avec toute l’organisation.'
+    __calls:
+      - shareWith: ['@organization_atlas']
+
+App\Entity\SourceFolder:
+  atlas_folder_rates:
+    __construct: ['@atlas_collection_finance', 'Taux de change']
+  atlas_folder_indicators:
+    __construct: ['@atlas_collection_finance', 'Indicateurs']
+  atlas_folder_catalogue:
+    __construct: ['@atlas_collection_merchandising', 'Catalogue']
+
+App\Entity\Tag:
+  atlas_tag_finance:
+    label: 'finance'
+    owner: '@atlas_owner'
+    __calls:
+      - shareWith: ['@organization_atlas', 'organization_admin']
+  atlas_tag_catalogue:
+    label: 'catalogue'
+    owner: '@atlas_owner'
+    __calls:
+      - shareWith: ['@organization_atlas', 'organization_admin']
+
+App\Entity\Source:
+  atlas_source (template):
+    method: 'GET'
+    typeCode: 'JSON_URL'
+  atlas_finance_source (template, extends atlas_source):
+    sourceGroup: '@atlas_collection_finance'
+    tags: ['@atlas_tag_finance']
+  atlas_merchandising_source (template, extends atlas_source):
+    sourceGroup: '@atlas_collection_merchandising'
+    tags: ['@atlas_tag_catalogue']
+
+  # Finance: Frankfurter, European Central Bank and World Bank.
+  atlas_source_rates (extends atlas_finance_source):
+    label: 'Taux de l’euro'
+    url: '{{ratesUrl}}/latest?base=EUR&symbols=USD,GBP,CHF'
+    folder: '@atlas_folder_rates'
+  atlas_source_ecb (extends atlas_finance_source):
+    label: 'Taux de référence de la BCE'
+    typeCode: 'XML_URL'
+    url: 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml'
+    folder: '@atlas_folder_rates'
+  atlas_source_inflation (extends atlas_finance_source):
+    label: 'Inflation en France'
+    url: '{{worldBankUrl}}/country/FR/indicator/FP.CPI.TOTL.ZG?format=json&per_page=5'
+    folder: '@atlas_folder_indicators'
+  atlas_source_gdp (extends atlas_finance_source):
+    label: 'PIB de la France'
+    url: '{{worldBankUrl}}/country/FR/indicator/NY.GDP.MKTP.CD?format=json&per_page=5'
+    folder: '@atlas_folder_indicators'
+
+  # Merchandising: DummyJSON (invented products) and Open Food Facts.
+  atlas_source_product (extends atlas_merchandising_source):
+    label: 'Fiche produit'
+    url: '{{shopUrl}}/products/1'
+    folder: '@atlas_folder_catalogue'
+  atlas_source_categories (extends atlas_merchandising_source):
+    label: 'Catégories'
+    url: '{{shopUrl}}/products/categories'
+    folder: '@atlas_folder_catalogue'
+  atlas_source_food (extends atlas_merchandising_source):
+    label: 'Produit alimentaire'
+    url: '{{foodUrl}}/product/3017620422003.json?fields=code,product_name,brands,nutriscore_grade'
+    folder: '@atlas_folder_catalogue'
+  # A fictional bookshop, made for this kind of use.
+  atlas_source_bookshop (extends atlas_merchandising_source):
+    label: 'Vitrine de la librairie'
+    typeCode: 'WEB_PAGE'
+    url: 'https://books.toscrape.com/'
+
+  # Supply Chain: DummyJSON and Nager.Date.
+  atlas_source_cart (extends atlas_source):
+    label: 'Commande'
+    url: '{{shopUrl}}/carts/1'
+    sourceGroup: '@atlas_collection_supply'
+  atlas_source_holidays (extends atlas_source):
+    label: 'Jours fériés en France'
+    url: '{{holidaysUrl}}/PublicHolidays/2026/FR'
+    sourceGroup: '@atlas_collection_supply'
+
+  # Quality Analysts: the Sauce Labs demo shop, ready for a journey.
+  atlas_source_shop (extends atlas_source):
+    label: 'Boutique de test'
+    typeCode: 'WEB_PAGE'
+    url: 'https://www.saucedemo.com/'
+    sourceGroup: '@atlas_collection_quality'
+
+# One group may not use an address, see docs/fixtures.md: no source of the demo does.
+App\Entity\UrlRule:
+  atlas_blocked_admin:
+    kind: 'pattern'
+    value: '*.saucedemo.com/admin/*'
+    reason: 'Réservé aux équipes techniques.'
+    createdBy: '@atlas_owner'
+    __calls:
+      - applyTo: ['@atlas_team_quality']

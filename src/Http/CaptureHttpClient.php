@@ -30,6 +30,8 @@ final class CaptureHttpClient implements HttpClientInterface
   private const BLOCKED = '/^(?:Host|IP) "(?<host>[^"]*)" is blocked for "(?<url>[^"]*)"\.$/';
   /** Key of the "extra" option holding the organization's exceptions, see NetworkExceptions. */
   public const string EXCEPTIONS = 'cheqgaps_network_exceptions';
+  /** Key of the "extra" option holding the rules of the addresses to refuse, see UrlBlocklist. */
+  public const string BLOCKED_URLS = 'cheqgaps_blocked_urls';
 
   /** @var list<string> */
   private array $allowedIps = [];
@@ -79,6 +81,14 @@ final class CaptureHttpClient implements HttpClientInterface
       throw new TransportException('The "proxy" option is not allowed for captures.');
     }
 
+    $rules = $options['extra'][self::BLOCKED_URLS] ?? [];
+    $rules = is_array($rules) ? $rules : [];
+    unset($options['extra'][self::BLOCKED_URLS]);
+    // Before any DNS query; the redirects and the query are checked by BlockedUrlHttpClient.
+    if (null !== $rule = UrlBlocklist::find($rules, $url)) {
+      throw new BlockedUrlException($rule);
+    }
+
     $host = strtolower(rtrim(trim((string) parse_url($url, PHP_URL_HOST), '[]'), '.'));
     if ($host !== '' && filter_var($host, FILTER_VALIDATE_IP) === false && !isset($options['resolve'][$host])) {
       // Resolved once, here: the address checked is the address connected to.
@@ -92,7 +102,7 @@ final class CaptureHttpClient implements HttpClientInterface
     $exceptions = $options['extra'][self::EXCEPTIONS] ?? [];
     unset($options['extra'][self::EXCEPTIONS]);
 
-    return $this->guarded(is_array($exceptions) ? $exceptions : [])->request($method, $url, $options);
+    return $this->guarded(is_array($exceptions) ? $exceptions : [], $rules)->request($method, $url, $options);
   }
 
   public function stream(ResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
@@ -108,8 +118,11 @@ final class CaptureHttpClient implements HttpClientInterface
     return $clone;
   }
 
-  /** @param list<string> $exceptions the organization's, see NetworkExceptions */
-  private function guarded(array $exceptions = []): NoPrivateNetworkHttpClient
+  /**
+   * @param list<string> $exceptions the organization's, see NetworkExceptions
+   * @param list<array<string, mixed>> $rules see UrlBlocklist
+   */
+  private function guarded(array $exceptions = [], array $rules = []): NoPrivateNetworkHttpClient
   {
     $allowList = $this->allowedIps;
     foreach ($this->allowedNames as $name) {
@@ -117,7 +130,7 @@ final class CaptureHttpClient implements HttpClientInterface
     }
     array_push($allowList, ...$this->exceptions->allowList($exceptions, $this->resolve));
 
-    return new NoPrivateNetworkHttpClient($this->client, null, array_values(array_unique($allowList)));
+    return new NoPrivateNetworkHttpClient($rules === [] ? $this->client : new BlockedUrlHttpClient($this->client, $rules), null, array_values(array_unique($allowList)));
   }
 
   /**

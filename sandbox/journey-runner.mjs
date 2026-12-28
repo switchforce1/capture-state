@@ -16,6 +16,7 @@
 //   first line: {mode, browserUrl, startUrl, script, cookies: {name: value}, headers: {name: value},
 //                variables: {name: value}, secrets: [value], timeoutMs, actionTimeoutMs, memoryBytes, maxSteps,
 //                storageState, exportStorage, extract: [{name, from: "text"|"value"|"attr"|"url", path}]}
+//                blockedUrls: [{kind, value}], the addresses the page may not open nor load (blocked-urls.mjs)
 //                heal: number of repairs allowed (script mode, see below)
 //   then, in agent mode, one action per line: {action, id, value, key, url, direction, note} or {action: "end"}
 // Output on stdout, one JSON event per line:
@@ -35,6 +36,7 @@ import { createInterface } from 'node:readline';
 import { newQuickJSAsyncWASMModuleFromVariant, shouldInterruptAfterDeadline } from 'quickjs-emscripten-core';
 import variant from '@jitl/quickjs-wasmfile-release-asyncify';
 import { chromium } from 'playwright-core';
+import { isBlocked } from './blocked-urls.mjs';
 
 const MAX_TEXT = 300;
 const MAX_STACK_BYTES = 512 * 1024;
@@ -48,7 +50,7 @@ const MAX_VALUE = 4096;
 /** Actions on an element that the AI may repair, in script mode. */
 const HEALABLE = ['click', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'waitFor'];
 /** Failures that another element would not fix. */
-const NOT_HEALABLE = /^(too_many_steps|navigation_refused|unknown_variable|unknown_action|timeout)/;
+const NOT_HEALABLE = /^(too_many_steps|navigation_refused|url_blocked|unknown_variable|unknown_action|timeout)/;
 /** Actions that change the page: each one is a step, with a screenshot. */
 const STEP_ACTIONS = ['goto', 'click', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'waitFor', 'wait', 'scroll', 'back'];
 
@@ -169,10 +171,15 @@ class Journey {
     this.kept = {};
     /** Repairs left, see heal(). */
     this.heals = Math.max(0, Number(config.heal) || 0);
+    /** Whether the page went to a blocked address: the journey ends there, even if its code catches the error. */
+    this.blocked = false;
   }
 
   /** The values the scenario asks for, read on the page as it is now, then those kept. */
   async extract(extractions) {
+    if (this.blocked) {
+      return {};
+    }
     const values = {};
     for (const { name, from, path } of Array.isArray(extractions) ? extractions : []) {
       try {
@@ -209,6 +216,10 @@ class Journey {
     if (!['http:', 'https:'].includes(target.protocol)) {
       throw new Error('navigation_refused');
     }
+    if (isBlocked(this.config.blockedUrls, target.href)) {
+      this.blocked = true;
+      throw new Error('url_blocked');
+    }
 
     return target.href;
   }
@@ -227,6 +238,9 @@ class Journey {
   }
 
   async screenshot() {
+    if (this.blocked) {
+      return null;
+    }
     try {
       return (await this.page.screenshot({ type: 'jpeg', quality: 55, timeout: 5000 })).toString('base64');
     } catch {
@@ -247,13 +261,29 @@ class Journey {
       passed,
       error,
       url: shorten(this.page.url(), 500),
-      title: shorten(await this.page.title().catch(() => ''), 200),
+      title: this.blocked ? '' : shorten(await this.page.title().catch(() => ''), 200),
       screenshot: action === 'step' ? null : await this.screenshot(),
     });
   }
 
+  refuseBlocked() {
+    if (this.blocked) {
+      throw new Error('url_blocked');
+    }
+  }
+
   /** Runs one action; the value of a reading action is returned. */
   async perform(action, args) {
+    this.refuseBlocked();
+    try {
+      return await this.act(action, args);
+    } finally {
+      // Rather than the browser's own error, or the success of a click that left for a blocked address.
+      this.refuseBlocked();
+    }
+  }
+
+  async act(action, args) {
     const timeout = this.config.actionTimeoutMs;
     const [selector, second] = args;
     switch (action) {
@@ -305,6 +335,7 @@ class Journey {
   }
 
   async read(action, args) {
+    this.refuseBlocked();
     const timeout = this.config.actionTimeoutMs;
     const [selector, name] = args;
     switch (action) {
@@ -622,6 +653,10 @@ const runAgent = async (journey) => {
       if (message === 'too_many_steps') {
         throw error;
       }
+      if (message === 'url_blocked') {
+        await journey.step(command.action, label ?? args[0] ?? null, null, false, message, note);
+        throw error;
+      }
       // The AI sees the failure on the next turn and may try something else.
       await journey.step(command.action, label ?? args[0] ?? null, null, false, message, note);
     }
@@ -661,6 +696,14 @@ const main = async () => {
   let context = null;
   let storage = null;
   let journey = null;
+  /** Whether a request opens a document in the page of the journey, not in a frame nor another window. */
+  const leadsThePage = (request) => {
+    try {
+      return request.isNavigationRequest() && journey !== null && request.frame() === journey.page.mainFrame();
+    } catch {
+      return false;
+    }
+  };
   let values = {};
   try {
     // In a scenario with a shared session, the cookies and local storage left by the previous journey.
@@ -675,9 +718,17 @@ const main = async () => {
       await context.addCookies(cookies);
     }
     const headers = Object.fromEntries(Object.entries(config.headers ?? {}).map(([name, value]) => [name.toLowerCase(), String(value)]));
-    if (Object.keys(headers).length > 0) {
+    const rules = Array.isArray(config.blockedUrls) ? config.blockedUrls : [];
+    if (Object.keys(headers).length > 0 || rules.length > 0) {
       // The source's headers go to its own origin only, never to the other sites the page loads.
       await context.route('**/*', (route, request) => {
+        if (isBlocked(rules, request.url())) {
+          if (leadsThePage(request)) {
+            journey.blocked = true;
+          }
+
+          return route.abort('blockedbyclient');
+        }
         let origin = null;
         try {
           origin = new URL(request.url()).origin;
@@ -691,6 +742,15 @@ const main = async () => {
     const page = await context.newPage();
     page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
     journey = new Journey(page, config);
+    if (rules.length > 0) {
+      // Playwright does not route the redirects, only reports them: the page leaves at once, nothing is read.
+      page.on('request', (request) => {
+        if (request.redirectedFrom() !== null && leadsThePage(request) && isBlocked(rules, request.url())) {
+          journey.blocked = true;
+          page.goto('about:blank').catch(() => {});
+        }
+      });
+    }
 
     try {
       await journey.call('goto', [startUrl.href]);
@@ -716,6 +776,10 @@ const main = async () => {
     error = errorMessage(failure);
   } finally {
     clearTimeout(timer);
+    if (journey?.blocked === true) {
+      status = 'failed';
+      error = 'url_blocked';
+    }
     if (journey !== null) {
       values = await journey.extract(config.extract).catch(() => ({ ...journey.kept }));
     }

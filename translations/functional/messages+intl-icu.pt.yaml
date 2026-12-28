@@ -11,6 +11,7 @@ common:
 role:
   owner: 'Proprietário'
   member: 'Membro'
+  none: 'Nenhum'
 
 menu:
   captures: 'Capturas'
@@ -252,6 +253,7 @@ organization:
   teams: '{count, plural, one {# grupo} other {# grupos}}'
   collections: '{count, plural, one {# coleção} other {# coleções}}'
   managed_by: 'Gerida por {email}'
+  supervisor_notice: 'Gere esta organização como administrador da aplicação. Pode consultar, capturar, executar e eliminar o conteúdo das suas coleções, mas não alterá-lo.'
   direct_members: 'Membros diretos'
   no_direct_members: 'Nenhum membro direto.'
   shared_collections: 'Coleções partilhadas com a organização'
@@ -283,6 +285,7 @@ organization:
     role_changed: '{email} tem agora a função {role}.'
   error:
     read_only: 'A sua função em «{name}» é só de leitura: não pode alterar nem iniciar nada aí.'
+    read_only_administrator: 'Como administrador da aplicação, pode utilizar e eliminar “{name}”, mas não alterá-lo.'
 snapshot:
   content: 'Conteúdo da captura'
   no_content: 'Nenhum conteúdo guardado para esta captura.'
@@ -775,6 +778,7 @@ journey:
     browser_unavailable: "O navegador de teste está indisponível: verifique que o serviço browser está iniciado."
     too_many_steps: "O percurso ultrapassou o número máximo de etapas."
     navigation_refused: "Só podem ser abertos endereços http e https."
+    url_blocked: 'O percurso tentou abrir um endereço proibido pela aplicação, pela organização ou pelo grupo.'
     runner_unavailable: "O percurso não pôde ser executado."
     interrupted: "O teste foi interrompido pela paragem do worker."
     ai_invalid_answer: "A IA respondeu algo diferente de uma das ações possíveis."
@@ -1135,6 +1139,47 @@ folder:
     name: "Dê à pasta um nome de no máximo {max} caracteres."
     slash: "O nome de uma pasta não pode conter “/”."
     name_taken: "Já existe uma pasta “{name}” nesse lugar."
+url_rule:
+  title: 'Endereços proibidos'
+  singular: 'Endereço proibido'
+  intro: 'Domínios, URLs e padrões de URL que as fontes não podem utilizar, em toda a aplicação, numa organização ou num grupo.'
+  organization_intro: 'Domínios, URLs e padrões de URL que as fontes da organização ou de um dos seus grupos não podem utilizar.'
+  effect: 'Uma fonte proibida não pode ser guardada nem importada. Se já existir, as suas capturas, testes e percursos são recusados, mesmo quando um redirecionamento leva até ela.'
+  manage: 'Gerir os endereços proibidos'
+  view: 'Consultar os endereços proibidos'
+  manage_team: 'Endereços proibidos do grupo'
+  new: 'Proibir um endereço'
+  kind: 'Tipo'
+  value: 'Endereço'
+  reason: 'Motivo (opcional)'
+  reason_column: 'Motivo'
+  reason_help: 'Mostrado a quem a regra bloqueia.'
+  scope: 'Âmbito'
+  whole_organization: 'Toda a organização'
+  everyone: 'Todas as organizações'
+  all_teams: 'Todos os grupos'
+  scope_help_everyone: 'Por predefinição, a proibição vale para todos. Escolha uma organização ou um grupo para a limitar.'
+  scope_help: 'Por predefinição, a proibição vale para toda a organização. Escolha um grupo para a limitar.'
+  author: 'Adicionada por'
+  help_same: 'http e https, maiúsculas e minúsculas são equivalentes.'
+  kinds:
+    domain: 'Domínio'
+    url: 'URL'
+    pattern: 'Padrão'
+  help:
+    domain: 'o domínio e todos os seus subdomínios: <code>example.com</code>'
+    url: 'este endereço exato, com quaisquer parâmetros se não indicar nenhum: <code>https://example.com/privado</code>'
+    pattern: '<code>*</code> substitui qualquer texto: <code>example.com/admin/*</code>, <code>*/export/*.csv</code>. Sem “/”, refere-se ao host: <code>*.example.*</code>'
+  error:
+    blocked: 'Fonte “{name}”: endereço proibido {scope, select, application {pelo administrador da aplicação} organization {pela organização {by}} other {pelo grupo {by}}} (regra “{rule}”).{explained, select, yes { Motivo: {reason}} other {}}'
+    kind: 'Escolha um tipo de regra.'
+    value: 'Indique um endereço sem espaços, com 500 caracteres no máximo.'
+    domain: '“{value}” não é um nome de domínio nem um endereço IP válido.'
+    url: '“{value}” não é uma URL válida. Para usar “*”, escolha o tipo Padrão.'
+    pattern_star: 'Um padrão deve conter pelo menos um “*”.'
+    pattern_all: 'Este padrão proibiria todos os endereços.'
+    too_many: 'Já existem {max} regras, o máximo.'
+    duplicate: '“{value}” já está proibido para este âmbito.'
 network_exception:
   title: 'Exceções de rede'
   intro: 'Endereços da rede interna que as capturas das coleções da organização e os webhooks dos seus membros podem alcançar apesar da proteção da rede interna.'
@@ -1174,7 +1219,7 @@ import:
   environment_note: 'O URL base, os parâmetros de caminho e as variáveis Postman vão para um novo ambiente, ambiente padrão da coleção; os tokens de autenticação tornam-se segredos a preencher. O esquema de cada resposta OpenAPI torna-se o esquema de resposta da sua fonte.'
   submit: 'Importar'
   flash:
-    imported: '{count, plural, one {# fonte importada} other {# fontes importadas}} a partir do ficheiro {format}{skipped, plural, =0 {} one {; # pedido ignorado (método não importado, URL demasiado longo ou limite atingido)} other {; # pedidos ignorados (método não importado, URL demasiado longo ou limite atingido)}}.'
+    imported: '{count, plural, one {# fonte importada} other {# fontes importadas}} a partir do ficheiro {format}{skipped, plural, =0 {} one {; # pedido ignorado (método não importado, URL demasiado longo, endereço proibido ou limite atingido)} other {; # pedidos ignorados (método não importado, URL demasiado longo, endereço proibido ou limite atingido)}}.'
     environment: 'As variáveis do ficheiro estão no ambiente «{name}», ambiente padrão da coleção: preencha os seus valores e segredos antes de capturar.'
   error:
     no_file: 'Escolha um ficheiro ou cole o seu conteúdo.'
@@ -1328,6 +1373,10 @@ audit:
       created: 'Planificação criada'
       updated: 'Planificação alterada'
       deleted: 'Planificação eliminada'
+    url_rule:
+      added: 'Endereço proibido'
+      updated: 'Endereço proibido alterado'
+      removed: 'Proibição de endereço levantada'
     api_token:
       created: 'Token de acesso criado'
       revoked: 'Token de acesso revogado'
@@ -1341,6 +1390,8 @@ audit:
     google:
       registered: 'Conta criada com o Google'
       linked: 'Conta associada ao Google'
+    organization:
+      updated: 'Organização alterada'
     permissions:
       changed: 'Visibilidade ou edição alterada'
     administrator:
@@ -1459,3 +1510,6 @@ workspace:
   collection_help: "A coleção será visível para todos os participantes da organização. Pode alterar isto depois nas suas permissões."
   flash:
     collection_outside: "A coleção «{name}» não pertence a {organization}: escolha «Todas as organizações» no cabeçalho para a encontrar."
+
+source_group:
+  delete_all_confirm: 'Eliminar definitivamente a coleção “{name}” de {owner} e tudo o que contém ({count, plural, =0 {nenhuma fonte} one {# fonte} other {# fontes}}, as suas capturas, comparações, percursos, cenários e planificações)? Esta ação é irreversível.'

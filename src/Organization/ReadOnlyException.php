@@ -17,6 +17,8 @@ final class ReadOnlyException extends AccessDeniedHttpException implements Trans
   public const string ROLE = 'organization.error.read_only';
   /** Refused by an edit right, whatever the role, see App\Permission\Permissions. */
   public const string RESTRICTED = 'permission.error.edit';
+  /** An application administrator uses and deletes it, without changing it. */
+  public const string ADMINISTRATOR = 'organization.error.read_only_administrator';
 
   public function __construct(public readonly ?string $collection = null, public readonly string $key = self::ROLE)
   {

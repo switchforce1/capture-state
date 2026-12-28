@@ -43,12 +43,15 @@ trait EditorActions
   /** @param list<string> $names actions to hide besides edit and delete */
   private function forEditorsOnly(Actions $actions, array $names = []): Actions
   {
-    $editable = fn (?object $entity): bool => $entity === null || ($this->container->has(CollectionAccess::class) ? $this->container->get(CollectionAccess::class)->canEdit($entity) : true);
+    $access = fn (): ?CollectionAccess => $this->container->has(CollectionAccess::class) ? $this->container->get(CollectionAccess::class) : null;
+    $editable = static fn (?object $entity): bool => $entity === null || ($access()?->canEdit($entity) ?? true);
+    // Capture, run, duplicate, delete: also for an application administrator, who changes nothing.
+    $actionable = static fn (?object $entity): bool => $entity === null || ($access()?->canAct($entity) ?? true);
     foreach ([Crud::PAGE_INDEX, Crud::PAGE_DETAIL, Crud::PAGE_EDIT] as $page) {
       foreach ([Action::EDIT, Action::DELETE, ...$names] as $name) {
         // Only actions without a condition of their own: displayIf() would replace it.
         if ($actions->getAsDto($page)->getAction($page, $name) !== null) {
-          $actions->update($page, $name, static fn (Action $action): Action => $action->displayIf($editable));
+          $actions->update($page, $name, static fn (Action $action): Action => $action->displayIf($name === Action::EDIT ? $editable : $actionable));
         }
       }
     }

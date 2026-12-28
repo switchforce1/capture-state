@@ -19,7 +19,8 @@ use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
  * only, never values), API tokens, organization members and roles, two-factor authentication, and accounts created with or
  * linked to Google, administrators of the application and what they do signed in as someone else: the
  * actor is then that user, with the administrator beside (impersonator).
- * Organization admins read the entries of their organizations, everyone their own, see
+ * Organization admins read the entries of their organizations, application administrators those of all of
+ * them, everyone their own, see
  * AuditController. Recording never fails the change it follows.
  */
 final class AuditLog
@@ -46,6 +47,7 @@ final class AuditLog
   public const string GOOGLE_REGISTERED = 'google.registered';
   public const string GOOGLE_LINKED = 'google.linked';
 
+  public const string ORGANIZATION_UPDATED = 'organization.updated';
   public const string PERMISSIONS_CHANGED = 'permissions.changed';
   public const string ADMINISTRATOR_GRANTED = 'administrator.granted';
   public const string ADMINISTRATOR_REVOKED = 'administrator.revoked';
@@ -55,6 +57,10 @@ final class AuditLog
   public const string IMPERSONATION_STARTED = 'impersonation.started';
   public const string IMPERSONATION_ENDED = 'impersonation.ended';
 
+  public const string URL_RULE_ADDED = 'url_rule.added';
+  public const string URL_RULE_UPDATED = 'url_rule.updated';
+  public const string URL_RULE_REMOVED = 'url_rule.removed';
+
   public const array ACTIONS = [
     self::SOURCE_CREATED, self::SOURCE_UPDATED, self::SOURCE_DELETED,
     self::COLLECTION_CREATED, self::COLLECTION_UPDATED, self::COLLECTION_DELETED,
@@ -63,7 +69,8 @@ final class AuditLog
     self::MEMBER_ADDED, self::MEMBER_REMOVED, self::MEMBER_ROLE,
     self::TWO_FACTOR_ENABLED, self::TWO_FACTOR_DISABLED,
     self::GOOGLE_REGISTERED, self::GOOGLE_LINKED,
-    self::PERMISSIONS_CHANGED,
+    self::ORGANIZATION_UPDATED, self::PERMISSIONS_CHANGED,
+    self::URL_RULE_ADDED, self::URL_RULE_UPDATED, self::URL_RULE_REMOVED,
     self::ADMINISTRATOR_GRANTED, self::ADMINISTRATOR_REVOKED,
     self::ACCOUNT_DISABLED, self::ACCOUNT_ENABLED, self::ACCOUNT_DELETED,
     self::IMPERSONATION_STARTED, self::IMPERSONATION_ENDED,
@@ -112,7 +119,7 @@ final class AuditLog
 
   /**
    * The entries the user may read, newest first: those of the organizations they administer
-   * (owner, or admin role), their own, those they made as someone else, and who administered or used
+   * (owner, admin role, or all of them for an application administrator), their own, those they made as someone else, and who administered or used
    * their account.
    *
    * @return array{entries: list<array<string, mixed>>, total: int}
@@ -157,7 +164,8 @@ final class AuditLog
   }
 
   private const string ADMINISTERED = "SELECT a.id FROM organization a WHERE a.owner_id = :user
-    OR EXISTS (SELECT 1 FROM organization_member am WHERE am.organization_id = a.id AND am.user_id = :user AND am.role = 'admin')";
+    OR EXISTS (SELECT 1 FROM organization_member am WHERE am.organization_id = a.id AND am.user_id = :user AND am.role = 'admin')
+    OR EXISTS (SELECT 1 FROM app_user au WHERE au.id = :user AND au.administrator)";
 
   private function via(): string
   {

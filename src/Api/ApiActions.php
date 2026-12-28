@@ -52,7 +52,7 @@ final class ApiActions
   {
     $source = $this->reader->findSource($sourceId);
     // Before the request leaves: a viewer neither captures nor sends the source's request.
-    $this->access?->denyUnlessEditable($source);
+    $this->access?->denyUnlessActionable($source);
     $chosen = $this->environment($user, $environment);
     $this->consume($user);
     try {
@@ -73,7 +73,7 @@ final class ApiActions
   public function captureCollection(User $user, mixed $collectionId, mixed $name = null, mixed $environment = null): array
   {
     $group = $this->reader->findCollection($collectionId);
-    $this->access?->denyUnlessEditable($group);
+    $this->access?->denyUnlessActionable($group);
     $chosen = $this->environment($user, $environment);
     $name = self::text($name, 'name') ?? sprintf('%s · %s', $group->getName(), (new \DateTimeImmutable())->format('Y-m-d H:i'));
     $this->consume($user);
@@ -98,7 +98,7 @@ final class ApiActions
   public function compareEnvironments(User $user, mixed $collectionId, mixed $first, mixed $second, mixed $reason = null): array
   {
     $group = $this->reader->findCollection($collectionId);
-    $this->access?->denyUnlessEditable($group);
+    $this->access?->denyUnlessActionable($group);
     $firstEnvironment = $this->environment($user, $first, 'first') ?? throw ApiException::invalid('first');
     $secondEnvironment = $this->environment($user, $second, 'second') ?? throw ApiException::invalid('second');
     if ($firstEnvironment === $secondEnvironment) {
@@ -165,7 +165,7 @@ final class ApiActions
   public function runSchedule(User $user, mixed $scheduleId): array
   {
     $schedule = $this->reader->findSchedule($scheduleId);
-    $this->access?->denyUnlessEditable($schedule);
+    $this->access?->denyUnlessActionable($schedule);
     $this->consume($user);
 
     [$outcome, $run] = $this->launcher->launchRun($schedule, manual: true);

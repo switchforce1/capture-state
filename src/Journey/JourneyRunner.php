@@ -8,6 +8,7 @@ use App\Entity\Source;
 use App\Environment\EnvironmentResolver;
 use App\Environment\SourceRequest;
 use App\Entity\WebJourney;
+use App\Http\UrlBlocklist;
 use App\Translation\UserRuntimeException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -49,9 +50,11 @@ final class JourneyRunner
     'browser_unavailable' => 'journey.error.browser_unavailable',
     'too_many_steps' => 'journey.error.too_many_steps',
     'navigation_refused' => 'journey.error.navigation_refused',
+    'url_blocked' => 'journey.error.url_blocked',
   ];
 
   private const RUNNER = 'sandbox/journey-runner.mjs';
+  private const BLOCKED_URLS = 'sandbox/blocked-urls.mjs';
   /** Packages the runner loads, the only ones it may read. */
   private const PACKAGES = ['node_modules/quickjs-emscripten-core', 'node_modules/@jitl', 'node_modules/playwright-core'];
   /** Read by playwright-core when it loads, to detect WSL; absent from the container. */
@@ -63,6 +66,7 @@ final class JourneyRunner
     #[Autowire('%env(JOURNEY_BROWSER_URL)%')] private readonly string $browserUrl = 'ws://browser:3000/',
     #[Autowire('%env(default::JS_SANDBOX_NODE)%')] private readonly ?string $node = null,
     private readonly EnvironmentResolver $environments = new EnvironmentResolver(),
+    private readonly UrlBlocklist $blocklist = new UrlBlocklist(),
   ) {
   }
 
@@ -97,12 +101,19 @@ final class JourneyRunner
     // In the default environment of the source's collection: its variables in the URL, cookies and headers,
     // and in the values the journey types ({{name}}), substituted by the runner.
     $request = $this->environments->request($source, null, $handed);
+    $startUrl = $this->startUrl($source, $request);
+    $rules = $this->blocklist->rulesFor($source->getSourceGroup());
+    if (null !== $rule = UrlBlocklist::find($rules, $startUrl)) {
+      throw UrlBlocklist::refusal($rule, (string) $source->getLabel());
+    }
     $agent = $journey->isAi();
     $timeoutMs = $agent ? self::AGENT_TIMEOUT_MS : self::SCRIPT_TIMEOUT_MS;
     $config = [
       'mode' => $agent ? 'agent' : 'script',
       'browserUrl' => $this->browserUrl,
-      'startUrl' => $this->startUrl($source, $request),
+      'startUrl' => $startUrl,
+      // What the page may not open nor load, redirects included.
+      'blockedUrls' => array_map(static fn (array $rule): array => ['kind' => $rule['kind'], 'value' => $rule['value']], $rules),
       'script' => $agent ? '' : (string) $journey->getScript(),
       'cookies' => (object) $this->decodeObject($request->cookies, 'cookies'),
       'headers' => (object) $this->headers($request),
@@ -254,6 +265,7 @@ final class JourneyRunner
       $this->node ?: 'node',
       '--permission',
       '--allow-fs-read='.$this->projectDir.'/'.self::RUNNER,
+      '--allow-fs-read='.$this->projectDir.'/'.self::BLOCKED_URLS,
     ];
     foreach (self::PACKAGES as $package) {
       $command[] = '--allow-fs-read='.$this->projectDir.'/'.$package.'/';
