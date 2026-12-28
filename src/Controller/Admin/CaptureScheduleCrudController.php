@@ -34,6 +34,7 @@ use App\Scheduler\CaptureScheduleLauncher;
 use App\Scheduler\LaunchOutcome;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
+use App\Workspace\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -84,6 +85,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
     private readonly NotificationChannelRepository $channels,
     private readonly PlannedScheduleFactory $plannedSchedules,
     private readonly AiUsageRepository $usage,
+    private readonly Workspace $workspace,
   ) {
   }
 
@@ -132,6 +134,10 @@ class CaptureScheduleCrudController extends AbstractCrudController
     $scenario = $scenarioId > 0 ? $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['id' => $scenarioId]) : null;
     if ($scenario instanceof Scenario) {
       $schedule->setTargetType(CaptureSchedule::TARGET_SCENARIO)->setScenario($scenario)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
+    }
+    // In the current environment at first, unless the AI's draft decided.
+    if ($plan === null && !$this->workspace->isElsewhere()) {
+      $schedule->setEnvironment($this->workspace->environment());
     }
 
     return $schedule;

@@ -330,6 +330,19 @@ Les secrets sont chiffrés en base (`encrypted_text`, comme les en-têtes des so
 
 **Comparer deux environnements**, sur la fiche de la collection, capture la collection dans les deux puis crée la comparaison de collections, source par source, le premier en référence ; `POST /api/v1/collections/{id}/compare-environments` (`first`, `second`) et l’outil MCP `compare_environments` font de même. Une planification d’une source ou d’une collection peut aussi comparer **Avec un autre environnement** à chaque exécution. Après la mise à jour, appliquez la migration `Version20261231100000` et redémarrez le worker (`docker compose restart worker`).
 
+## Organisation et environnement courants
+
+Deux sélecteurs dans l’en-tête de l’administration choisissent où l’on travaille :
+
+- **l’organisation** limite les listes, le tableau de bord, les filtres et les choix des formulaires de création à ce qui lui appartient. Vos tags et environnements personnels restent proposés ;
+- **l’environnement** limite en plus les captures et les comparaisons (une comparaison entre deux environnements apparaît dans les deux). Il est proposé pour les nouvelles captures et planifications, et utilisé par **Capturer** et **Tester l’endpoint** à la place de l’environnement par défaut de la collection.
+
+« Toutes les organisations » et « Tous les environnements », choisis au départ, montrent tout. Le choix est enregistré sur le compte (table `user_workspace`, migration `Version20270118100000`) : il est retrouvé à la reconnexion, sur n’importe quel navigateur. Changer d’organisation retire un environnement qui appartient à l’ancienne ; quitter une organisation revient à toutes.
+
+Ce n’est qu’un affichage : les droits ne changent pas. Un lien vers un élément d’une autre organisation s’ouvre toujours, avec un message qui le signale. L’API, le MCP et les workers n’en tiennent pas compte.
+
+À sa création ou à son import, une collection peut être rattachée à une organisation que vous administrez, l’organisation courante étant proposée. Sinon elle reste privée, donc visible seulement avec « Toutes les organisations ».
+
 ## Vérifications des captures
 
 Une planification peut vérifier chaque nouvelle capture. Une règle porte sur le **contenu**, le **code HTTP**, un **en-tête**, le **temps de réponse** ou la **taille** de la réponse, de plusieurs façons :

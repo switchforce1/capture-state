@@ -31,6 +31,7 @@
 {# One avatar menu replaces EasyAdmin's user menu and its separate settings (gear) menu. #}
 {% block header_custom_menu %}
   <div class="cs-header-actions">
+    {{ include('admin/layout/_workspace.html.twig') }}
     {{ include('admin/layout/_notifications.html.twig') }}
     {{ include('admin/layout/_user_menu.html.twig') }}
   </div>
@@ -63,10 +64,19 @@
   </div>
 
   <div class="responsive-header-actions cs-header-actions">
+    {{ include('admin/layout/_workspace.html.twig') }}
     {{ include('admin/layout/_notifications.html.twig') }}
     {{ include('admin/layout/_user_menu.html.twig') }}
   </div>
 {% endblock responsive_header %}
+
+{# Opened from a link, a page may show what the current organization or environment leaves out. #}
+{% block content_header_wrapper %}
+  {% if cs_outside_workspace() %}
+    <div class="alert alert-info cs-workspace-outside" role="note"><i class="fa fa-circle-info" aria-hidden="true"></i> {{ 'workspace.outside'|trans }}</div>
+  {% endif %}
+  {{ parent() }}
+{% endblock content_header_wrapper %}
 
 {# Cookie dialog, also shown on the public pages. #}
 {% block body_javascript %}

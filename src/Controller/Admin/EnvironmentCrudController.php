@@ -12,6 +12,7 @@ use App\Form\EnvironmentVariableType;
 use App\Repository\EnvironmentRepository;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
+use App\Workspace\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\QueryBuilder;
@@ -44,6 +45,10 @@ class EnvironmentCrudController extends AbstractCrudController
   use InlineFilters;
   use TranslatesMessages;
 
+  public function __construct(private readonly Workspace $workspace)
+  {
+  }
+
   public static function getEntityFqcn(): string
   {
     return Environment::class;
@@ -62,7 +67,8 @@ class EnvironmentCrudController extends AbstractCrudController
   {
     $user = $this->getUser();
 
-    return (new Environment())->setOwner($user instanceof User ? $user : null);
+    // Proposed for the current organization; the form shows it and may change it.
+    return (new Environment())->setOwner($user instanceof User ? $user : null)->setOrganization($this->workspace->organization());
   }
 
   /** Only those shared with the user: the filter also lets through those used by what they see. */

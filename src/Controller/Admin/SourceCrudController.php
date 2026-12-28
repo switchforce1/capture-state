@@ -30,6 +30,7 @@ use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserRuntimeException;
+use App\Workspace\Workspace;
 use Symfony\Component\Translation\TranslatableMessage;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -67,6 +68,7 @@ class SourceCrudController extends AbstractCrudController
     public function __construct(
         private readonly SourceRepository $sourceRepository,
         private readonly SourceTimelineBuilder $timelineBuilder,
+        private readonly Workspace $workspace,
     ) {
     }
 
@@ -556,12 +558,12 @@ class SourceCrudController extends AbstractCrudController
         ]);
     }
 
-    /** The environment posted with a capture or a test, among those the user sees; none for the collection's default. */
+    /** The environment posted with a capture or a test, among those the user sees, else the current one; none for the collection's default. */
     private function chosenEnvironment(Source $source, \Symfony\Component\HttpFoundation\Request $request): ?\App\Entity\Environment
     {
         $id = $request->request->getString('environment');
         if (!ctype_digit($id)) {
-            return null;
+            return $request->request->has('environment') ? null : $this->workspace->environmentFor($source);
         }
 
         $environment = $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->findOneBy(['id' => (int) $id]);

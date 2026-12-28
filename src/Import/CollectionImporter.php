@@ -6,6 +6,7 @@ namespace App\Import;
 
 use App\Check\JsonSchemaChecker;
 use App\Entity\Environment;
+use App\Entity\Organization;
 use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
@@ -59,19 +60,20 @@ final class CollectionImporter
   }
 
   /** Saves what read() found as a new collection of the user, named $name when given. */
-  public function create(ImportedCollection $imported, User $user, ?string $name = null): SourceGroup
+  public function create(ImportedCollection $imported, User $user, ?string $name = null, ?Organization $organization = null): SourceGroup
   {
     if ($imported->sources === []) {
       throw new UserRuntimeException('import.error.empty');
     }
     $name = self::shorten(trim((string) $name) !== '' ? trim((string) $name) : $imported->name, 255);
 
-    return $this->entityManager->wrapInTransaction(function () use ($imported, $user, $name): SourceGroup {
+    return $this->entityManager->wrapInTransaction(function () use ($imported, $user, $name, $organization): SourceGroup {
       $group = new SourceGroup();
       $group->setName($name);
       // The description is HTML: the file's text is escaped, its line breaks kept.
       $group->setDescription($imported->description === null ? null : '<p>'.nl2br(htmlspecialchars(self::shorten($imported->description, 5000), ENT_QUOTES | ENT_HTML5, 'UTF-8')).'</p>');
       $group->setOwner($user);
+      $group->shareWith($organization);
       $this->entityManager->persist($group);
 
       $environment = $this->environment($imported, $user, $name);

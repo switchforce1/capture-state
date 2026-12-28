@@ -20,6 +20,7 @@ use App\Repository\AiSnapshotQuestionRepository;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
 use App\Translation\UserRuntimeException;
+use App\Workspace\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -315,14 +316,15 @@ class SnapshotCrudController extends AbstractCrudController
 
     /** Captures the chosen source, then opens the new capture. */
     #[AdminRoute('/capture', name: 'capture', options: ['methods' => ['GET', 'POST']])]
-    public function captureSource(Request $request, SnapshotBuilder $snapshotBuilder, EntityManagerInterface $manager, CollectionAccess $access): Response
+    public function captureSource(Request $request, SnapshotBuilder $snapshotBuilder, EntityManagerInterface $manager, CollectionAccess $access, Workspace $workspace): Response
     {
         $error = null;
-        // A query, unlike find(), always goes through the capture_access filter.
-        $sources = $manager->getRepository(Source::class)->findBy([], ['label' => 'ASC']);
+        // Of the current organization; a query, unlike find(), always goes through the capture_access filter.
+        $sources = $workspace->restrict($manager->getRepository(Source::class)->createQueryBuilder('source'))->orderBy('source.label', 'ASC')->getQuery()->getResult();
         $chosen = $request->request->getInt('source') ?: $request->query->getInt('source');
         $environments = $manager->getRepository(Environment::class)->visible($this->getUser());
-        $chosenEnvironment = $request->request->getString('environment');
+        // The current one at first; nothing chosen is the collection's default.
+        $chosenEnvironment = $request->request->getString('environment', $workspace->isElsewhere() ? '' : (string) $workspace->environment()?->getId());
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('capture_source', $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();

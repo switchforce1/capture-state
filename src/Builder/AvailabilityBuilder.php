@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Builder;
 
 use App\Entity\Snapshot;
+use App\Workspace\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -12,7 +13,7 @@ use Doctrine\ORM\QueryBuilder;
  * Availability of the sources and collections over the last days: the share of their
  * captures whose response was a success or a redirection (Snapshot::isAvailable()),
  * with the average response time. Through the ORM, so the capture_access filter limits
- * it to what the user can see. A capture that got no response at all is not recorded,
+ * it to what the user can see, and Workspace to the current organization and environment. A capture that got no response at all is not recorded,
  * so it does not count here.
  */
 final class AvailabilityBuilder
@@ -20,8 +21,10 @@ final class AvailabilityBuilder
   public const int DAYS = 7;
   public const int LIMIT = 5;
 
-  public function __construct(private readonly EntityManagerInterface $entityManager)
-  {
+  public function __construct(
+    private readonly EntityManagerInterface $entityManager,
+    private readonly ?Workspace $workspace = null,
+  ) {
   }
 
   /**
@@ -52,7 +55,7 @@ final class AvailabilityBuilder
 
   private function query(\DateTimeImmutable $since): QueryBuilder
   {
-    return $this->entityManager->createQueryBuilder()
+    $query = $this->entityManager->createQueryBuilder()
       ->select('COUNT(snapshot.id) AS captures')
       ->addSelect('SUM(CASE WHEN snapshot.statusCode < 400 THEN 1 ELSE 0 END) AS available')
       ->addSelect('AVG(snapshot.durationMs) AS average')
@@ -61,6 +64,8 @@ final class AvailabilityBuilder
       ->where('snapshot.createdAt >= :since')->setParameter('since', $since)
       // Captures taken before the status was recorded say nothing about it.
       ->andWhere('snapshot.statusCode IS NOT NULL');
+
+    return $this->workspace?->restrict($query) ?? $query;
   }
 
   /**

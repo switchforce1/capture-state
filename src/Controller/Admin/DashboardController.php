@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -34,6 +35,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
+use App\Workspace\Workspace;
 
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
@@ -42,13 +44,16 @@ class DashboardController extends AbstractDashboardController
         private readonly EntityManagerInterface $entityManager,
         private readonly DashboardStatsBuilder $statsBuilder,
         private readonly AvailabilityBuilder $availabilityBuilder,
+        private readonly Workspace $workspace,
     ) {
     }
 
     public function index(): Response
     {
-        $doctrine = $this->entityManager;
-        $count = static fn (string $class): int => $doctrine->getRepository($class)->count([]);
+        // Of the current organization and environment.
+        $query = fn (string $class): QueryBuilder => $this->workspace->restrict($this->entityManager->createQueryBuilder()->from($class, 'e'));
+        $count = static fn (string $class): int => (int) $query($class)->select('COUNT(e.id)')->getQuery()->getSingleScalarResult();
+        $latest = static fn (string $class): array => $query($class)->select('e')->orderBy('e.createdAt', 'DESC')->setMaxResults(5)->getQuery()->getResult();
 
         return $this->render('admin/dashboard/index.html.twig', [
             'counts' => [
@@ -59,8 +64,8 @@ class DashboardController extends AbstractDashboardController
                 'groupSnapshots' => $count(SourceGroupSnapshot::class),
                 'groupComparisons' => $count(SourceGroupComparison::class),
             ],
-            'recentSnapshots' => $doctrine->getRepository(Snapshot::class)->findBy([], ['createdAt' => 'DESC'], 5),
-            'recentComparisons' => $doctrine->getRepository(Comparison::class)->findBy([], ['createdAt' => 'DESC'], 5),
+            'recentSnapshots' => $latest(Snapshot::class),
+            'recentComparisons' => $latest(Comparison::class),
             'stats' => $this->statsBuilder->build(),
             'availability' => $this->availabilityBuilder->build(),
         ]);

@@ -248,7 +248,7 @@ final class EnvironmentsCest
 
     // An environment not shared with the user is refused, even posted by hand.
     $client->request('POST', self::BASE_URL.'/admin/snapshot/capture', [
-      '_token' => $page->filter('input[name="_token"]')->attr('value'),
+      '_token' => $page->filter('form.cs-capture-source input[name="_token"]')->attr('value'),
       'source' => (string) $this->source->getId(),
       'environment' => (string) $theirs->getId(),
     ]);
