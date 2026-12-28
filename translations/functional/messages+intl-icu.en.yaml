@@ -11,6 +11,7 @@ common:
 role:
   owner: 'Owner'
   member: 'Member'
+  none: 'None'
 
 menu:
   captures: 'Captures'
@@ -252,6 +253,7 @@ organization:
   teams: '{count, plural, one {# group} other {# groups}}'
   collections: '{count, plural, one {# collection} other {# collections}}'
   managed_by: 'Managed by {email}'
+  supervisor_notice: 'You manage this organization as an application administrator. You can view, capture, run and delete what its collections hold, but not change it.'
   direct_members: 'Direct members'
   no_direct_members: 'No direct members.'
   shared_collections: 'Collections shared with the organization'
@@ -283,6 +285,7 @@ organization:
     role_changed: '{email} now has the {role} role.'
   error:
     read_only: 'Your role on “{name}” is read only: you cannot change or run anything there.'
+    read_only_administrator: 'As an application administrator, you can use and delete “{name}”, but not change it.'
 snapshot:
   content: 'Capture content'
   no_content: 'No content saved for this capture.'
@@ -775,6 +778,7 @@ journey:
     browser_unavailable: "The test browser is unavailable: check that the browser service is running."
     too_many_steps: "The journey went over the maximum number of steps."
     navigation_refused: "Only http and https addresses can be opened."
+    url_blocked: 'The journey tried to open an address blocked by the application, the organization or the group.'
     runner_unavailable: "The journey could not run."
     interrupted: "The test was interrupted when the worker stopped."
     ai_invalid_answer: "The AI answered something other than one of the possible actions."
@@ -1135,6 +1139,47 @@ folder:
     name: "Give the folder a name of at most {max} characters."
     slash: "A folder name cannot contain “/”."
     name_taken: "A folder “{name}” already exists there."
+url_rule:
+  title: 'Blocked addresses'
+  singular: 'Blocked address'
+  intro: 'Domains, URLs and URL patterns that sources cannot use, in the whole application, an organization or a group.'
+  organization_intro: 'Domains, URLs and URL patterns that the sources of the organization or of one of its groups cannot use.'
+  effect: 'A blocked source cannot be saved or imported. If it already exists, its captures, tests and journeys are refused, including when a redirect leads there.'
+  manage: 'Manage blocked addresses'
+  view: 'View blocked addresses'
+  manage_team: 'Blocked addresses of the group'
+  new: 'Block an address'
+  kind: 'Type'
+  value: 'Address'
+  reason: 'Reason (optional)'
+  reason_column: 'Reason'
+  reason_help: 'Shown to anyone the rule blocks.'
+  scope: 'Scope'
+  whole_organization: 'The whole organization'
+  everyone: 'All organizations'
+  all_teams: 'All groups'
+  scope_help_everyone: 'By default, the address is blocked for everyone. Choose an organization or a group to limit it.'
+  scope_help: 'By default, the address is blocked for the whole organization. Choose a group to limit it.'
+  author: 'Added by'
+  help_same: 'http and https, upper and lower case are equivalent.'
+  kinds:
+    domain: 'Domain'
+    url: 'URL'
+    pattern: 'Pattern'
+  help:
+    domain: 'the domain and all its subdomains: <code>example.com</code>'
+    url: 'this exact address, whatever its parameters if you give none: <code>https://example.com/private</code>'
+    pattern: '<code>*</code> stands for any text: <code>example.com/admin/*</code>, <code>*/export/*.csv</code>. Without “/”, it is about the host: <code>*.example.*</code>'
+  error:
+    blocked: 'Source “{name}”: address blocked by {scope, select, application {the application administrator} organization {the organization {by}} other {the group {by}}} (rule “{rule}”).{explained, select, yes { Reason: {reason}} other {}}'
+    kind: 'Choose a type of rule.'
+    value: 'Enter an address without spaces, of at most 500 characters.'
+    domain: '“{value}” is not a valid domain name or IP address.'
+    url: '“{value}” is not a valid URL. To use “*”, choose the Pattern type.'
+    pattern_star: 'A pattern must contain at least one “*”.'
+    pattern_all: 'This pattern would block every address.'
+    too_many: 'There are already {max} rules, the maximum.'
+    duplicate: '“{value}” is already blocked for this scope.'
 network_exception:
   title: 'Network exceptions'
   intro: 'Internal network addresses that the captures of the organization’s collections and the webhooks of its members may reach despite the internal network protection.'
@@ -1174,7 +1219,7 @@ import:
   environment_note: 'The base URL, path parameters and Postman variables go into a new environment, the default environment of the collection; authentication tokens become secrets to fill in. The schema of each OpenAPI response becomes the response schema of its source.'
   submit: 'Import'
   flash:
-    imported: '{count, plural, one {# source imported} other {# sources imported}} from the {format} file{skipped, plural, =0 {} one {; # request left out (method not imported, URL too long or limit reached)} other {; # requests left out (method not imported, URL too long or limit reached)}}.'
+    imported: '{count, plural, one {# source imported} other {# sources imported}} from the {format} file{skipped, plural, =0 {} one {; # request left out (method not imported, URL too long, blocked address or limit reached)} other {; # requests left out (method not imported, URL too long, blocked address or limit reached)}}.'
     environment: 'The variables of the file are in the environment “{name}”, the default environment of the collection: fill in its values and secrets before capturing.'
   error:
     no_file: 'Choose a file or paste its content.'
@@ -1328,6 +1373,10 @@ audit:
       created: 'Schedule created'
       updated: 'Schedule changed'
       deleted: 'Schedule deleted'
+    url_rule:
+      added: 'Address blocked'
+      updated: 'Blocked address changed'
+      removed: 'Address unblocked'
     api_token:
       created: 'Access token created'
       revoked: 'Access token revoked'
@@ -1341,6 +1390,8 @@ audit:
     google:
       registered: 'Account created with Google'
       linked: 'Account linked to Google'
+    organization:
+      updated: 'Organization changed'
     permissions:
       changed: 'Visibility or editing changed'
     administrator:
@@ -1459,3 +1510,6 @@ workspace:
   collection_help: "The collection will be visible to every participant of the organization. You can change this later in its permissions."
   flash:
     collection_outside: "The collection “{name}” does not belong to {organization}: choose “All organizations” in the header to find it."
+
+source_group:
+  delete_all_confirm: 'Permanently delete the collection “{name}” owned by {owner} and everything it holds ({count, plural, =0 {no source} one {# source} other {# sources}}, their captures, comparisons, journeys, scenarios and schedules)? This cannot be undone.'

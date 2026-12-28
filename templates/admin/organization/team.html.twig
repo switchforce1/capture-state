@@ -25,6 +25,13 @@
         </ul>
       </header>
 
+      {% if is_supervisor %}
+        <p class="alert alert-info" data-cs-supervisor><i class="fa fa-circle-info" aria-hidden="true"></i> {{ 'organization.supervisor_notice'|trans }}</p>
+      {% endif %}
+
+        <p><a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_index', {filters: {team: {comparison: '=', value: team.id}}}) }}"><i class="fa fa-ban" aria-hidden="true"></i> {{ 'url_rule.manage_team'|trans }}</a>
+          {% if can_block_urls %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_new', {scope: 'team-' ~ team.id}) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'url_rule.new'|trans }}</a>{% endif %}</p>
+
       {% set route = 'admin_organizations_team_detail' %}
       <div class="cs-team-lists">
         <section class="cs-team-list" aria-labelledby="team-collections-title">

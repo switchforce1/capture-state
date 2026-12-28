@@ -53,13 +53,14 @@ final class OrganizationController extends AbstractController
     if ($name !== null) {
       $this->entityManager->persist(new Team($name, $organization));
       $this->entityManager->flush();
+      $this->audit->record(AuditLog::ORGANIZATION_UPDATED, 'organization', $organization->getId(), $organization->getName(), $organization, ['fields' => ['teams'], 'team' => $name]);
       $this->flash('success', 'flash.group_created');
     }
 
     return $this->redirectToOrganization($organization);
   }
 
-  /** A group, its members and collections: for those who manage its organization and for its members. */
+  /** A group, its members and collections: for those who manage its organization, its members and application administrators. */
   #[AdminRoute('/teams/{id}', name: 'team_detail', options: ['methods' => ['GET']])]
   public function team(int $id, Request $request, #[CurrentUser] User $user, OrganizationOverviewBuilder $overviewBuilder, TeamListBuilder $lists): Response
   {
@@ -74,12 +75,15 @@ final class OrganizationController extends AbstractController
       'team' => $team,
       'organization' => $organization,
       'can_manage' => $overview['can_manage'],
+      'is_supervisor' => $overview['is_supervisor'],
+      'can_block_urls' => $overview['can_set_network'],
       'collection_count' => count($overview['sources_by_team'][$id] ?? []),
       'members' => $lists->members($team, $request->query->all()),
       'collections' => $lists->collections($team, $request->query->all()),
       // Each list keeps the criteria of the other in its links.
       'list_params' => ['id' => $id] + TeamListBuilder::criteria($request->query->all()),
-      'attachable' => [...$overview['unassigned'], ...$overview['organization_sources']],
+      // Only their owner attaches them, see attachSourceGroup().
+      'attachable' => array_values(array_filter([...$overview['unassigned'], ...$overview['organization_sources']], static fn (SourceGroup $group): bool => $group->getOwner() === $user)),
     ]);
   }
 
@@ -99,7 +103,7 @@ final class OrganizationController extends AbstractController
 
   /**
    * Adds a member with a role (editor by default), removes one, or changes a member's role:
-   * by the owner or an admin of the organization, recorded in the audit log.
+   * by the owner or an admin of the organization, or an application administrator, recorded in the audit log.
    */
   private function changeMembership(Request $request, User $user, Organization|Team $target): Response
   {
@@ -119,7 +123,8 @@ final class OrganizationController extends AbstractController
         return;
       }
 
-      if ($member === $organization->getOwner() || ($member === $user && $operation !== 'role')) {
+      // An application administrator may join an organization, and leave it.
+      if ($member === $organization->getOwner() || ($member === $user && $operation !== 'role' && !$user->isAdministrator())) {
         $this->flash('info', 'flash.owner_has_access');
         return;
       }
@@ -192,7 +197,7 @@ final class OrganizationController extends AbstractController
   }
 
   /**
-   * The network exceptions of the organization, by its owner: one entry per line, each
+   * The network exceptions of the organization, by its owner or an application administrator: one entry per line, each
    * within the ranges the operator opened, see NetworkExceptions. Nothing is saved
    * while one entry is refused.
    */
@@ -200,8 +205,11 @@ final class OrganizationController extends AbstractController
   #[IsCsrfTokenValid('organization_network')]
   public function updateNetworkExceptions(int $id, Request $request, #[CurrentUser] User $user, NetworkExceptions $exceptions): Response
   {
-    // Its owner only: what the network lets through is the owner's responsibility, not an admin's.
-    $organization = $this->entityManager->getRepository(Organization::class)->findOneBy(['id' => $id, 'owner' => $user]) ?? throw $this->createNotFoundException();
+    // Not the organization's admins: what the network lets through is its owner's responsibility.
+    $organization = $this->entityManager->getRepository(Organization::class)->find($id);
+    if ($organization === null || (!$organization->isManagedBy($user) && !$user->isAdministrator())) {
+      throw $this->createNotFoundException();
+    }
     $entries = NetworkExceptions::parse($request->request->getString('entries'));
     if (count($entries) > NetworkExceptions::MAX_ENTRIES) {
       $this->flash('danger', 'network_exception.error.too_many', ['max' => NetworkExceptions::MAX_ENTRIES]);
@@ -217,6 +225,7 @@ final class OrganizationController extends AbstractController
     }
     $organization->setNetworkExceptions($entries);
     $this->entityManager->flush();
+    $this->audit->record(AuditLog::ORGANIZATION_UPDATED, 'organization', $organization->getId(), $organization->getName(), $organization, ['fields' => ['networkExceptions']]);
     $this->flash('success', 'network_exception.flash.saved', ['count' => count($entries)]);
 
     return $this->redirectToOrganization($organization);
@@ -233,11 +242,11 @@ final class OrganizationController extends AbstractController
     return $this->redirectToRoute('admin_organizations_team_detail', ['id' => $team->getId()] + TeamListBuilder::criteria($request->query->all()));
   }
 
-  /** Its owner, or a member given the admin role. */
+  /** For its owner, a member given the admin role, or an application administrator. */
   private function findManagedOrganization(int $id, User $user): Organization
   {
     $organization = $this->entityManager->getRepository(Organization::class)->find($id);
-    if ($organization === null || !$this->roles->isAdmin($user, $organization)) {
+    if ($organization === null || !$this->roles->manages($user, $organization)) {
       throw $this->createNotFoundException();
     }
 
@@ -247,7 +256,7 @@ final class OrganizationController extends AbstractController
   private function findManagedTeam(int $id, User $user): Team
   {
     $team = $this->entityManager->getRepository(Team::class)->find($id);
-    if ($team === null || !$this->roles->isAdmin($user, $team->getOrganization())) {
+    if ($team === null || !$this->roles->manages($user, $team->getOrganization())) {
       throw $this->createNotFoundException();
     }
 

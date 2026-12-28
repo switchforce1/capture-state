@@ -13,6 +13,8 @@
           <p>
             {% if is_owner %}
               <span class="badge badge-success">{{ 'role.owner'|trans }}</span>
+            {% elseif is_supervisor %}
+              {{ 'organization.managed_by'|trans({email: organization.owner.userIdentifier}) }}
             {% else %}
               <span class="badge {{ can_manage ? 'badge-success' : 'badge-secondary' }}">{{ my_role ? ('organization.role.' ~ my_role)|trans : 'role.member'|trans }}</span> {{ 'organization.managed_by'|trans({email: organization.owner.userIdentifier}) }}
             {% endif %}
@@ -24,6 +26,10 @@
           <li><i class="fa fa-layer-group" aria-hidden="true"></i> {{ 'organization.collections'|trans({count: organization.sourceGroups|length}) }}</li>
         </ul>
       </header>
+
+      {% if is_supervisor %}
+        <p class="alert alert-info" data-cs-supervisor><i class="fa fa-circle-info" aria-hidden="true"></i> {{ 'organization.supervisor_notice'|trans }}</p>
+      {% endif %}
 
       <div class="cs-org-overview">
         {% if can_manage %}
@@ -94,7 +100,7 @@
               <li class="cs-empty">{{ 'network_exception.none'|trans }}</li>
             {% endfor %}
           </ul>
-          {% if is_owner and network.enabled %}
+          {% if can_set_network and network.enabled %}
             <form method="post" action="{{ path('admin_organizations_network_exceptions', {id: organization.id}) }}" class="mt-2">
               <input type="hidden" name="_token" value="{{ csrf_token('organization_network') }}">
               <label for="organization-network" class="form-label">{{ 'network_exception.label'|trans }}</label>
@@ -105,6 +111,12 @@
           {% endif %}
         </section>
       {% endif %}
+
+        <section class="cs-org-panel cs-org-network" aria-labelledby="organization-url-rules-title">
+          <h3 id="organization-url-rules-title">{{ 'url_rule.title'|trans }}</h3>
+          <p class="text-body-secondary small">{{ 'url_rule.organization_intro'|trans }}</p>
+          <a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_index', {filters: {organization: {comparison: '=', value: organization.id}}}) }}"><i class="fa fa-ban" aria-hidden="true"></i> {{ (can_set_network ? 'url_rule.manage' : 'url_rule.view')|trans }}</a>
+        </section>
 
       <h3 class="cs-org-section-title">
         {{ (can_manage ? 'organization.teams_title' : 'organization.my_teams_title')|trans }} <span class="cs-count">{{ teams|length }}</span>

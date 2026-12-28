@@ -480,7 +480,7 @@ class SourceCrudController extends AbstractCrudController
             ->getRepository(Source::class)
             ->find($id) ?? throw $this->createNotFoundException();
         // Before the request leaves: a viewer of the collection does not capture.
-        $access->denyUnlessEditable($source);
+        $access->denyUnlessActionable($source);
 
         try {
             $snapshot = $snapshotBuilder->buildSnapshot($source, null, $this->chosenEnvironment($source, $adminContext->getRequest()));
@@ -526,7 +526,7 @@ class SourceCrudController extends AbstractCrudController
             throw $this->createNotFoundException();
         }
         // It sends the saved request, secrets included: not for a viewer.
-        $access->denyUnlessEditable($source);
+        $access->denyUnlessActionable($source);
 
         $preview = null;
         $error = null;

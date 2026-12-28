@@ -6,6 +6,7 @@ use App\Check\JsonSchemaChecker;
 use App\Doctrine\EncryptedTextType;
 use App\Permission\Restrictable;
 use App\Repository\SourceRepository;
+use App\Validator\AllowedUrl;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -17,6 +18,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   new ORM\AssociationOverride(name: 'visibilityTeams', joinTable: new ORM\JoinTable(name: 'source_visibility_team'), joinColumns: [new ORM\JoinColumn(name: 'source_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
   new ORM\AssociationOverride(name: 'editingTeams', joinTable: new ORM\JoinTable(name: 'source_editing_team'), joinColumns: [new ORM\JoinColumn(name: 'source_id', onDelete: 'CASCADE')], inverseJoinColumns: [new ORM\JoinColumn(name: 'team_id', onDelete: 'CASCADE')]),
 ])]
+#[AllowedUrl]
 class Source implements Restrictable
 {
     use HasComparisonRules;

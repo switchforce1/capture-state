@@ -38,6 +38,28 @@ class OrganizationRepository extends ServiceEntityRepository
       ->setParameter('participant', $user);
   }
 
+  /** For a list, a filter or a form: all of them for an application administrator, their own for anyone else. */
+  public function offeredTo(QueryBuilder $queryBuilder, User $user): QueryBuilder
+  {
+    return $user->isAdministrator() ? $queryBuilder : $this->restrictToParticipant($queryBuilder, $user);
+  }
+
+  /** @return list<Organization> those the user may work in, by name, see offeredTo() */
+  public function selectableBy(User $user): array
+  {
+    return $this->offeredTo($this->createQueryBuilder('organization'), $user)
+      ->orderBy('organization.name', 'ASC')
+      ->addOrderBy('organization.id', 'ASC')
+      ->getQuery()
+      ->getResult();
+  }
+
+  /** @return list<Organization> whose blocked addresses the user manages, by name, see UrlRuleCrudController: every one for an application administrator, those they own for anyone else */
+  public function blockableBy(User $user): array
+  {
+    return $this->findBy($user->isAdministrator() ? [] : ['owner' => $user], ['name' => 'ASC', 'id' => 'ASC']);
+  }
+
   /** @return list<Organization> those the user owns or belongs to, by name */
   public function participatedBy(User $user): array
   {

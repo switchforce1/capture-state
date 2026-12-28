@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Builder\CollectionRemover;
 use App\Organization\CollectionAccess;
 use App\Entity\Environment;
 use App\Entity\Organization;
@@ -20,6 +21,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Translation\TranslatableInterface;
 use App\Entity\User;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
@@ -42,6 +44,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextEditorField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
+use function Symfony\Component\Translation\t;
+
 class SourceGroupCrudController extends AbstractCrudController
 {
     use InlineFilters;
@@ -51,6 +55,7 @@ class SourceGroupCrudController extends AbstractCrudController
     public function __construct(
         private readonly Workspace $workspace,
         private readonly OrganizationRoles $roles,
+        private readonly CollectionRemover $remover,
     ) {
     }
 
@@ -88,14 +93,14 @@ class SourceGroupCrudController extends AbstractCrudController
         }
     }
 
-    /** @return array<int, Organization> by id, those the user may share a collection with: as PermissionEditor, the ones they administer */
+    /** @return array<int, Organization> by id, those the user may share a collection with: as PermissionEditor, the ones they manage */
     private function shareableOrganizations(): array
     {
         /** @var User $user */
         $user = $this->getUser();
         $organizations = [];
         foreach ($this->workspace->organizations() as $organization) {
-            if ($this->roles->isAdmin($user, $organization)) {
+            if ($this->roles->manages($user, $organization)) {
                 $organizations[(int) $organization->getId()] = $organization;
             }
         }
@@ -132,7 +137,7 @@ class SourceGroupCrudController extends AbstractCrudController
             ->linkToRoute('admin_source_group_import')
             ->createAsGlobalAction();
 
-        return $this->forEditorsOnly(parent::configureActions($actions)
+        $actions = $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $import)
             ->add(Crud::PAGE_INDEX, $this->permissionsAction('collection'))
             ->add(Crud::PAGE_DETAIL, $this->permissionsAction('collection'))
@@ -141,6 +146,40 @@ class SourceGroupCrudController extends AbstractCrudController
             ->add(Crud::PAGE_DETAIL, $compareEnvironments)
             ->add(Crud::PAGE_INDEX, $sources)
             ->add(Crud::PAGE_INDEX, $captures), ['compareEnvironments']);
+        if (!$this->deletesAnyCollection()) {
+            return $actions;
+        }
+        // An application administrator deletes any collection, with all it holds: one at a time, told what goes.
+        $confirm = static fn (Action $action): Action => $action
+            ->displayIf(static fn (): bool => true)
+            ->askConfirmation(static fn (SourceGroup $group): TranslatableInterface => t('source_group.delete_all_confirm', [
+                'name' => (string) $group->getName(),
+                'owner' => $group->getOwner()?->getUserIdentifier() ?? '—',
+                'count' => $group->getSources()->count(),
+            ]));
+
+        return $actions
+            ->disable(Action::BATCH_DELETE)
+            ->update(Crud::PAGE_INDEX, Action::DELETE, $confirm)
+            ->update(Crud::PAGE_DETAIL, Action::DELETE, $confirm);
+    }
+
+    /** Anyone else deletes an empty collection they edit, as ReadOnlyGuard and the foreign keys require. */
+    public function deleteEntity(EntityManagerInterface $entityManager, object $entityInstance): void
+    {
+        if ($this->deletesAnyCollection() && $entityInstance instanceof SourceGroup) {
+            $this->remover->remove($entityInstance);
+
+            return;
+        }
+        parent::deleteEntity($entityManager, $entityInstance);
+    }
+
+    private function deletesAnyCollection(): bool
+    {
+        $user = $this->getUser();
+
+        return $user instanceof User && $user->isAdministrator();
     }
 
     /**
@@ -241,7 +280,7 @@ class SourceGroupCrudController extends AbstractCrudController
             if (!$this->isCsrfTokenValid('compare_environments_'.$id, $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
-            $access->denyUnlessEditable($group);
+            $access->denyUnlessActionable($group);
             $pick = static fn (string $field): ?Environment => array_values(array_filter($environments, static fn (Environment $environment): bool => (string) $environment->getId() === $request->request->getString($field)))[0] ?? null;
             $first = $pick('first');
             $second = $pick('second');
@@ -414,7 +453,7 @@ class SourceGroupCrudController extends AbstractCrudController
                     $user = $this->getUser();
 
                     return $organizations
-                        ->restrictToParticipant($organizations->createQueryBuilder('organization'), $user)
+                        ->offeredTo($organizations->createQueryBuilder('organization'), $user)
                         ->orderBy('organization.name');
                 }))
             ->add(DateTimeFilter::new('createdAt', 'field.created_at'));

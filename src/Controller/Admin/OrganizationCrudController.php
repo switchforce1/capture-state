@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Audit\AuditLog;
 use App\Builder\OrganizationOverviewBuilder;
 use App\Entity\Organization;
 use App\Entity\User;
@@ -42,6 +43,7 @@ final class OrganizationCrudController extends AbstractCrudController
     private readonly OrganizationOverviewBuilder $overviewBuilder,
     private readonly OrganizationRepository $organizations,
     private readonly NetworkExceptions $networkExceptions,
+    private readonly AuditLog $audit,
   ) {
   }
 
@@ -67,7 +69,7 @@ final class OrganizationCrudController extends AbstractCrudController
 
   public function configureActions(Actions $actions): Actions
   {
-    $manages = fn (Organization $organization): bool => $organization->isManagedBy($this->currentUser());
+    $manages = $this->mayRename(...);
 
     return parent::configureActions($actions)
       ->disable(Action::DELETE, Action::BATCH_DELETE)
@@ -116,15 +118,15 @@ final class OrganizationCrudController extends AbstractCrudController
 
   public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
   {
-    return $this->organizations->restrictToParticipant(
-      parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters),
-      $this->currentUser(),
-    );
+    $query = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+
+    // An application administrator sees and manages them all.
+    return $this->organizations->offeredTo($query, $this->currentUser());
   }
 
   public function detail(AdminContext $context): KeyValueStore|Response
   {
-    if (!$this->organization($context)->hasParticipant($this->currentUser())) {
+    if (!$this->currentUser()->isAdministrator() && !$this->organization($context)->hasParticipant($this->currentUser())) {
       throw $this->createNotFoundException();
     }
 
@@ -142,6 +144,7 @@ final class OrganizationCrudController extends AbstractCrudController
   {
     $this->requireManager($entityInstance);
     parent::updateEntity($entityManager, $entityInstance);
+    $this->audit->record(AuditLog::ORGANIZATION_UPDATED, 'organization', $entityInstance->getId(), $entityInstance->getName(), $entityInstance, ['fields' => ['name']]);
   }
 
   public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
@@ -182,9 +185,14 @@ final class OrganizationCrudController extends AbstractCrudController
 
   private function requireManager(Organization $organization): void
   {
-    if (!$organization->isManagedBy($this->currentUser())) {
+    if (!$this->mayRename($organization)) {
       throw $this->createNotFoundException();
     }
+  }
+
+  private function mayRename(Organization $organization): bool
+  {
+    return $organization->isManagedBy($this->currentUser()) || $this->currentUser()->isAdministrator();
   }
 
   private function currentUser(): User

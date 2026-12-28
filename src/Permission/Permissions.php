@@ -29,6 +29,10 @@ final class Permissions
   /** Whether the edit rights, up to the collection, let the user edit; the role is OrganizationRoles'. */
   public function allowsEditing(User $user, Restrictable $element): bool
   {
+    // They see everything: what is not shared with them, they only read.
+    if ($user->isAdministrator() && !$this->isSharedWith($user, $element)) {
+      return false;
+    }
     foreach (self::chain($element) as $link) {
       if (!$this->passes($user, $link, $link->getEditing(), $link->getEditingTeams(), editing: true)) {
         return false;
@@ -41,10 +45,16 @@ final class Permissions
   /** Whether the user sees the element, by the rule of the filter, for the workers, which have none. */
   public function allowsSeeing(User $user, Restrictable $element): bool
   {
+    return $user->isAdministrator() || $this->isSharedWith($user, $element);
+  }
+
+  /** Whether they see it by its sharing, not as an application administrator. */
+  public function isSharedWith(User $user, Restrictable $element): bool
+  {
     foreach (self::chain($element) as $link) {
       if ($link instanceof SourceGroup) {
         // Its owner, or someone it is shared with, now: they may have left the organization or the group.
-        if ($this->roles->forCollection($user, $link) === null) {
+        if ($this->roles->sharedRole($user, $link) === null) {
           return false;
         }
       } elseif (!$this->passes($user, $link, $link->getVisibility(), $link->getVisibilityTeams())) {
@@ -61,6 +71,9 @@ final class Permissions
    */
   public function canManage(User $user, Restrictable $element): bool
   {
+    if ($user->isAdministrator() && !$this->isSharedWith($user, $element)) {
+      return false;
+    }
     $collection = $element->getPermissionCollection();
     if (self::ownerOf($element) === $user || $collection?->getOwner() === $user) {
       return true;

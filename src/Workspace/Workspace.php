@@ -244,7 +244,7 @@ final class Workspace implements ResetInterface
   /** @return array{organizations: list<Organization>, environments: list<Environment>, organization: ?Organization, environment: ?Environment} */
   private function resolve(User $user, ?int $organizationId, ?int $environmentId): array
   {
-    $organizations = $this->organizations->participatedBy($user);
+    $organizations = $this->organizations->selectableBy($user);
     $organization = array_find($organizations, static fn (Organization $organization): bool => $organization->getId() === $organizationId);
     $environments = array_values(array_filter(
       $this->environments->visible($user),

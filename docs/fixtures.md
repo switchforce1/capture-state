@@ -1,6 +1,6 @@
 # Données de démonstration
 
-Les fixtures créent le minimum pour utiliser l’application dès l’installation : un compte et un exemple de chaque notion de base.
+Les fixtures créent le minimum pour utiliser l’application dès l’installation : un compte et un exemple de chaque notion de base, puis une seconde organisation, Atlas Retail, avec des groupes métier et des API publiques.
 
 ## Les charger
 
@@ -32,6 +32,7 @@ Le mot de passe est public : rien de tout cela ne doit être accessible en produ
 | `fixtures/data/02_sources.yaml` | Environnement, collection de sources, dossier, tags, sources |
 | `fixtures/data/03_captures.yaml` | Captures et comparaisons |
 | `fixtures/data/04_schedules.yaml` | Planification |
+| `fixtures/data/05_atlas_retail.yaml` | Organisation Atlas Retail : comptes, groupes, environnement, collections, sources et une adresse interdite |
 | `fixtures/responses/` | Réponses capturées, nommées dans `rawData` |
 | `fixtures/DemoProcessor.php` | Hache le mot de passe, analyse les réponses et calcule les comparaisons |
 
@@ -40,7 +41,7 @@ Le mot de passe est public : rien de tout cela ne doit être accessible en produ
 | Notion | Donnée | Contenu |
 | --- | --- | --- |
 | Compte | `demo@example.com` | Propriétaire de tout ce qui suit |
-| Administrateur de l’application | `admin@example.com` | Peut se connecter en tant qu’un autre utilisateur (**Paramètres → Utilisateurs**) |
+| Administrateur de l’application | `admin@example.com` | Gère toutes les organisations et peut se connecter en tant qu’un autre utilisateur (**Paramètres → Utilisateurs**) |
 | Organisation | MyCompany | Appartient au compte de démonstration |
 | Groupe | Developers | Membres : `developer1@example.com`, `developer2@example.com` |
 | Groupe | Quality Analyst | Membres : `quality1@example.com`, `quality2@example.com` |
@@ -65,6 +66,29 @@ Le mot de passe est public : rien de tout cela ne doit être accessible en produ
 Les adresses sont publiques : le bouton **Capturer** fonctionne sur ces sources avec un accès à Internet.
 
 La collection Démo reste privée : elle n’est rattachée ni à MyCompany ni à ses groupes, dont les membres ne la voient donc pas. Tous les comptes ont le même mot de passe, et les membres le rôle par défaut (éditeur).
+
+## Atlas Retail
+
+Cette organisation ne dépend d’aucune autre fixture. Elle appartient à `atlas@example.com` ; tous ses comptes ont le mot de passe `cheqgaps-demo`.
+
+| Groupe | Membres |
+| --- | --- |
+| Quality Analysts | `atlas-quality1@example.com`, `atlas-quality2@example.com` |
+| Financial Services | `atlas-finance1@example.com` à `atlas-finance3@example.com` |
+| Merchandising | `atlas-merchandising1@example.com` à `atlas-merchandising3@example.com` |
+| Supply Chain | `atlas-supply1@example.com`, `atlas-supply2@example.com` |
+| Marketing | `atlas-marketing1@example.com`, `atlas-marketing2@example.com` |
+
+| Collection de sources | Visible par | Sources |
+| --- | --- | --- |
+| Finance | Financial Services | Taux de l’euro ([Frankfurter](https://frankfurter.dev/)), Taux de référence de la BCE (XML), Inflation et PIB de la France (Banque mondiale) |
+| Merchandising | Merchandising et Marketing | Fiche produit et Catégories ([DummyJSON](https://dummyjson.com/)), Produit alimentaire (Open Food Facts), page web Vitrine de la librairie ([Books to Scrape](https://books.toscrape.com/)) |
+| Logistique | Supply Chain | Commande (DummyJSON), Jours fériés en France ([Nager.Date](https://date.nager.at/)) |
+| Recette | Toute l’organisation | Page web Boutique de test ([Sauce Demo](https://www.saucedemo.com/)) |
+
+L’environnement « API publiques », partagé avec l’organisation, contient les adresses de base. Les tags `finance` et `catalogue` sont utilisables par toute l’organisation. Une adresse est interdite au groupe Quality Analysts (`*.saucedemo.com/admin/*`), sans bloquer aucune source. Aucune de ces API ne demande de clé ; les produits et commandes de DummyJSON sont fictifs. Aucune capture n’est fournie : utilisez **Capturer**, avec un accès à Internet.
+
+## Notions non fournies
 
 Ne sont pas fournis : parcours, scénarios, connecteurs IA, canaux de notification et jetons d’API.
 

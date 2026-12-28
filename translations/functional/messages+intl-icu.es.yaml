@@ -11,6 +11,7 @@ common:
 role:
   owner: 'Propietario'
   member: 'Miembro'
+  none: 'Ninguno'
 
 menu:
   captures: 'Capturas'
@@ -252,6 +253,7 @@ organization:
   teams: '{count, plural, one {# grupo} other {# grupos}}'
   collections: '{count, plural, one {# colección} other {# colecciones}}'
   managed_by: 'Gestionada por {email}'
+  supervisor_notice: 'Gestiona esta organización como administrador de la aplicación. Puede consultar, capturar, ejecutar y eliminar el contenido de sus colecciones, pero no modificarlo.'
   direct_members: 'Miembros directos'
   no_direct_members: 'Ningún miembro directo.'
   shared_collections: 'Colecciones compartidas con la organización'
@@ -283,6 +285,7 @@ organization:
     role_changed: '{email} tiene ahora el rol {role}.'
   error:
     read_only: 'Su rol en «{name}» es de solo lectura: no puede modificar ni lanzar nada allí.'
+    read_only_administrator: 'Como administrador de la aplicación, puede usar y eliminar «{name}», pero no modificarlo.'
 snapshot:
   content: 'Contenido de la captura'
   no_content: 'No hay contenido guardado para esta captura.'
@@ -775,6 +778,7 @@ journey:
     browser_unavailable: "El navegador de prueba no está disponible: compruebe que el servicio browser está iniciado."
     too_many_steps: "El recorrido superó el número máximo de pasos."
     navigation_refused: "Solo se pueden abrir direcciones http y https."
+    url_blocked: 'El recorrido intentó abrir una dirección prohibida por la aplicación, la organización o el grupo.'
     runner_unavailable: "El recorrido no se pudo ejecutar."
     interrupted: "La prueba se interrumpió al detenerse el worker."
     ai_invalid_answer: "La IA respondió algo distinto de una de las acciones posibles."
@@ -1135,6 +1139,47 @@ folder:
     name: "Dé a la carpeta un nombre de {max} caracteres como máximo."
     slash: "El nombre de una carpeta no puede contener «/»."
     name_taken: "Ya existe una carpeta «{name}» en ese lugar."
+url_rule:
+  title: 'Direcciones prohibidas'
+  singular: 'Dirección prohibida'
+  intro: 'Dominios, URL y patrones de URL que las fuentes no pueden usar, en toda la aplicación, una organización o un grupo.'
+  organization_intro: 'Dominios, URL y patrones de URL que las fuentes de la organización o de uno de sus grupos no pueden usar.'
+  effect: 'Una fuente prohibida no se puede guardar ni importar. Si ya existe, sus capturas, pruebas y recorridos se rechazan, también cuando una redirección lleva a ella.'
+  manage: 'Gestionar las direcciones prohibidas'
+  view: 'Consultar las direcciones prohibidas'
+  manage_team: 'Direcciones prohibidas del grupo'
+  new: 'Prohibir una dirección'
+  kind: 'Tipo'
+  value: 'Dirección'
+  reason: 'Motivo (opcional)'
+  reason_column: 'Motivo'
+  reason_help: 'Se muestra a quien la regla bloquea.'
+  scope: 'Alcance'
+  whole_organization: 'Toda la organización'
+  everyone: 'Todas las organizaciones'
+  all_teams: 'Todos los grupos'
+  scope_help_everyone: 'De forma predeterminada, la prohibición vale para todos. Elija una organización o un grupo para limitarla.'
+  scope_help: 'De forma predeterminada, la prohibición vale para toda la organización. Elija un grupo para limitarla.'
+  author: 'Añadida por'
+  help_same: 'http y https, mayúsculas y minúsculas son equivalentes.'
+  kinds:
+    domain: 'Dominio'
+    url: 'URL'
+    pattern: 'Patrón'
+  help:
+    domain: 'el dominio y todos sus subdominios: <code>example.com</code>'
+    url: 'esta dirección exacta, con cualquier parámetro si no indica ninguno: <code>https://example.com/privado</code>'
+    pattern: '<code>*</code> sustituye cualquier texto: <code>example.com/admin/*</code>, <code>*/export/*.csv</code>. Sin «/», se refiere al host: <code>*.example.*</code>'
+  error:
+    blocked: 'Fuente «{name}»: dirección prohibida por {scope, select, application {el administrador de la aplicación} organization {la organización {by}} other {el grupo {by}}} (regla «{rule}»).{explained, select, yes { Motivo: {reason}} other {}}'
+    kind: 'Elija un tipo de regla.'
+    value: 'Indique una dirección sin espacios, de 500 caracteres como máximo.'
+    domain: '«{value}» no es un nombre de dominio ni una dirección IP válidos.'
+    url: '«{value}» no es una URL válida. Para usar «*», elija el tipo Patrón.'
+    pattern_star: 'Un patrón debe contener al menos un «*».'
+    pattern_all: 'Este patrón prohibiría todas las direcciones.'
+    too_many: 'Ya hay {max} reglas, el máximo.'
+    duplicate: '«{value}» ya está prohibida para este alcance.'
 network_exception:
   title: 'Excepciones de red'
   intro: 'Direcciones de la red interna que las capturas de las colecciones de la organización y los webhooks de sus miembros pueden alcanzar pese a la protección de la red interna.'
@@ -1174,7 +1219,7 @@ import:
   environment_note: 'La URL base, los parámetros de ruta y las variables Postman van a un nuevo entorno, entorno predeterminado de la colección; los tokens de autenticación se convierten en secretos que rellenar. El esquema de cada respuesta OpenAPI se convierte en el esquema de respuesta de su fuente.'
   submit: 'Importar'
   flash:
-    imported: '{count, plural, one {# fuente importada} other {# fuentes importadas}} desde el archivo {format}{skipped, plural, =0 {} one {; # petición descartada (método no importado, URL demasiado larga o límite alcanzado)} other {; # peticiones descartadas (método no importado, URL demasiado larga o límite alcanzado)}}.'
+    imported: '{count, plural, one {# fuente importada} other {# fuentes importadas}} desde el archivo {format}{skipped, plural, =0 {} one {; # petición descartada (método no importado, URL demasiado larga, dirección prohibida o límite alcanzado)} other {; # peticiones descartadas (método no importado, URL demasiado larga, dirección prohibida o límite alcanzado)}}.'
     environment: 'Las variables del archivo están en el entorno «{name}», entorno predeterminado de la colección: rellene sus valores y secretos antes de capturar.'
   error:
     no_file: 'Elija un archivo o pegue su contenido.'
@@ -1328,6 +1373,10 @@ audit:
       created: 'Planificación creada'
       updated: 'Planificación modificada'
       deleted: 'Planificación eliminada'
+    url_rule:
+      added: 'Dirección prohibida'
+      updated: 'Dirección prohibida modificada'
+      removed: 'Prohibición de dirección retirada'
     api_token:
       created: 'Token de acceso creado'
       revoked: 'Token de acceso revocado'
@@ -1341,6 +1390,8 @@ audit:
     google:
       registered: 'Cuenta creada con Google'
       linked: 'Cuenta vinculada a Google'
+    organization:
+      updated: 'Organización modificada'
     permissions:
       changed: 'Visibilidad o edición modificada'
     administrator:
@@ -1459,3 +1510,6 @@ workspace:
   collection_help: "La colección será visible para todos los participantes de la organización. Puede cambiarlo después en sus permisos."
   flash:
     collection_outside: "La colección «{name}» no pertenece a {organization}: elija «Todas las organizaciones» en el encabezado para encontrarla."
+
+source_group:
+  delete_all_confirm: '¿Eliminar definitivamente la colección «{name}» de {owner} y todo lo que contiene ({count, plural, =0 {ninguna fuente} one {# fuente} other {# fuentes}}, sus capturas, comparaciones, recorridos, escenarios y planificaciones)? Esta acción es irreversible.'

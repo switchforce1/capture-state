@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filter;
 
+use App\Entity\Organization;
 use App\Entity\Team;
 use App\Entity\User;
 use Doctrine\ORM\QueryBuilder;
@@ -25,6 +26,7 @@ final class OrganizationRoleFilter implements FilterInterface
   public const string MEMBER = 'member';
 
   private ?int $userId = null;
+  private bool $administrator = false;
 
   public static function new(string $propertyName, $label = null): self
   {
@@ -39,6 +41,7 @@ final class OrganizationRoleFilter implements FilterInterface
   public function forUser(User $user): self
   {
     $this->userId = $user->getId();
+    $this->administrator = $user->isAdministrator();
 
     return $this;
   }
@@ -57,5 +60,10 @@ final class OrganizationRoleFilter implements FilterInterface
     $queryBuilder
       ->andWhere($wantsOwner ? $isOwner : 'NOT ('.$isOwner.')')
       ->setParameter($parameter, $this->userId);
+    if (!$wantsOwner && $this->administrator) {
+      // Their list also holds organizations they do not belong to; the others' is already restricted.
+      $manager = $queryBuilder->getEntityManager();
+      $manager->getRepository(Organization::class)->restrictToParticipant($queryBuilder, $manager->getReference(User::class, $this->userId));
+    }
   }
 }

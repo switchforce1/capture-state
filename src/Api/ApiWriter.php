@@ -98,7 +98,7 @@ final class ApiWriter
     self::require($data, ['collection_id', 'label', 'url']);
     $source = (new Source())->setTypeCode(SourceType::JSON_URL->value);
     $group = $this->reader->findCollection($data['collection_id']);
-    $this->access?->denyUnlessEditable($group);
+    $this->access?->denyUnlessActionable($group);
     $group->addSource($source);
     $this->fillSource($source, $data);
 
@@ -345,7 +345,7 @@ final class ApiWriter
   private function saveSchedule(User $user, CaptureSchedule $schedule): array
   {
     // Its target too: a viewer does not schedule captures of what they only read.
-    $this->access?->denyUnlessEditable($schedule);
+    $schedule->getId() === null ? $this->access?->denyUnlessActionable($schedule) : $this->access?->denyUnlessEditable($schedule);
     $this->validate($schedule);
     $schedule->normalize()->planNextRun();
     $locale = $this->translator instanceof LocaleAwareInterface ? substr($this->translator->getLocale(), 0, 2) : null;

@@ -11,6 +11,7 @@ use App\Entity\Source;
 use App\Entity\SourceFolder;
 use App\Entity\SourceGroup;
 use App\Entity\User;
+use App\Http\UrlBlocklist;
 use App\Translation\UserRuntimeException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -38,6 +39,7 @@ final class CollectionImporter
     private readonly EntityManagerInterface $entityManager,
     private readonly OpenApiImporter $openApi = new OpenApiImporter(),
     private readonly PostmanImporter $postman = new PostmanImporter(),
+    private readonly UrlBlocklist $blocklist = new UrlBlocklist(),
   ) {
   }
 
@@ -99,6 +101,11 @@ final class CollectionImporter
           ->setBody($item->body)
           ->setResponseSchema($item->responseSchema !== null && JsonSchemaChecker::problem($item->responseSchema) === null ? $item->responseSchema : null);
         $group->addSource($source);
+        if ($this->blocklist->ruleAgainst($source) !== null) {
+          $group->removeSource($source);
+          ++$imported->skipped;
+          continue;
+        }
         $source->setFolder($this->folder($group, $folders, $item->folder));
         $this->entityManager->persist($source);
         ++$count;

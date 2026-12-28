@@ -169,7 +169,7 @@ class EnvironmentCrudController extends AbstractCrudController
     yield DateTimeField::new('updatedAt', 'field.updated_at')->hideOnForm();
   }
 
-  /** The organizations the user owns or takes part in, directly or through a group. */
+  /** The organizations the user owns or takes part in, directly or through a group; all of them for an application administrator. */
   private function organizations(QueryBuilder|OrganizationRepository $source): QueryBuilder
   {
     $user = $this->getUser();
@@ -179,10 +179,10 @@ class EnvironmentCrudController extends AbstractCrudController
     $repository = $this->container->get('doctrine')->getRepository(Organization::class);
     \assert($repository instanceof OrganizationRepository && $user instanceof User);
 
-    return $repository->restrictToParticipant($source, $user)->orderBy($source->getRootAliases()[0].'.name');
+    return $repository->offeredTo($source, $user)->orderBy($source->getRootAliases()[0].'.name');
   }
 
-  /** The groups the user belongs to, and those of the organizations they own. */
+  /** The groups the user belongs to, and those of the organizations they own; all of them for an application administrator. */
   private function teams(QueryBuilder|EntityRepository $source): QueryBuilder
   {
     if ($source instanceof EntityRepository) {
@@ -190,10 +190,13 @@ class EnvironmentCrudController extends AbstractCrudController
     }
     $alias = $source->getRootAliases()[0];
 
+    $source->join("$alias.organization", 'team_organization');
+    if (!$this->currentUser()->isAdministrator()) {
+      $source->andWhere(":team_user MEMBER OF $alias.members OR team_organization.owner = :team_user")
+        ->setParameter('team_user', $this->getUser());
+    }
+
     return $source
-      ->join("$alias.organization", 'team_organization')
-      ->andWhere(":team_user MEMBER OF $alias.members OR team_organization.owner = :team_user")
-      ->setParameter('team_user', $this->getUser())
       ->orderBy('team_organization.name')
       ->addOrderBy("$alias.name");
   }

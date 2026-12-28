@@ -13,7 +13,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Gathers what the pages of an organization and of its groups show to one user: the owner
- * manages everything, a member only sees the groups they belong to.
+ * manages everything, a member only sees the groups they belong to, and an application administrator
+ * manages every organization and reads its collections (CaptureAccessFilter).
  */
 final class OrganizationOverviewBuilder
 {
@@ -27,6 +28,8 @@ final class OrganizationOverviewBuilder
    * @return array{
    *   can_manage: bool,
    *   is_owner: bool,
+   *   can_set_network: bool,
+   *   is_supervisor: bool,
    *   my_role: ?string,
    *   member_roles: array<int, string>,
    *   team_roles: array<int, array<int, string>>,
@@ -38,9 +41,10 @@ final class OrganizationOverviewBuilder
    */
   public function build(Organization $organization, User $user): array
   {
-    // The owner, or an admin: they manage members, groups and roles; the network stays the owner's.
+    // The owner, an admin or an application administrator: they manage members, groups and roles; the
+    // network is not for the organization's admins.
     $isOwner = $organization->isManagedBy($user);
-    $canManage = $isOwner || ($this->roles?->isAdmin($user, $organization) ?? false);
+    $canManage = $isOwner || ($this->roles?->manages($user, $organization) ?? false);
     $teams = array_values(array_filter(
       $organization->getTeams()->toArray(),
       static fn (Team $team): bool => $canManage || $team->getMembers()->contains($user),
@@ -72,6 +76,9 @@ final class OrganizationOverviewBuilder
     return [
       'can_manage' => $canManage,
       'is_owner' => $isOwner,
+      'can_set_network' => $isOwner || $user->isAdministrator(),
+      // There as an application administrator only.
+      'is_supervisor' => $user->isAdministrator() && !$organization->hasParticipant($user),
       'my_role' => $this->roles?->forScope($user, $organization),
       'member_roles' => $this->roles?->organizationRoles($organization) ?? [],
       'team_roles' => $teamRoles,

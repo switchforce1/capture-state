@@ -39,7 +39,8 @@ class EnvironmentRepository extends ServiceEntityRepository
   /**
    * Keeps the environments the user owns or that are shared with them, by the rule
    * of collections (CaptureAccessFilter::sourceGroupAccess(), Environment::isSharedWith()):
-   * an organization's to its participants, a group's to its members and the organization's owner.
+   * an organization's to its participants, a group's to its members and the organization's owner,
+   * and both to application administrators.
    * The filter alone also lets through those used by what the user sees.
    */
   public function sharedWith(QueryBuilder $queryBuilder, User $user): QueryBuilder
@@ -64,9 +65,10 @@ class EnvironmentRepository extends ServiceEntityRepository
           .' OR (shared_team.id IS NOT NULL AND :shared_user MEMBER OF shared_team.members)'
           .' OR (shared_team.id IS NULL AND (:shared_user MEMBER OF shared_organization.members'
           .' OR EXISTS (SELECT shared_any_team.id FROM %2$s shared_any_team WHERE shared_any_team.organization = shared_organization AND :shared_user MEMBER OF shared_any_team.members)))))'
-          .'%3$s',
+          .'%3$s%4$s',
         $alias,
         Team::class,
+        $user->isAdministrator() ? ' OR shared_organization.id IS NOT NULL' : '',
         $kept === [] ? '' : " OR $alias IN (:shared_kept)",
       ))
       ->setParameter('shared_user', $user);

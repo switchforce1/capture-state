@@ -71,7 +71,10 @@ final class ImpersonationCest
     Assert::assertCount(3, $page->filter('[data-cs-grid] tbody tr'));
     Assert::assertSame($this->users['admin']->getUserIdentifier(), $page->filter('[data-cs-grid] tbody tr')->first()->filter('td[data-column="email"]')->text());
     Assert::assertCount(1, $page->filter('form[action="/admin/impersonation"]'), 'Neither themselves nor another administrator.');
-    Assert::assertStringNotContainsString($this->group->getName(), $browser->request('GET', self::BASE_URL.'/admin/source-group')->text());
+    // An administrator reads the collection, and only changes it as its user.
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId());
+    Assert::assertStringContainsString($this->group->getName(), $page->text());
+    Assert::assertCount(0, $page->filter('a[href*="/source-group/'.$this->group->getId().'/edit"]'));
 
     $page = $browser->submit($this->accounts($browser)->filter('form[action="/admin/impersonation"]')->form());
     Assert::assertSame(self::BASE_URL.'/admin', $browser->getRequest()->getUri());

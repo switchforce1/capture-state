@@ -239,14 +239,14 @@ final class PermissionEditor
     return $choices + self::offerTeams([...$offered, ...$current]);
   }
 
-  /** @return list<Organization> those they own or administer */
+  /** @return list<Organization> those they own or administer, all of them for an application administrator */
   private function organizationsOf(User $user): array
   {
     $repository = $this->entityManager->getRepository(Organization::class);
     \assert($repository instanceof OrganizationRepository);
 
     return array_values(array_filter(
-      $repository->restrictToParticipant($repository->createQueryBuilder('organization'), $user)
+      $repository->offeredTo($repository->createQueryBuilder('organization'), $user)
         ->orderBy('organization.name')->getQuery()->getResult(),
       fn (Organization $organization): bool => $this->administers($user, $organization),
     ));
@@ -276,7 +276,7 @@ final class PermissionEditor
 
   private function administers(User $user, Organization $organization): bool
   {
-    return $organization->isManagedBy($user) || $this->roles->isAdmin($user, $organization);
+    return $this->roles->manages($user, $organization);
   }
 
   /** @return array{scope: string, name: ?string, organization: ?string} */

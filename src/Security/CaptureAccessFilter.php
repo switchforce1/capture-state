@@ -19,6 +19,10 @@ use App\Entity\WebJourney;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
+/**
+ * What the signed-in user sees of the collections and all they hold. An application administrator sees every
+ * collection (administrator()); OrganizationRoles and Permissions keep them from changing those of others.
+ */
 final class CaptureAccessFilter extends SQLFilter
 {
   public function addFilterConstraint(ClassMetadata $targetEntity, string $alias): string
@@ -60,7 +64,12 @@ final class CaptureAccessFilter extends SQLFilter
   {
     $shared = "SELECT access_shared.team_id FROM source_group_team access_shared WHERE access_shared.source_group_id = $alias.id";
 
-    return $this->sharedAccess($alias, "access_member.team_id IN ($shared)", "NOT EXISTS ($shared)");
+    return $this->sharedAccess($alias, "access_member.team_id IN ($shared)", "NOT EXISTS ($shared)").' OR '.$this->administrator();
+  }
+
+  private function administrator(): string
+  {
+    return 'EXISTS (SELECT 1 FROM app_user access_user WHERE access_user.id = '.$this->getParameter('user_id').' AND access_user.administrator)';
   }
 
   /** Its owner, the organization's, and the members of its groups or, without any, of the whole organization. */
@@ -111,14 +120,15 @@ final class CaptureAccessFilter extends SQLFilter
 
   /**
    * An environment: shared with the user like a collection (its owner, organization
-   * and group), or used by what they see (the default of a collection, a capture,
+   * and group; application administrators for any organization's), or used by what they see (the default of a collection, a capture,
    * a collection capture, a schedule), so that following those never fails. Only
    * shared ones are offered, listed or edited: see EnvironmentRepository::sharedWith().
    */
   private function environmentAccess(string $alias): string
   {
     return '('.$this->sharedAccess($alias, "access_member.team_id = $alias.team_id", "$alias.team_id IS NULL")
-      ." OR EXISTS (SELECT 1 FROM source_group env_group WHERE env_group.default_environment_id = $alias.id AND ".$this->sourceGroupAccess('env_group').')'
+      ." OR ($alias.organization_id IS NOT NULL AND ".$this->administrator().')'
+      ." OR EXISTS (SELECT 1 FROM source_group env_group WHERE env_group.default_environment_id = $alias.id AND (".$this->sourceGroupAccess('env_group').'))'
       ." OR EXISTS (SELECT 1 FROM source_group_snapshot env_group_snapshot WHERE env_group_snapshot.environment_id = $alias.id AND ".$this->accessibleGroup('env_group_snapshot.source_group_id').')'
       ." OR EXISTS (SELECT 1 FROM snapshot env_snapshot WHERE env_snapshot.environment_id = $alias.id AND ".$this->accessibleSource('env_snapshot.source_id').')'
       ." OR EXISTS (SELECT 1 FROM capture_schedule env_schedule WHERE (env_schedule.environment_id = $alias.id OR env_schedule.compared_environment_id = $alias.id) AND ("
@@ -146,7 +156,7 @@ final class CaptureAccessFilter extends SQLFilter
   {
     $userId = $this->getParameter('user_id');
 
-    return "($alias.visibility = 'inherit' OR COALESCE($alias.owner_id, ($collectionOwner)) = $userId OR ($alias.visibility = 'team' AND EXISTS (
+    return "($alias.visibility = 'inherit' OR ".$this->administrator()." OR COALESCE($alias.owner_id, ($collectionOwner)) = $userId OR ($alias.visibility = 'team' AND EXISTS (
       SELECT 1 FROM team access_scope JOIN organization access_scope_org ON access_scope_org.id = access_scope.organization_id
       WHERE access_scope.id IN (SELECT access_scope_link.team_id FROM {$table}_visibility_team access_scope_link WHERE access_scope_link.{$table}_id = $alias.id) AND (access_scope_org.owner_id = $userId OR EXISTS (
         SELECT 1 FROM team_member access_scope_member WHERE access_scope_member.team_id = access_scope.id AND access_scope_member.user_id = $userId

@@ -39,7 +39,27 @@ final class CollectionAccess
   ) {
   }
 
-  /** @throws ReadOnlyException when the user only reads what $subject belongs to */
+  /**
+   * To capture, test, run, compare, create or delete: whoever may edit, and application administrators
+   * everywhere. Changing what is there needs denyUnlessEditable().
+   *
+   * @throws ReadOnlyException when the user only reads what $subject belongs to
+   */
+  public function denyUnlessActionable(object $subject): void
+  {
+    if (!$this->isAdministrator()) {
+      $this->denyUnlessEditable($subject);
+    }
+  }
+
+  public function isAdministrator(): bool
+  {
+    $user = $this->security->getUser();
+
+    return $user instanceof User && $user->isAdministrator();
+  }
+
+  /** @throws ReadOnlyException when the user may not change $subject */
   public function denyUnlessEditable(object $subject): void
   {
     $user = $this->security->getUser();
@@ -52,6 +72,16 @@ final class CollectionAccess
       }
 
       return;
+    }
+    if ($user->isAdministrator()) {
+      // The schedules, scenarios and journeys they created stay theirs to change, whatever they target.
+      if (($subject instanceof CaptureSchedule || $subject instanceof Scenario || $subject instanceof WebJourney) && $subject->getOwner() === $user) {
+        return;
+      }
+      $element = self::elementOf($subject) ?? ($subject instanceof Comparison ? $subject->getSource() : null) ?? self::collectionOf($subject);
+      if ($element !== null && !$this->permissions->isSharedWith($user, $element)) {
+        throw new ReadOnlyException((string) $element, ReadOnlyException::ADMINISTRATOR);
+      }
     }
     $group = self::collectionOf($subject);
     if ($group !== null && $this->roles->forCollection($user, $group) === OrganizationRoles::VIEWER) {
@@ -71,7 +101,7 @@ final class CollectionAccess
   {
     $group = self::collectionOf($snapshot);
     if ($group !== null) {
-      $this->denyUnlessEditable($group);
+      $this->denyUnlessActionable($group);
     }
   }
 
@@ -112,6 +142,12 @@ final class CollectionAccess
     } catch (ReadOnlyException) {
       return false;
     }
+  }
+
+  /** For the admin's buttons that capture, run or delete, see denyUnlessActionable(). */
+  public function canAct(object $subject): bool
+  {
+    return $this->isAdministrator() || $this->canEdit($subject);
   }
 
   /** The collection an entity belongs to, null for what none holds. */

@@ -108,7 +108,7 @@ class Environment implements \Stringable
     return $this;
   }
 
-  /** The rule of collections: its owner; an organization's participants; a group's members and its organization's owner. */
+  /** The rule of collections: its owner; an organization's participants; a group's members and its organization's owner; application administrators for both. */
   public function isSharedWith(?User $user): bool
   {
     if ($user === null) {
@@ -120,7 +120,7 @@ class Environment implements \Stringable
     if ($this->organization === null) {
       return false;
     }
-    if ($this->organization->isManagedBy($user)) {
+    if ($user->isAdministrator() || $this->organization->isManagedBy($user)) {
       return true;
     }
 

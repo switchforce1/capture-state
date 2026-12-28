@@ -61,6 +61,18 @@ Une capture (bouton **Capturer**, collections, planifications, scénarios, API, 
 
 En développement, `CAPTURE_ALLOWED_HOSTS` (dans `.env.local`) autorise malgré tout des hôtes, des IP ou des sous-réseaux, séparés par des virgules, par exemple `CAPTURE_ALLOWED_HOSTS=host.docker.internal,nginx,172.16.0.0/12`. Un nom d’hôte autorise les adresses qu’il désigne au moment de la requête. Laissez la variable vide en production.
 
+### Adresses interdites
+
+Un administrateur de l’application et les propriétaires d’organisation interdisent des adresses depuis **Paramètres › Adresses interdites** (`/admin/url-rules`), ou depuis la fiche d’une organisation ou d’un groupe. La page est une liste comme les autres (recherche, tri, filtres par adresse, type, organisation, groupe et raison, pagination, **Créer**). La **portée** se choisit dans le formulaire. Pour un administrateur de l’application : toutes les organisations (par défaut), une organisation ou un de ses groupes. Pour un propriétaire : toute une de ses organisations (par défaut) ou un de ses groupes. Les autres membres les consultent sans les modifier : les règles de leur organisation et celles de leurs groupes (de tous les groupes pour un administrateur d’organisation). Les règles de toute l’application ne sont listées que pour ses administrateurs. Une règle de groupe vaut pour les collections partagées avec ce groupe. Au plus 500 règles pour l’application, et 500 par organisation, groupes compris.
+
+| Type | Ce qui est interdit | Exemple |
+|---|---|---|
+| Domaine | le domaine (ou l’IP) et tous ses sous-domaines | `example.com` |
+| URL | cette adresse, quels que soient ses paramètres si la règle n’en a pas | `https://example.com/prive` |
+| Motif | `*` remplace n’importe quel texte ; sans `/`, le motif porte sur l’hôte | `example.com/admin/*`, `*/export/*.csv` |
+
+`http` et `https`, la casse, le port par défaut et l’encodage `%xx` ne changent rien. Une source interdite ne peut être ni enregistrée ni importée (fichier, formulaire, API, MCP). Si elle existe déjà, ses captures, tests et parcours sont refusés, avec l’auteur de l’interdiction (application, organisation ou groupe) et sa raison ; les redirections sont vérifiées une à une. Dans un parcours, la page ne charge aucune adresse interdite et le test échoue s’il en ouvre une. Limite : le navigateur envoie la requête d’une redirection avant qu’elle puisse être vérifiée ; la page est alors quittée sans que rien n’en soit lu. Les canaux de notification ne sont pas concernés. Table `url_rule` (migration `Version20270119100000`), ajouts, modifications et suppressions au journal d’audit.
+
 ### Exceptions réseau d’une organisation
 
 Le propriétaire d’une organisation peut ouvrir quelques adresses internes à ses captures, depuis la fiche de l’organisation (**Exceptions réseau**) : hôtes, IP ou sous-réseaux CIDR, une entrée par ligne, au plus 20. Comme n’importe qui peut créer une organisation, l’exploitant fixe un plafond : `CAPTURE_ORGANIZATION_RANGES` (CIDR séparés par des virgules, par exemple `CAPTURE_ORGANIZATION_RANGES=10.20.0.0/16`). Vide par défaut, la fonction est alors désactivée. Une IP ou un sous-réseau doit être compris dans une de ces plages. Un nom d’hôte est vérifié à chaque requête, et seules ses adresses comprises dans une plage passent. La boucle locale, le link-local (dont `169.254.169.254`) et les métadonnées cloud restent toujours refusés. N’incluez jamais dans le plafond les réseaux de l’application elle-même (base de données, pgAdmin, navigateur).
@@ -339,6 +351,8 @@ Deux sélecteurs dans l’en-tête de l’administration choisissent où l’on 
 
 « Toutes les organisations » et « Tous les environnements », choisis au départ, montrent tout. Le choix est enregistré sur le compte (table `user_workspace`, migration `Version20270118100000`) : il est retrouvé à la reconnexion, sur n’importe quel navigateur. Changer d’organisation retire un environnement qui appartient à l’ancienne ; quitter une organisation revient à toutes.
 
+Un administrateur de l’application peut choisir n’importe quelle organisation et ses environnements, même sans en faire partie ; les listes y montrent toutes ses collections.
+
 Ce n’est qu’un affichage : les droits ne changent pas. Un lien vers un élément d’une autre organisation s’ouvre toujours, avec un message qui le signale. L’API, le MCP et les workers n’en tiennent pas compte.
 
 À sa création ou à son import, une collection peut être rattachée à une organisation que vous administrez, l’organisation courante étant proposée. Sinon elle reste privée, donc visible seulement avec « Toutes les organisations ».
@@ -563,6 +577,8 @@ La même page permet de **désactiver**, **réactiver** ou **supprimer** un comp
 
 - **Désactiver** déconnecte la personne et refuse ensuite toute connexion (mot de passe, Google) et ses jetons d’accès. Ses données restent en place, et ses planifications continuent de s’exécuter ;
 - **Supprimer** est définitif et emporte ce qui n’appartient qu’au compte : jetons d’accès, connecteurs IA et consommation, canaux, notifications, environnements privés. Un compte propriétaire de collections, d’organisations, de tags ou d’environnements partagés n’est pas supprimé : désactivez-le, ou supprimez d’abord ces éléments. Les planifications qu’il a créées sur les collections d’autres personnes restent, sans propriétaire.
+
+Les administrateurs de l’application voient et gèrent aussi **toutes les organisations** : nom, groupes, membres, rôles et exceptions réseau (dans les plages de l’exploitant), et lisent leur journal d’audit, qui enregistre ces changements. Ils voient, modifient et utilisent aussi les environnements partagés avec une organisation ou un groupe (jamais les valeurs secrètes, ni les environnements personnels). Ils **voient toutes les collections** et leur contenu, privées comprises, dans l’administration comme par l’API et le MCP, et peuvent **supprimer** n’importe laquelle depuis l’administration, avec tout ce qu’elle contient (sources, captures, comparaisons, parcours, scénarios, planifications), ce que le journal d’audit enregistre. Ils peuvent aussi y lancer toutes les actions (captures, tests, parcours, scénarios, planifications, comparaisons) et y créer ou supprimer des éléments. Seule la **modification** de ce qui existe leur est refusée, sauf pour ce qui leur appartient ou est partagé avec eux.
 
 Votre propre compte et ceux des administrateurs de l’application sont protégés : retirez d’abord ce statut. Chaque action est enregistrée dans le journal d’audit. Migrations `Version20270113100000` et `Version20270114100000`.
 
