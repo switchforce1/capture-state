@@ -110,7 +110,7 @@ final class TagAccess
     if ($this->byAdministrator($tag, $user)) {
       $targets = [Tag::EVERYONE => null];
       foreach ($this->organizations->findBy([], ['name' => 'ASC', 'id' => 'ASC']) as $organization) {
-        $targets['organization:'.$organization->getId()] = $organization;
+        $targets['organization:'.$organization->getUuid()] = $organization;
       }
 
       return $targets;
@@ -119,12 +119,12 @@ final class TagAccess
     foreach ($this->organizations->participatedBy($user) as $organization) {
       // A viewer changes nothing of what they see, tags included.
       if ($this->roles->forScope($user, $organization) !== OrganizationRoles::VIEWER) {
-        $targets['organization:'.$organization->getId()] = $organization;
+        $targets['organization:'.$organization->getUuid()] = $organization;
       }
       $admin = $this->roles->isAdmin($user, $organization);
       foreach ($organization->getTeams() as $team) {
         if ($admin || !in_array($this->roles->forScope($user, $organization, $team), [null, OrganizationRoles::VIEWER], true)) {
-          $targets['team:'.$team->getId()] = $team;
+          $targets['team:'.$team->getUuid()] = $team;
         }
       }
     }

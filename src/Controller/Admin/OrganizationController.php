@@ -12,6 +12,7 @@ use App\Entity\SourceGroup;
 use App\Entity\Team;
 use App\Entity\User;
 use App\Http\NetworkExceptions;
+use App\Identifier\Uuids;
 use App\Organization\OrganizationRoles;
 use App\Translation\TranslatesMessages;
 use Doctrine\DBAL\LockMode;
@@ -45,7 +46,7 @@ final class OrganizationController extends AbstractController
 
   #[AdminRoute('/{id}/teams', name: 'create_team', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('create_team')]
-  public function createTeam(int $id, Request $request, #[CurrentUser] User $user): Response
+  public function createTeam(string $id, Request $request, #[CurrentUser] User $user): Response
   {
     $organization = $this->findManagedOrganization($id, $user);
 
@@ -62,9 +63,9 @@ final class OrganizationController extends AbstractController
 
   /** A group, its members and collections: for those who manage its organization, its members and application administrators. */
   #[AdminRoute('/teams/{id}', name: 'team_detail', options: ['methods' => ['GET']])]
-  public function team(int $id, Request $request, #[CurrentUser] User $user, OrganizationOverviewBuilder $overviewBuilder, TeamListBuilder $lists): Response
+  public function team(string $id, Request $request, #[CurrentUser] User $user, OrganizationOverviewBuilder $overviewBuilder, TeamListBuilder $lists): Response
   {
-    $team = $this->entityManager->getRepository(Team::class)->find($id) ?? throw $this->createNotFoundException();
+    $team = $this->entityManager->getRepository(Team::class)->findOneBy(['uuid' => Uuids::valid($id)]) ?? throw $this->createNotFoundException();
     $organization = $team->getOrganization();
     $overview = $overviewBuilder->build($organization, $user);
     if (!in_array($team, $overview['teams'], true)) {
@@ -77,7 +78,7 @@ final class OrganizationController extends AbstractController
       'can_manage' => $overview['can_manage'],
       'is_supervisor' => $overview['is_supervisor'],
       'can_block_urls' => $overview['can_set_network'],
-      'collection_count' => count($overview['sources_by_team'][$id] ?? []),
+      'collection_count' => count($overview['sources_by_team'][$team->getId()] ?? []),
       'members' => $lists->members($team, $request->query->all()),
       'collections' => $lists->collections($team, $request->query->all()),
       // Each list keeps the criteria of the other in its links.
@@ -89,14 +90,14 @@ final class OrganizationController extends AbstractController
 
   #[AdminRoute('/teams/{id}/membership', name: 'membership', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('team_membership')]
-  public function updateMembership(int $id, Request $request, #[CurrentUser] User $user): Response
+  public function updateMembership(string $id, Request $request, #[CurrentUser] User $user): Response
   {
     return $this->changeMembership($request, $user, $this->findManagedTeam($id, $user));
   }
 
   #[AdminRoute('/{id}/membership', name: 'organization_membership', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('organization_membership')]
-  public function updateOrganizationMembership(int $id, Request $request, #[CurrentUser] User $user): Response
+  public function updateOrganizationMembership(string $id, Request $request, #[CurrentUser] User $user): Response
   {
     return $this->changeMembership($request, $user, $this->findManagedOrganization($id, $user));
   }
@@ -155,7 +156,7 @@ final class OrganizationController extends AbstractController
 
   #[AdminRoute('/teams/{id}/sources', name: 'attach', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('attach_source_group')]
-  public function attach(int $id, Request $request, #[CurrentUser] User $user): Response
+  public function attach(string $id, Request $request, #[CurrentUser] User $user): Response
   {
     $team = $this->findManagedTeam($id, $user);
 
@@ -164,7 +165,7 @@ final class OrganizationController extends AbstractController
 
   #[AdminRoute('/{id}/sources', name: 'attach_to_organization', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('attach_to_organization')]
-  public function attachToOrganization(int $id, Request $request, #[CurrentUser] User $user): Response
+  public function attachToOrganization(string $id, Request $request, #[CurrentUser] User $user): Response
   {
     return $this->attachSourceGroup($request, $user, $this->findManagedOrganization($id, $user));
   }
@@ -173,7 +174,7 @@ final class OrganizationController extends AbstractController
   {
     $this->entityManager->wrapInTransaction(function () use ($request, $organization, $team, $user): void {
       $sourceGroup = $this->entityManager->getRepository(SourceGroup::class)
-        ->find($request->request->getInt('source_group'));
+        ->findOneBy(['uuid' => Uuids::valid($request->request->getString('source_group'))]);
       if ($sourceGroup === null || $sourceGroup->getOwner() !== $user) {
         throw $this->createNotFoundException();
       }
@@ -203,10 +204,10 @@ final class OrganizationController extends AbstractController
    */
   #[AdminRoute('/{id}/network-exceptions', name: 'network_exceptions', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('organization_network')]
-  public function updateNetworkExceptions(int $id, Request $request, #[CurrentUser] User $user, NetworkExceptions $exceptions): Response
+  public function updateNetworkExceptions(string $id, Request $request, #[CurrentUser] User $user, NetworkExceptions $exceptions): Response
   {
     // Not the organization's admins: what the network lets through is its owner's responsibility.
-    $organization = $this->entityManager->getRepository(Organization::class)->find($id);
+    $organization = $this->entityManager->getRepository(Organization::class)->findOneBy(['uuid' => Uuids::valid($id)]);
     if ($organization === null || (!$organization->isManagedBy($user) && !$user->isAdministrator())) {
       throw $this->createNotFoundException();
     }
@@ -233,19 +234,19 @@ final class OrganizationController extends AbstractController
 
   private function redirectToOrganization(Organization $organization): Response
   {
-    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $organization->getId()]);
+    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $organization->getUuid()]);
   }
 
   /** Back to the group, its lists as they were: the forms keep their criteria in their URL. */
   private function redirectToTeam(Team $team, Request $request): Response
   {
-    return $this->redirectToRoute('admin_organizations_team_detail', ['id' => $team->getId()] + TeamListBuilder::criteria($request->query->all()));
+    return $this->redirectToRoute('admin_organizations_team_detail', ['id' => $team->getUuid()] + TeamListBuilder::criteria($request->query->all()));
   }
 
   /** For its owner, a member given the admin role, or an application administrator. */
-  private function findManagedOrganization(int $id, User $user): Organization
+  private function findManagedOrganization(string $id, User $user): Organization
   {
-    $organization = $this->entityManager->getRepository(Organization::class)->find($id);
+    $organization = $this->entityManager->getRepository(Organization::class)->findOneBy(['uuid' => Uuids::valid($id)]);
     if ($organization === null || !$this->roles->manages($user, $organization)) {
       throw $this->createNotFoundException();
     }
@@ -253,9 +254,9 @@ final class OrganizationController extends AbstractController
     return $organization;
   }
 
-  private function findManagedTeam(int $id, User $user): Team
+  private function findManagedTeam(string $id, User $user): Team
   {
-    $team = $this->entityManager->getRepository(Team::class)->find($id);
+    $team = $this->entityManager->getRepository(Team::class)->findOneBy(['uuid' => Uuids::valid($id)]);
     if ($team === null || !$this->roles->manages($user, $team->getOrganization())) {
       throw $this->createNotFoundException();
     }

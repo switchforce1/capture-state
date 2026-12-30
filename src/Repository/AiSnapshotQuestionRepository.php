@@ -28,7 +28,7 @@ final class AiSnapshotQuestionRepository
   }
 
   /**
-   * @return list<array{id: int, user_id: int|null, author: string|null, question: string, in_scope: bool, provider: string|null,
+   * @return list<array{id: int, uuid: string, user_id: int|null, author: string|null, question: string, in_scope: bool, provider: string|null,
    *   model: string|null, locale: string|null, markdown: string, created_at: string}>
    */
   public function listFor(Snapshot $snapshot): array
@@ -40,7 +40,7 @@ final class AiSnapshotQuestionRepository
 
       return $row;
     }, $this->db->fetchAllAssociative(
-      'SELECT q.id, q.user_id, u.email AS author, q.question, q.in_scope, q.provider, q.model, q.locale, q.markdown, q.created_at
+      'SELECT q.id, q.uuid, q.user_id, u.email AS author, q.question, q.in_scope, q.provider, q.model, q.locale, q.markdown, q.created_at
        FROM ai_snapshot_question q LEFT JOIN app_user u ON u.id = q.user_id
        WHERE q.snapshot_id = ? ORDER BY q.created_at, q.id',
       [$snapshot->getId()],

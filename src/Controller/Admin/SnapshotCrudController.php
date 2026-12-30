@@ -14,6 +14,8 @@ use App\Entity\Environment;
 use App\Entity\Snapshot;
 use App\Entity\Source;
 use App\Entity\User;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Repository\AiConnectorRepository;
 use App\Repository\CaptureScheduleRepository;
 use App\Repository\AiSnapshotQuestionRepository;
@@ -80,7 +82,7 @@ class SnapshotCrudController extends AbstractCrudController
             ->linkToUrl('#ai-chat');
         $suggest = Action::new('suggestChecks', 'check_suggestion.action')
             ->setIcon('fa fa-wand-magic-sparkles')
-            ->linkToRoute('admin_snapshot_suggest_checks', static fn (Snapshot $snapshot): array => ['id' => $snapshot->getId()]);
+            ->linkToRoute('admin_snapshot_suggest_checks', static fn (Snapshot $snapshot): array => ['id' => $snapshot->getUuid()]);
 
         return $this->forEditorsOnly($actions
             ->disable(Action::NEW, Action::EDIT)
@@ -114,9 +116,9 @@ class SnapshotCrudController extends AbstractCrudController
                 // A chatbot: a floating button opens the conversation in a side panel.
                 'panel' => true,
                 'scope' => $this->trans('ai_question.scope'),
-                'ask_url' => $this->generateUrl('admin_snapshot_ask', ['id' => $snapshot->getId()]),
+                'ask_url' => $this->generateUrl('admin_snapshot_ask', ['id' => $snapshot->getUuid()]),
                 'delete_route' => 'admin_snapshot_ask_delete',
-                'subject_id' => $snapshot->getId(),
+                'subject_id' => $snapshot->getUuid(),
                 'csrf_id' => 'ai_ask_'.$snapshot->getId(),
                 'history' => $this->questions->listFor($snapshot),
                 'choices' => $this->connectors->listFor($user, true),
@@ -138,12 +140,13 @@ class SnapshotCrudController extends AbstractCrudController
      * conversation, then goes back to the conversation on the capture page. A
      * question outside this scope gets a fixed refusal, see AiCaptureQuestion.
      */
-    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
+    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
     public function askAi(
         Request $request,
         #[CurrentUser] User $user,
         AiCaptureQuestion $ai,
         ConnectorVault $vault,
+        Uuids $uuids,
         #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
     ): Response {
         $snapshot = $this->findSnapshot($request);
@@ -154,7 +157,7 @@ class SnapshotCrudController extends AbstractCrudController
             throw $this->createAccessDeniedException();
         }
         $question = $request->request->getString('question');
-        $selected = $request->request->getInt('connector');
+        $selected = $uuids->id('ai_connector', $request->request->getString('connector')) ?? 0;
         try {
             $question = AiCaptureQuestion::question($question);
             // Only the user's own enabled connectors can be used; the key stays on the server.
@@ -176,7 +179,7 @@ class SnapshotCrudController extends AbstractCrudController
                 $answer ?? $this->trans('ai_question.out_of_scope'),
             );
 
-            return $this->redirectToConversation($snapshot, 'question-'.$id);
+            return $this->redirectToConversation($snapshot, 'question-'.$uuids->uuid('ai_snapshot_question', $id));
         } catch (\JsonException) {
             $this->flash('warning', 'error.comparison_unreadable');
         } catch (\DomainException|\RuntimeException $exception) {
@@ -192,7 +195,7 @@ class SnapshotCrudController extends AbstractCrudController
      * source, and the form that asks for them. The suggestions stay in the session, already
      * validated: adding them never trusts rules posted by the browser.
      */
-    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks', options: ['methods' => ['GET'], 'requirements' => ['id' => '\d+']])]
+    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks', options: ['methods' => ['GET'], 'requirements' => ['id' => Uuids::PATTERN]])]
     public function suggestChecks(Request $request, #[CurrentUser] User $user, CaptureScheduleRepository $schedules): Response
     {
         $snapshot = $this->findSnapshot($request);
@@ -203,25 +206,26 @@ class SnapshotCrudController extends AbstractCrudController
             'suggestions' => $request->getSession()->get(self::SUGGESTIONS.$snapshot->getId(), []),
             'schedules' => $schedules->capturing($source),
             'connectors' => $this->connectors->listFor($user, true),
-            'selected' => $request->query->getInt('connector'),
+            'selected' => $request->query->getString('connector'),
             'max' => AiCheckSuggester::MAX,
         ]);
     }
 
     /** Sends the capture to one of the user's connectors, as its chatbot does, and keeps the valid rules it suggests. */
-    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks_ask', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+    #[AdminRoute('/{id}/suggest-checks', name: 'suggest_checks_ask', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
     public function askCheckSuggestions(
         Request $request,
         #[CurrentUser] User $user,
         AiCheckSuggester $suggester,
         ConnectorVault $vault,
+        Uuids $uuids,
         #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
     ): Response {
         $snapshot = $this->findSnapshot($request);
         if (!$this->isCsrfTokenValid('check_suggestions_'.$snapshot->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $selected = $request->request->getInt('connector');
+        $selected = $uuids->id('ai_connector', $request->request->getString('connector')) ?? 0;
         try {
             // Only the user's own enabled connectors can be used; the key stays on the server.
             $item = $selected === 0 ? null : $this->connectors->activeKey($user, $selected);
@@ -243,11 +247,11 @@ class SnapshotCrudController extends AbstractCrudController
             $this->addFlash('warning', $this->errorMessage($exception));
         }
 
-        return $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getId(), 'connector' => $selected]), Response::HTTP_SEE_OTHER);
+        return $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getUuid(), 'connector' => $request->request->getString('connector')]), Response::HTTP_SEE_OTHER);
     }
 
     /** Adds the chosen suggestions to a schedule that captures the source, after those it has. */
-    #[AdminRoute('/{id}/suggest-checks/add', name: 'suggest_checks_add', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+    #[AdminRoute('/{id}/suggest-checks/add', name: 'suggest_checks_add', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
     public function addSuggestedChecks(Request $request, CaptureScheduleRepository $schedules, EntityManagerInterface $manager): Response
     {
         $snapshot = $this->findSnapshot($request);
@@ -255,7 +259,7 @@ class SnapshotCrudController extends AbstractCrudController
         if (!$this->isCsrfTokenValid('check_suggestions_'.$snapshot->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $back = $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getId()]), Response::HTTP_SEE_OTHER);
+        $back = $this->redirect($this->generateUrl('admin_snapshot_suggest_checks', ['id' => $snapshot->getUuid()]), Response::HTTP_SEE_OTHER);
         $suggestions = $request->getSession()->get(self::SUGGESTIONS.$snapshot->getId(), []);
         $chosen = array_values(array_intersect_key($suggestions, array_flip(array_map('intval', $request->request->all('rules')))));
         if ($chosen === []) {
@@ -266,7 +270,7 @@ class SnapshotCrudController extends AbstractCrudController
         // Only a schedule of this source, among those the user sees.
         $schedule = null;
         foreach ($schedules->capturing($source) as $candidate) {
-            if ($candidate->getId() === $request->request->getInt('schedule')) {
+            if ($candidate->getUuid() === $request->request->getString('schedule')) {
                 $schedule = $candidate;
             }
         }
@@ -283,18 +287,17 @@ class SnapshotCrudController extends AbstractCrudController
         }
         $this->flash('success', 'check_suggestion.flash.added', ['count' => $result['added'], 'name' => (string) $schedule->getName()]);
 
-        return $this->redirect($this->generateUrl('admin_capture_schedule_detail', ['entityId' => $schedule->getId()]), Response::HTTP_SEE_OTHER);
+        return $this->redirect($this->generateUrl('admin_capture_schedule_detail', ['entityId' => $schedule->getUuid()]), Response::HTTP_SEE_OTHER);
     }
 
-    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'question' => '\d+']])]
-    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user): Response
+    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN, 'question' => Uuids::PATTERN]])]
+    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user, #[MapUuid('ai_snapshot_question')] int $question): Response
     {
         $snapshot = $this->findSnapshot($request);
-        $id = (int) $request->attributes->get('question');
-        if (!$this->isCsrfTokenValid('ai_question_delete_'.$id, $request->request->getString('_token'))) {
+        if (!$this->isCsrfTokenValid('ai_question_delete_'.$question, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        if (!$this->questions->delete($snapshot, $user, $id)) {
+        if (!$this->questions->delete($snapshot, $user, $question)) {
             throw $this->createNotFoundException();
         }
         $this->flash('success', 'flash.ai_question_deleted');
@@ -304,14 +307,14 @@ class SnapshotCrudController extends AbstractCrudController
 
     private function redirectToConversation(Snapshot $snapshot, string $anchor = 'ai-chat'): Response
     {
-        return $this->redirect($this->generateUrl('admin_snapshot_detail', ['entityId' => $snapshot->getId()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
+        return $this->redirect($this->generateUrl('admin_snapshot_detail', ['entityId' => $snapshot->getUuid()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
     }
 
     /** A query, unlike find(), always goes through the capture_access filter. */
     private function findSnapshot(Request $request): Snapshot
     {
         return $this->container->get('doctrine')->getRepository(Snapshot::class)
-            ->findOneBy(['id' => (int) $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
+            ->findOneBy(['uuid' => $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
     }
 
     /** Captures the chosen source, then opens the new capture. */
@@ -321,15 +324,15 @@ class SnapshotCrudController extends AbstractCrudController
         $error = null;
         // Of the current organization; a query, unlike find(), always goes through the capture_access filter.
         $sources = $workspace->restrict($manager->getRepository(Source::class)->createQueryBuilder('source'))->orderBy('source.label', 'ASC')->getQuery()->getResult();
-        $chosen = $request->request->getInt('source') ?: $request->query->getInt('source');
+        $chosen = $request->request->getString('source') ?: $request->query->getString('source');
         $environments = $manager->getRepository(Environment::class)->visible($this->getUser());
         // The current one at first; nothing chosen is the collection's default.
-        $chosenEnvironment = $request->request->getString('environment', $workspace->isElsewhere() ? '' : (string) $workspace->environment()?->getId());
+        $chosenEnvironment = $request->request->getString('environment', $workspace->isElsewhere() ? '' : (string) $workspace->environment()?->getUuid());
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('capture_source', $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
-            $source = $manager->getRepository(Source::class)->findOneBy(['id' => $chosen]) ?? throw $this->createNotFoundException();
+            $source = $manager->getRepository(Source::class)->findOneBy(['uuid' => Uuids::valid($chosen)]) ?? throw $this->createNotFoundException();
             $access->denyUnlessActionable($source);
             try {
                 $environment = $this->chosenEnvironment($source, $chosenEnvironment, $manager) ?? $source->getSourceGroup()?->getDefaultEnvironment();
@@ -342,7 +345,7 @@ class SnapshotCrudController extends AbstractCrudController
                     $this->flash('success', 'flash.snapshot_created');
                 }
 
-                return $this->redirectToRoute('admin_snapshot_detail', ['entityId' => $snapshot->getId()]);
+                return $this->redirectToRoute('admin_snapshot_detail', ['entityId' => $snapshot->getUuid()]);
             } catch (\RuntimeException $exception) {
                 $error = $this->errorMessage($exception);
             }
@@ -358,7 +361,7 @@ class SnapshotCrudController extends AbstractCrudController
             'groups' => $groups,
             'chosen' => $chosen,
             'environments' => $environments,
-            'chosen_environment' => ctype_digit($chosenEnvironment) ? (int) $chosenEnvironment : null,
+            'chosen_environment' => $chosenEnvironment,
             'error' => $error,
         ]);
     }
@@ -367,12 +370,12 @@ class SnapshotCrudController extends AbstractCrudController
      * The environment posted with the capture: one shared with the user, or the collection's
      * default one, which anyone who sees the collection may use; null for the collection's default.
      */
-    private function chosenEnvironment(Source $source, string $id, EntityManagerInterface $manager): ?Environment
+    private function chosenEnvironment(Source $source, string $uuid, EntityManagerInterface $manager): ?Environment
     {
-        if (!ctype_digit($id)) {
+        if (!Uuids::isValid($uuid)) {
             return null;
         }
-        $environment = $manager->getRepository(Environment::class)->findOneBy(['id' => (int) $id]);
+        $environment = $manager->getRepository(Environment::class)->findOneBy(['uuid' => $uuid]);
         if ($environment === null || !($environment->isSharedWith($this->getUser()) || $environment === $source->getSourceGroup()?->getDefaultEnvironment())) {
             throw new UserRuntimeException('snapshot_capture.unknown_environment');
         }

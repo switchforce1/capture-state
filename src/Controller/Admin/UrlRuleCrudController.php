@@ -41,7 +41,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * The addresses sources may not use, see UrlBlocklist: every one for an application administrator, those of
  * the organizations they own, and their groups', for anyone else. The form chooses who a rule is for: by
- * default, everyone the user can choose; ?scope=team-2 (the page of a group) proposes another one.
+ * default, everyone the user can choose; ?scope=team-<uuid> (the page of a group) proposes another one.
  * The members of an organization read its own rules and those of their groups (all its groups' for its admins).
  */
 #[AdminRoute('/url-rules', name: 'url_rules')]
@@ -288,9 +288,9 @@ final class UrlRuleCrudController extends AbstractCrudController
   {
     $targets = $this->currentUser()->isAdministrator() ? [self::EVERYONE => ['label' => $this->trans('url_rule.everyone'), 'target' => null]] : [];
     foreach ($this->organizations() as $organization) {
-      $targets['organization-'.$organization->getId()] = ['label' => $organization->getName().' — '.$this->trans('url_rule.whole_organization'), 'target' => $organization];
+      $targets['organization-'.$organization->getUuid()] = ['label' => $organization->getName().' — '.$this->trans('url_rule.whole_organization'), 'target' => $organization];
       foreach ($organization->getTeams() as $team) {
-        $targets['team-'.$team->getId()] = ['label' => $organization->getName().' › '.$team->getName(), 'target' => $team];
+        $targets['team-'.$team->getUuid()] = ['label' => $organization->getName().' › '.$team->getName(), 'target' => $team];
       }
     }
 
@@ -300,8 +300,8 @@ final class UrlRuleCrudController extends AbstractCrudController
   private static function scope(UrlRule $rule): string
   {
     return match (true) {
-      $rule->getTeam() !== null => 'team-'.$rule->getTeam()->getId(),
-      $rule->getOrganization() !== null => 'organization-'.$rule->getOrganization()->getId(),
+      $rule->getTeam() !== null => 'team-'.$rule->getTeam()->getUuid(),
+      $rule->getOrganization() !== null => 'organization-'.$rule->getOrganization()->getUuid(),
       default => self::EVERYONE,
     };
   }

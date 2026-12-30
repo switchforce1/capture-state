@@ -7,11 +7,12 @@
   {% if runs is empty %}
     <p class="text-body-secondary">{{ 'journey.history_empty'|trans }}</p>
   {% else %}
+    {% set baselines = cs_uuids('web_journey_run', runs|map(run => run.visual.baseline ?? null)) %}
     <ol class="cs-runs-list">
       {% for run in runs %}
-        <li id="run-{{ run.id }}">
+        <li id="run-{{ run.uuid }}">
           <details class="cs-journey-run"{% if loop.first %} open{% endif %}>
-            {% set is_reference = run.journey.referenceRun is not null and run.journey.referenceRun.id == run.id %}
+            {% set is_reference = run.journey.referenceRun is not null and run.journey.referenceRun.uuid == run.uuid %}
             {% set visual = run.visual %}
             <summary class="cs-runs-head">
               <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'medium') }}</time>
@@ -23,8 +24,8 @@
                 {{ ('journey.mode.' ~ run.mode)|trans }}
                 · {{ 'journey.step_count'|trans({count: run.steps|length}) }}
                 {%- if run.duration is not null %} · {{ 'journey.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
-                {%- if run.scenarioRun %} · <a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.id}) }}#run-{{ run.scenarioRun.id }}">{{ 'journey.trigger_scenario'|trans({name: run.scenarioRun.scenario.name}) }}</a>
-                {%- elseif run.schedule %} · <a href="{{ path('admin_capture_schedule_detail', {entityId: run.schedule.id}) }}">{{ 'journey.trigger_schedule'|trans({name: run.schedule.name}) }}</a>
+                {%- if run.scenarioRun %} · <a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.uuid}) }}#run-{{ run.scenarioRun.uuid }}">{{ 'journey.trigger_scenario'|trans({name: run.scenarioRun.scenario.name}) }}</a>
+                {%- elseif run.schedule %} · <a href="{{ path('admin_capture_schedule_detail', {entityId: run.schedule.uuid}) }}">{{ 'journey.trigger_schedule'|trans({name: run.schedule.name}) }}</a>
                 {%- elseif run.startedBy %} · {{ run.startedBy.userIdentifier }}{% endif %}
               </span>
             </summary>
@@ -33,7 +34,7 @@
                 <p class="cs-journey-stop-requested"><i class="fa fa-hourglass-half" aria-hidden="true"></i> {{ 'journey.stop_requested'|trans }}</p>
               {% else %}
                 {# Confirmed in the modal of _stop_modal.html.twig, submitted as it is without script. #}
-                <form method="post" action="{{ path('admin_web_journey_stop', {id: run.journey.id, runId: run.id}) }}" class="cs-journey-stop" data-cs-journey-stop>
+                <form method="post" action="{{ path('admin_web_journey_stop', {id: run.journey.uuid, runId: run.uuid}) }}" class="cs-journey-stop" data-cs-journey-stop>
                   <input type="hidden" name="_token" value="{{ csrf_token('journey_stop') }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-stop" aria-hidden="true"></i> {{ 'journey.action.stop_run'|trans }}</button>
                 </form>
@@ -52,7 +53,7 @@
               </p>
             {% endif %}
             {% if not run.active and run.hasScreenshots %}
-              <form method="post" action="{{ path('admin_web_journey_reference', {id: run.journey.id, runId: run.id}) }}" class="cs-journey-reference">
+              <form method="post" action="{{ path('admin_web_journey_reference', {id: run.journey.uuid, runId: run.uuid}) }}" class="cs-journey-reference">
                 <input type="hidden" name="_token" value="{{ csrf_token('journey_reference') }}">
                 <button type="submit" class="btn btn-sm btn-outline-secondary">
                   <i class="fa {{ is_reference ? 'fa-thumbtack-slash' : 'fa-thumbtack' }}" aria-hidden="true"></i> {{ (is_reference ? 'journey.visual.clear_reference' : 'journey.visual.set_reference')|trans }}
@@ -61,7 +62,7 @@
             {% endif %}
             {% if run.journey.ai and run.mode == 'ai' and run.status == 'passed' %}
               {# The preview of the code, see WebJourneyCrudController::convertRun(). #}
-              <a class="btn btn-sm btn-outline-primary cs-journey-convert" href="{{ path('admin_web_journey_convert', {id: run.journey.id, runId: run.id}) }}">
+              <a class="btn btn-sm btn-outline-primary cs-journey-convert" href="{{ path('admin_web_journey_convert', {id: run.journey.uuid, runId: run.uuid}) }}">
                 <i class="fa fa-code" aria-hidden="true"></i> {{ 'journey.convert.action'|trans }}
               </a>
             {% endif %}
@@ -93,22 +94,22 @@
                           {% else %}
                             <span class="badge {{ visual_step.reason == 'size' ? 'badge-warning' : 'badge-light' }}">{{ ('journey.visual.reason.' ~ visual_step.reason)|trans }}</span>
                           {% endif %}
-                          {% if visual_step.compared or visual_step.reason == 'size' %}
+                          {% if baselines[visual.baseline] is defined and (visual_step.compared or visual_step.reason == 'size') %}
                             {# Opens the slider of _visual_compare.html.twig; without script, the earlier screenshot. #}
-                            {% set before = path('admin_web_journey_screenshot', {id: run.journey.id, runId: visual.baseline, step: step.index}) %}
+                            {% set before = path('admin_web_journey_screenshot', {id: run.journey.uuid, runId: baselines[visual.baseline], step: step.index}) %}
                             <a class="btn btn-sm btn-link p-0 ms-1" href="{{ before }}" target="_blank" rel="noopener" data-cs-journey-compare
                                data-before="{{ before }}"
-                               data-after="{{ path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) }}"
-                               {% if visual_step.diff %}data-diff="{{ path('admin_web_journey_screenshot_diff', {id: run.journey.id, runId: run.id, step: step.index}) }}"{% endif %}
+                               data-after="{{ path('admin_web_journey_screenshot', {id: run.journey.uuid, runId: run.uuid, step: step.index}) }}"
+                               {% if visual_step.diff %}data-diff="{{ path('admin_web_journey_screenshot_diff', {id: run.journey.uuid, runId: run.uuid, step: step.index}) }}"{% endif %}
                                data-title="{{ 'journey.visual.compare_title'|trans({index: step.index}) }}"><i class="fa fa-left-right" aria-hidden="true"></i> {{ 'journey.visual.compare'|trans }}</a>
                           {% endif %}
                         </p>
                       {% endif %}
                     </div>
                     {% if step.screenshot %}
-                      {% set image = path('admin_web_journey_screenshot', {id: run.journey.id, runId: run.id, step: step.index}) %}
+                      {% set image = path('admin_web_journey_screenshot', {id: run.journey.uuid, runId: run.uuid, step: step.index}) %}
                       {# Opens the viewer of _screenshot_viewer.html.twig, or the image itself without script. #}
-                      <a class="cs-journey-step-shot" href="{{ image }}" target="_blank" rel="noopener" data-cs-journey-shot data-run="{{ run.id }}" title="{{ 'journey.screenshot_enlarge'|trans({index: step.index}) }}">
+                      <a class="cs-journey-step-shot" href="{{ image }}" target="_blank" rel="noopener" data-cs-journey-shot data-run="{{ run.uuid }}" title="{{ 'journey.screenshot_enlarge'|trans({index: step.index}) }}">
                         <img src="{{ image }}" alt="{{ 'journey.screenshot_alt'|trans({index: step.index}) }}" loading="lazy" width="1280" height="720">
                         <span class="cs-journey-step-shot-zoom" aria-hidden="true"><i class="fa fa-magnifying-glass-plus"></i></span>
                       </a>

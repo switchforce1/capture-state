@@ -30,7 +30,7 @@ final class NotificationChannelRepository
 
   public const int MAX_PER_USER = 20;
 
-  private const string COLUMNS = 'id, name, type, target_hint, enabled::int AS enabled, digest, digest_ai_connector_id, locale,
+  private const string COLUMNS = 'id, uuid, name, type, target_hint, enabled::int AS enabled, digest, digest_ai_connector_id, locale,
     created_at, last_sent_at, last_error, last_digest_at, (sealed_secret IS NOT NULL)::int AS has_secret';
 
   public function __construct(private readonly Connection $db)
@@ -148,12 +148,12 @@ final class NotificationChannelRepository
   /**
    * The runs of the user's schedules that finished in (since, until], oldest first, for a digest.
    *
-   * @return list<array{id: int, schedule_id: int, name: string, status: string, message: ?string, finished_at: string}>
+   * @return list<array{uuid: string, schedule_uuid: string, name: string, status: string, message: ?string, finished_at: string}>
    */
   public function runsBetween(int $userId, \DateTimeImmutable $since, \DateTimeImmutable $until): array
   {
     return $this->db->fetchAllAssociative(
-      'SELECT r.id, r.schedule_id, s.name, r.status, r.message, r.finished_at
+      'SELECT r.uuid, s.uuid AS schedule_uuid, s.name, r.status, r.message, r.finished_at
        FROM capture_schedule_run r JOIN capture_schedule s ON s.id = r.schedule_id
        WHERE s.owner_id = ? AND r.finished_at > ? AND r.finished_at <= ?
        ORDER BY r.finished_at, r.id',

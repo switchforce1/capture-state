@@ -29,8 +29,8 @@ final class AvailabilityBuilder
 
   /**
    * @return array{
-   *   collections: list<array{id: int, name: string, captures: int, available: int, rate: float, average: ?int}>,
-   *   sources: list<array{id: int, label: string, captures: int, available: int, rate: float, average: ?int}>,
+   *   collections: list<array{uuid: string, name: string, captures: int, available: int, rate: float, average: ?int}>,
+   *   sources: list<array{uuid: string, label: string, captures: int, available: int, rate: float, average: ?int}>,
    * } the least available first, LIMIT of each
    */
   public function build(?\DateTimeImmutable $now = null): array
@@ -38,12 +38,12 @@ final class AvailabilityBuilder
     $since = ($now ?? new \DateTimeImmutable())->modify(sprintf('-%d days', self::DAYS));
 
     $collections = $this->query($since)
-      ->addSelect('collection.id AS id, collection.name AS name')
+      ->addSelect('collection.uuid AS uuid, collection.name AS name')
       ->join('source.sourceGroup', 'collection')
       ->groupBy('collection.id, collection.name')
       ->getQuery()->getArrayResult();
     $sources = $this->query($since)
-      ->addSelect('source.id AS id, source.label AS label')
+      ->addSelect('source.uuid AS uuid, source.label AS label')
       ->groupBy('source.id, source.label')
       ->getQuery()->getArrayResult();
 
@@ -76,7 +76,7 @@ final class AvailabilityBuilder
   private function rank(array $rows, string $name): array
   {
     $ranked = array_map(static fn (array $row): array => [
-      'id' => (int) $row['id'],
+      'uuid' => (string) $row['uuid'],
       $name => (string) $row[$name],
       'captures' => (int) $row['captures'],
       'available' => (int) $row['available'],

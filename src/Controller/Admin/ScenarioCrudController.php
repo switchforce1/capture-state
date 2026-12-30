@@ -103,10 +103,10 @@ class ScenarioCrudController extends AbstractCrudController
       ->linkToCrudAction('runScenario');
     $schedule = Action::new('scheduleScenario', 'scenario.action.schedule')
       ->setIcon('fa fa-clock')
-      ->linkToRoute('admin_capture_schedule_new', static fn (Scenario $scenario): array => ['scenario' => $scenario->getId()]);
+      ->linkToRoute('admin_capture_schedule_new', static fn (Scenario $scenario): array => ['scenario' => $scenario->getUuid()]);
     $schedules = Action::new('scenarioSchedules', 'scenario.action.schedules')
       ->setIcon('fa fa-list')
-      ->linkToRoute('admin_capture_schedule_index', static fn (Scenario $scenario): array => RelatedListLink::filter('scenario', $scenario->getId()));
+      ->linkToRoute('admin_capture_schedule_index', static fn (Scenario $scenario): array => RelatedListLink::filter('scenario', $scenario->getUuid()));
 
     return $this->forEditorsOnly(parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $run)
@@ -191,7 +191,7 @@ class ScenarioCrudController extends AbstractCrudController
   {
     // Loaded through the capture_access filter: only the accessible scenarios.
     $id = $adminContext->getRequest()->attributes->get('id');
-    $scenario = $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['id' => $id]);
+    $scenario = $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['uuid' => $id]);
     if (!$scenario instanceof Scenario) {
       throw $this->createNotFoundException();
     }
@@ -206,7 +206,7 @@ class ScenarioCrudController extends AbstractCrudController
     };
 
     return $this->redirect(
-      $this->generateUrl('admin_scenario_detail', ['entityId' => $scenario->getId()]).($run === null ? '#scenario-runs' : '#run-'.$run->getId()),
+      $this->generateUrl('admin_scenario_detail', ['entityId' => $scenario->getUuid()]).($run === null ? '#scenario-runs' : '#run-'.$run->getUuid()),
       Response::HTTP_SEE_OTHER,
     );
   }

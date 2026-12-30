@@ -74,7 +74,7 @@ final class ComparisonRulesCest
     );
     $client = $this->login();
 
-    $page = $client->request('GET', self::BASE_URL.'/admin/comparison/'.$comparison->getId());
+    $page = $client->request('GET', self::BASE_URL.'/admin/comparison/'.$comparison->getUuid());
     Assert::assertSame(['generatedAt', 'items[0].price'], $page->filter('.cs-changed-path-list code')->each(static fn ($code): string => $code->text()));
     Assert::assertSame('items[*].price', $page->filter('[data-cs-ignore-exact="items[0].price"]')->attr('data-cs-ignore-path'));
 
@@ -103,7 +103,7 @@ final class ComparisonRulesCest
   public function rulesAreWrittenInTheSourceForm(FunctionalTester $I): void
   {
     $client = $this->login();
-    $edit = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit');
+    $edit = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid().'/edit');
     $form = $edit->selectButton('Sauvegarder les modifications')->form();
 
     $page = $client->submit($form, ['Source[comparisonRulesText]' => "ignore meta.generatedAt\nfrobnicate items"]);

@@ -41,7 +41,7 @@
     {% for entry in chat.history %}
       {% set mine = entry.user_id is not null and entry.user_id == app.user.id %}
       {% set refused = entry.in_scope is defined and not entry.in_scope %}
-      <li class="cs-ai-chat-turn{{ refused ? ' is-out-of-scope' }}" id="question-{{ entry.id }}" data-ai-question="{{ entry.id }}">
+      <li class="cs-ai-chat-turn{{ refused ? ' is-out-of-scope' }}" id="question-{{ entry.uuid }}" data-ai-question="{{ entry.uuid }}">
         <div class="cs-ai-chat-msg cs-ai-chat-msg-user{{ mine ? ' is-mine' }}">
           <div class="cs-ai-chat-bubble cs-ai-chat-question">{{ entry.question }}</div>
           <div class="cs-ai-chat-meta">
@@ -71,7 +71,7 @@
                     <i class="fa fa-eye" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.view_rendered'|trans }}</span>
                   </button>
                   {% if mine %}
-                    <button type="button" class="btn btn-link btn-sm text-danger" data-bs-toggle="modal" data-bs-target="#ai-question-delete-{{ entry.id }}" title="{{ 'ai.history_delete'|trans }}">
+                    <button type="button" class="btn btn-link btn-sm text-danger" data-bs-toggle="modal" data-bs-target="#ai-question-delete-{{ entry.uuid }}" title="{{ 'ai.history_delete'|trans }}">
                       <i class="fa fa-trash" aria-hidden="true"></i><span class="visually-hidden">{{ 'ai.history_delete'|trans }}</span>
                     </button>
                   {% endif %}
@@ -81,12 +81,12 @@
           </div>
         </div>
         {% if mine %}
-          <div class="modal fade" id="ai-question-delete-{{ entry.id }}" tabindex="-1" aria-labelledby="ai-question-delete-{{ entry.id }}-title" aria-hidden="true">
+          <div class="modal fade" id="ai-question-delete-{{ entry.uuid }}" tabindex="-1" aria-labelledby="ai-question-delete-{{ entry.uuid }}-title" aria-hidden="true">
             <div class="modal-dialog">
-              <form class="modal-content" method="post" action="{{ path(chat.delete_route, {id: chat.subject_id, question: entry.id}) }}">
+              <form class="modal-content" method="post" action="{{ path(chat.delete_route, {id: chat.subject_id, question: entry.uuid}) }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('ai_question_delete_' ~ entry.id) }}">
                 <div class="modal-header">
-                  <h2 class="modal-title fs-5" id="ai-question-delete-{{ entry.id }}-title">{{ 'ai_question.delete_title'|trans }}</h2>
+                  <h2 class="modal-title fs-5" id="ai-question-delete-{{ entry.uuid }}-title">{{ 'ai_question.delete_title'|trans }}</h2>
                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
                 </div>
                 <div class="modal-body">
@@ -119,7 +119,7 @@
         <label class="visually-hidden" for="ai-connector">{{ 'ai_question.connector'|trans }}</label>
         <select class="form-select form-select-sm" id="ai-connector" name="connector" required title="{{ 'ai_question.connector'|trans }}">
           {% for id, item in chat.choices %}
-            <option value="{{ id }}" {{ (chat.selected ? chat.selected == id : item.preferred) ? 'selected' }}>{{ item.name }} · {{ item.model }}</option>
+            <option value="{{ item.uuid }}" {{ (chat.selected ? chat.selected == id : item.preferred) ? 'selected' }}>{{ item.name }} · {{ item.model }}</option>
           {% endfor %}
         </select>
         <span class="cs-ai-chat-hint">{{ 'ai_question.hint'|trans }}</span>

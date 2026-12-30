@@ -64,6 +64,7 @@ class CaptureSchedule
   public const MAX_RUNS_PER_HOUR = 4;
   public const MIN_INTERVAL_SECONDS = 3600 / self::MAX_RUNS_PER_HOUR;
 
+  use HasUuid;
   use ReadsVisibleOnly;
 
   #[ORM\Id]
@@ -215,6 +216,7 @@ class CaptureSchedule
 
   public function __construct()
   {
+    $this->initializeUuid();
     $this->createdAt = new \DateTimeImmutable();
     $this->updatedAt = new \DateTimeImmutable();
   }

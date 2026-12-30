@@ -19,6 +19,7 @@ class SourceGroup implements Restrictable
 {
     use HasComparisonRules;
     use HasEditing;
+    use HasUuid;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -170,6 +171,7 @@ class SourceGroup implements Restrictable
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->initializeEditing();
         $this->teams = new ArrayCollection();
         $this->sources = new ArrayCollection();

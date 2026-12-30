@@ -22,8 +22,7 @@ final class WorkspaceController extends AbstractController
   public function choose(Request $request, #[CurrentUser] User $user, Workspace $workspace): Response
   {
     // Empty for all of them.
-    $id = static fn (string $name): ?int => (int) $request->request->getString($name) ?: null;
-    $workspace->choose($user, $id('organization'), $id('environment'));
+    $workspace->choose($user, $request->request->getString('organization'), $request->request->getString('environment'));
 
     // Back to a page of the admin only.
     $return = $request->request->getString('return');

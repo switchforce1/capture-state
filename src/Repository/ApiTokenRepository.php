@@ -72,7 +72,7 @@ final class ApiTokenRepository
   /**
    * Newest first.
    *
-   * @return list<array{id: int, name: string, token_hint: string, created_at: string, expires_at: string, last_used_at: string|null, expired: bool}>
+   * @return list<array{id: int, uuid: string, name: string, token_hint: string, created_at: string, expires_at: string, last_used_at: string|null, expired: bool}>
    */
   public function list(int $userId): array
   {
@@ -82,7 +82,7 @@ final class ApiTokenRepository
 
       return $row;
     }, $this->db->fetchAllAssociative(
-      'SELECT id, name, token_hint, created_at, expires_at, last_used_at, expires_at <= CURRENT_TIMESTAMP AS expired
+      'SELECT id, uuid, name, token_hint, created_at, expires_at, last_used_at, expires_at <= CURRENT_TIMESTAMP AS expired
        FROM api_token WHERE user_id = ? ORDER BY created_at DESC, id DESC',
       [$userId],
     ));

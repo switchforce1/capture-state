@@ -17,6 +17,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class SnapshotRepository extends ServiceEntityRepository
 {
+    use FindsByUuid;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Snapshot::class);
@@ -85,12 +87,12 @@ class SnapshotRepository extends ServiceEntityRepository
     /**
      * Captures of a source to choose a reference from, newest first, without their (large) contents.
      *
-     * @return list<array{id: int, createdAt: \DateTimeInterface, groupName: ?string}>
+     * @return list<array{id: int, uuid: string, createdAt: \DateTimeInterface, groupName: ?string}>
      */
     public function listReferences(Source $source, int $limit, ?int $id = null): array
     {
         $query = $this->createQueryBuilder('snapshot')
-            ->select('snapshot.id', 'snapshot.createdAt', 'groupSnapshot.name AS groupName')
+            ->select('snapshot.id', 'snapshot.uuid', 'snapshot.createdAt', 'groupSnapshot.name AS groupName')
             ->leftJoin('snapshot.sourceGroupSnapshot', 'groupSnapshot')
             ->andWhere('snapshot.source = :source')
             ->setParameter('source', $source)

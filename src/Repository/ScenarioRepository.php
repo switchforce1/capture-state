@@ -11,6 +11,8 @@ use Doctrine\Persistence\ManagerRegistry;
 /** @extends ServiceEntityRepository<Scenario> */
 class ScenarioRepository extends ServiceEntityRepository
 {
+  use FindsByUuid;
+
   public function __construct(ManagerRegistry $registry)
   {
     parent::__construct($registry, Scenario::class);

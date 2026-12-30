@@ -11,6 +11,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Team
 {
+  use HasUuid;
+
   #[ORM\Id]
   #[ORM\GeneratedValue]
   #[ORM\Column]
@@ -30,6 +32,7 @@ class Team
     #[ORM\JoinColumn(nullable: false)]
     private Organization $organization,
   ) {
+    $this->initializeUuid();
     $this->members = new ArrayCollection();
   }
 

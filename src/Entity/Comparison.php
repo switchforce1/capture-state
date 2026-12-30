@@ -11,6 +11,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Entity(repositoryClass: ComparisonRepository::class)]
 class Comparison
 {
+    use HasUuid;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -60,6 +62,7 @@ class Comparison
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
     }

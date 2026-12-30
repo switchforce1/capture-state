@@ -67,7 +67,7 @@ final class AiUsageRepository
   /**
    * The user's calls of one month by feature and by schedule.
    *
-   * @return array{features: list<array{feature: string, calls: int, tokens: int}>, schedules: list<array{schedule_id: int, name: ?string, calls: int, tokens: int}>}
+   * @return array{features: list<array{feature: string, calls: int, tokens: int}>, schedules: list<array{schedule_uuid: ?string, name: ?string, calls: int, tokens: int}>}
    */
   public function details(int $userId, string $month): array
   {
@@ -77,15 +77,15 @@ final class AiUsageRepository
       [$userId, $month],
     );
     $schedules = $this->db->fetchAllAssociative(
-      "SELECT u.schedule_id, s.name, COUNT(*) AS calls, SUM(u.input_tokens + u.output_tokens) AS tokens
+      "SELECT u.schedule_id, s.uuid AS schedule_uuid, s.name, COUNT(*) AS calls, SUM(u.input_tokens + u.output_tokens) AS tokens
        FROM ai_usage u LEFT JOIN capture_schedule s ON s.id = u.schedule_id
-       WHERE $where AND u.schedule_id IS NOT NULL GROUP BY u.schedule_id, s.name ORDER BY 4 DESC, 2",
+       WHERE $where AND u.schedule_id IS NOT NULL GROUP BY u.schedule_id, s.uuid, s.name ORDER BY 4 DESC, 2",
       [$userId, $month],
     );
 
     return [
       'features' => array_map(static fn (array $row): array => ['feature' => (string) $row['feature'], 'calls' => (int) $row['calls'], 'tokens' => (int) $row['tokens']], $features),
-      'schedules' => array_map(static fn (array $row): array => ['schedule_id' => (int) $row['schedule_id'], 'name' => $row['name'], 'calls' => (int) $row['calls'], 'tokens' => (int) $row['tokens']], $schedules),
+      'schedules' => array_map(static fn (array $row): array => ['schedule_uuid' => $row['schedule_uuid'], 'name' => $row['name'], 'calls' => (int) $row['calls'], 'tokens' => (int) $row['tokens']], $schedules),
     ];
   }
 }

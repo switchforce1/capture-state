@@ -16,6 +16,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class OrganizationRepository extends ServiceEntityRepository
 {
+  use FindsByUuid;
+
   public function __construct(ManagerRegistry $registry)
   {
     parent::__construct($registry, Organization::class);

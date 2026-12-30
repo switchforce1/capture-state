@@ -129,7 +129,7 @@ final class DigestSender
         foreach (array_slice(array_filter(array_map('trim', explode("\n", (string) $run['message']))), 0, self::MESSAGE_LINES) as $line) {
           $lines[] = '  '.mb_substr($line, 0, 300);
         }
-        $lines[] = '  '.$this->messages->url('admin_capture_schedule_detail', ['entityId' => $run['schedule_id']]).'#run-'.$run['id'];
+        $lines[] = '  '.$this->messages->url('admin_capture_schedule_detail', ['entityId' => $run['schedule_uuid']]).'#run-'.$run['uuid'];
       }
       if (count($problems) > self::MAX_LISTED) {
         $lines[] = $t('channel.summary.more', ['count' => count($problems) - self::MAX_LISTED]);

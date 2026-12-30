@@ -23,11 +23,11 @@
       <form method="post" action="{{ path('admin_workspace_choose') }}" class="dropdown-menu dropdown-menu-end cs-workspace-menu">
         <input type="hidden" name="_token" value="{{ token }}">
         <input type="hidden" name="return" value="{{ selector.return }}">
-        <input type="hidden" name="{{ selector.other }}" value="{{ selector.kept ? selector.kept.id }}">
+        <input type="hidden" name="{{ selector.other }}" value="{{ selector.kept ? selector.kept.uuid }}">
         <p class="cs-workspace-help">{{ ('workspace.' ~ selector.name ~ '_help')|trans }}</p>
         {% for item in [null]|merge(selector.items) %}
           {% set active = item is same as(selector.current) %}
-          <button type="submit" name="{{ selector.name }}" value="{{ item ? item.id }}" class="dropdown-item{{ active ? ' is-current' }}"{% if active %} aria-current="true"{% endif %}>
+          <button type="submit" name="{{ selector.name }}" value="{{ item ? item.uuid }}" class="dropdown-item{{ active ? ' is-current' }}"{% if active %} aria-current="true"{% endif %}>
             <i class="fa fa-check" aria-hidden="true"></i>
             <span>{{ item ? item.name : all }}
               {%- if item and selector.name == 'environment' and not workspace.organization %}<small>{{ item.organization ? item.organization.name : 'workspace.personal'|trans }}</small>{% endif -%}

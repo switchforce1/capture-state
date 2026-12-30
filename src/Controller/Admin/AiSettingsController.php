@@ -6,6 +6,8 @@ use App\Ai\AiProvider;
 use App\Ai\ConnectorTester;
 use App\Ai\ConnectorVault;
 use App\Entity\User;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Repository\AiConnectorRepository;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
@@ -54,10 +56,12 @@ final class AiSettingsController extends AbstractController
 
   #[AdminRoute('/save', name: 'save', options: ['methods' => ['POST']])]
   #[IsCsrfTokenValid('ai_settings')]
-  public function save(Request $request, #[CurrentUser] User $user, ConnectorVault $vault, AiConnectorRepository $repository): Response
+  public function save(Request $request, #[CurrentUser] User $user, ConnectorVault $vault, AiConnectorRepository $repository, Uuids $uuids): Response
   {
     $provider = AiProvider::tryFrom($request->request->getString('provider')) ?? throw $this->createNotFoundException();
-    $id = $request->request->getInt('connector');
+    // Empty for a new one; unknown, it is refused like someone else's.
+    $uuid = $request->request->getString('connector');
+    $id = $uuid === '' ? 0 : $uuids->id('ai_connector', $uuid) ?? throw $this->createNotFoundException();
     $model = trim($request->request->getString('model'));
     $secret = trim($request->request->getString('secret'));
     $request->request->remove('secret');
@@ -84,15 +88,15 @@ final class AiSettingsController extends AbstractController
     } catch (\RuntimeException) {
       $this->flash('warning', 'flash.connector_save_failed');
     }
-    return $this->redirectToRoute('admin_ai_settings_index', ['connector' => $id ?: 'new'], status: 303);
+    return $this->redirectToRoute('admin_ai_settings_index', ['connector' => $uuid ?: 'new'], status: 303);
   }
 
   /** Tests the saved key. The outcome stays on the page, not in a message that fades. */
-  #[AdminRoute('/{id}/test', name: 'test', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+  #[AdminRoute('/{id}/test', name: 'test', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
   #[IsCsrfTokenValid('ai_settings')]
   public function test(
     Request $request,
-    int $id,
+    #[MapUuid('ai_connector')] int $id,
     #[CurrentUser] User $user,
     ConnectorTester $tester,
     #[Autowire(service: 'limiter.ai_connector_test')] RateLimiterFactoryInterface $limiter,
@@ -107,9 +111,9 @@ final class AiSettingsController extends AbstractController
         $tested = ['passed' => false, 'message' => $this->errorMessage($error)];
       }
     }
-    $request->getSession()->set(self::TESTED, $tested + ['id' => $id]);
+    $request->getSession()->set(self::TESTED, $tested + ['id' => $request->attributes->get('id')]);
     $search = trim($request->query->getString('q'));
 
-    return $this->redirectToRoute('admin_ai_settings_index', ($search === '' ? [] : ['q' => $search]) + ['_fragment' => 'connector-'.$id], Response::HTTP_SEE_OTHER);
+    return $this->redirectToRoute('admin_ai_settings_index', ($search === '' ? [] : ['q' => $search]) + ['_fragment' => 'connector-'.$request->attributes->get('id')], Response::HTTP_SEE_OTHER);
   }
 }

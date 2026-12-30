@@ -93,8 +93,8 @@ final class TagsCest
 
   public function itsCreatorDecidesWhoUsesAndChangesIt(FunctionalTester $I): void
   {
-    $whole = 'organization:'.$this->organization->getId();
-    $team = 'team:'.$this->team->getId();
+    $whole = 'organization:'.$this->organization->getUuid();
+    $team = 'team:'.$this->team->getUuid();
     $inOrganization = ['owner', 'manager', 'member', 'colleague', 'viewer'];
     // Creator, visibility => who uses it, who changes it, who deletes it.
     foreach ([
@@ -134,13 +134,13 @@ final class TagsCest
     $form = $member->request('GET', self::BASE_URL.'/admin/tag/new')->filter('form[name="Tag"]')->form();
     $options = array_values(array_filter($form['Tag[sharing]']->availableOptionValues()));
     sort($options);
-    Assert::assertSame(['organization:'.$this->organization->getId(), 'team:'.$this->team->getId()], $options);
+    Assert::assertSame(['organization:'.$this->organization->getUuid(), 'team:'.$this->team->getUuid()], $options);
     $member->submit($form, ['Tag[label]' => "$this->marker-none"]);
     Assert::assertSame(422, $member->getResponse()->getStatusCode(), 'It must be chosen.');
-    $member->submit($form, ['Tag[label]' => "$this->marker-shared", 'Tag[sharing]' => 'organization:'.$this->organization->getId()]);
+    $member->submit($form, ['Tag[label]' => "$this->marker-shared", 'Tag[sharing]' => 'organization:'.$this->organization->getUuid()]);
     Assert::assertSame(200, $member->getResponse()->getStatusCode());
-    $id = (int) $this->connection->fetchOne('SELECT id FROM tag WHERE label = ? AND origin = ? AND organization_id = ?', ["$this->marker-shared", Tag::BY_MEMBER, $this->organization->getId()]);
-    Assert::assertGreaterThan(0, $id);
+    $id = $this->connection->fetchOne('SELECT uuid FROM tag WHERE label = ? AND origin = ? AND organization_id = ?', ["$this->marker-shared", Tag::BY_MEMBER, $this->organization->getId()]);
+    Assert::assertNotFalse($id);
 
     // A colleague changes it, not whom it is for, and does not delete it.
     $colleague = $this->login($this->users['colleague']);
@@ -153,7 +153,7 @@ final class TagsCest
     Assert::assertNotNull($page->filter('select[name="Tag[sharing]"]')->attr('disabled'));
     $token = $page->filter('input[name="Tag[_token]"]')->attr('value');
     $colleague->request('POST', self::BASE_URL.'/admin/tag/'.$id.'/edit', ['Tag' => ['_token' => $token, 'label' => "$this->marker-renamed", 'sharing' => 'private'], 'ea' => ['newForm' => ['btn' => 'saveAndReturn']]]);
-    Assert::assertSame(["$this->marker-renamed", $this->organization->getId()], array_values($this->connection->fetchAssociative('SELECT label, organization_id FROM tag WHERE id = ?', [$id])));
+    Assert::assertSame(["$this->marker-renamed", $this->organization->getId()], array_values($this->connection->fetchAssociative('SELECT label, organization_id FROM tag WHERE uuid = ?', [$id])));
 
     $viewer = $this->login($this->users['viewer']);
     $viewer->request('GET', self::BASE_URL.'/admin/tag/'.$id.'/edit');
@@ -166,13 +166,13 @@ final class TagsCest
     Assert::assertStringContainsString('Tous les utilisateurs', $list->text());
     Assert::assertStringContainsString('Administrateur de l’application', $list->text());
     Assert::assertStringNotContainsString($this->users['administrator']->getUserIdentifier(), $list->html());
-    $colleague->request('GET', self::BASE_URL.'/admin/tag/'.$everyone->getId().'/edit');
+    $colleague->request('GET', self::BASE_URL.'/admin/tag/'.$everyone->getUuid().'/edit');
     Assert::assertSame(403, $colleague->getResponse()->getStatusCode());
     $source = $colleague->request('GET', self::BASE_URL.'/admin/source/new')->filter('form[name="Source"]')->form();
     $offered = $source['Source[tags]']->availableOptionValues();
-    Assert::assertContains((string) $everyone->getId(), $offered);
-    Assert::assertContains((string) $id, $offered);
-    Assert::assertNotContains((string) $private->getId(), $offered);
+    Assert::assertContains((string) $everyone->getUuid(), $offered);
+    Assert::assertContains($id, $offered);
+    Assert::assertNotContains((string) $private->getUuid(), $offered);
   }
 
   private function tag(string $creator, string $sharing): Tag

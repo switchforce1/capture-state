@@ -29,6 +29,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 class Scenario implements Restrictable
 {
   use HasPermissions;
+  use HasUuid;
 
   /** The first failed step stops the scenario; the next ones are skipped. */
   public const ON_FAILURE_STOP = 'stop';
@@ -78,6 +79,7 @@ class Scenario implements Restrictable
 
   public function __construct()
   {
+    $this->initializeUuid();
     $this->initializePermissions();
     $this->steps = new ArrayCollection();
     $this->createdAt = new \DateTimeImmutable();

@@ -16,20 +16,26 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Environment\EnvironmentResolver;
+use App\Identifier\Uuids;
 use App\Permission\Permissions;
 
 /**
  * Turns entities into the arrays the API and the MCP server return. A source is
  * described without the secrets of its request: neither header values, cookies,
- * query, body nor client options are ever exposed.
+ * query, body nor client options are ever exposed. Everything is named by its UUID ("id").
  */
 final class ApiNormalizer
 {
+  /** @param Uuids|null $uuids of the connectors and channels, which a schedule keeps by id */
+  public function __construct(private readonly ?Uuids $uuids = null)
+  {
+  }
+
   /** @return array<string, mixed> */
   public function collection(SourceGroup $group, bool $withSources = false): array
   {
     $data = [
-      'id' => $group->getId(),
+      'id' => $group->getUuid(),
       'name' => $group->getName(),
       'description' => $group->getDescription(),
       'owner' => $group->getOwner()?->getUserIdentifier(),
@@ -39,7 +45,7 @@ final class ApiNormalizer
       // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
       'permissions' => ['visibility' => Permissions::visibility($group), 'editing' => Permissions::editing($group)],
       'source_count' => $group->getSources()->count(),
-      'default_environment' => $group->getDefaultEnvironment() === null ? null : ['id' => $group->getDefaultEnvironment()->getId(), 'name' => $group->getDefaultEnvironment()->getName()],
+      'default_environment' => $group->getDefaultEnvironment() === null ? null : ['id' => $group->getDefaultEnvironment()->getUuid(), 'name' => $group->getDefaultEnvironment()->getName()],
       'retention_days' => $group->getRetentionDays(),
       'comparison_rules' => $group->getComparisonRulesText(),
       'created_at' => self::date($group->getCreatedAt()),
@@ -47,9 +53,9 @@ final class ApiNormalizer
     ];
     if ($withSources) {
       $data['folders'] = array_map(static fn (SourceFolder $folder): array => [
-        'id' => $folder->getId(),
+        'id' => $folder->getUuid(),
         'name' => $folder->getName(),
-        'parent_id' => $folder->getParent()?->getId(),
+        'parent_id' => $folder->getParent()?->getUuid(),
         'path' => (string) $folder,
       ], $group->getFolders()->toArray());
       $data['sources'] = array_map($this->source(...), $group->getSources()->toArray());
@@ -62,7 +68,7 @@ final class ApiNormalizer
   public function environment(Environment $environment): array
   {
     return [
-      'id' => $environment->getId(),
+      'id' => $environment->getUuid(),
       'name' => $environment->getName(),
       'owner' => $environment->getOwner()?->getUserIdentifier(),
       'organization' => $environment->getOrganization()?->getName(),
@@ -77,7 +83,7 @@ final class ApiNormalizer
   public function source(Source $source): array
   {
     return [
-      'id' => $source->getId(),
+      'id' => $source->getUuid(),
       'label' => $source->getLabel(),
       'type' => $source->getTypeCode(),
       'method' => $source->getMethod(),
@@ -85,7 +91,7 @@ final class ApiNormalizer
       'collection' => self::reference($source->getSourceGroup()),
       // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
       'permissions' => ['visibility' => Permissions::visibility($source), 'editing' => Permissions::editing($source)],
-      'folder' => $source->getFolder() === null ? null : ['id' => $source->getFolder()->getId(), 'path' => (string) $source->getFolder()],
+      'folder' => $source->getFolder() === null ? null : ['id' => $source->getFolder()->getUuid(), 'path' => (string) $source->getFolder()],
       'tags' => array_values(array_map(static fn ($tag): string => (string) $tag->getLabel(), $source->getTags()->toArray())),
       // Names only: the values often hold credentials.
       'header_names' => self::headerNames($source),
@@ -112,13 +118,14 @@ final class ApiNormalizer
   {
     $source = $snapshot->getSource();
     $data = [
-      'id' => $snapshot->getId(),
-      'uuid' => (string) $snapshot->getUuid(),
+      'id' => $snapshot->getUuid(),
+      // Kept for those who read it before every id became a UUID.
+      'uuid' => $snapshot->getUuid(),
       'created_at' => self::date($snapshot->getCreatedAt()),
-      'source' => $source === null ? null : ['id' => $source->getId(), 'label' => $source->getLabel(), 'type' => $source->getTypeCode()],
+      'source' => $source === null ? null : ['id' => $source->getUuid(), 'label' => $source->getLabel(), 'type' => $source->getTypeCode()],
       // Its own setting or what it inherits; "inherit" for editing: whoever sees it, as their role lets them.
       'permissions' => ['visibility' => Permissions::visibility($snapshot), 'editing' => Permissions::editing($snapshot)],
-      'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getId(),
+      'collection_capture_id' => $snapshot->getSourceGroupSnapshot()?->getUuid(),
       'environment' => $snapshot->getEnvironmentName(),
       'status_code' => $snapshot->getStatusCode(),
       // Null for captures taken before they were recorded.
@@ -136,7 +143,7 @@ final class ApiNormalizer
       $part = $maxLength === null ? mb_substr($content, $offset) : mb_substr($content, $offset, max(0, $maxLength));
       $data += [
         'response_headers' => json_decode(EnvironmentResolver::mask(json_encode($snapshot->getResponseHeaders(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->getEnvironment()), true),
-        'check_results' => $snapshot->getCheckResults(),
+        'check_results' => $this->checkResults($snapshot->getCheckResults()),
         'content_length' => $length,
         'content_offset' => $offset,
         'content' => $part,
@@ -151,7 +158,7 @@ final class ApiNormalizer
   public function collectionCapture(SourceGroupSnapshot $groupSnapshot, bool $withCaptures = false): array
   {
     $data = [
-      'id' => $groupSnapshot->getId(),
+      'id' => $groupSnapshot->getUuid(),
       'name' => $groupSnapshot->getName(),
       'code' => $groupSnapshot->getCode(),
       'collection' => self::reference($groupSnapshot->getSourceGroup()),
@@ -174,12 +181,12 @@ final class ApiNormalizer
   {
     $differences = ComparisonBuilder::masked($comparison, (string) $comparison->getMainData());
     $data = [
-      'id' => $comparison->getId(),
+      'id' => $comparison->getUuid(),
       'reason' => $comparison->getReason(),
       'created_at' => self::date($comparison->getCreatedAt()),
-      'source' => $comparison->getSource() === null ? null : ['id' => $comparison->getSource()->getId(), 'label' => $comparison->getSource()->getLabel()],
-      'capture1_id' => $comparison->getSnapshot1()?->getId(),
-      'capture2_id' => $comparison->getSnapshot2()?->getId(),
+      'source' => $comparison->getSource() === null ? null : ['id' => $comparison->getSource()->getUuid(), 'label' => $comparison->getSource()->getLabel()],
+      'capture1_id' => $comparison->getSnapshot1()?->getUuid(),
+      'capture2_id' => $comparison->getSnapshot2()?->getUuid(),
       // Significant differences only: those left once the comparison rules are applied.
       'changed' => $comparison->isChanged(),
       'ignored_differences' => $comparison->getIgnoredDifferences(),
@@ -211,7 +218,7 @@ final class ApiNormalizer
   public function collectionComparison(SourceGroupComparison $comparison): array
   {
     return [
-      'id' => $comparison->getId(),
+      'id' => $comparison->getUuid(),
       'reason' => $comparison->getReason(),
       'code' => $comparison->getCode(),
       'collection_capture1' => self::reference($comparison->getSourceGroupSnapshot1()),
@@ -227,30 +234,30 @@ final class ApiNormalizer
   public function schedule(CaptureSchedule $schedule, ?array $runs = null): array
   {
     $data = [
-      'id' => $schedule->getId(),
+      'id' => $schedule->getUuid(),
       'name' => $schedule->getName(),
       'enabled' => $schedule->isEnabled(),
       'target_type' => $schedule->getTargetType(),
       'collection' => self::reference($schedule->getSourceGroup()),
-      'source' => $schedule->getSource() === null ? null : ['id' => $schedule->getSource()->getId(), 'label' => $schedule->getSource()->getLabel()],
-      'journey' => $schedule->getWebJourney() === null ? null : ['id' => $schedule->getWebJourney()->getId(), 'name' => $schedule->getWebJourney()->getName()],
-      'scenario' => $schedule->getScenario() === null ? null : ['id' => $schedule->getScenario()->getId(), 'name' => $schedule->getScenario()->getName()],
+      'source' => $schedule->getSource() === null ? null : ['id' => $schedule->getSource()->getUuid(), 'label' => $schedule->getSource()->getLabel()],
+      'journey' => $schedule->getWebJourney() === null ? null : ['id' => $schedule->getWebJourney()->getUuid(), 'name' => $schedule->getWebJourney()->getName()],
+      'scenario' => $schedule->getScenario() === null ? null : ['id' => $schedule->getScenario()->getUuid(), 'name' => $schedule->getScenario()->getName()],
       'owner' => $schedule->getOwner()?->getUserIdentifier(),
       'cron_expression' => $schedule->getCronExpression(),
       'timezone' => $schedule->getTimezone(),
       'comparison_mode' => $schedule->getComparisonMode(),
-      'compared_source' => $schedule->getComparedSource() === null ? null : ['id' => $schedule->getComparedSource()->getId(), 'label' => $schedule->getComparedSource()->getLabel()],
-      'reference_id' => $schedule->getReferenceSnapshot()?->getId() ?? $schedule->getReferenceGroupSnapshot()?->getId(),
-      'environment' => $schedule->getEnvironment() === null ? null : ['id' => $schedule->getEnvironment()->getId(), 'name' => $schedule->getEnvironment()->getName()],
-      'compared_environment' => $schedule->getComparedEnvironment() === null ? null : ['id' => $schedule->getComparedEnvironment()->getId(), 'name' => $schedule->getComparedEnvironment()->getName()],
+      'compared_source' => $schedule->getComparedSource() === null ? null : ['id' => $schedule->getComparedSource()->getUuid(), 'label' => $schedule->getComparedSource()->getLabel()],
+      'reference_id' => $schedule->getReferenceSnapshot()?->getUuid() ?? $schedule->getReferenceGroupSnapshot()?->getUuid(),
+      'environment' => $schedule->getEnvironment() === null ? null : ['id' => $schedule->getEnvironment()->getUuid(), 'name' => $schedule->getEnvironment()->getName()],
+      'compared_environment' => $schedule->getComparedEnvironment() === null ? null : ['id' => $schedule->getComparedEnvironment()->getUuid(), 'name' => $schedule->getComparedEnvironment()->getName()],
       'ai_analysis' => $schedule->isAiAnalysis(),
       'ai_mode' => $schedule->getAiMode(),
-      'ai_connector_id' => $schedule->getAiConnectorId(),
+      'ai_connector_id' => $this->uuids?->uuid('ai_connector', $schedule->getAiConnectorId()),
       'ai_token_limit' => $schedule->getAiTokenLimit(),
       'check_count' => count($schedule->getChecks()),
-      'checks' => $schedule->getChecks(),
+      'checks' => $this->rules($schedule->getChecks()),
       'notify' => $schedule->getNotify(),
-      'channel_ids' => $schedule->getChannelIds(),
+      'channel_ids' => array_values($this->uuids?->uuids('notification_channel', $schedule->getChannelIds()) ?? []),
       'next_run_at' => self::date($schedule->getNextRunAt()),
       'last_run_at' => self::date($schedule->getLastRunAt()),
       'last_status' => $schedule->getLastStatus(),
@@ -267,19 +274,19 @@ final class ApiNormalizer
   public function run(CaptureScheduleRun $run): array
   {
     return [
-      'id' => $run->getId(),
+      'id' => $run->getUuid(),
       'manual' => $run->isManual(),
       'status' => $run->getStatus(),
       'queued_at' => self::date($run->getQueuedAt()),
       'started_at' => self::date($run->getStartedAt()),
       'finished_at' => self::date($run->getFinishedAt()),
       'message' => $run->getMessage(),
-      'capture_id' => $run->getSnapshot()?->getId(),
-      'collection_capture_id' => $run->getGroupSnapshot()?->getId(),
-      'comparison_id' => $run->getComparison()?->getId(),
-      'collection_comparison_id' => $run->getGroupComparison()?->getId(),
-      'journey_run' => $run->getJourneyRun() === null ? null : ['id' => $run->getJourneyRun()->getId(), 'status' => $run->getJourneyRun()->getStatus(), 'steps' => count($run->getJourneyRun()->getSteps())],
-      'scenario_run' => $run->getScenarioRun() === null ? null : ['id' => $run->getScenarioRun()->getId(), 'status' => $run->getScenarioRun()->getStatus()] + $run->getScenarioRun()->getTally(),
+      'capture_id' => $run->getSnapshot()?->getUuid(),
+      'collection_capture_id' => $run->getGroupSnapshot()?->getUuid(),
+      'comparison_id' => $run->getComparison()?->getUuid(),
+      'collection_comparison_id' => $run->getGroupComparison()?->getUuid(),
+      'journey_run' => $run->getJourneyRun() === null ? null : ['id' => $run->getJourneyRun()->getUuid(), 'status' => $run->getJourneyRun()->getStatus(), 'steps' => count($run->getJourneyRun()->getSteps())],
+      'scenario_run' => $run->getScenarioRun() === null ? null : ['id' => $run->getScenarioRun()->getUuid(), 'status' => $run->getScenarioRun()->getStatus()] + $run->getScenarioRun()->getTally(),
       'failed_checks' => $run->getFailedChecks(),
       'ai_analyses' => $run->getAiAnalyses(),
       'changed_comparisons' => $run->getChangedComparisons(),
@@ -298,7 +305,7 @@ final class ApiNormalizer
     $failed = array_values(array_filter($run->getCheckResults(), static fn (array $result): bool => !$result['passed']));
 
     return [
-      'schedule' => ['id' => $run->getSchedule()->getId(), 'name' => $run->getSchedule()->getName()],
+      'schedule' => ['id' => $run->getSchedule()->getUuid(), 'name' => $run->getSchedule()->getName()],
       ...$this->run($run),
       'done' => $run->getOutcome() !== 'pending',
       'url' => $url,
@@ -325,7 +332,7 @@ final class ApiNormalizer
   public function notification(array $row): array
   {
     return [
-      'id' => (int) $row['id'],
+      'id' => $row['uuid'],
       'type' => $row['type'],
       'subject' => $row['subject'],
       'status' => $row['status'],
@@ -333,19 +340,19 @@ final class ApiNormalizer
       'read' => $row['read_at'] !== null,
       'created_at' => self::date($row['created_at']),
       'read_at' => self::date($row['read_at']),
-      'schedule_id' => self::id($row['schedule_id']),
-      'run_id' => self::id($row['run_id']),
-      'capture_id' => self::id($row['snapshot_id'] ?? null),
-      'collection_capture_id' => self::id($row['group_snapshot_id'] ?? null),
-      'comparison_id' => self::id($row['comparison_id'] ?? null),
-      'collection_comparison_id' => self::id($row['group_comparison_id'] ?? null),
+      'schedule_id' => $row['schedule_uuid'],
+      'run_id' => $row['run_uuid'],
+      'capture_id' => $row['snapshot_uuid'] ?? null,
+      'collection_capture_id' => $row['group_snapshot_uuid'] ?? null,
+      'comparison_id' => $row['comparison_uuid'] ?? null,
+      'collection_comparison_id' => $row['group_comparison_uuid'] ?? null,
     ];
   }
 
-  /** @return array{id: int|null, name: string|null}|null */
+  /** @return array{id: string, name: string|null}|null */
   private static function reference(SourceGroup|SourceGroupSnapshot|null $entity): ?array
   {
-    return $entity === null ? null : ['id' => $entity->getId(), 'name' => $entity->getName()];
+    return $entity === null ? null : ['id' => $entity->getUuid(), 'name' => $entity->getName()];
   }
 
   /** @return list<string> */
@@ -358,9 +365,31 @@ final class ApiNormalizer
     }
   }
 
-  private static function id(mixed $value): ?int
+  /**
+   * The rules of a schedule, whose connector is kept by id.
+   *
+   * @param list<array<string, mixed>> $rules
+   *
+   * @return list<array<string, mixed>>
+   */
+  private function rules(array $rules): array
   {
-    return $value === null ? null : (int) $value;
+    $uuids = $this->uuids?->uuids('ai_connector', array_column($rules, 'connector')) ?? [];
+
+    return array_map(static fn (array $rule): array => isset($rule['connector']) ? ['connector' => $uuids[$rule['connector']] ?? null] + $rule : $rule, $rules);
+  }
+
+  /**
+   * @param list<array<string, mixed>>|null $results
+   *
+   * @return list<array<string, mixed>>|null
+   */
+  private function checkResults(?array $results): ?array
+  {
+    return $results === null ? null : array_map(
+      fn (array $result): array => isset($result['rule']['connector']) ? ['rule' => $this->rules([$result['rule']])[0]] + $result : $result,
+      $results,
+    );
   }
 
   private static function date(\DateTimeInterface|string|null $date): ?string

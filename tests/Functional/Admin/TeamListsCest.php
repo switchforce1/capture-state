@@ -64,7 +64,7 @@ final class TeamListsCest
     $roles->setRole($team, $users['m03'], OrganizationRoles::VIEWER);
     $roles->setRole($team, $users['m07'], OrganizationRoles::ADMIN);
 
-    $path = '/admin/organizations/teams/'.$team->getId();
+    $path = '/admin/organizations/teams/'.$team->getUuid();
     $emails = static fn (Crawler $page): array => $page->filter('[data-cs-list="members"] tbody tr td:first-child')->each(
       static fn (Crawler $cell): string => preg_replace('/^.*-(m\d+)@.*$/', '$1', trim($cell->text())),
     );

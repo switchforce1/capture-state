@@ -2,9 +2,9 @@
 {% set source = entity.instance %}
 {% set group = source.sourceGroup %}
 {% if group %}
-  <a href="{{ path('admin_source_group_detail', {entityId: group.id}) }}">{{ group.name }}</a>
+  <a href="{{ path('admin_source_group_detail', {entityId: group.uuid}) }}">{{ group.name }}</a>
   {% if source.folder and ea().crud.currentPage == 'index' %}
-    <a class="d-block small text-body-secondary text-decoration-none" href="{{ path('admin_source_group_detail', {entityId: group.id, folder: source.folder.id}) }}#folder-{{ source.folder.id }}">
+    <a class="d-block small text-body-secondary text-decoration-none" href="{{ path('admin_source_group_detail', {entityId: group.uuid, folder: source.folder.uuid}) }}#folder-{{ source.folder.uuid }}">
       <i class="fa fa-folder" aria-hidden="true"></i> {{ source.folderPath }}
     </a>
   {% endif %}

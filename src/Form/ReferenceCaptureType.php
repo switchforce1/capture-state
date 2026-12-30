@@ -7,6 +7,7 @@ namespace App\Form;
 use App\Builder\ReferenceCaptureLister;
 use App\Entity\Snapshot;
 use App\Entity\SourceGroupSnapshot;
+use App\Identifier\Uuids;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
@@ -19,7 +20,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Picks a capture by its id. The list is loaded by assets/js/admin/schedule.js
+ * Picks a capture by its UUID. The list is loaded by assets/js/admin/schedule.js
  * for the chosen collection or source, since there can be thousands of captures;
  * only the current one is rendered with the page.
  */
@@ -35,15 +36,13 @@ final class ReferenceCaptureType extends AbstractType
   public function buildForm(FormBuilderInterface $builder, array $options): void
   {
     $builder->addModelTransformer(new CallbackTransformer(
-      static fn (SourceGroupSnapshot|Snapshot|null $capture): string => (string) $capture?->getId(),
-      function (?string $id) use ($options): SourceGroupSnapshot|Snapshot|null {
-        if ($id === null || $id === '') {
+      static fn (SourceGroupSnapshot|Snapshot|null $capture): string => (string) $capture?->getUuid(),
+      function (?string $uuid) use ($options): SourceGroupSnapshot|Snapshot|null {
+        if ($uuid === null || $uuid === '') {
           return null;
         }
         // A query, unlike find(), always goes through the capture_access filter.
-        $capture = ctype_digit($id)
-          ? $this->entityManager->getRepository($options['capture_class'])->findOneBy(['id' => (int) $id])
-          : null;
+        $capture = $this->entityManager->getRepository($options['capture_class'])->findOneBy(['uuid' => Uuids::valid($uuid)]);
 
         return $capture ?? throw new TransformationFailedException('Unknown capture.');
       },

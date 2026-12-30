@@ -6,6 +6,8 @@ namespace App\Controller\Admin;
 
 use App\Audit\AuditLog;
 use App\Entity\User;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Repository\ApiTokenRepository;
 use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -67,8 +69,8 @@ final class ApiTokenController extends AbstractController
     return $this->redirectToRoute('admin_api_tokens_index', status: Response::HTTP_SEE_OTHER);
   }
 
-  #[AdminRoute('/{id}/revoke', name: 'revoke', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function revoke(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/revoke', name: 'revoke', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function revoke(Request $request, #[CurrentUser] User $user, #[MapUuid('api_token')] int $id): Response
   {
     $this->checkToken($request);
     $name = array_values(array_filter($this->tokens->list($user->getId()), static fn (array $token): bool => (int) $token['id'] === $id))[0]['name'] ?? null;

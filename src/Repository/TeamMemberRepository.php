@@ -31,11 +31,11 @@ final class TeamMemberRepository
     return (int) $this->query($team, $email, $role)->select('COUNT(*)')->fetchOne();
   }
 
-  /** @return list<array{id: int, email: string, role: string}> */
+  /** @return list<array{id: int, uuid: string, email: string, role: string}> */
   public function search(Team $team, string $email, ?string $role, string $sort, bool $descending, int $limit, int $offset): array
   {
     $rows = $this->query($team, $email, $role)
-      ->select('u.id', 'u.email', 'm.role')
+      ->select('u.id', 'u.uuid', 'u.email', 'm.role')
       ->orderBy(self::SORTS[$sort], $descending ? 'DESC' : 'ASC')
       // Members of the same role keep one order from a page to the next.
       ->addOrderBy('u.email', 'ASC')
@@ -43,7 +43,7 @@ final class TeamMemberRepository
       ->setFirstResult($offset)
       ->fetchAllAssociative();
 
-    return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'email' => (string) $row['email'], 'role' => (string) $row['role']], $rows);
+    return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'uuid' => (string) $row['uuid'], 'email' => (string) $row['email'], 'role' => (string) $row['role']], $rows);
   }
 
   private function query(Team $team, string $email, ?string $role): QueryBuilder

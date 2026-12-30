@@ -13,6 +13,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'scenario_step_order', columns: ['scenario_id', 'position'])]
 class ScenarioStep
 {
+  use HasUuid;
+
   public const KIND_JOURNEY = 'journey';
   public const KIND_CAPTURE = 'capture';
   public const KINDS = [self::KIND_JOURNEY, self::KIND_CAPTURE];
@@ -56,6 +58,11 @@ class ScenarioStep
 
   /** The extractions as the form wrote them, until Scenario::validateSteps() reads them. */
   private ?string $extractionsText = null;
+
+  public function __construct()
+  {
+    $this->initializeUuid();
+  }
 
   /** Drops what the kind does not use. */
   public function normalize(): self

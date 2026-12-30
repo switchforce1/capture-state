@@ -12,7 +12,7 @@ inputs:
     description: Personal access token (cs_…), created in cheqGaps under API tokens. Keep it in a secret.
     required: true
   schedule-id:
-    description: Id of the schedule to run. To run a scenario or a journey, use a schedule that targets it (it may stay disabled).
+    description: UUID of the schedule to run, at the end of its page's address (the former numeric ids still work). To run a scenario or a journey, use a schedule that targets it (it may stay disabled).
     required: true
   fail-on:
     description: "What fails the job besides a failed run: changes (any significant difference, the default), breaking (breaking changes only) or failures (only failed runs and checks)."

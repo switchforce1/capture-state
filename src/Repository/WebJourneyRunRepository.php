@@ -21,6 +21,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class WebJourneyRunRepository extends ServiceEntityRepository
 {
+  use FindsByUuid;
+
   /** The first key of the advisory lock of a user's browser slots, the user's id being the second. */
   private const BROWSER_SLOTS_LOCK = 1_129_535_298;
 
@@ -35,9 +37,9 @@ class WebJourneyRunRepository extends ServiceEntityRepository
     return $this->findBy(['journey' => $journey], ['queuedAt' => 'DESC', 'id' => 'DESC'], $limit);
   }
 
-  public function findOfJourney(WebJourney $journey, int $id): ?WebJourneyRun
+  public function findOfJourney(WebJourney $journey, string $uuid): ?WebJourneyRun
   {
-    return $this->findOneBy(['journey' => $journey, 'id' => $id]);
+    return $this->findOneBy(['journey' => $journey, 'uuid' => $uuid]);
   }
 
   /** Whether a run queued after $since is still waiting or in progress. */

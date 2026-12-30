@@ -30,6 +30,8 @@ use App\Entity\User;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\HttpFoundation\Response;
 use App\Entity\Comparison;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserMessageException;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -201,7 +203,7 @@ class ComparisonCrudController extends AbstractCrudController
     public function snapshotOptions(Request $request, ReferenceCaptureLister $captures): JsonResponse
     {
         // A query, unlike find(), always goes through the capture_access filter.
-        $source = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $request->query->getInt('id')])
+        $source = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['uuid' => Uuids::valid($request->query->getString('id'))])
             ?? throw $this->createNotFoundException();
 
         return new JsonResponse($captures->options($source));
@@ -227,7 +229,7 @@ class ComparisonCrudController extends AbstractCrudController
                 ->setIcon('fa fa-robot')->linkToCrudAction('aiComparison'))
             ->add(Crud::PAGE_DETAIL, Action::new('aiComparisonDiff', 'action.ai_analyze')
                 ->setIcon('fa fa-chart-simple')->linkToRoute('admin_comparison_ai', static fn (Comparison $comparison) => [
-                    'id' => $comparison->getId(),
+                    'id' => $comparison->getUuid(),
                     'mode' => 'diff',
                 ]))
 //            ->addBatchAction($deleteSelectedItemsAction)
@@ -235,7 +237,7 @@ class ComparisonCrudController extends AbstractCrudController
     }
 
     #[AdminRoute('/{id}/ai', name: 'ai', options: ['methods' => ['GET', 'POST']])]
-    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder, AiComparisonAnalysisRepository $analyses): Response
+    public function aiComparison(AdminContext $context, #[CurrentUser] User $user, AiComparison $ai, ConnectorVault $vault, AiConnectorRepository $repository, ComparisonBuilder $builder, AiComparisonAnalysisRepository $analyses, Uuids $uuids): Response
     {
         $comparison = $context->getEntity()->getInstance();
         if (!$comparison instanceof Comparison) {
@@ -243,7 +245,7 @@ class ComparisonCrudController extends AbstractCrudController
         }
         $request = $context->getRequest();
         $analyzeDiff = $request->query->getString('mode') === 'diff';
-        $routeParameters = ['id' => $comparison->getId(), 'mode' => $analyzeDiff ? 'diff' : 'captures'];
+        $routeParameters = ['id' => $comparison->getUuid(), 'mode' => $analyzeDiff ? 'diff' : 'captures'];
         if ($request->isMethod('POST') && !$this->isCsrfTokenValid('ai_compare_'.$comparison->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -273,7 +275,7 @@ class ComparisonCrudController extends AbstractCrudController
                     $files,
                 )]));
                 if ($request->isMethod('POST')) {
-                    $selected = $request->request->getInt('connector');
+                    $selected = $uuids->id('ai_connector', $request->request->getString('connector')) ?? 0;
                     if (!hash_equals($promptFingerprint, $request->request->getString('prompt_fingerprint'))) {
                         throw new UserMessageException('error.prompt_changed');
                     }
@@ -293,7 +295,7 @@ class ComparisonCrudController extends AbstractCrudController
                     );
                     $this->flash('success', 'flash.analysis_recorded');
 
-                    return $this->redirectToRoute('admin_comparison_ai', $routeParameters + ['analysis' => $id], Response::HTTP_SEE_OTHER);
+                    return $this->redirectToRoute('admin_comparison_ai', $routeParameters + ['analysis' => $uuids->uuid('ai_comparison_analysis', $id)], Response::HTTP_SEE_OTHER);
                 }
             } else {
                 $result = $this->trans('error.identical_captures');
@@ -309,7 +311,7 @@ class ComparisonCrudController extends AbstractCrudController
         return $this->render('admin/ai/compare.html.twig', [
             'comparison' => $comparison, 'choices' => $choices, 'result' => $result, 'error' => $error, 'selected' => $selected, 'canAnalyze' => $canAnalyze,
             'promptPreview' => $promptPreview, 'promptFingerprint' => $promptFingerprint, 'analyzeDiff' => $analyzeDiff,
-            'history' => $analyses->listFor($comparison), 'openAnalysis' => $request->query->getInt('analysis'),
+            'history' => $analyses->listFor($comparison), 'openAnalysis' => $request->query->getString('analysis'),
         ])->setPrivate()->setMaxAge(0);
     }
 
@@ -336,9 +338,9 @@ class ComparisonCrudController extends AbstractCrudController
             'texts' => 'ai_comparison_chat',
             // A chatbot: a floating button opens the conversation in a side panel.
             'panel' => true,
-            'ask_url' => $this->generateUrl('admin_comparison_ask', ['id' => $comparison->getId()]),
+            'ask_url' => $this->generateUrl('admin_comparison_ask', ['id' => $comparison->getUuid()]),
             'delete_route' => 'admin_comparison_ask_delete',
-            'subject_id' => $comparison->getId(),
+            'subject_id' => $comparison->getUuid(),
             'csrf_id' => 'ai_comparison_ask_'.$comparison->getId(),
             'scope' => $this->trans('ai_comparison_chat.scope'),
             'history' => $this->questions->listFor($comparison),
@@ -357,11 +359,12 @@ class ComparisonCrudController extends AbstractCrudController
      * conversation. A question outside this scope gets a fixed refusal, see
      * AiComparisonQuestion.
      */
-    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
+    #[AdminRoute('/{id}/ask', name: 'ask', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
     public function askAi(
         Request $request,
         #[CurrentUser] User $user,
         ConnectorVault $vault,
+        Uuids $uuids,
         #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
     ): Response {
         $comparison = $this->findComparison($request);
@@ -371,7 +374,7 @@ class ComparisonCrudController extends AbstractCrudController
         if (!$this->isCsrfTokenValid('ai_comparison_ask_'.$comparison->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $selected = $request->request->getInt('connector');
+        $selected = $uuids->id('ai_connector', $request->request->getString('connector')) ?? 0;
         try {
             $question = AiComparisonQuestion::question($request->request->getString('question'));
             // Only the user's own enabled connectors can be used; the key stays on the server.
@@ -393,7 +396,7 @@ class ComparisonCrudController extends AbstractCrudController
                 $answer ?? $this->trans('ai_comparison_chat.out_of_scope'),
             );
 
-            return $this->redirectToConversation($comparison, 'question-'.$id);
+            return $this->redirectToConversation($comparison, 'question-'.$uuids->uuid('ai_comparison_question', $id));
         } catch (\JsonException) {
             $this->flash('warning', 'error.comparison_unreadable');
         } catch (\DomainException|\RuntimeException $exception) {
@@ -407,15 +410,14 @@ class ComparisonCrudController extends AbstractCrudController
         return $this->redirectToConversation($comparison);
     }
 
-    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'question' => '\d+']])]
-    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user): Response
+    #[AdminRoute('/{id}/ask/{question}/delete', name: 'ask_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN, 'question' => Uuids::PATTERN]])]
+    public function deleteAiQuestion(Request $request, #[CurrentUser] User $user, #[MapUuid('ai_comparison_question')] int $question): Response
     {
         $comparison = $this->findComparison($request);
-        $id = (int) $request->attributes->get('question');
-        if (!$this->isCsrfTokenValid('ai_question_delete_'.$id, $request->request->getString('_token'))) {
+        if (!$this->isCsrfTokenValid('ai_question_delete_'.$question, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        if (!$this->questions->delete($comparison, $user, $id)) {
+        if (!$this->questions->delete($comparison, $user, $question)) {
             throw $this->createNotFoundException();
         }
         $this->flash('success', 'flash.ai_question_deleted');
@@ -425,14 +427,14 @@ class ComparisonCrudController extends AbstractCrudController
 
     private function redirectToConversation(Comparison $comparison, string $anchor = 'ai-chat'): Response
     {
-        return $this->redirect($this->generateUrl('admin_comparison_detail', ['entityId' => $comparison->getId()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
+        return $this->redirect($this->generateUrl('admin_comparison_detail', ['entityId' => $comparison->getUuid()]).'#'.$anchor, Response::HTTP_SEE_OTHER);
     }
 
     /** A query, unlike find(), always goes through the capture_access filter. */
     private function findComparison(Request $request): Comparison
     {
         return $this->container->get('doctrine')->getRepository(Comparison::class)
-            ->findOneBy(['id' => (int) $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
+            ->findOneBy(['uuid' => $request->attributes->get('id')]) ?? throw $this->createNotFoundException();
     }
 
     #[AdminRoute('/{id}/ai/history', name: 'ai_history', options: ['methods' => ['GET']])]
@@ -446,23 +448,22 @@ class ComparisonCrudController extends AbstractCrudController
         return $this->render('admin/ai/history.html.twig', [
             'comparison' => $comparison,
             'history' => $analyses->listFor($comparison),
-            'openAnalysis' => $context->getRequest()->query->getInt('analysis'),
+            'openAnalysis' => $context->getRequest()->query->getString('analysis'),
         ])->setPrivate()->setMaxAge(0);
     }
 
-    #[AdminRoute('/{id}/ai/history/{analysis}/delete', name: 'ai_history_delete', options: ['methods' => ['POST'], 'requirements' => ['analysis' => '\d+']])]
-    public function deleteAiAnalysis(AdminContext $context, #[CurrentUser] User $user, AiComparisonAnalysisRepository $analyses): Response
+    #[AdminRoute('/{id}/ai/history/{analysis}/delete', name: 'ai_history_delete', options: ['methods' => ['POST'], 'requirements' => ['analysis' => Uuids::PATTERN]])]
+    public function deleteAiAnalysis(AdminContext $context, #[CurrentUser] User $user, AiComparisonAnalysisRepository $analyses, #[MapUuid('ai_comparison_analysis')] int $analysis): Response
     {
         $comparison = $context->getEntity()->getInstance();
         if (!$comparison instanceof Comparison) {
             throw $this->createNotFoundException();
         }
         $request = $context->getRequest();
-        $id = (int) $request->attributes->get('analysis');
-        if (!$this->isCsrfTokenValid('ai_analysis_delete_'.$id, $request->request->getString('_token'))) {
+        if (!$this->isCsrfTokenValid('ai_analysis_delete_'.$analysis, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        if (!$analyses->delete($comparison, $user, $id)) {
+        if (!$analyses->delete($comparison, $user, $analysis)) {
             throw $this->createNotFoundException();
         }
         $this->flash('success', 'flash.analysis_deleted');
@@ -471,26 +472,26 @@ class ComparisonCrudController extends AbstractCrudController
         $mode = $request->request->getString('return_mode');
         if ($mode === 'detail') {
             return $this->redirect($this->container->get(AdminUrlGenerator::class)
-                ->setController(self::class)->setAction(Action::DETAIL)->setEntityId($comparison->getId())
+                ->setController(self::class)->setAction(Action::DETAIL)->setEntityId($comparison->getUuid())
                 ->generateUrl().'#ai-history', Response::HTTP_SEE_OTHER);
         }
 
         return in_array($mode, [AiComparisonAnalysisRepository::MODE_DIFF, AiComparisonAnalysisRepository::MODE_CAPTURES], true)
-            ? $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getId(), 'mode' => $mode], Response::HTTP_SEE_OTHER)
-            : $this->redirectToRoute('admin_comparison_ai_history', ['id' => $comparison->getId()], Response::HTTP_SEE_OTHER);
+            ? $this->redirectToRoute('admin_comparison_ai', ['id' => $comparison->getUuid(), 'mode' => $mode], Response::HTTP_SEE_OTHER)
+            : $this->redirectToRoute('admin_comparison_ai_history', ['id' => $comparison->getUuid()], Response::HTTP_SEE_OTHER);
     }
 
     /**
      * "Ignore this field": an ignore rule for a changed path, on the source of the
      * first capture or on its collection, then the comparison computed again.
      */
-    #[AdminRoute('/{id}/ignore-path', name: 'ignore_path', options: ['methods' => ['POST']])]
-    public function ignorePath(Request $request, int $id, ComparisonBuilder $comparisonBuilder): RedirectResponse
+    #[AdminRoute('/{id}/ignore-path', name: 'ignore_path', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+    public function ignorePath(Request $request, string $id, ComparisonBuilder $comparisonBuilder): RedirectResponse
     {
         $doctrine = $this->container->get('doctrine');
         // A query, unlike find(), always goes through the capture_access filter.
-        $comparison = $doctrine->getRepository(Comparison::class)->findOneBy(['id' => $id]) ?? throw $this->createNotFoundException();
-        if (!$this->isCsrfTokenValid('comparison_ignore_'.$id, $request->request->getString('_token'))) {
+        $comparison = $doctrine->getRepository(Comparison::class)->findOneBy(['uuid' => $id]) ?? throw $this->createNotFoundException();
+        if (!$this->isCsrfTokenValid('comparison_ignore_'.$comparison->getId(), $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
         $url = $this->container->get(AdminUrlGenerator::class)
@@ -538,7 +539,7 @@ class ComparisonCrudController extends AbstractCrudController
         /** @var Comparison $comparison */
         $comparison = $this->container->get('doctrine')
             ->getRepository(Comparison::class)
-            ->find($id) ?? throw $this->createNotFoundException();
+            ->findOneBy(['uuid' => Uuids::valid($id)]) ?? throw $this->createNotFoundException();
         try {
             $comparisonBuilder->refreshComparisonData($comparison);
             $this->persistEntity($this->container->get('doctrine')->getManagerForClass($adminContext->getEntity()->getFqcn()), $comparison);
@@ -550,7 +551,7 @@ class ComparisonCrudController extends AbstractCrudController
         $url = $this->container->get(AdminUrlGenerator::class)
             ->setController(ComparisonCrudController::class)
             ->setAction(Action::DETAIL)
-            ->setEntityId($comparison->getId())
+            ->setEntityId($comparison->getUuid())
             ->generateUrl();
 
         return $this->redirect($url);

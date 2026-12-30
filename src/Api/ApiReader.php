@@ -14,6 +14,7 @@ use App\Entity\SourceGroup;
 use App\Entity\SourceGroupComparison;
 use App\Entity\SourceGroupSnapshot;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use App\Repository\CaptureScheduleRunRepository;
 use App\Repository\EnvironmentRepository;
 use App\Repository\NotificationRepository;
@@ -37,6 +38,7 @@ final class ApiReader
     private readonly CaptureScheduleRunRepository $runs,
     private readonly NotificationRepository $notifications,
     private readonly ?UrlGeneratorInterface $urls = null,
+    private readonly ?Uuids $uuids = null,
   ) {
   }
 
@@ -44,7 +46,7 @@ final class ApiReader
   public function me(User $user): array
   {
     return [
-      'id' => $user->getId(),
+      'id' => $user->getUuid(),
       'email' => $user->getUserIdentifier(),
       'unread_notifications' => $this->notifications->countUnread((int) $user->getId()),
     ];
@@ -77,14 +79,16 @@ final class ApiReader
   }
 
   /**
-   * An environment by id, or by name when only one the user sees bears it.
+   * An environment by UUID (or id), or by name when only one the user sees bears it.
    *
    * @throws ApiException when none matches, or several by that name
    */
   public function findEnvironment(User $user, mixed $value, string $parameter = 'environment'): Environment
   {
     $query = $this->environmentRepository()->sharedWith($this->query(Environment::class, 'e'), $user)->orderBy('e.id', 'ASC')->setMaxResults(2);
-    if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+    if (Uuids::isValid($value)) {
+      $query->andWhere('e.uuid = :environment_uuid')->setParameter('environment_uuid', $value);
+    } elseif (is_int($value) || (is_string($value) && ctype_digit($value))) {
       $query->andWhere('e.id = :environment_id')->setParameter('environment_id', (int) $value);
     } elseif (is_string($value) && trim($value) !== '') {
       $query->andWhere('e.name = :environment_name')->setParameter('environment_name', trim($value));
@@ -111,7 +115,7 @@ final class ApiReader
   {
     $query = $this->query(Source::class, 's')->orderBy('s.label', 'ASC')->addOrderBy('s.id', 'ASC');
     $this->search($query, 's.label', $params);
-    $this->filter($query, 's.sourceGroup', $params, 'collection_id');
+    $this->filter($query, 's.sourceGroup', $params, 'collection_id', 'source_group');
 
     return $this->paginate($query, $params, $this->normalizer->source(...));
   }
@@ -126,8 +130,8 @@ final class ApiReader
   public function captures(array $params): array
   {
     $query = $this->query(Snapshot::class, 'c')->orderBy('c.id', 'DESC');
-    $this->filter($query, 'c.source', $params, 'source_id');
-    $this->filter($query, 'c.sourceGroupSnapshot', $params, 'collection_capture_id');
+    $this->filter($query, 'c.source', $params, 'source_id', 'source');
+    $this->filter($query, 'c.sourceGroupSnapshot', $params, 'collection_capture_id', 'source_group_snapshot');
 
     return $this->paginate($query, $params, fn (Snapshot $snapshot): array => $this->normalizer->capture($snapshot));
   }
@@ -142,7 +146,7 @@ final class ApiReader
   public function collectionCaptures(array $params): array
   {
     $query = $this->query(SourceGroupSnapshot::class, 'gs')->orderBy('gs.id', 'DESC');
-    $this->filter($query, 'gs.sourceGroup', $params, 'collection_id');
+    $this->filter($query, 'gs.sourceGroup', $params, 'collection_id', 'source_group');
 
     return $this->paginate($query, $params, fn (SourceGroupSnapshot $groupSnapshot): array => $this->normalizer->collectionCapture($groupSnapshot));
   }
@@ -157,8 +161,8 @@ final class ApiReader
   public function comparisons(array $params): array
   {
     $query = $this->query(Comparison::class, 'cmp')->orderBy('cmp.id', 'DESC');
-    $this->filter($query, 'cmp.source', $params, 'source_id');
-    if (($captureId = self::optionalId($params, 'capture_id')) !== null) {
+    $this->filter($query, 'cmp.source', $params, 'source_id', 'source');
+    if (($captureId = $this->optionalId($params, 'capture_id', 'snapshot')) !== null) {
       $query->andWhere('cmp.snapshot1 = :capture OR cmp.snapshot2 = :capture')->setParameter('capture', $captureId);
     }
 
@@ -175,7 +179,7 @@ final class ApiReader
   public function collectionComparisons(array $params): array
   {
     $query = $this->query(SourceGroupComparison::class, 'gc')->orderBy('gc.id', 'DESC');
-    if (($groupSnapshotId = self::optionalId($params, 'collection_capture_id')) !== null) {
+    if (($groupSnapshotId = $this->optionalId($params, 'collection_capture_id', 'source_group_snapshot')) !== null) {
       $query->andWhere('gc.sourceGroupSnapshot1 = :capture OR gc.sourceGroupSnapshot2 = :capture')->setParameter('capture', $groupSnapshotId);
     }
 
@@ -212,14 +216,14 @@ final class ApiReader
   {
     $run = $this->findRun($id);
     $schedule = $run->getSchedule();
-    $url = $this->urls?->generate('admin_capture_schedule_detail', ['entityId' => $schedule->getId()], UrlGeneratorInterface::ABSOLUTE_URL).'#run-'.$run->getId();
+    $url = $this->urls?->generate('admin_capture_schedule_detail', ['entityId' => $schedule->getUuid()], UrlGeneratorInterface::ABSOLUTE_URL).'#run-'.$run->getUuid();
 
     return $this->normalizer->runDetail($run, (string) $url);
   }
 
   public function findRun(mixed $id): CaptureScheduleRun
   {
-    $run = $this->entityManager->find(CaptureScheduleRun::class, self::id($id, 'id')) ?? throw ApiException::notFound('run');
+    $run = $this->entityManager->getRepository(CaptureScheduleRun::class)->findOneBy(self::criteria($id)) ?? throw ApiException::notFound('run');
     // Its schedule through the filter: a run of a schedule the user does not see does not exist for them.
     $this->findSchedule($run->getSchedule()->getId());
 
@@ -270,12 +274,12 @@ final class ApiReader
   }
 
   /** A strictly positive integer, given as a number or as digits. */
-  public static function id(mixed $value, string $parameter): int
+  public static function positive(mixed $value, string $parameter): int
   {
     if (is_int($value) && $value > 0) {
       return $value;
     }
-    if (is_string($value) && preg_match('/^[1-9]\d{0,17}$/', $value) === 1) {
+    if (is_string($value) && preg_match('/^[1-9]\d{0,17}$/D', $value) === 1) {
       return (int) $value;
     }
 
@@ -283,11 +287,20 @@ final class ApiReader
   }
 
   /** @param array<string, mixed> $params */
-  public static function optionalId(array $params, string $parameter): ?int
+  public static function optionalPositive(array $params, string $parameter): ?int
   {
     $value = $params[$parameter] ?? null;
 
-    return $value === null || $value === '' ? null : self::id($value, $parameter);
+    return $value === null || $value === '' ? null : self::positive($value, $parameter);
+  }
+
+  /**
+   * The id behind a UUID given by the client, 0 when nothing has it: like an unknown id, it finds nothing.
+   * The ids themselves, which the API returned before, are still accepted.
+   */
+  public function id(mixed $value, string $parameter, string $table): int
+  {
+    return Uuids::isValid($value) ? ($this->uuids?->id($table, $value) ?? 0) : self::positive($value, $parameter);
   }
 
   /**
@@ -297,8 +310,8 @@ final class ApiReader
    */
   private static function page(array $params): array
   {
-    $page = isset($params['page']) && $params['page'] !== '' ? self::id($params['page'], 'page') : 1;
-    $perPage = isset($params['per_page']) && $params['per_page'] !== '' ? self::id($params['per_page'], 'per_page') : self::DEFAULT_PER_PAGE;
+    $page = isset($params['page']) && $params['page'] !== '' ? self::positive($params['page'], 'page') : 1;
+    $perPage = isset($params['per_page']) && $params['per_page'] !== '' ? self::positive($params['per_page'], 'per_page') : self::DEFAULT_PER_PAGE;
     if ($perPage > self::MAX_PER_PAGE) {
       throw ApiException::invalid('per_page');
     }
@@ -330,8 +343,22 @@ final class ApiReader
   private function find(string $class, mixed $id, string $resource): object
   {
     // A query, unlike find(), always goes through the capture_access filter.
-    return $this->entityManager->getRepository($class)->findOneBy(['id' => self::id($id, 'id')])
+    return $this->entityManager->getRepository($class)->findOneBy(self::criteria($id))
       ?? throw ApiException::notFound($resource);
+  }
+
+  /** @return array{uuid: string}|array{id: int} what a client names an entity by, see id() */
+  private static function criteria(mixed $id): array
+  {
+    return Uuids::isValid($id) ? ['uuid' => $id] : ['id' => self::positive($id, 'id')];
+  }
+
+  /** @param array<string, mixed> $params */
+  private function optionalId(array $params, string $parameter, string $table): ?int
+  {
+    $value = $params[$parameter] ?? null;
+
+    return $value === null || $value === '' ? null : $this->id($value, $parameter, $table);
   }
 
   private function query(string $class, string $alias): QueryBuilder
@@ -354,9 +381,9 @@ final class ApiReader
   }
 
   /** @param array<string, mixed> $params */
-  private function filter(QueryBuilder $query, string $field, array $params, string $parameter): void
+  private function filter(QueryBuilder $query, string $field, array $params, string $parameter, string $table): void
   {
-    if (($id = self::optionalId($params, $parameter)) !== null) {
+    if (($id = $this->optionalId($params, $parameter, $table)) !== null) {
       $placeholder = str_replace('.', '_', $field);
       $query->andWhere("$field = :$placeholder")->setParameter($placeholder, $id);
     }

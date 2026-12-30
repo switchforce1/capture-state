@@ -122,15 +122,15 @@ final class JourneyVisualRegressionCest
     $this->manager->flush();
 
     $client = $this->login($this->user);
-    $path = '/admin/web-journey/'.$this->journey->getId();
+    $path = '/admin/web-journey/'.$this->journey->getUuid();
     $page = $client->request('GET', self::BASE_URL.$path);
-    $run = $page->filter('#run-'.$changed->getId());
+    $run = $page->filter('#run-'.$changed->getUuid());
     Assert::assertStringContainsString('Régression visuelle : une copie d’écran a changé au-delà du seuil de tolérance.', $run->text());
     Assert::assertStringContainsString('Seuil dépassé', $run->filter('.cs-journey-visual')->text());
     $compare = $run->filter('[data-cs-journey-compare]');
     Assert::assertCount(1, $compare);
-    Assert::assertStringEndsWith('/runs/'.$first->getId().'/steps/1/screenshot', (string) $compare->attr('data-before'));
-    Assert::assertStringEndsWith('/runs/'.$changed->getId().'/steps/1/diff', (string) $compare->attr('data-diff'));
+    Assert::assertStringEndsWith('/runs/'.$first->getUuid().'/steps/1/screenshot', (string) $compare->attr('data-before'));
+    Assert::assertStringEndsWith('/runs/'.$changed->getUuid().'/steps/1/diff', (string) $compare->attr('data-diff'));
     Assert::assertCount(1, $page->filter('[data-cs-journey-compare-modal]'));
     Assert::assertCount(0, $page->filter('[data-cs-journey-runs] [data-cs-journey-compare-modal]'));
 
@@ -145,8 +145,8 @@ final class JourneyVisualRegressionCest
     // Accepting the change: the changed test becomes the reference.
     $client->submit($run->filter('.cs-journey-reference')->form());
     Assert::assertSame((string) $changed->getId(), (string) $this->connection->fetchOne('SELECT reference_run_id FROM web_journey WHERE id = ?', [$this->journey->getId()]));
-    Assert::assertStringContainsString('Référence', $client->getCrawler()->filter('#run-'.$changed->getId().' summary')->text());
-    $form = $client->getCrawler()->filter('#run-'.$changed->getId().' .cs-journey-reference')->form();
+    Assert::assertStringContainsString('Référence', $client->getCrawler()->filter('#run-'.$changed->getUuid().' summary')->text());
+    $form = $client->getCrawler()->filter('#run-'.$changed->getUuid().' .cs-journey-reference')->form();
     $outsider->request('POST', $form->getUri(), ['_token' => 'forged']);
     Assert::assertContains($outsider->getResponse()->getStatusCode(), [403, 404]);
     // Again: back to the latest passed test.

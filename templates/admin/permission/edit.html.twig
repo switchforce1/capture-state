@@ -31,7 +31,7 @@
     </p>
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     <form method="post" data-cs-permissions{{ follows ? ' data-follows' }}>
-      <input type="hidden" name="_token" value="{{ csrf_token('permissions_' ~ type ~ '_' ~ element.id) }}">
+      <input type="hidden" name="_token" value="{{ csrf_token('permissions_' ~ type ~ '_' ~ element.uuid) }}">
       <div class="cs-permission-cards">
         {% for kind, set in {
           visibility: {icon: 'fa-eye', choices: visibility_choices, selected: visibility, inherited: parent_visibility},

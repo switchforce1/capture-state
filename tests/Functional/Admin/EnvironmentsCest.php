@@ -104,7 +104,7 @@ final class EnvironmentsCest
     ], 'ea' => ['newForm' => ['btn' => 'saveAndReturn']]]);
     Assert::assertLessThan(400, $client->getResponse()->getStatusCode(), $client->getResponse()->getContent());
 
-    $row = $this->connection->fetchAssociative('SELECT id, variables, secrets, organization_id, team_id FROM environment WHERE owner_id = ?', [$this->user->getId()]);
+    $row = $this->connection->fetchAssociative('SELECT uuid, variables, secrets, organization_id, team_id FROM environment WHERE owner_id = ?', [$this->user->getId()]);
     Assert::assertNotFalse($row);
     // Its creator's, shared with nobody.
     Assert::assertSame([null, null], [$row['organization_id'], $row['team_id']]);
@@ -113,18 +113,18 @@ final class EnvironmentsCest
     Assert::assertStringNotContainsString('sealed-staging-token', $row['secrets']);
 
     // Neither the list, the detail nor the edit form shows the secret.
-    foreach (['', '/'.$row['id'], '/'.$row['id'].'/edit'] as $path) {
+    foreach (['', '/'.$row['uuid'], '/'.$row['uuid'].'/edit'] as $path) {
       $client->request('GET', self::BASE_URL.'/admin/environment'.$path);
       Assert::assertSame(200, $client->getResponse()->getStatusCode());
       Assert::assertStringNotContainsString('sealed-staging-token', $client->getResponse()->getContent());
     }
 
     // Saved again with the secret left empty, it keeps its value.
-    $edit = $client->request('GET', self::BASE_URL.'/admin/environment/'.$row['id'].'/edit');
+    $edit = $client->request('GET', self::BASE_URL.'/admin/environment/'.$row['uuid'].'/edit');
     $client->submit($edit->selectButton('Sauvegarder les modifications')->form());
     Assert::assertLessThan(400, $client->getResponse()->getStatusCode());
     $this->manager->clear();
-    Assert::assertSame(['token' => 'sealed-staging-token'], $this->manager->find(Environment::class, $row['id'])->getSecrets());
+    Assert::assertSame(['token' => 'sealed-staging-token'], $this->manager->getRepository(Environment::class)->findOneBy(['uuid' => $row['uuid']])->getSecrets());
   }
 
   public function environmentsAreSharedLikeCollections(FunctionalTester $I): void
@@ -138,7 +138,7 @@ final class EnvironmentsCest
     $page = $colleague->request('GET', self::BASE_URL.'/admin/environment');
     Assert::assertStringNotContainsString('staging.example.test', $page->html());
     Assert::assertSame(0, $page->filter('td:contains("staging")')->count());
-    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getUuid().'/edit');
     Assert::assertSame(404, $colleague->getResponse()->getStatusCode());
 
     // Shared with an organization the colleague belongs to, it is listed and editable.
@@ -149,18 +149,18 @@ final class EnvironmentsCest
     $this->manager->flush();
     $page = $colleague->request('GET', self::BASE_URL.'/admin/environment');
     Assert::assertSame(1, $page->filter('td:contains("staging")')->count());
-    $edit = $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    $edit = $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getUuid().'/edit');
     Assert::assertSame(200, $colleague->getResponse()->getStatusCode());
     // Only its creator changes whom it is shared with.
     Assert::assertSame('disabled', $edit->filter('select[name="Environment[organization]"]')->attr('disabled'));
     $owner = $this->login();
-    $edit = $owner->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId().'/edit');
+    $edit = $owner->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getUuid().'/edit');
     Assert::assertNull($edit->filter('select[name="Environment[organization]"]')->attr('disabled'));
     Assert::assertContains("$this->marker-org", $edit->filter('select[name="Environment[organization]"] option')->each(static fn ($option): string => $option->text()));
 
     // Back to its creator only, the colleague no longer reaches it.
     $this->connection->executeStatement('UPDATE environment SET organization_id = NULL WHERE id = ?', [$environment->getId()]);
-    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getId());
+    $colleague->request('GET', self::BASE_URL.'/admin/environment/'.$environment->getUuid());
     Assert::assertSame(404, $colleague->getResponse()->getStatusCode());
   }
 
@@ -209,16 +209,16 @@ final class EnvironmentsCest
 
     // From the collection page: the action and its form, both environments offered.
     $browser = $this->login();
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getUuid());
     Assert::assertCount(1, $page->filter('a[href*="/compare-environments"]'));
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId().'/compare-environments');
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getUuid().'/compare-environments');
     // The collection's default one first, as reference.
     Assert::assertSame(['staging', 'prod'], $page->filter('select[name="first"] option')->each(static fn ($option): string => $option->text()));
     Assert::assertSame('staging', $page->filter('select[name="first"] option[selected]')->text());
     Assert::assertSame('prod', $page->filter('select[name="second"] option[selected]')->text());
     // The same environment twice is refused.
     $form = $page->filter('form[data-cs-compare-environments]')->form();
-    $page = $browser->submit($form, ['first' => (string) $staging->getId(), 'second' => (string) $staging->getId()]);
+    $page = $browser->submit($form, ['first' => (string) $staging->getUuid(), 'second' => (string) $staging->getUuid()]);
     Assert::assertStringContainsString('Choisissez deux environnements différents', $page->filter('.alert-danger')->text());
   }
 
@@ -232,25 +232,25 @@ final class EnvironmentsCest
     $count = fn (): int => (int) $this->connection->fetchOne('SELECT count(*) FROM snapshot WHERE source_id = ?', [$this->source->getId()]);
 
     $client = $this->login();
-    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/capture?source='.$this->source->getId());
-    Assert::assertCount(1, $page->filter(sprintf('select[name="environment"] option[value="%d"]', $mine->getId())));
-    Assert::assertCount(0, $page->filter(sprintf('select[name="environment"] option[value="%d"]', $theirs->getId())));
+    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/capture?source='.$this->source->getUuid());
+    Assert::assertCount(1, $page->filter(sprintf('select[name="environment"] option[value="%s"]', $mine->getUuid())));
+    Assert::assertCount(0, $page->filter(sprintf('select[name="environment"] option[value="%s"]', $theirs->getUuid())));
     Assert::assertSame('', $page->filter('select[name="environment"] option')->first()->attr('value'));
 
     // Without a default environment on the collection, a source using a variable is refused.
-    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getId(), 'environment' => '']);
+    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getUuid(), 'environment' => '']);
     Assert::assertStringContainsString('aucun environnement ne s’applique', $page->filter('.alert-danger')->text());
 
     // With the chosen environment, the request is sent to its URL, which does not answer here.
-    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getId(), 'environment' => (string) $mine->getId()]);
+    $page = $client->submitForm('Capturer', ['source' => (string) $this->source->getUuid(), 'environment' => (string) $mine->getUuid()]);
     Assert::assertStringNotContainsString('aucun environnement ne s’applique', $page->filter('.alert-danger')->text());
-    Assert::assertSame((string) $mine->getId(), $page->filter('select[name="environment"] option[selected]')->attr('value'));
+    Assert::assertSame((string) $mine->getUuid(), $page->filter('select[name="environment"] option[selected]')->attr('value'));
 
     // An environment not shared with the user is refused, even posted by hand.
     $client->request('POST', self::BASE_URL.'/admin/snapshot/capture', [
       '_token' => $page->filter('form.cs-capture-source input[name="_token"]')->attr('value'),
-      'source' => (string) $this->source->getId(),
-      'environment' => (string) $theirs->getId(),
+      'source' => (string) $this->source->getUuid(),
+      'environment' => (string) $theirs->getUuid(),
     ]);
     Assert::assertStringContainsString('ne vous est pas partagé', $client->getCrawler()->filter('.alert-danger')->text());
     Assert::assertSame(0, $count());

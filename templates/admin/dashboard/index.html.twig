@@ -106,7 +106,7 @@
             {% for source in stats.topSources %}
               <li>
                 <div class="cs-top-line">
-                  <a href="{{ path('admin_source_detail', {entityId: source.id}) }}">{{ source.label }}</a>
+                  <a href="{{ path('admin_source_detail', {entityId: source.uuid}) }}">{{ source.label }}</a>
                   <span class="cs-count">{{ 'dashboard.captures_count'|trans({count: source.count}) }}</span>
                 </div>
                 <span class="cs-top-bar" style="--w: {{ (source.count / cs_top * 100)|round(1) }}%" aria-hidden="true"></span>
@@ -134,7 +134,7 @@
                 <tbody>
                   {% for item in availability[group.key] %}
                     <tr>
-                      <th scope="row"><a href="{{ path(group.route, {entityId: item.id}) }}">{{ attribute(item, group.name) }}</a></th>
+                      <th scope="row"><a href="{{ path(group.route, {entityId: item.uuid}) }}">{{ attribute(item, group.name) }}</a></th>
                       <td><span class="badge {{ item.rate >= 99 ? 'badge-success' : (item.rate >= 90 ? 'badge-warning' : 'badge-danger') }}" title="{{ 'dashboard.availability_detail'|trans({available: item.available, captures: item.captures}) }}">{{ item.rate|format_number({fraction_digit: 1}) }} %</span></td>
                       <td class="text-body-secondary">{{ item.average is null ? '—' : 'timeline.ms'|trans({value: item.average}) }}</td>
                     </tr>
@@ -224,7 +224,7 @@
             {% for snapshot in recentSnapshots %}
               <li>
                 <span class="cs-recent-icon" aria-hidden="true"><i class="fa fa-camera"></i></span>
-                <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.id}) }}">{{ snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans }}</a>
+                <a href="{{ path('admin_snapshot_detail', {entityId: snapshot.uuid}) }}">{{ snapshot.source ? snapshot.source.label : 'common.deleted_source'|trans }}</a>
                 <time datetime="{{ snapshot.createdAt|date('c') }}" data-cs-relative title="{{ snapshot.createdAt|format_datetime('medium', 'short') }}">{{ snapshot.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}
@@ -244,7 +244,7 @@
             {% for comparison in recentComparisons %}
               <li>
                 <span class="cs-recent-icon" aria-hidden="true"><i class="fa fa-binoculars"></i></span>
-                <a href="{{ path('admin_comparison_detail', {entityId: comparison.id}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'common.comparison_number'|trans({id: comparison.id})) }}</a>
+                <a href="{{ path('admin_comparison_detail', {entityId: comparison.uuid}) }}">{{ comparison.source ? comparison.source.label : (comparison.reason ?: 'common.comparison_number'|trans({id: comparison.id})) }}</a>
                 <time datetime="{{ comparison.createdAt|date('c') }}" data-cs-relative title="{{ comparison.createdAt|format_datetime('medium', 'short') }}">{{ comparison.createdAt|format_datetime('medium', 'short') }}</time>
               </li>
             {% endfor %}

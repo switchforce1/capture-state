@@ -81,11 +81,11 @@ final class OrganizationNetworkExceptionsCest
 
   public function onlyTheOwnerChangesThem(FunctionalTester $I): void
   {
-    $url = self::BASE_URL.'/admin/organizations/'.$this->organization->getId().'/network-exceptions';
+    $url = self::BASE_URL.'/admin/organizations/'.$this->organization->getUuid().'/network-exceptions';
 
     // A member sees the organization, not the form, and cannot post to it.
     $member = $this->login($this->users['member']);
-    $page = $member->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getId());
+    $page = $member->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getUuid());
     Assert::assertSame(200, $member->getResponse()->getStatusCode());
     Assert::assertCount(0, $page->filter('form[action$="/network-exceptions"]'));
     $member->request('POST', $url, ['_token' => 'none', 'entries' => '10.0.0.0/8']);
@@ -94,7 +94,7 @@ final class OrganizationNetworkExceptionsCest
     // Without CAPTURE_ORGANIZATION_RANGES (the default), the owner sees the saved entries as
     // inactive and gets no form; a forged post changes nothing.
     $owner = $this->login($this->users['owner']);
-    $page = $owner->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getId());
+    $page = $owner->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getUuid());
     Assert::assertStringContainsString('L’exploitant n’a ouvert aucune plage', $page->filter('.cs-org-network')->text());
     Assert::assertStringContainsString('10.20.0.7', $page->filter('.cs-org-network')->text());
     Assert::assertCount(0, $page->filter('form[action$="/network-exceptions"]'));

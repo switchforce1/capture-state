@@ -20,6 +20,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 class SourceFolder implements \Stringable
 {
+  use HasUuid;
+
   public const int MAX_DEPTH = 3;
   public const int MAX_NAME_LENGTH = 100;
   public const int MAX_PER_COLLECTION = 200;
@@ -59,6 +61,7 @@ class SourceFolder implements \Stringable
 
   public function __construct(SourceGroup $sourceGroup, string $name, ?SourceFolder $parent = null)
   {
+    $this->initializeUuid();
     $this->sourceGroup = $sourceGroup;
     $this->name = $name;
     $this->parent = $parent;

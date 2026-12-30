@@ -11,6 +11,8 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: SourceGroupSnapshotRepository::class)]
 class SourceGroupSnapshot
 {
+    use HasUuid;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -39,6 +41,7 @@ class SourceGroupSnapshot
     private ?string $environmentName = null;
     public function __construct()
     {
+        $this->initializeUuid();
         $this->code = (string) Uuid::v4();
         $this->snapshots = new ArrayCollection();
     }

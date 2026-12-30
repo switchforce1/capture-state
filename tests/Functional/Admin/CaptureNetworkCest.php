@@ -67,8 +67,8 @@ final class CaptureNetworkCest
         $refusal = sprintf('l’adresse « %s » appartient au réseau interne', $targets[$url]);
 
         // Testing the endpoint, in the modal of the edit page.
-        $editPage = $client->request('GET', self::BASE_URL.'/admin/source/'.$source->getId().'/edit');
-        $testButton = $editPage->filter(sprintf('form[action$="/admin/source/%d/test-endpoint"] button[data-cs-source-test]:not([form])', $source->getId()));
+        $editPage = $client->request('GET', self::BASE_URL.'/admin/source/'.$source->getUuid().'/edit');
+        $testButton = $editPage->filter(sprintf('form[action$="/admin/source/%s/test-endpoint"] button[data-cs-source-test]:not([form])', $source->getUuid()));
         $preview = $client->submit($testButton->form(), [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
         Assert::assertSame(200, $client->getResponse()->getStatusCode(), $url);
         Assert::assertStringContainsString($refusal, $preview->filter('.alert-danger')->text(), $url);
@@ -76,7 +76,7 @@ final class CaptureNetworkCest
 
         // Capturing it from the list of sources.
         $index = $client->request('GET', self::BASE_URL.'/admin/source');
-        $capture = $index->filter(sprintf('form[method="post"][action$="/admin/source/%d/create-snapshot"]', $source->getId()));
+        $capture = $index->filter(sprintf('form[method="post"][action$="/admin/source/%s/create-snapshot"]', $source->getUuid()));
         $page = $client->submit($capture->form());
         Assert::assertStringContainsString($refusal, $page->filter('.alert-danger')->text(), $url);
       }
@@ -84,7 +84,7 @@ final class CaptureNetworkCest
       // The same refusal in English.
       $client->request('GET', self::BASE_URL.'/admin?_locale=en');
       $source = $sources['http://169.254.169.254/latest/meta-data/'];
-      $editPage = $client->request('GET', self::BASE_URL.'/admin/source/'.$source->getId().'/edit');
+      $editPage = $client->request('GET', self::BASE_URL.'/admin/source/'.$source->getUuid().'/edit');
       $preview = $client->submit($editPage->filter('form[action$="/test-endpoint"] button[data-cs-source-test]:not([form])')->form());
       Assert::assertStringContainsString('the address “169.254.169.254” belongs to the internal network', $preview->filter('.alert-danger')->text());
 

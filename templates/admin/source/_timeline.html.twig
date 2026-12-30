@@ -29,7 +29,7 @@
     {% endfor %}
     {% if chart.line %}<polyline class="cs-timeline-line" points="{{ chart.line }}"></polyline>{% endif %}
     {% for point in chart.points %}
-      <a href="{{ path('admin_snapshot_detail', {entityId: point.id}) }}">
+      <a href="{{ path('admin_snapshot_detail', {entityId: point.uuid}) }}">
         <circle class="cs-timeline-point is-{{ point.tone }}" cx="{{ point.x }}" cy="{{ point.y ?? bottom }}" r="{{ point.y is null ? 3 : 4 }}">
           <title>{{ point.at|format_datetime('medium', 'short') }} · {{ point.status ?? '—' }}{% if point.duration is not null %} · {{ 'timeline.ms'|trans({value: point.duration}) }}{% endif %}{% if point.changed %} · {{ 'timeline.changed'|trans }}{% endif %}</title>
         </circle>
@@ -59,7 +59,7 @@
         <tbody>
           {% for point in chart.points|reverse %}
             <tr>
-              <th scope="row"><a href="{{ path('admin_snapshot_detail', {entityId: point.id}) }}">{{ point.at|format_datetime('medium', 'short') }}</a>{% if point.environment %} <span class="badge badge-secondary">{{ point.environment }}</span>{% endif %}</th>
+              <th scope="row"><a href="{{ path('admin_snapshot_detail', {entityId: point.uuid}) }}">{{ point.at|format_datetime('medium', 'short') }}</a>{% if point.environment %} <span class="badge badge-secondary">{{ point.environment }}</span>{% endif %}</th>
               <td>{{ point.status ?? '—' }}</td>
               <td>{{ point.duration is null ? '—' : 'timeline.ms'|trans({value: point.duration}) }}</td>
               <td>{{ point.size is null ? '—' : 'timeline.bytes'|trans({value: point.size}) }}</td>

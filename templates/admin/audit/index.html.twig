@@ -11,7 +11,7 @@
           <select id="cs-audit-organization" name="organization" class="form-select">
             <option value="">{{ 'audit.all'|trans }}</option>
             {% for id, name in organizations %}
-              <option value="{{ id }}"{% if id == organization %} selected{% endif %}>{{ name }}</option>
+              <option value="{{ organization_uuids[id] ?? '' }}"{% if id == organization %} selected{% endif %}>{{ name }}</option>
             {% endfor %}
           </select>
         </div>
@@ -58,9 +58,9 @@
       </div>
       {% if pages > 1 %}
         <nav aria-label="{{ 'audit.pages'|trans }}" class="d-flex gap-2 align-items-center">
-          {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page - 1, organization: organization}) }}">{{ 'audit.newer'|trans }}</a>{% endif %}
+          {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page - 1, organization: organization ? organization_uuids[organization] ?? null}) }}">{{ 'audit.newer'|trans }}</a>{% endif %}
           <span>{{ 'audit.page'|trans({page: page, pages: pages}) }}</span>
-          {% if page < pages %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page + 1, organization: organization}) }}">{{ 'audit.older'|trans }}</a>{% endif %}
+          {% if page < pages %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_audit_index', {page: page + 1, organization: organization ? organization_uuids[organization] ?? null}) }}">{{ 'audit.older'|trans }}</a>{% endif %}
         </nav>
       {% endif %}
     {% endif %}

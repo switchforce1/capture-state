@@ -77,18 +77,18 @@ final class JourneyConversionCest
     $client = $this->login($this->user);
 
     // Offered on the passed test only.
-    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId());
-    Assert::assertCount(1, $detail->filter('#run-'.$passed->getId().' a.cs-journey-convert'));
-    Assert::assertCount(0, $detail->filter('#run-'.$failed->getId().' a.cs-journey-convert'));
+    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid());
+    Assert::assertCount(1, $detail->filter('#run-'.$passed->getUuid().' a.cs-journey-convert'));
+    Assert::assertCount(0, $detail->filter('#run-'.$failed->getUuid().' a.cs-journey-convert'));
 
-    $preview = $client->click($detail->filter('#run-'.$passed->getId().' a.cs-journey-convert')->link());
+    $preview = $client->click($detail->filter('#run-'.$passed->getUuid().' a.cs-journey-convert')->link());
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
     $code = $preview->filter('.cs-journey-convert-code')->text();
     Assert::assertStringContainsString('page.fill("input[name=\"email\"]", "{{login}}");', $code);
     Assert::assertStringContainsString('page.click("button:text-is(\"Se connecter\")");', $code);
 
     // A failed test is not converted, whatever is asked.
-    $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId().'/runs/'.$failed->getId().'/convert');
+    $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid().'/runs/'.$failed->getUuid().'/convert');
     Assert::assertStringContainsString('Seul un test réussi', $client->getResponse()->getContent());
 
     // Posted code is ignored: the server converts the test again.
@@ -107,7 +107,7 @@ final class JourneyConversionCest
     Assert::assertSame(1, $journey->getAiConnectorId(), 'The connector stays, for the repairs.');
 
     // Now in JavaScript: nothing more to convert.
-    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId());
+    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid());
     Assert::assertCount(0, $detail->filter('a.cs-journey-convert'));
   }
 
@@ -125,14 +125,14 @@ final class JourneyConversionCest
     Assert::assertSame(1, $run->getHealedCount());
 
     $client = $this->login($this->user);
-    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId());
-    Assert::assertStringContainsString('1 réparation', $detail->filter('#run-'.$run->getId().' summary')->text());
-    Assert::assertStringContainsString('input[name="login"]', $detail->filter('#run-'.$run->getId().' .cs-journey-step-healed')->text());
+    $detail = $client->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid());
+    Assert::assertStringContainsString('1 réparation', $detail->filter('#run-'.$run->getUuid().' summary')->text());
+    Assert::assertStringContainsString('input[name="login"]', $detail->filter('#run-'.$run->getUuid().' .cs-journey-step-healed')->text());
 
     $outsider = $this->login($this->outsider);
-    $outsider->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId().'/runs/'.$run->getId().'/convert');
+    $outsider->request('GET', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid().'/runs/'.$run->getUuid().'/convert');
     Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
-    $outsider->request('POST', self::BASE_URL.'/admin/web-journey/'.$this->journey->getId().'/runs/'.$run->getId().'/convert', ['_token' => 'forged']);
+    $outsider->request('POST', self::BASE_URL.'/admin/web-journey/'.$this->journey->getUuid().'/runs/'.$run->getUuid().'/convert', ['_token' => 'forged']);
     Assert::assertContains($outsider->getResponse()->getStatusCode(), [403, 404]);
   }
 

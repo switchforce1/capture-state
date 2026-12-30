@@ -35,7 +35,7 @@
           <label class="form-label" for="plan-connector">{{ 'check_suggestion.connector'|trans }}</label>
           <select class="form-select" id="plan-connector" name="connector" required>
             {% for id, connector in connectors %}
-              <option value="{{ id }}" {{ id == selected ? 'selected' }}>{{ connector.name }} · {{ connector.model }}</option>
+              <option value="{{ connector.uuid }}" {{ id == selected ? 'selected' }}>{{ connector.name }} · {{ connector.model }}</option>
             {% endfor %}
           </select>
         </div>

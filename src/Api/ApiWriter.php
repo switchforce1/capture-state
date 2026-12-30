@@ -111,7 +111,7 @@ final class ApiWriter
     $source = $this->reader->findSource($id);
     $this->access?->denyUnlessEditable($source);
     self::known($data, self::SOURCE_FIELDS);
-    if (array_key_exists('collection_id', $data) && ApiReader::id($data['collection_id'], 'collection_id') !== $source->getSourceGroup()?->getId()) {
+    if (array_key_exists('collection_id', $data) && $this->reader->id($data['collection_id'], 'collection_id', 'source_group') !== $source->getSourceGroup()?->getId()) {
       // Like the admin's form: a source stays in its collection, whose captures and schedules use it.
       throw ApiException::invalid('collection_id');
     }
@@ -158,7 +158,7 @@ final class ApiWriter
       $group->setDescription($description === null ? null : nl2br(htmlspecialchars($description, ENT_QUOTES | ENT_HTML5, 'UTF-8'), false));
     }
     if (array_key_exists('retention_days', $data)) {
-      $group->setRetentionDays($data['retention_days'] === null ? null : ApiReader::id($data['retention_days'], 'retention_days'));
+      $group->setRetentionDays($data['retention_days'] === null ? null : ApiReader::positive($data['retention_days'], 'retention_days'));
     }
     if (array_key_exists('default_environment', $data)) {
       $group->setDefaultEnvironment($data['default_environment'] === null || $data['default_environment'] === ''
@@ -303,7 +303,7 @@ final class ApiWriter
     // The runs use the owner's keys and channels: only theirs can be chosen, as in the admin.
     $owner = $schedule->getOwner() ?? $user;
     if (array_key_exists('channel_ids', $data)) {
-      $ids = self::ids($data['channel_ids'], 'channel_ids');
+      $ids = $this->ids($data['channel_ids'], 'channel_ids', 'notification_channel');
       if (array_diff($ids, array_map('intval', array_keys($this->channels->listFor((int) $owner->getId())))) !== []) {
         throw ApiException::invalid('channel_ids');
       }
@@ -311,7 +311,7 @@ final class ApiWriter
     }
     $connectors = array_map('intval', array_keys($this->connectors->listFor($owner)));
     if (array_key_exists('ai_connector_id', $data)) {
-      $id = $data['ai_connector_id'] === null ? null : ApiReader::id($data['ai_connector_id'], 'ai_connector_id');
+      $id = $data['ai_connector_id'] === null ? null : $this->reader->id($data['ai_connector_id'], 'ai_connector_id', 'ai_connector');
       if ($id !== null && !in_array($id, $connectors, true)) {
         throw ApiException::invalid('ai_connector_id');
       }
@@ -324,21 +324,25 @@ final class ApiWriter
       $schedule->setAiMode(in_array($data['ai_mode'], [CaptureSchedule::AI_DIFF, CaptureSchedule::AI_CAPTURES], true) ? $data['ai_mode'] : throw ApiException::invalid('ai_mode'));
     }
     if (array_key_exists('ai_token_limit', $data)) {
-      $schedule->setAiTokenLimit($data['ai_token_limit'] === null ? null : ApiReader::id($data['ai_token_limit'], 'ai_token_limit'));
+      $schedule->setAiTokenLimit($data['ai_token_limit'] === null ? null : ApiReader::positive($data['ai_token_limit'], 'ai_token_limit'));
     }
     if (array_key_exists('checks', $data)) {
       if (!is_array($data['checks']) || !array_is_list($data['checks'])) {
         throw ApiException::invalid('checks');
       }
-      foreach ($data['checks'] as $rule) {
+      $checks = $data['checks'];
+      foreach ($checks as $index => $rule) {
         $unknown = is_array($rule) ? array_diff(array_keys($rule), ['kind', 'target', 'path', 'operator', 'value', 'connector']) : ['checks'];
-        $connector = is_array($rule) && ($rule['connector'] ?? null) !== null ? ApiReader::id($rule['connector'], 'checks') : null;
+        $connector = is_array($rule) && ($rule['connector'] ?? null) !== null ? $this->reader->id($rule['connector'], 'checks', 'ai_connector') : null;
         if ($unknown !== [] || ($connector !== null && !in_array($connector, $connectors, true))) {
           throw ApiException::invalid('checks');
         }
+        if ($connector !== null) {
+          $checks[$index]['connector'] = $connector;
+        }
       }
       // Validated with the schedule, rule by rule, through CheckRule.
-      $schedule->setChecks($data['checks']);
+      $schedule->setChecks($checks);
     }
   }
 
@@ -435,7 +439,7 @@ final class ApiWriter
   }
 
   /** @return list<int> */
-  private static function ids(mixed $value, string $parameter): array
+  private function ids(mixed $value, string $parameter, string $table): array
   {
     if ($value === null) {
       return [];
@@ -444,7 +448,7 @@ final class ApiWriter
       throw ApiException::invalid($parameter);
     }
 
-    return array_values(array_unique(array_map(static fn (mixed $id): int => ApiReader::id($id, $parameter), $value)));
+    return array_values(array_unique(array_map(fn (mixed $id): int => $this->reader->id($id, $parameter, $table), $value)));
   }
 
   /** @return array<string, mixed>|null a JSON object, or null to clear it */

@@ -55,23 +55,30 @@ final class NotificationRepository
   /**
    * Newest first, with what the run produced when it still exists.
    *
-   * @return list<array{id: int, type: string, schedule_id: int|null, run_id: int|null, subject: string, status: string|null,
-   *   body: string|null, created_at: string, read_at: string|null, snapshot_id: int|null, comparison_id: int|null,
-   *   group_snapshot_id: int|null, group_comparison_id: int|null, ai_analyses: int|null}>
+   * @return list<array{id: int, uuid: string, type: string, schedule_uuid: string|null, run_uuid: string|null, subject: string, status: string|null,
+   *   body: string|null, created_at: string, read_at: string|null, snapshot_uuid: string|null, comparison_uuid: string|null,
+   *   group_snapshot_uuid: string|null, group_comparison_uuid: string|null, ai_analyses: int|null}>
    */
   public function list(int $userId, int $limit, int $offset = 0, bool $unreadOnly = false): array
   {
     $rows = $this->db->fetchAllAssociative(
-      'SELECT n.id, n.type, n.schedule_id, n.run_id, n.subject, n.status, n.body, n.created_at, n.read_at,
-              r.snapshot_id, r.comparison_id, r.group_snapshot_id, r.group_comparison_id, r.ai_analyses
-       FROM notification n LEFT JOIN capture_schedule_run r ON r.id = n.run_id
+      'SELECT n.id, n.uuid, n.type, s.uuid AS schedule_uuid, r.uuid AS run_uuid, n.subject, n.status, n.body, n.created_at, n.read_at,
+              capture.uuid AS snapshot_uuid, comparison.uuid AS comparison_uuid, group_capture.uuid AS group_snapshot_uuid,
+              group_comparison.uuid AS group_comparison_uuid, r.ai_analyses
+       FROM notification n
+       LEFT JOIN capture_schedule s ON s.id = n.schedule_id
+       LEFT JOIN capture_schedule_run r ON r.id = n.run_id
+       LEFT JOIN snapshot capture ON capture.id = r.snapshot_id
+       LEFT JOIN comparison ON comparison.id = r.comparison_id
+       LEFT JOIN source_group_snapshot group_capture ON group_capture.id = r.group_snapshot_id
+       LEFT JOIN source_group_comparison group_comparison ON group_comparison.id = r.group_comparison_id
        WHERE n.user_id = ?'.($unreadOnly ? ' AND n.read_at IS NULL' : '').'
        ORDER BY n.created_at DESC, n.id DESC LIMIT '.max(1, $limit).' OFFSET '.max(0, $offset),
       [$userId],
     );
 
     return array_map(static function (array $row): array {
-      foreach (['id', 'schedule_id', 'run_id', 'snapshot_id', 'comparison_id', 'group_snapshot_id', 'group_comparison_id', 'ai_analyses'] as $key) {
+      foreach (['id', 'ai_analyses'] as $key) {
         $row[$key] = $row[$key] === null ? null : (int) $row[$key];
       }
 
@@ -79,15 +86,22 @@ final class NotificationRepository
     }, $rows);
   }
 
-  /** @return array{schedule_id: int|null, run_id: int|null}|null */
+  /** @return array{schedule_uuid: string|null, run_uuid: string|null}|null */
   public function find(int $userId, int $id): ?array
   {
-    $row = $this->db->fetchAssociative('SELECT schedule_id, run_id FROM notification WHERE id = ? AND user_id = ?', [$id, $userId]);
+    $row = $this->db->fetchAssociative(
+      'SELECT s.uuid AS schedule_uuid, r.uuid AS run_uuid
+       FROM notification n LEFT JOIN capture_schedule s ON s.id = n.schedule_id LEFT JOIN capture_schedule_run r ON r.id = n.run_id
+       WHERE n.id = ? AND n.user_id = ?',
+      [$id, $userId],
+    );
 
-    return $row === false ? null : [
-      'schedule_id' => $row['schedule_id'] === null ? null : (int) $row['schedule_id'],
-      'run_id' => $row['run_id'] === null ? null : (int) $row['run_id'],
-    ];
+    return $row === false ? null : $row;
+  }
+
+  public function uuid(int $id): string
+  {
+    return (string) $this->db->fetchOne('SELECT uuid FROM notification WHERE id = ?', [$id]);
   }
 
   /** @return bool whether the notification is the user's */

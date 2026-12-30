@@ -9,6 +9,7 @@ use App\Entity\CaptureScheduleRun;
 use App\Entity\Source;
 use App\Entity\SourceGroup;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use App\Kernel;
 use App\Repository\ApiTokenRepository;
 use Doctrine\DBAL\Connection;
@@ -85,24 +86,24 @@ final class ApiRunsCest
     ]);
     $this->manager->flush();
 
-    [$status, $body] = $this->call('GET', '/api/v1/runs/'.$run->getId(), $this->token);
+    [$status, $body] = $this->call('GET', '/api/v1/runs/'.$run->getUuid(), $this->token);
     Assert::assertSame(200, $status);
     $data = $body['data'];
-    Assert::assertSame(['id' => $this->schedule->getId(), 'name' => $this->schedule->getName()], $data['schedule']);
+    Assert::assertSame(['id' => $this->schedule->getUuid(), 'name' => $this->schedule->getName()], $data['schedule']);
     Assert::assertSame([true, 'changed', 2, 1], [$data['done'], $data['outcome'], $data['changed_comparisons'], $data['breaking_changes']]);
-    Assert::assertSame('/admin/capture-schedule/'.$this->schedule->getId().'#run-'.$run->getId(), parse_url($data['url'], PHP_URL_PATH).'#'.parse_url($data['url'], PHP_URL_FRAGMENT));
+    Assert::assertSame('/admin/capture-schedule/'.$this->schedule->getUuid().'#run-'.$run->getUuid(), parse_url($data['url'], PHP_URL_PATH).'#'.parse_url($data['url'], PHP_URL_FRAGMENT));
     Assert::assertCount(1, $data['failed_check_details']);
     Assert::assertSame(['items[0].price', '0'], [$data['failed_check_details'][0]['path'], $data['failed_check_details'][0]['actual']]);
 
     // The same through MCP.
-    [, $body] = $this->call('POST', '/mcp', $this->token, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_run', 'arguments' => ['run_id' => $run->getId()]]]);
+    [, $body] = $this->call('POST', '/mcp', $this->token, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_run', 'arguments' => ['run_id' => $run->getUuid()]]]);
     Assert::assertSame('changed', $body['result']['structuredContent']['outcome'] ?? json_decode($body['result']['content'][0]['text'], true)['outcome']);
 
     // Another user's token: no such run.
-    Assert::assertSame(404, $this->call('GET', '/api/v1/runs/'.$run->getId(), $this->outsiderToken)[0]);
-    [, $body] = $this->call('POST', '/mcp', $this->outsiderToken, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_run', 'arguments' => ['run_id' => $run->getId()]]]);
+    Assert::assertSame(404, $this->call('GET', '/api/v1/runs/'.$run->getUuid(), $this->outsiderToken)[0]);
+    [, $body] = $this->call('POST', '/mcp', $this->outsiderToken, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_run', 'arguments' => ['run_id' => $run->getUuid()]]]);
     Assert::assertTrue($body['result']['isError']);
-    Assert::assertSame(401, $this->call('GET', '/api/v1/runs/'.$run->getId(), null)[0]);
+    Assert::assertSame(401, $this->call('GET', '/api/v1/runs/'.$run->getUuid(), null)[0]);
   }
 
   public function anOutcomeForEachStatus(FunctionalTester $I): void
@@ -114,16 +115,16 @@ final class ApiRunsCest
       [CaptureSchedule::STATUS_FAILED, 0, 'failed'],
     ] as [$status, $changed, $outcome]) {
       $run = $this->finished($status, $changed);
-      Assert::assertSame($outcome, $this->call('GET', '/api/v1/runs/'.$run->getId(), $this->token)[1]['data']['outcome'], $status);
+      Assert::assertSame($outcome, $this->call('GET', '/api/v1/runs/'.$run->getUuid(), $this->token)[1]['data']['outcome'], $status);
     }
   }
 
   public function runningAScheduleGivesTheRunToFollow(FunctionalTester $I): void
   {
-    [$status, $body] = $this->call('POST', '/api/v1/schedules/'.$this->schedule->getId().'/run', $this->token);
+    [$status, $body] = $this->call('POST', '/api/v1/schedules/'.$this->schedule->getUuid().'/run', $this->token);
     Assert::assertSame(202, $status);
     $run = $body['data']['run'];
-    Assert::assertIsInt($run['id']);
+    Assert::assertTrue(Uuids::isValid($run['id']));
     Assert::assertContains($run['outcome'], ['pending', 'failed', 'passed'], 'Queued, unless the worker was quicker.');
     Assert::assertSame($run['id'], $this->call('GET', '/api/v1/runs/'.$run['id'], $this->token)[1]['data']['id']);
   }

@@ -30,7 +30,7 @@ final class SourceTimelineBuilder
 
   /**
    * @return array{
-   *   points: list<array{id: int, at: \DateTimeImmutable, status: ?int, duration: ?int, size: ?int, changed: bool, environment: ?string, x: float, y: ?float, tone: string}>,
+   *   points: list<array{uuid: string, at: \DateTimeImmutable, status: ?int, duration: ?int, size: ?int, changed: bool, environment: ?string, x: float, y: ?float, tone: string}>,
    *   line: string, max: int, ticks: list<array{value: int, y: float}>,
    *   stats: array{captures: int, available: int, rate: ?float, average: ?int, p95: ?int, last_size: ?int, changes: int},
    * }|null null without captures
@@ -58,7 +58,7 @@ final class SourceTimelineBuilder
       $changed = $hash !== null && array_key_exists($key, $previous) && $previous[$key] !== null && $previous[$key] !== $hash;
       $previous[$key] = $hash;
       $points[] = [
-        'id' => (int) $snapshot->getId(),
+        'uuid' => $snapshot->getUuid(),
         'at' => \DateTimeImmutable::createFromInterface($snapshot->getCreatedAt()),
         'status' => $snapshot->getStatusCode(),
         'duration' => $snapshot->getDurationMs(),

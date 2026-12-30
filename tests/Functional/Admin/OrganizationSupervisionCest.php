@@ -51,8 +51,8 @@ final class OrganizationSupervisionCest
     $manager->flush();
 
     $list = 'http://nginx/admin/organization?query='.$marker;
-    $detail = 'http://nginx/admin/organization/'.$organization->getId();
-    $teamPage = 'http://nginx/admin/organizations/teams/'.$team->getId();
+    $detail = 'http://nginx/admin/organization/'.$organization->getUuid();
+    $teamPage = 'http://nginx/admin/organizations/teams/'.$team->getUuid();
     try {
       $browser = $this->login($users['administrator']);
       $rows = $browser->request('GET', $list)->filter('table.datagrid tbody tr[data-id]');
@@ -101,7 +101,7 @@ final class OrganizationSupervisionCest
       Assert::assertSame("$marker-renamed", $connection->fetchOne('SELECT name FROM organization WHERE id = ?', [$organization->getId()]));
 
       // All of it is in the audit log, which they read.
-      $audit = $browser->request('GET', 'http://nginx/admin/settings/audit?organization='.$organization->getId());
+      $audit = $browser->request('GET', 'http://nginx/admin/settings/audit?organization='.$organization->getUuid());
       Assert::assertSame(2, $audit->filter('[data-cs-audit-action="organization.updated"]')->count());
       Assert::assertSame(1, $audit->filter('[data-cs-audit-action="member.role_changed"]')->count());
 

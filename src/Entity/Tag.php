@@ -11,12 +11,14 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: TagRepository::class)]
 class Tag
 {
+    use HasUuid;
+
   /** Who created it, as they were then. */
   public const string BY_MEMBER = 'member';
   public const string BY_ORGANIZATION_ADMIN = 'organization_admin';
   public const string BY_ADMINISTRATOR = 'administrator';
 
-  /** getSharing(), beside organization:<id> and team:<id>. */
+  /** getSharing(), beside organization:<uuid> and team:<uuid>. */
   public const string EVERYONE = 'everyone';
   public const string PRIVATE = 'private';
 
@@ -81,8 +83,8 @@ class Tag
   public function getSharing(): string
   {
     return match (true) {
-      $this->team !== null => 'team:'.$this->team->getId(),
-      $this->organization !== null => 'organization:'.$this->organization->getId(),
+      $this->team !== null => 'team:'.$this->team->getUuid(),
+      $this->organization !== null => 'organization:'.$this->organization->getUuid(),
       default => $this->isForEveryone() ? self::EVERYONE : self::PRIVATE,
     };
   }
@@ -99,6 +101,7 @@ class Tag
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->sources = new ArrayCollection();
     }
 
