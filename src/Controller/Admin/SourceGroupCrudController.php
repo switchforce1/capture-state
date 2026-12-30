@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use App\Repository\OrganizationRepository;
 use App\Translation\TranslatesMessages;
 use App\Workspace\Workspace;
@@ -93,7 +94,7 @@ class SourceGroupCrudController extends AbstractCrudController
         }
     }
 
-    /** @return array<int, Organization> by id, those the user may share a collection with: as PermissionEditor, the ones they manage */
+    /** @return array<string, Organization> by UUID, those the user may share a collection with: as PermissionEditor, the ones they manage */
     private function shareableOrganizations(): array
     {
         /** @var User $user */
@@ -101,7 +102,7 @@ class SourceGroupCrudController extends AbstractCrudController
         $organizations = [];
         foreach ($this->workspace->organizations() as $organization) {
             if ($this->roles->manages($user, $organization)) {
-                $organizations[(int) $organization->getId()] = $organization;
+                $organizations[$organization->getUuid()] = $organization;
             }
         }
 
@@ -110,7 +111,7 @@ class SourceGroupCrudController extends AbstractCrudController
 
     private function proposedOrganization(): ?Organization
     {
-        return $this->shareableOrganizations()[$this->workspace->organization()?->getId() ?? 0] ?? null;
+        return $this->shareableOrganizations()[$this->workspace->organization()?->getUuid() ?? ''] ?? null;
     }
 
     public static function getEntityFqcn(): string
@@ -122,14 +123,14 @@ class SourceGroupCrudController extends AbstractCrudController
     {
         $sources = Action::new('groupSources', 'action.view_sources')
             ->setIcon('fa fa-dot-circle')
-            ->linkToRoute('admin_source_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
+            ->linkToRoute('admin_source_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getUuid()));
         $captures = Action::new('groupSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-layer-group')
-            ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getId()));
+            ->linkToRoute('admin_source_group_snapshot_index', static fn (SourceGroup $group): array => RelatedListLink::filter('sourceGroup', $group->getUuid()));
 
         $compareEnvironments = Action::new('compareEnvironments', 'environment.action.compare')
             ->setIcon('fa fa-code-compare')
-            ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getId()]);
+            ->linkToRoute('admin_source_group_compare_environments', static fn (SourceGroup $group): array => ['id' => $group->getUuid()]);
 
         // A collection from an OpenAPI document or a Postman collection, see CollectionImporter.
         $import = Action::new('importCollection', 'import.action')
@@ -194,7 +195,7 @@ class SourceGroupCrudController extends AbstractCrudController
             'name' => trim($request->request->getString('name')),
             'base_url' => trim($request->request->getString('base_url')),
             'unsafe' => $request->request->getBoolean('unsafe'),
-            'organization' => (int) $request->request->getString('organization', (string) $this->proposedOrganization()?->getId()),
+            'organization' => $request->request->getString('organization', (string) $this->proposedOrganization()?->getUuid()),
         ];
         $organizations = $this->shareableOrganizations();
         $error = null;
@@ -224,7 +225,7 @@ class SourceGroupCrudController extends AbstractCrudController
                 return $this->redirect($this->container->get(AdminUrlGenerator::class)
                     ->setController(self::class)
                     ->setAction(Action::DETAIL)
-                    ->setEntityId($group->getId())
+                    ->setEntityId($group->getUuid())
                     ->generateUrl());
             } catch (UserRuntimeException $exception) {
                 $error = $this->errorMessage($exception);
@@ -263,12 +264,12 @@ class SourceGroupCrudController extends AbstractCrudController
      * "Staging against prod" in one click: the collection captured in both
      * environments, then compared source by source, see EnvironmentComparison.
      */
-    #[AdminRoute('/{id}/compare-environments', name: 'compare_environments', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => '\d+']])]
-    public function compareEnvironments(Request $request, int $id, EnvironmentComparison $comparison, CollectionAccess $access): Response
+    #[AdminRoute('/{id}/compare-environments', name: 'compare_environments', options: ['methods' => ['GET', 'POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+    public function compareEnvironments(Request $request, string $id, EnvironmentComparison $comparison, CollectionAccess $access): Response
     {
         $doctrine = $this->container->get('doctrine');
         // Queries, unlike find(), always go through the capture_access filter.
-        $group = $doctrine->getRepository(SourceGroup::class)->findOneBy(['id' => $id]) ?? throw $this->createNotFoundException();
+        $group = $doctrine->getRepository(SourceGroup::class)->findOneBy(['uuid' => $id]) ?? throw $this->createNotFoundException();
         // Any environment the user sees, theirs or shared with them, see EnvironmentRepository.
         $environments = $doctrine->getRepository(Environment::class)->visible($this->getUser());
         // Its default one first, which anyone who sees the collection may capture with.
@@ -277,11 +278,11 @@ class SourceGroupCrudController extends AbstractCrudController
             $environments = [$default, ...array_filter($environments, static fn (Environment $environment): bool => $environment !== $default)];
         }
         if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('compare_environments_'.$id, $request->request->getString('_token'))) {
+            if (!$this->isCsrfTokenValid('compare_environments_'.$group->getId(), $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
             }
             $access->denyUnlessActionable($group);
-            $pick = static fn (string $field): ?Environment => array_values(array_filter($environments, static fn (Environment $environment): bool => (string) $environment->getId() === $request->request->getString($field)))[0] ?? null;
+            $pick = static fn (string $field): ?Environment => array_values(array_filter($environments, static fn (Environment $environment): bool => $environment->getUuid() === $request->request->getString($field)))[0] ?? null;
             $first = $pick('first');
             $second = $pick('second');
             if ($first === null || $second === null) {
@@ -309,7 +310,7 @@ class SourceGroupCrudController extends AbstractCrudController
             return $this->redirect($this->container->get(AdminUrlGenerator::class)
                 ->setController(SourceGroupComparisonCrudController::class)
                 ->setAction(Action::DETAIL)
-                ->setEntityId($result->getId())
+                ->setEntityId($result->getUuid())
                 ->generateUrl());
         }
 
@@ -321,8 +322,8 @@ class SourceGroupCrudController extends AbstractCrudController
         ]);
     }
 
-    #[AdminRoute('/{id}/folders', name: 'folder_create', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-    public function createFolder(Request $request, int $id, SourceFolders $folders): Response
+    #[AdminRoute('/{id}/folders', name: 'folder_create', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+    public function createFolder(Request $request, string $id, SourceFolders $folders): Response
     {
         $group = $this->folderGroup($request, $id);
 
@@ -331,11 +332,11 @@ class SourceGroupCrudController extends AbstractCrudController
         }, 'folder.flash.created');
     }
 
-    #[AdminRoute('/{id}/folders/{folder}/update', name: 'folder_update', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'folder' => '\d+']])]
-    public function updateFolder(Request $request, int $id, int $folder, SourceFolders $folders): Response
+    #[AdminRoute('/{id}/folders/{folder}/update', name: 'folder_update', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN, 'folder' => Uuids::PATTERN]])]
+    public function updateFolder(Request $request, string $id, string $folder, SourceFolders $folders): Response
     {
         $group = $this->folderGroup($request, $id);
-        $updated = $this->requestedFolder($group, (string) $folder) ?? throw $this->createNotFoundException();
+        $updated = $this->requestedFolder($group, $folder) ?? throw $this->createNotFoundException();
 
         return $this->changeFolders($group, function () use ($request, $group, $folders, $updated): SourceFolder {
             $folders->update($updated, $request->request->getString('name'), $this->requestedFolder($group, $request->request->getString('parent')));
@@ -344,11 +345,11 @@ class SourceGroupCrudController extends AbstractCrudController
         }, 'folder.flash.updated');
     }
 
-    #[AdminRoute('/{id}/folders/{folder}/delete', name: 'folder_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'folder' => '\d+']])]
-    public function deleteFolder(Request $request, int $id, int $folder, SourceFolders $folders): Response
+    #[AdminRoute('/{id}/folders/{folder}/delete', name: 'folder_delete', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN, 'folder' => Uuids::PATTERN]])]
+    public function deleteFolder(Request $request, string $id, string $folder, SourceFolders $folders): Response
     {
         $group = $this->folderGroup($request, $id);
-        $deleted = $this->requestedFolder($group, (string) $folder) ?? throw $this->createNotFoundException();
+        $deleted = $this->requestedFolder($group, $folder) ?? throw $this->createNotFoundException();
         $parent = $deleted->getParent();
 
         return $this->changeFolders($group, static function () use ($folders, $deleted, $parent): ?SourceFolder {
@@ -358,11 +359,11 @@ class SourceGroupCrudController extends AbstractCrudController
         }, 'folder.flash.deleted', ['name' => $deleted->getName()]);
     }
 
-    #[AdminRoute('/{id}/sources/{source}/move', name: 'source_move', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+', 'source' => '\d+']])]
-    public function moveSource(Request $request, int $id, int $source, SourceFolders $folders): Response
+    #[AdminRoute('/{id}/sources/{source}/move', name: 'source_move', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN, 'source' => Uuids::PATTERN]])]
+    public function moveSource(Request $request, string $id, string $source, SourceFolders $folders): Response
     {
         $group = $this->folderGroup($request, $id);
-        $moved = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $source, 'sourceGroup' => $group])
+        $moved = $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['uuid' => $source, 'sourceGroup' => $group])
             ?? throw $this->createNotFoundException();
 
         return $this->changeFolders($group, function () use ($request, $group, $folders, $moved): ?SourceFolder {
@@ -374,13 +375,13 @@ class SourceGroupCrudController extends AbstractCrudController
     }
 
     /** The collection, through the capture_access filter, after the form's token. */
-    private function folderGroup(Request $request, int $id): SourceGroup
+    private function folderGroup(Request $request, string $id): SourceGroup
     {
         if (!$this->isCsrfTokenValid('source_folders_'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
 
-        return $this->container->get('doctrine')->getRepository(SourceGroup::class)->findOneBy(['id' => $id])
+        return $this->container->get('doctrine')->getRepository(SourceGroup::class)->findOneBy(['uuid' => $id])
             ?? throw $this->createNotFoundException();
     }
 
@@ -391,7 +392,7 @@ class SourceGroupCrudController extends AbstractCrudController
             return null;
         }
 
-        return $this->container->get('doctrine')->getRepository(SourceFolder::class)->findOneBy(['id' => (int) $id, 'sourceGroup' => $group])
+        return $this->container->get('doctrine')->getRepository(SourceFolder::class)->findOneBy(['uuid' => Uuids::valid($id), 'sourceGroup' => $group])
             ?? throw $this->createNotFoundException();
     }
 
@@ -414,15 +415,15 @@ class SourceGroupCrudController extends AbstractCrudController
         return $this->redirect($this->container->get(AdminUrlGenerator::class)
             ->setController(self::class)
             ->setAction(Action::DETAIL)
-            ->setEntityId($group->getId())
-            ->set('folder', $folder?->getId())
-            ->generateUrl().($folder === null ? '#folders' : '#folder-'.$folder->getId()));
+            ->setEntityId($group->getUuid())
+            ->set('folder', $folder?->getUuid())
+            ->generateUrl().($folder === null ? '#folders' : '#folder-'.$folder->getUuid()));
     }
 
     /**
      * Labels of a list, where two organizations may be named alike.
      *
-     * @param array<int, Organization> $organizations
+     * @param array<string, Organization> $organizations
      *
      * @return list<string>
      */
@@ -431,7 +432,7 @@ class SourceGroupCrudController extends AbstractCrudController
         $names = array_map(static fn (Organization $organization): string => $organization->getName(), $organizations);
         $counts = array_count_values($names);
 
-        return array_values(array_map(static fn (string $name, int $id): string => $counts[$name] > 1 ? "$name (#$id)" : $name, $names, array_keys($names)));
+        return array_values(array_map(static fn (string $name, Organization $organization): string => $counts[$name] > 1 ? "$name (#{$organization->getId()})" : $name, $names, $organizations));
     }
 
     private function retentionField(): IntegerField
@@ -510,14 +511,14 @@ class SourceGroupCrudController extends AbstractCrudController
             TextField::new('name', 'field.name'),
             // Afterwards, on the page of its permissions.
             ...($organizations === [] ? [] : [ChoiceField::new('organization', 'field.organization')
-                ->setChoices(static fn (): array => array_map(static fn (Organization $organization): int => (int) $organization->getId(), array_combine(self::names($organizations), $organizations)))
+                ->setChoices(static fn (): array => array_map(static fn (Organization $organization): string => $organization->getUuid(), array_combine(self::names($organizations), $organizations)))
                 ->setRequired(false)
                 ->setHelp('workspace.collection_help')
                 ->setFormTypeOptions([
                     'placeholder' => 'workspace.collection_private',
-                    'getter' => static fn (SourceGroup $group): ?int => $group->getOrganization()?->getId(),
-                    'setter' => static function (SourceGroup $group, ?int $id) use ($organizations): void {
-                        $group->shareWith($organizations[$id ?? 0] ?? null);
+                    'getter' => static fn (SourceGroup $group): ?string => $group->getOrganization()?->getUuid(),
+                    'setter' => static function (SourceGroup $group, ?string $uuid) use ($organizations): void {
+                        $group->shareWith($organizations[$uuid ?? ''] ?? null);
                     },
                 ])]),
             TextEditorField::new('description', 'field.description')

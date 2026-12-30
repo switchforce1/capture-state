@@ -51,7 +51,8 @@ export const options = (argv, env) => {
   if (!values.token.trim()) {
     throw new UsageError('Give an access token in CHEQGAPS_TOKEN (input token).');
   }
-  if (!/^[1-9]\d*$/.test(String(values.schedule).trim())) {
+  // Its UUID, or the number it was known by before.
+  if (!/^([1-9]\d*|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(String(values.schedule).trim())) {
     throw new UsageError('Give the schedule id with --schedule (input schedule-id).');
   }
   if (!FAIL_ON.includes(values.failOn)) {
@@ -63,7 +64,7 @@ export const options = (argv, env) => {
     throw new UsageError('--timeout and --interval are numbers of seconds above 0.');
   }
 
-  return { url, token: values.token.trim(), schedule: Number(values.schedule), failOn: values.failOn, timeout, interval };
+  return { url, token: values.token.trim(), schedule: String(values.schedule).trim(), failOn: values.failOn, timeout, interval };
 };
 
 /** Whether the run fails the job, as --fail-on asks. */
@@ -84,7 +85,7 @@ export const fails = (run, failOn) => {
 /** The run as a Markdown summary. */
 export const summary = (run, failed) => {
   const lines = [
-    `### ${failed ? '❌' : '✅'} cheqGaps: ${run.schedule?.name ?? 'schedule'} (run #${run.id})`,
+    `### ${failed ? '❌' : '✅'} cheqGaps: ${run.schedule?.name ?? 'schedule'} (run ${run.id})`,
     '',
     `| Status | Outcome | Changed comparisons | Breaking changes | Failed checks |`,
     `| --- | --- | --- | --- | --- |`,
@@ -161,7 +162,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
     return EXIT_ERROR;
   }
   let run = started.body.data.run;
-  io.log(`cheqGaps: run #${run.id} of "${run.schedule?.name ?? config.schedule}" queued, ${run.url ?? ''}`.trim());
+  io.log(`cheqGaps: run ${run.id} of "${run.schedule?.name ?? config.schedule}" queued, ${run.url ?? ''}`.trim());
   output('run-id', run.id);
   output('url', run.url);
 
@@ -169,7 +170,7 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
   let status = run.status;
   while (!run.done) {
     if (Date.now() >= deadline) {
-      io.log(`Error: run #${run.id} still ${run.status} after ${config.timeout} s.`);
+      io.log(`Error: run ${run.id} still ${run.status} after ${config.timeout} s.`);
 
       return EXIT_ERROR;
     }
@@ -187,14 +188,14 @@ export const main = async (argv, env, io = { log: (line) => process.stdout.write
       continue;
     }
     if (response.status !== 200 || !response.body?.data) {
-      io.log(`Error: run #${run.id} cannot be read: ${apiError(response)}`);
+      io.log(`Error: run ${run.id} cannot be read: ${apiError(response)}`);
 
       return EXIT_ERROR;
     }
     run = response.body.data;
     if (run.status !== status) {
       status = run.status;
-      io.log(`cheqGaps: run #${run.id} ${status}`);
+      io.log(`cheqGaps: run ${run.id} ${status}`);
     }
   }
 

@@ -170,7 +170,7 @@ final class OrganizationCrudController extends AbstractCrudController
   /** After creating or renaming, open the organization to manage its groups. */
   protected function getRedirectResponseAfterSave(AdminContext $context, string $action): RedirectResponse
   {
-    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $context->getEntity()->getPrimaryKeyValue()]);
+    return $this->redirectToRoute('admin_organization_detail', ['entityId' => $this->organization($context)->getUuid()]);
   }
 
   private function organization(AdminContext $context): Organization

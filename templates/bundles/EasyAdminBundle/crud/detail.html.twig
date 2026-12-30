@@ -1,6 +1,8 @@
 {% extends '@!EasyAdmin/crud/detail.html.twig' %}
 {% use 'admin/crud/_back_link.html.twig' %}
 
+{% block body_id 'ea-detail-' ~ entity.name ~ '-' ~ entity.instance.uuid %}
+
 {# Card layout shared with the organization page: a header with the record's
    initial, label and related counts, then one panel per field. #}
 {% block detail_fields %}

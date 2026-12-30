@@ -9,6 +9,7 @@ use App\Api\ApiException;
 use App\Api\ApiReader;
 use App\Api\ApiWriter;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,7 +24,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/v1', name: 'api_', format: 'json')]
 final class ApiController extends AbstractController
 {
-  private const array ID = ['id' => '\d+'];
+  /** The UUID the API returns, or the id it returned before. */
+  private const array ID = ['id' => Uuids::PATTERN.'|\d+'];
 
   public function __construct(
     private readonly ApiReader $reader,
@@ -163,7 +165,7 @@ final class ApiController extends AbstractController
     return self::json200($this->reader->comparisons($request->query->all()));
   }
 
-  /** Body: {"capture1_id": 1, "capture2_id": 2, "reason": "…"}; capture 1 is the reference. */
+  /** Body: {"capture1_id": "<uuid>", "capture2_id": "<uuid>", "reason": "…"}; capture 1 is the reference. */
   #[Route('/comparisons', name: 'comparison_create', methods: ['POST'])]
   public function compareCaptures(Request $request, #[CurrentUser] User $user): JsonResponse
   {
@@ -187,7 +189,7 @@ final class ApiController extends AbstractController
     return self::json200($this->reader->collectionComparisons($request->query->all()));
   }
 
-  /** Body: {"collection_capture1_id": 1, "collection_capture2_id": 2, "reason": "…"}. */
+  /** Body: {"collection_capture1_id": "<uuid>", "collection_capture2_id": "<uuid>", "reason": "…"}. */
   #[Route('/collection-comparisons', name: 'collection_comparison_create', methods: ['POST'])]
   public function compareCollectionCaptures(Request $request, #[CurrentUser] User $user): JsonResponse
   {
@@ -278,7 +280,7 @@ final class ApiController extends AbstractController
   /** @return array{int|null, int} */
   private static function slice(Request $request): array
   {
-    $maxLength = ApiReader::optionalId($request->query->all(), 'max_length');
+    $maxLength = ApiReader::optionalPositive($request->query->all(), 'max_length');
     $offset = $request->query->getString('offset');
     if ($offset !== '' && preg_match('/^\d{1,12}$/', $offset) !== 1) {
       throw ApiException::invalid('offset');

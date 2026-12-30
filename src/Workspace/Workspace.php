@@ -18,6 +18,7 @@ use App\Entity\SourceGroupSnapshot;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Entity\WebJourney;
+use App\Identifier\Uuids;
 use App\Repository\EnvironmentRepository;
 use App\Repository\OrganizationRepository;
 use App\Repository\WorkspaceRepository;
@@ -100,9 +101,9 @@ final class Workspace implements ResetInterface
    * Remembers the choice. An organization or an environment the user may not choose is left out, as is
    * an environment of another organization than the chosen one.
    */
-  public function choose(User $user, ?int $organizationId, ?int $environmentId): void
+  public function choose(User $user, string $organizationUuid, string $environmentUuid): void
   {
-    $chosen = $this->resolve($user, $organizationId, $environmentId);
+    $chosen = $this->resolve($user, static fn (Organization|Environment $choice): bool => in_array($choice->getUuid(), [$organizationUuid, $environmentUuid], true));
     $this->choices->save((int) $user->getId(), $chosen['organization']?->getId(), $chosen['environment']?->getId());
     $this->reset();
   }
@@ -132,9 +133,8 @@ final class Workspace implements ResetInterface
     foreach (self::NAMED as $name => $class) {
       $filter = $query['filters'][$name] ?? null;
       foreach ([$query[$name] ?? null, is_array($filter) ? $filter['value'] ?? null : $filter] as $value) {
-        $ids = array_filter(is_array($value) ? $value : [$value], static fn (mixed $id): bool => is_string($id) && ctype_digit($id) && strlen($id) < 10);
-        foreach ($ids as $id) {
-          if (!$this->contains($class, (int) $id)) {
+        foreach (array_filter(is_array($value) ? $value : [$value], Uuids::isValid(...)) as $uuid) {
+          if (!$this->contains($class, $uuid)) {
             return $this->elsewhere = true;
           }
         }
@@ -144,10 +144,13 @@ final class Workspace implements ResetInterface
     return $this->elsewhere = false;
   }
 
-  /** @param class-string $class */
-  public function contains(string $class, int $id): bool
+  /**
+   * @param class-string $class
+   * @param int|string $id the id or the UUID
+   */
+  public function contains(string $class, int|string $id): bool
   {
-    $query = $this->entityManager->createQueryBuilder()->select('COUNT(e.id)')->from($class, 'e')->andWhere('e.id = :ws_id')->setParameter('ws_id', $id);
+    $query = $this->entityManager->createQueryBuilder()->select('COUNT(e.id)')->from($class, 'e')->andWhere(is_int($id) ? 'e.id = :ws_id' : 'e.uuid = :ws_id')->setParameter('ws_id', $id);
 
     return (int) $this->narrow($query)->getQuery()->getSingleScalarResult() > 0;
   }
@@ -238,14 +241,18 @@ final class Workspace implements ResetInterface
     }
     $chosen = $this->choices->find($user->getId());
 
-    return $this->state = $this->resolve($user, $chosen['organization'], $chosen['environment']);
+    return $this->state = $this->resolve($user, static fn (Organization|Environment $choice): bool => $choice->getId() === $chosen[$choice instanceof Organization ? 'organization' : 'environment']);
   }
 
-  /** @return array{organizations: list<Organization>, environments: list<Environment>, organization: ?Organization, environment: ?Environment} */
-  private function resolve(User $user, ?int $organizationId, ?int $environmentId): array
+  /**
+   * @param \Closure(Organization|Environment): bool $isChosen
+   *
+   * @return array{organizations: list<Organization>, environments: list<Environment>, organization: ?Organization, environment: ?Environment}
+   */
+  private function resolve(User $user, \Closure $isChosen): array
   {
     $organizations = $this->organizations->selectableBy($user);
-    $organization = array_find($organizations, static fn (Organization $organization): bool => $organization->getId() === $organizationId);
+    $organization = array_find($organizations, $isChosen);
     $environments = array_values(array_filter(
       $this->environments->visible($user),
       static fn (Environment $environment): bool => $organization === null || self::usableIn($environment, $organization),
@@ -255,7 +262,7 @@ final class Workspace implements ResetInterface
       'organizations' => $organizations,
       'environments' => $environments,
       'organization' => $organization,
-      'environment' => array_find($environments, static fn (Environment $environment): bool => $environment->getId() === $environmentId),
+      'environment' => array_find($environments, $isChosen),
     ];
   }
 

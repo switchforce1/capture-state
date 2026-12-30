@@ -27,6 +27,7 @@ use App\Form\CronFrequencyType;
 use App\Form\ReferenceCaptureType;
 use App\Formatter\CronFormatter;
 use App\Formatter\DateTimeFormatter;
+use App\Identifier\Uuids;
 use App\Repository\AiUsageRepository;
 use App\Repository\CaptureScheduleRunRepository;
 use App\Repository\NotificationChannelRepository;
@@ -112,9 +113,9 @@ class CaptureScheduleCrudController extends AbstractCrudController
     /** @var User $user */
     $user = $this->getUser();
     $schedule = new CaptureSchedule()->setOwner($user);
-    // From a journey's page: its id, read through the capture_access filter.
-    $journeyId = $this->getContext()?->getRequest()->query->getInt('journey');
-    $journey = $journeyId > 0 ? $this->container->get('doctrine')->getRepository(WebJourney::class)->findOneBy(['id' => $journeyId]) : null;
+    $named = fn (string $parameter): string => $this->getContext()?->getRequest()->query->getString($parameter) ?? '';
+    // From a journey's page: its UUID, read through the capture_access filter.
+    $journey = $this->container->get('doctrine')->getRepository(WebJourney::class)->find($named('journey'));
     if ($journey instanceof WebJourney) {
       $schedule->setTargetType(CaptureSchedule::TARGET_JOURNEY)->setWebJourney($journey)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
     }
@@ -124,14 +125,12 @@ class CaptureScheduleCrudController extends AbstractCrudController
       $this->plannedSchedules->apply($schedule, $plan, $user);
     }
     // From a capture's suggested verifications: its source, likewise.
-    $sourceId = $this->getContext()?->getRequest()->query->getInt('source');
-    $source = $sourceId > 0 ? $this->container->get('doctrine')->getRepository(Source::class)->findOneBy(['id' => $sourceId]) : null;
+    $source = $this->container->get('doctrine')->getRepository(Source::class)->find($named('source'));
     if ($source instanceof Source) {
       $schedule->setTargetType(CaptureSchedule::TARGET_SOURCE)->setSource($source);
     }
     // From a scenario's page, likewise.
-    $scenarioId = $this->getContext()?->getRequest()->query->getInt('scenario');
-    $scenario = $scenarioId > 0 ? $this->container->get('doctrine')->getRepository(Scenario::class)->findOneBy(['id' => $scenarioId]) : null;
+    $scenario = $this->container->get('doctrine')->getRepository(Scenario::class)->find($named('scenario'));
     if ($scenario instanceof Scenario) {
       $schedule->setTargetType(CaptureSchedule::TARGET_SCENARIO)->setScenario($scenario)->setComparisonMode(CaptureSchedule::COMPARE_NONE);
     }
@@ -175,8 +174,8 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setIcon('fa fa-layer-group')
       ->displayIf(static fn (CaptureSchedule $schedule): bool => !$schedule->isTestTarget())
       ->linkToUrl(fn (CaptureSchedule $schedule): string => match (true) {
-        $schedule->isSourceTarget() => $this->generateUrl('admin_snapshot_index', RelatedListLink::filter('source', $schedule->getSource()->getId())),
-        $schedule->isCollectionTarget() => $this->generateUrl('admin_source_group_snapshot_index', RelatedListLink::filter('sourceGroup', $schedule->getSourceGroup()->getId())),
+        $schedule->isSourceTarget() => $this->generateUrl('admin_snapshot_index', RelatedListLink::filter('source', $schedule->getSource()->getUuid())),
+        $schedule->isCollectionTarget() => $this->generateUrl('admin_source_group_snapshot_index', RelatedListLink::filter('sourceGroup', $schedule->getSourceGroup()->getUuid())),
         default => '#',
       });
     // Its tests are in the journey's history, with their steps and screenshots.
@@ -185,7 +184,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->displayIf(static fn (CaptureSchedule $schedule): bool => $schedule->isJourneyTarget())
       ->linkToUrl(fn (CaptureSchedule $schedule): string => $schedule->getWebJourney() === null
         ? '#'
-        : $this->generateUrl('admin_web_journey_detail', ['entityId' => $schedule->getWebJourney()->getId()]).'#journey-runs');
+        : $this->generateUrl('admin_web_journey_detail', ['entityId' => $schedule->getWebJourney()->getUuid()]).'#journey-runs');
 
     // Its runs are in the scenario's history, with the result of each step.
     $scenario = Action::new('scheduleScenario', 'scenario.action.view')
@@ -193,7 +192,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->displayIf(static fn (CaptureSchedule $schedule): bool => $schedule->isScenarioTarget())
       ->linkToUrl(fn (CaptureSchedule $schedule): string => $schedule->getScenario() === null
         ? '#'
-        : $this->generateUrl('admin_scenario_detail', ['entityId' => $schedule->getScenario()->getId()]).'#scenario-runs');
+        : $this->generateUrl('admin_scenario_detail', ['entityId' => $schedule->getScenario()->getUuid()]).'#scenario-runs');
 
     // A monitoring described in plain language, prepared by the AI, then reviewed in this wizard.
     $plan = Action::new('planWithAi', 'schedule_plan.action')
@@ -254,13 +253,14 @@ class CaptureScheduleCrudController extends AbstractCrudController
     AiSchedulePlanner $planner,
     ConnectorVault $vault,
     AiUsage $usage,
+    Uuids $uuids,
     #[Autowire(service: 'limiter.ai_question')] RateLimiterFactoryInterface $limiter,
   ): Response {
     /** @var User $user */
     $user = $this->getUser();
     $session = $request->getSession();
     $text = mb_substr($request->request->getString('request'), 0, AiSchedulePlanner::MAX_REQUEST_LENGTH);
-    $selected = $request->request->getInt('connector');
+    $selected = $uuids->id('ai_connector', $request->request->getString('connector')) ?? 0;
     $session->set(self::PLAN_DRAFT, ['request' => $text, 'connector' => $selected]);
     try {
       $text = AiSchedulePlanner::request($text);
@@ -346,7 +346,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
   {
     $class = $request->query->getString('target') === CaptureSchedule::TARGET_SOURCE ? Source::class : SourceGroup::class;
     // A query, unlike find(), always goes through the capture_access filter.
-    $target = $this->container->get('doctrine')->getRepository($class)->findOneBy(['id' => $request->query->getInt('id')])
+    $target = $this->container->get('doctrine')->getRepository($class)->findOneBy(['uuid' => Uuids::valid($request->query->getString('id'))])
       ?? throw $this->createNotFoundException();
 
     return new JsonResponse($references->options($target));
@@ -360,7 +360,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
     // Loaded through the capture_access filter: only the schedules of accessible collections and sources.
     $schedule = $this->container->get('doctrine')
       ->getRepository(CaptureSchedule::class)
-      ->find($id) ?? throw $this->createNotFoundException();
+      ->findOneBy(['uuid' => Uuids::valid($id)]) ?? throw $this->createNotFoundException();
 
     match ($launcher->launch($schedule, manual: true)) {
       LaunchOutcome::Queued => $this->flash('success', 'flash.schedule_queued', ['name' => $schedule->getName()]),
@@ -473,7 +473,7 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->allowAdd()
       ->allowDelete()
       ->setHelp('field.schedule_checks_help')
-      ->setFormTypeOptions(['by_reference' => false, 'error_bubbling' => false, 'entry_options' => ['connectors' => $this->ruleConnectors()]])
+      ->setFormTypeOptions(['by_reference' => false, 'error_bubbling' => false, 'entry_options' => ['connectors' => $this->ruleConnectors(), 'connector_uuids' => array_column($this->owner() === null ? [] : $this->connectors->listFor($this->owner()), 'uuid', 'id')]])
       ->setColumns(12);
 
     yield FormField::addFieldset('schedule.step.ai')->addCssClass('cs-wizard-step cs-wizard-step-ai');
@@ -496,13 +496,15 @@ class CaptureScheduleCrudController extends AbstractCrudController
       ->setHelp('field.schedule_notify_help')
       ->setColumns(12);
     // The owner's channels, which the reports also go to; only names leave the server.
-    $channels = [];
+    $channels = $uuids = [];
     foreach ($this->channelChoices($this->owner()) as $id => $channel) {
       $label = sprintf('%s · %s', $channel['name'], $this->trans('channel.types.'.$channel['type']));
       $channels[(int) $channel['enabled'] === 1 ? $label : $this->trans('schedule.channel_disabled', ['name' => $label])] = $id;
+      $uuids[$id] = $channel['uuid'];
     }
     yield ChoiceField::new('channelIds', 'field.schedule_channels')
       ->setChoices($channels)
+      ->setFormTypeOption('choice_value', static fn (?int $id): string => $uuids[$id] ?? '')
       ->allowMultipleChoices()
       ->renderExpanded()
       ->setRequired(false)
@@ -555,18 +557,21 @@ class CaptureScheduleCrudController extends AbstractCrudController
     // The connectors of the schedule's owner, since the runs use their keys.
     $schedule = $this->getContext()?->getEntity()->getInstance();
     $owner = $this->owner();
-    $connectors = [];
+    $connectors = $uuids = [];
     foreach ($owner !== null ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
       $connectors[sprintf('%s · %s', $connector['name'], $connector['model'])] = (int) $id;
+      $uuids[(int) $id] = $connector['uuid'];
     }
     // A connector disabled since it was chosen stays visible, so that saving does not drop it silently.
     if ($schedule instanceof CaptureSchedule && $schedule->getAiConnectorId() !== null && !in_array($schedule->getAiConnectorId(), $connectors, true)) {
       $connectors[$this->trans('schedule.ai_connector_disabled')] = $schedule->getAiConnectorId();
+      $uuids[$schedule->getAiConnectorId()] = $this->connectors->listFor($owner)[$schedule->getAiConnectorId()]['uuid'] ?? '';
     }
 
     yield ChoiceField::new('aiConnectorId', 'field.schedule_ai_connector')
       ->setChoices($connectors)
       ->setFormTypeOptions([
+        'choice_value' => static fn (?int $id): string => $uuids[$id] ?? '',
         'placeholder' => $connectors === [] ? 'schedule.ai_connector_none' : 'schedule.ai_connector_placeholder',
         'attr' => ['data-ai-connectors' => (string) count($connectors)],
       ])

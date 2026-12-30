@@ -19,6 +19,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\HasLifecycleCallbacks]
 class WebJourney
 {
+  use HasUuid;
+
   public const MODE_SCRIPT = 'script';
   public const MODE_AI = 'ai';
 
@@ -102,6 +104,7 @@ class WebJourney
 
   public function __construct()
   {
+    $this->initializeUuid();
     $this->createdAt = new \DateTimeImmutable();
     $this->updatedAt = new \DateTimeImmutable();
   }

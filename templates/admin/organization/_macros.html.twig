@@ -47,6 +47,6 @@
 {% macro collection_chip(source_group) %}
   <li class="cs-chip cs-chip-collection">
     <i class="fa fa-layer-group" aria-hidden="true"></i>
-    <a class="cs-chip-label" href="{{ path('admin_source_group_detail', {entityId: source_group.id}) }}" title="{{ source_group.name }}">{{ source_group.name }}</a>
+    <a class="cs-chip-label" href="{{ path('admin_source_group_detail', {entityId: source_group.uuid}) }}" title="{{ source_group.name }}">{{ source_group.name }}</a>
   </li>
 {% endmacro %}

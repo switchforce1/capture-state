@@ -41,7 +41,7 @@
         <label class="form-label" for="import-organization">{{ 'field.organization'|trans }}</label>
         <select class="form-select" id="import-organization" name="organization" aria-describedby="import-organization-help">
           <option value="">{{ 'workspace.collection_private'|trans }}</option>
-          {% for organization in organizations %}<option value="{{ organization.id }}" {{ organization.id == values.organization ? 'selected' }}>{{ organization.name }}</option>{% endfor %}
+          {% for organization in organizations %}<option value="{{ organization.uuid }}" {{ organization.uuid == values.organization ? 'selected' }}>{{ organization.name }}</option>{% endfor %}
         </select>
         <div class="form-text" id="import-organization-help">{{ 'workspace.collection_help'|trans }}</div>
       </div>

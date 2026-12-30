@@ -8,7 +8,7 @@
     <ol class="cs-runs-list">
       {% for run in runs %}
         {% set lines = (run.message ?? '')|split("\n") %}
-        <li id="run-{{ run.id }}">
+        <li id="run-{{ run.uuid }}">
           <div class="cs-runs-head">
             <time datetime="{{ (run.startedAt ?? run.queuedAt)|date('c') }}">{{ (run.startedAt ?? run.queuedAt)|format_datetime('medium', 'short', timezone: run.schedule.timezone) }}</time>
             {{ include('admin/schedule/_status.html.twig', {status: run.status}, with_context: false) }}
@@ -17,13 +17,13 @@
               {%- if run.duration is not null %} · {{ 'schedule.duration'|trans({minutes: run.duration // 60, seconds: run.duration % 60}) }}{% endif %}
             </span>
             <span class="cs-runs-links">
-              {% if run.groupSnapshot %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: run.groupSnapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
-              {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
-              {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
-              {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
-              {% if run.journeyRun %}<a href="{{ path('admin_web_journey_detail', {entityId: run.journeyRun.journey.id}) }}#run-{{ run.journeyRun.id }}">{{ 'schedule.view_journey_run'|trans }}</a>{% endif %}
-              {% if run.scenarioRun %}<a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.id}) }}#run-{{ run.scenarioRun.id }}">{{ 'schedule.view_scenario_run'|trans }}</a>{% endif %}
-              {% if run.comparison and run.aiAnalyses %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.id}) }}#ai-history">{{ 'schedule.view_analysis'|trans }}</a>{% endif %}
+              {% if run.groupSnapshot %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: run.groupSnapshot.uuid}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+              {% if run.groupComparison %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: run.groupComparison.uuid}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.snapshot %}<a href="{{ path('admin_snapshot_detail', {entityId: run.snapshot.uuid}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+              {% if run.comparison %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.uuid}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+              {% if run.journeyRun %}<a href="{{ path('admin_web_journey_detail', {entityId: run.journeyRun.journey.uuid}) }}#run-{{ run.journeyRun.uuid }}">{{ 'schedule.view_journey_run'|trans }}</a>{% endif %}
+              {% if run.scenarioRun %}<a href="{{ path('admin_scenario_detail', {entityId: run.scenarioRun.scenario.uuid}) }}#run-{{ run.scenarioRun.uuid }}">{{ 'schedule.view_scenario_run'|trans }}</a>{% endif %}
+              {% if run.comparison and run.aiAnalyses %}<a href="{{ path('admin_comparison_detail', {entityId: run.comparison.uuid}) }}#ai-history">{{ 'schedule.view_analysis'|trans }}</a>{% endif %}
             </span>
           </div>
           {% if run.message %}

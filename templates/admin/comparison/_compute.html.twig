@@ -8,7 +8,7 @@
 </div>
 <div class="modal fade" id="comparison-compute" tabindex="-1" aria-labelledby="comparison-compute-title" aria-hidden="true" data-cs-autoshow>
   <div class="modal-dialog">
-    <form class="modal-content" method="post" action="{{ path('admin_comparison_refresh_data', {id: comparison.id}) }}">
+    <form class="modal-content" method="post" action="{{ path('admin_comparison_refresh_data', {id: comparison.uuid}) }}">
       <input type="hidden" name="_token" value="{{ csrf_token('capture_action') }}">
       <div class="modal-header">
         <h2 class="modal-title fs-5" id="comparison-compute-title">{{ 'detail.comparison_compute_title'|trans }}</h2>

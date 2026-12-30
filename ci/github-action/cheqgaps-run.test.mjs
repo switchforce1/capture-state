@@ -40,7 +40,17 @@ test('passes when the run passes, after following it', async () => {
     'GET https://cs.test/api/v1/runs/7',
   ]);
   assert.equal(calls[0][2], 'Bearer cs_secret');
-  assert.ok(out.lines.some((line) => line.includes('✅ cheqGaps: Recette (run #7)')));
+  assert.ok(out.lines.some((line) => line.includes('✅ cheqGaps: Recette (run 7)')));
+});
+
+test('takes and follows UUIDs', async () => {
+  const schedule = '0b9f6a3e-5c1d-4e2f-9a7b-3c4d5e6f7a8b';
+  const id = '5d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a';
+  const { fetch, calls } = api([{ status: 200, body: { data: run({ id }) } }], { status: 202, body: { data: { run: run({ id, status: 'queued', done: false }) } } });
+  assert.equal(await main(['--url', 'https://cs.test', '--schedule', schedule], ENV, io(fetch).io), EXIT_PASSED);
+  assert.equal(calls[0][1], `https://cs.test/api/v1/schedules/${schedule}/run`);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.slice(1).every(([, url]) => url === `https://cs.test/api/v1/runs/${id}`));
 });
 
 test('fails on failed checks, with their details', async () => {
@@ -71,7 +81,7 @@ test('writes the outputs and the summary of a GitHub job, and masks the token', 
   assert.equal(out.lines[0], '::add-mask::cs_secret');
   assert.ok(out.lines.some((line) => line.startsWith('::error title=cheqGaps::1 comparison(s) changed')));
   assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'run-id=7\nurl=https://cs.test/admin/capture-schedule/12#run-7\nstatus=success\noutcome=changed\n');
-  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^### ❌ cheqGaps: Recette \(run #7\)/);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^### ❌ cheqGaps: Recette \(run 7\)/);
 });
 
 test('cannot run or follow: exit code 2', async () => {

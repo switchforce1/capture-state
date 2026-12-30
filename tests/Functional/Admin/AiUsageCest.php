@@ -197,22 +197,23 @@ final class AiUsageCest
     $I->expectThrowable(UserMessageException::class, fn () => $tester->test($this->user, $this->connector));
     $I->assertSame(2, $answers->getRequestsCount());
 
+    $connector = $this->connection->fetchOne('SELECT uuid FROM ai_connector WHERE id = ?', [$this->connector]);
     $client = $this->login($this->user);
     $page = $client->request('GET', self::BASE_URL.'/admin/settings/ai');
-    $button = $page->filter('#connector-'.$this->connector.' summary button[data-cs-connector-test]');
+    $button = $page->filter('#connector-'.$connector.' summary button[data-cs-connector-test]');
     Assert::assertCount(1, $button);
     // The key is shown as saved, never sent back.
-    $field = $page->filter('#connector-'.$this->connector.' input[name="secret"]');
+    $field = $page->filter('#connector-'.$connector.' input[name="secret"]');
     Assert::assertStringContainsString('•', (string) $field->attr('placeholder'));
     Assert::assertNull($field->attr('value'));
     Assert::assertStringNotContainsString('saved-key', $page->html());
     $token = $page->filter('#'.$button->attr('form').' input[name="_token"]')->attr('value');
-    $page = $client->request('POST', self::BASE_URL.'/admin/settings/ai/'.$this->connector.'/test', ['_token' => $token]);
-    Assert::assertStringContainsString('illisible', $page->filter('#connector-'.$this->connector.' .ai-connector-tested.is-failed')->text());
+    $page = $client->request('POST', self::BASE_URL.'/admin/settings/ai/'.$connector.'/test', ['_token' => $token]);
+    Assert::assertStringContainsString('illisible', $page->filter('#connector-'.$connector.' .ai-connector-tested.is-failed')->text());
     Assert::assertCount(0, $client->request('GET', self::BASE_URL.'/admin/settings/ai')->filter('.ai-connector-tested'), 'Shown once.');
     $outsider = $this->login($this->outsider);
     $token = $outsider->request('GET', self::BASE_URL.'/admin/settings/ai/new')->filter('input[name="_token"]')->attr('value');
-    $outsider->request('POST', self::BASE_URL.'/admin/settings/ai/'.$this->connector.'/test', ['_token' => $token]);
+    $outsider->request('POST', self::BASE_URL.'/admin/settings/ai/'.$connector.'/test', ['_token' => $token]);
     Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
   }
 
@@ -241,9 +242,9 @@ final class AiUsageCest
     Assert::assertStringContainsString($this->schedule->getName(), $details);
 
     // The schedule shows its month against its ceiling, which its wizard edits.
-    $detail = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/'.$this->schedule->getId());
+    $detail = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/'.$this->schedule->getUuid());
     Assert::assertStringContainsString('sur 1', str_replace(["\u{202F}", "\u{A0}"], ' ', $detail->text()));
-    $edit = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/'.$this->schedule->getId().'/edit');
+    $edit = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/'.$this->schedule->getUuid().'/edit');
     Assert::assertSame('1000', $edit->filter('input[name="CaptureSchedule[aiTokenLimit]"]')->attr('value'));
 
     $outsider = $this->login($this->outsider);

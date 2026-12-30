@@ -4,7 +4,7 @@
 {% block content_title %}{{ 'journey.convert.title'|trans({name: journey.name}) }}{% endblock %}
 {% block content_header %}
   <div class="content-header-title">
-    {{ include('admin/_back_link.html.twig', {url: path('admin_web_journey_detail', {entityId: journey.id}) ~ '#run-' ~ run.id, label: journey.name}, with_context: false) }}
+    {{ include('admin/_back_link.html.twig', {url: path('admin_web_journey_detail', {entityId: journey.uuid}) ~ '#run-' ~ run.uuid, label: journey.name}, with_context: false) }}
     <h1 class="title">{{ block('content_title') }}</h1>
   </div>
 {% endblock %}
@@ -13,7 +13,7 @@
   <p class="text-body-secondary small">{{ 'journey.convert.sandbox'|trans }}</p>
   <pre class="cs-journey-convert-code border rounded p-3"><code>{{ script }}</code></pre>
   {% if journey.ai %}
-    <form method="post" action="{{ path('admin_web_journey_convert_apply', {id: journey.id, runId: run.id}) }}" class="cs-journey-convert-form">
+    <form method="post" action="{{ path('admin_web_journey_convert_apply', {id: journey.uuid, runId: run.uuid}) }}" class="cs-journey-convert-form">
       <input type="hidden" name="_token" value="{{ csrf_token('journey_convert') }}">
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" id="convert-self-heal" name="self_heal" value="1"{% if journey.aiConnectorId is null %} disabled{% endif %}>

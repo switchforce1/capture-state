@@ -33,7 +33,7 @@ final class ApiNormalizerCest
     $source->setFolder($v2);
     $normalizer = new ApiNormalizer();
 
-    $I->assertSame(['id' => null, 'path' => 'API / v2'], $normalizer->source($source)['folder']);
+    $I->assertSame(['id' => $v2->getUuid(), 'path' => 'API / v2'], $normalizer->source($source)['folder']);
     $folders = $normalizer->collection($group, true)['folders'];
     $I->assertSame(['API', 'API / v2'], array_column($folders, 'path'));
     $I->assertSame(['API', 'v2'], array_column($folders, 'name'));

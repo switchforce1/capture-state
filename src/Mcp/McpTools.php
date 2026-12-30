@@ -98,7 +98,7 @@ final class McpTools
   /** @return array<string, array{title: string, description: string, properties: array<string, mixed>, required?: list<string>, readOnly: bool, idempotent?: bool, destructive?: bool, openWorld?: bool, run: \Closure}> */
   private function tools(): array
   {
-    $id = static fn (string $description): array => ['type' => 'integer', 'minimum' => 1, 'description' => $description];
+    $id = static fn (string $description): array => ['type' => 'string', 'format' => 'uuid', 'description' => $description];
     $page = [
       'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Page number, from 1.'],
       'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => ApiReader::MAX_PER_PAGE, 'description' => 'Items per page, 25 by default.'],
@@ -107,7 +107,7 @@ final class McpTools
       'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Character to start from, to read a long text in parts.'],
       'max_length' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_LENGTH, 'description' => 'Characters returned, '.self::DEFAULT_LENGTH.' by default.'],
     ];
-    $length = static fn (array $arguments): int => min(self::MAX_LENGTH, ApiReader::optionalId($arguments, 'max_length') ?? self::DEFAULT_LENGTH);
+    $length = static fn (array $arguments): int => min(self::MAX_LENGTH, ApiReader::optionalPositive($arguments, 'max_length') ?? self::DEFAULT_LENGTH);
     $offset = static function (array $arguments): int {
       $offset = $arguments['offset'] ?? 0;
       if (!is_int($offset) || $offset < 0) {
@@ -117,7 +117,7 @@ final class McpTools
       return $offset;
     };
     $nullable = static fn (string|array $type, string $description, array $more = []): array => ['type' => [...(array) $type, 'null'], 'description' => $description] + $more;
-    $environment = static fn (string $description): array => ['type' => ['string', 'integer', 'null'], 'description' => $description.' Name or id of an environment the user sees (list_environments); null for none.'];
+    $environment = static fn (string $description): array => ['type' => ['string', 'null'], 'description' => $description.' Name or id of an environment the user sees (list_environments); null for none.'];
     $object = static fn (string $description): array => ['type' => ['object', 'null'], 'additionalProperties' => true, 'description' => $description];
     $collection = [
       'name' => ['type' => 'string', 'maxLength' => ApiWriter::MAX_NAME_LENGTH, 'description' => 'Name of the collection.'],
@@ -131,7 +131,7 @@ final class McpTools
       'url' => ['type' => 'string', 'maxLength' => ApiWriter::MAX_URL_LENGTH, 'description' => 'http(s) URL; {{name}} uses an environment variable, such as {{baseUrl}}/products.'],
       'type' => ['type' => 'string', 'enum' => array_map(static fn (SourceType $type): string => $type->value, SourceType::cases()), 'description' => 'How the response is read; JSON_URL by default.'],
       'method' => ['type' => 'string', 'enum' => ApiWriter::METHODS, 'description' => 'HTTP method, GET by default.'],
-      'folder_id' => $nullable('integer', 'Folder of its collection (get_collection lists them); null for the root.'),
+      'folder_id' => $nullable('string', 'Folder of its collection (get_collection lists them); null for the root.'),
       'headers' => $object('Request headers, name: value. Stored sealed and never returned (only their names are). null removes them.'),
       'cookies' => $object('Cookies, name: value. Never returned. null removes them.'),
       'query' => $object('Query string parameters, name: value. Never returned. null removes them.'),
@@ -149,8 +149,8 @@ final class McpTools
       'enabled' => ['type' => 'boolean', 'description' => 'False keeps it for run_schedule only. True by default.'],
       'environment' => $environment('Environment of the captures; the collection\'s default one otherwise.'),
       'comparison_mode' => ['type' => 'string', 'enum' => ['none', 'previous', 'reference', 'source', 'environment'], 'description' => 'Compare each capture with nothing, the previous one (default), a reference (reference_id), another source captured by the same run (compared_source_id) or the same collection in another environment (compared_environment).'],
-      'reference_id' => $nullable('integer', 'Reference: a capture of the source, or a capture collection of the collection.'),
-      'compared_source_id' => $nullable('integer', 'Source compared with the schedule\'s source.'),
+      'reference_id' => $nullable('string', 'Reference: a capture of the source, or a capture collection of the collection.'),
+      'compared_source_id' => $nullable('string', 'Source compared with the schedule\'s source.'),
       'compared_environment' => $environment('Environment compared with the first one.'),
       'checks' => ['type' => 'array', 'maxItems' => CheckRule::MAX_RULES, 'description' => 'Checks run on each capture, replacing the schedule\'s. Path rule: {"kind": "path", "target": "content|status|header|duration|size", "path": "items[0].price", "operator": "'.implode('|', CheckRule::OPERATORS).'", "value": "0"}; schema rule: {"kind": "schema", "value": null for the source\'s schema or a JSON Schema as text}; also "js" (JavaScript code in value) and "ai" (a rule in plain language, optional connector).', 'items' => ['type' => 'object', 'properties' => [
         'kind' => ['type' => 'string', 'enum' => CheckRule::KINDS],
@@ -158,13 +158,13 @@ final class McpTools
         'path' => ['type' => ['string', 'null']],
         'operator' => ['type' => ['string', 'null'], 'enum' => [...CheckRule::OPERATORS, null]],
         'value' => ['type' => ['string', 'null']],
-        'connector' => ['type' => ['integer', 'null']],
+        'connector' => ['type' => ['string', 'null']],
       ], 'required' => ['kind'], 'additionalProperties' => false]],
       'notify' => ['type' => 'string', 'enum' => ['always', 'problems', 'changes', 'never'], 'description' => 'When the owner gets a notification.'],
-      'channel_ids' => ['type' => ['array', 'null'], 'items' => ['type' => 'integer'], 'description' => 'Notification channels of the schedule\'s owner the reports also go to.'],
+      'channel_ids' => ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'description' => 'Notification channels of the schedule\'s owner the reports also go to.'],
       'ai_analysis' => ['type' => 'boolean', 'description' => 'AI analysis of each changed comparison; needs a comparison and ai_connector_id.'],
       'ai_mode' => ['type' => 'string', 'enum' => ['diff', 'captures'], 'description' => 'What the analysis sends: the differences, or both captures.'],
-      'ai_connector_id' => $nullable('integer', 'AI connector of the schedule\'s owner.'),
+      'ai_connector_id' => $nullable('string', 'AI connector of the schedule\'s owner.'),
       'ai_token_limit' => $nullable('integer', 'AI tokens the schedule may use per calendar month.', ['minimum' => 1000]),
     ];
     $write = ' Limited per user; the result is what was saved.';

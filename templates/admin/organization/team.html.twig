@@ -4,7 +4,7 @@
 {% block content_title %}{{ team.name }}{% endblock %}
 {% block content_header %}
   <div class="content-header-title">
-    {{ include('admin/_back_link.html.twig', {url: path('admin_organization_detail', {entityId: organization.id}), label: organization.name}, with_context: false) }}
+    {{ include('admin/_back_link.html.twig', {url: path('admin_organization_detail', {entityId: organization.uuid}), label: organization.name}, with_context: false) }}
     <h1 class="title">{{ block('content_title') }}</h1>
   </div>
 {% endblock %}
@@ -29,8 +29,8 @@
         <p class="alert alert-info" data-cs-supervisor><i class="fa fa-circle-info" aria-hidden="true"></i> {{ 'organization.supervisor_notice'|trans }}</p>
       {% endif %}
 
-        <p><a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_index', {filters: {team: {comparison: '=', value: team.id}}}) }}"><i class="fa fa-ban" aria-hidden="true"></i> {{ 'url_rule.manage_team'|trans }}</a>
-          {% if can_block_urls %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_new', {scope: 'team-' ~ team.id}) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'url_rule.new'|trans }}</a>{% endif %}</p>
+        <p><a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_index', {filters: {team: {comparison: '=', value: team.uuid}}}) }}"><i class="fa fa-ban" aria-hidden="true"></i> {{ 'url_rule.manage_team'|trans }}</a>
+          {% if can_block_urls %}<a class="btn btn-secondary btn-sm" href="{{ path('admin_url_rules_new', {scope: 'team-' ~ team.uuid}) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ 'url_rule.new'|trans }}</a>{% endif %}</p>
 
       {% set route = 'admin_organizations_team_detail' %}
       <div class="cs-team-lists">
@@ -43,7 +43,7 @@
               <select id="team-collection" name="source_group" class="form-select" required>
                 <option value="">{{ 'organization.choose_collection'|trans }}</option>
                 {% for source_group in attachable %}
-                  <option value="{{ source_group.id }}">{{ source_group.name }}</option>
+                  <option value="{{ source_group.uuid }}">{{ source_group.name }}</option>
                 {% endfor %}
               </select>
               <button class="btn btn-primary" type="submit">{{ 'organization.attach_to_team'|trans }}</button>
@@ -61,8 +61,8 @@
               </div>
             {% endblock %}
             {% block row %}
-              <tr data-id="{{ item.id }}">
-                <td data-label="{{ 'field.name'|trans }}"><a href="{{ path('admin_source_group_detail', {entityId: item.id}) }}">{{ item.name }}</a></td>
+              <tr data-id="{{ item.uuid }}">
+                <td data-label="{{ 'field.name'|trans }}"><a href="{{ path('admin_source_group_detail', {entityId: item.uuid}) }}">{{ item.name }}</a></td>
                 <td data-label="{{ 'field.sources'|trans }}">{{ item.sources }}</td>
               </tr>
             {% endblock %}
@@ -107,7 +107,7 @@
             {% endblock %}
             {% block row %}
               {% import 'admin/organization/_macros.html.twig' as ui %}
-              <tr data-id="{{ item.id }}" data-cs-role="{{ item.role }}">
+              <tr data-id="{{ item.uuid }}" data-cs-role="{{ item.role }}">
                 <td data-label="{{ 'organization.member_email'|trans }}">{{ item.email }}</td>
                 <td data-label="{{ 'organization.role_label'|trans }}">
                   {% if action %}

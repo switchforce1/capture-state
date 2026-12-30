@@ -75,8 +75,8 @@ final class CollectionCaptureErrorsCest
     $client->request('GET', self::BASE_URL.'/login');
     $client->submitForm('Se connecter', ['_username' => $this->user->getUserIdentifier(), '_password' => self::PASSWORD]);
     // The list of capture collections, filtered on the collection, holds the button.
-    $page = $client->request('GET', self::BASE_URL.'/admin/source-group-snapshot?'.http_build_query(['filters' => ['sourceGroup' => ['comparison' => '=', 'value' => $this->group->getId()]]]));
-    $form = $page->filter('form[action*="/'.$this->groupSnapshot->getId().'/create-snapshots"]');
+    $page = $client->request('GET', self::BASE_URL.'/admin/source-group-snapshot?'.http_build_query(['filters' => ['sourceGroup' => ['comparison' => '=', 'value' => $this->group->getUuid()]]]));
+    $form = $page->filter('form[action*="/'.$this->groupSnapshot->getUuid().'/create-snapshots"]');
     Assert::assertCount(1, $form);
 
     $client->request('POST', $form->attr('action'), ['_token' => $form->filter('input[name="_token"]')->attr('value')]);

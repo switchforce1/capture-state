@@ -23,6 +23,7 @@ class Source implements Restrictable
 {
     use HasComparisonRules;
     use HasPermissions;
+    use HasUuid;
 
     private const METHOD_GET = 'GET';
     private const METHOD_POST = 'GET';
@@ -128,6 +129,7 @@ class Source implements Restrictable
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->initializePermissions();
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->comparisons = new ArrayCollection();

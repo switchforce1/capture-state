@@ -88,7 +88,7 @@ final class NotificationChannelsCest
     $secret = $page->filter('[data-cs-channel-secret]')->attr('value');
     Assert::assertStringStartsWith('whsec_', $secret);
     Assert::assertCount(0, $client->request('GET', self::BASE_URL.'/admin/notification-channels')->filter('[data-cs-channel-secret]'));
-    $row = $this->connection->fetchAssociative('SELECT id, sealed_target, target_hint, sealed_secret FROM notification_channel WHERE user_id = ? AND type = ?', [$this->user->getId(), Channels::TYPE_WEBHOOK]);
+    $row = $this->connection->fetchAssociative('SELECT uuid, sealed_target, target_hint, sealed_secret FROM notification_channel WHERE user_id = ? AND type = ?', [$this->user->getId(), Channels::TYPE_WEBHOOK]);
     Assert::assertStringNotContainsString('secret-token', $row['sealed_target'].$row['sealed_secret']);
     Assert::assertSame('https://unknown.invalid/…oken', $row['target_hint']);
     Assert::assertSame($secret, $this->vault->open($row['sealed_secret']));
@@ -100,9 +100,9 @@ final class NotificationChannelsCest
     // An e-mail channel: its test message reaches the mailbox.
     $address = "$this->marker-team@example.test";
     $client->submitForm('Ajouter le canal', ['name' => "$this->marker-mail", 'type' => Channels::TYPE_EMAIL, 'target' => $address, 'digest' => Channels::DIGEST_DAILY]);
-    $mailId = (int) $this->connection->fetchOne('SELECT id FROM notification_channel WHERE user_id = ? AND type = ?', [$this->user->getId(), Channels::TYPE_EMAIL]);
+    $mailId = $this->connection->fetchOne('SELECT uuid FROM notification_channel WHERE user_id = ? AND type = ?', [$this->user->getId(), Channels::TYPE_EMAIL]);
     $page = $client->request('GET', self::BASE_URL.'/admin/notification-channels');
-    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%d/test"]', $mailId))->form());
+    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%s/test"]', $mailId))->form());
     Assert::assertStringContainsString('Message de test envoyé', $page->filter('.alert-success')->text());
     $mails = array_values(array_filter(
       json_decode((string) file_get_contents(self::MAILDEV.'/email'), true, 512, JSON_THROW_ON_ERROR),
@@ -112,16 +112,16 @@ final class NotificationChannelsCest
     Assert::assertSame('cheqGaps · Message de test', $mails[0]['subject']);
 
     // A webhook that cannot be reached says so, on the page and in the list.
-    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%d/test"]', $row['id']))->form());
+    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%s/test"]', $row['uuid']))->form());
     Assert::assertStringContainsString('n’a pas reçu le message de test', $page->filter('.alert-danger')->text());
-    Assert::assertStringContainsString('Dernière erreur', $page->filter('#channel-'.$row['id'])->text());
+    Assert::assertStringContainsString('Dernière erreur', $page->filter('#channel-'.$row['uuid'])->text());
 
     // A schedule offers the channels of its owner.
     $form = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new');
     Assert::assertStringContainsString("$this->marker-mail · E-mail", $form->filter('[name="CaptureSchedule[channelIds][]"]')->ancestors()->first()->ancestors()->text());
 
     // Deleting goes through its modal's form.
-    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%d/delete"]', $row['id']))->form());
+    $page = $client->submit($page->filter(sprintf('form[action$="/notification-channels/%s/delete"]', $row['uuid']))->form());
     Assert::assertStringContainsString('Canal supprimé', $page->filter('.alert-success')->text());
     Assert::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM notification_channel WHERE user_id = ?', [$this->user->getId()]));
   }
@@ -170,7 +170,7 @@ final class NotificationChannelsCest
     $event = json_decode($received[1]['body'], true);
     Assert::assertSame('schedule_run.finished', $event['event']);
     Assert::assertSame('failed', $event['data']['run']['status']);
-    Assert::assertStringEndsWith('/admin/capture-schedule/'.$schedule->getId().'#run-'.$run->getId(), $event['data']['run']['url']);
+    Assert::assertStringEndsWith('/admin/capture-schedule/'.$schedule->getUuid().'#run-'.$run->getUuid(), $event['data']['run']['url']);
     Assert::assertContains('X-CheqGaps-Signature: '.ChannelSender::signature('whsec_test', (int) $received[1]['timestamp'], $received[1]['body']), $received[1]['headers']);
     // A disabled channel receives nothing, even asked directly.
     Assert::assertFalse($handler(new SendChannelAlert($disabled, $run->getId())));
@@ -201,7 +201,7 @@ final class NotificationChannelsCest
     Assert::assertStringContainsString('- Réussie : 2', $text);
     Assert::assertStringContainsString("1 exécution à examiner :\n- $this->marker-api : Vérifications échouées", $text);
     Assert::assertStringContainsString('Règle « total > 0 » non respectée', $text);
-    Assert::assertStringContainsString('/admin/capture-schedule/'.$schedule->getId().'#run-', $text);
+    Assert::assertStringContainsString('/admin/capture-schedule/'.$schedule->getUuid().'#run-', $text);
 
     // The next digest starts where this one ended: nothing new, nothing sent.
     $channel = array_values(array_filter($channels->digestChannels(Channels::DIGEST_DAILY), static fn (array $row): bool => (int) $row['id'] === $id))[0];

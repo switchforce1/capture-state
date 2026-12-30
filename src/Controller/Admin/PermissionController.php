@@ -6,6 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Entity\SourceGroup;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use App\Permission\PermissionEditor;
 use App\Permission\Permissions;
 use App\Permission\Restrictable;
@@ -34,8 +35,8 @@ final class PermissionController extends AbstractController
   ) {
   }
 
-  #[AdminRoute('/permissions/{type}/{id}', name: 'permissions', options: ['methods' => ['GET', 'POST'], 'requirements' => ['type' => 'collection|source|capture|scenario', 'id' => '\d+']])]
-  public function edit(string $type, int $id, Request $request, #[CurrentUser] User $user): Response
+  #[AdminRoute('/permissions/{type}/{id}', name: 'permissions', options: ['methods' => ['GET', 'POST'], 'requirements' => ['type' => 'collection|source|capture|scenario', 'id' => Uuids::PATTERN]])]
+  public function edit(string $type, string $id, Request $request, #[CurrentUser] User $user): Response
   {
     $element = $this->find($type, $id);
     if ($element === null || !$this->permissions->canManage($user, $element)) {
@@ -91,8 +92,8 @@ final class PermissionController extends AbstractController
   }
 
   /** A query, unlike find(), always goes through the capture_access filter. */
-  private function find(string $type, int $id): ?Restrictable
+  private function find(string $type, string $id): ?Restrictable
   {
-    return $this->entityManager->getRepository(PermissionEditor::TYPES[$type])->findOneBy(['id' => $id]);
+    return $this->entityManager->getRepository(PermissionEditor::TYPES[$type])->findOneBy(['uuid' => $id]);
   }
 }

@@ -25,7 +25,7 @@
           {% for group_name, sources in groups %}
             <optgroup label="{{ group_name ?: 'snapshot_capture.no_collection'|trans }}">
               {% for source in sources %}
-                <option value="{{ source.id }}" {{ source.id == chosen ? 'selected' }}>{{ source.label }} · {{ source.method }} {{ source.url }}</option>
+                <option value="{{ source.uuid }}" {{ source.uuid == chosen ? 'selected' }}>{{ source.label }} · {{ source.method }} {{ source.url }}</option>
               {% endfor %}
             </optgroup>
           {% endfor %}
@@ -36,7 +36,7 @@
         <select class="form-select" id="capture-environment" name="environment" aria-describedby="capture-environment-help">
           <option value="">{{ 'snapshot_capture.default_environment'|trans }}</option>
           {% for environment in environments %}
-            <option value="{{ environment.id }}" {{ environment.id == chosen_environment ? 'selected' }}>{{ environment.name }}</option>
+            <option value="{{ environment.uuid }}" {{ environment.uuid == chosen_environment ? 'selected' }}>{{ environment.name }}</option>
           {% endfor %}
         </select>
         <div class="form-text" id="capture-environment-help">{{ 'environment.capture_help'|trans }}</div>

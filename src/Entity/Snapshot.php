@@ -6,7 +6,6 @@ use App\Formatter\DateTimeFormatter;
 use App\Permission\Restrictable;
 use App\Repository\SnapshotRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity(repositoryClass: SnapshotRepository::class)]
 #[ORM\AssociationOverrides([
@@ -16,14 +15,12 @@ use Symfony\Component\Uid\Uuid;
 class Snapshot implements Restrictable
 {
     use HasPermissions;
+    use HasUuid;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
     private $id;
-
-    #[ORM\Column(type: 'string', nullable: false)]
-    private string $uuid;
 
     #[ORM\Column(type: 'datetime_immutable')]
     private $createdAt;
@@ -131,8 +128,8 @@ class Snapshot implements Restrictable
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->initializePermissions();
-        $this->uuid = Uuid::v4()->toRfc4122();
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
     }
@@ -140,11 +137,6 @@ class Snapshot implements Restrictable
     public function getId(): ?int
     {
         return $this->id;
-    }
-
-    public function getUuid(): string
-    {
-        return $this->uuid;
     }
 
     public function getCreatedAt(): ?\DateTimeImmutable

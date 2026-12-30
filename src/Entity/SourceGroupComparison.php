@@ -9,6 +9,8 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: SourceGroupComparisonRepository::class)]
 class SourceGroupComparison
 {
+    use HasUuid;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -30,6 +32,7 @@ class SourceGroupComparison
 
     public function __construct()
     {
+        $this->initializeUuid();
         $this->code = Uuid::v4()->toRfc4122();
     }
 

@@ -29,7 +29,7 @@ trait EditorActions
     return Action::new('permissions', 'permission.action')
       ->setIcon('fa fa-user-shield')
       ->displayIf(fn (Restrictable $element): bool => !$this->container->has(CollectionAccess::class) || $this->container->get(CollectionAccess::class)->canManagePermissions($element))
-      ->linkToRoute('admin_permissions', static fn (Restrictable $element): array => ['type' => $type, 'id' => $element->getId()]);
+      ->linkToRoute('admin_permissions', static fn (Restrictable $element): array => ['type' => $type, 'id' => $element->getUuid()]);
   }
 
   /** Who sees and edits the element, on lists and detail pages. */

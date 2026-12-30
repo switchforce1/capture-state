@@ -15,13 +15,13 @@
             <label class="form-label" for="cs-environment-{{ field }}">{{ ('environment.compare_' ~ field)|trans }}</label>
             <select id="cs-environment-{{ field }}" class="form-select" name="{{ field }}" required>
               {% for environment in environments %}
-                <option value="{{ environment.id }}"{{ selected[field] is same as(environment) ? ' selected' }}>{{ environment }}</option>
+                <option value="{{ environment.uuid }}"{{ selected[field] is same as(environment) ? ' selected' }}>{{ environment }}</option>
               {% endfor %}
             </select>
           </div>
         {% endfor %}
         <div class="cs-channel-submit">
-          <a class="btn btn-secondary" href="{{ path('admin_source_group_detail', {entityId: group.id}) }}">{{ 'common.cancel'|trans }}</a>
+          <a class="btn btn-secondary" href="{{ path('admin_source_group_detail', {entityId: group.uuid}) }}">{{ 'common.cancel'|trans }}</a>
           <button type="submit" class="btn btn-primary"><i class="fa fa-code-compare" aria-hidden="true"></i> {{ 'environment.compare_submit'|trans }}</button>
         </div>
       </form>

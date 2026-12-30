@@ -38,7 +38,7 @@ final class ReferenceCaptureLister
       : $this->groupSnapshots->listReferences($target, $limit, $id);
 
     return array_map(fn (array $row): array => [
-      'value' => (string) $row['id'],
+      'value' => $row['uuid'],
       'label' => $target instanceof Source ? $this->snapshotLabel($row) : $this->groupLabel($row),
     ], $rows);
   }
@@ -50,7 +50,7 @@ final class ReferenceCaptureLister
     return $this->options($target, $capture->getId())[0]['label'] ?? '#'.$capture->getId();
   }
 
-  /** @param array{id: int, createdAt: \DateTimeInterface, groupName: ?string} $row */
+  /** @param array{id: int, uuid: string, createdAt: \DateTimeInterface, groupName: ?string} $row */
   private function snapshotLabel(array $row): string
   {
     return implode(' · ', array_filter([
@@ -60,7 +60,7 @@ final class ReferenceCaptureLister
     ]));
   }
 
-  /** @param array{id: int, name: ?string, createdAt: \DateTimeInterface, total: int} $row */
+  /** @param array{id: int, uuid: string, name: ?string, createdAt: \DateTimeInterface, total: int} $row */
   private function groupLabel(array $row): string
   {
     return implode(' · ', array_filter([

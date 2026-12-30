@@ -9,9 +9,9 @@
         <i class="fa {{ step.journey ? 'fa-route' : 'fa-camera' }}" aria-hidden="true"></i>
         {{ ('scenario.kind.' ~ step.kind)|trans }} :
         {% if step.kind == 'journey' and step.journey %}
-          <a href="{{ path('admin_web_journey_detail', {entityId: step.journey.id}) }}">{{ step.journey.name }}</a>
+          <a href="{{ path('admin_web_journey_detail', {entityId: step.journey.uuid}) }}">{{ step.journey.name }}</a>
         {% elseif step.kind == 'capture' and step.source %}
-          <a href="{{ path('admin_source_detail', {entityId: step.source.id}) }}">{{ step.source.label }}</a>
+          <a href="{{ path('admin_source_detail', {entityId: step.source.uuid}) }}">{{ step.source.label }}</a>
         {% else %}
           <span class="badge badge-warning">{{ ('scenario.' ~ step.kind ~ '_deleted')|trans }}</span>
         {% endif %}

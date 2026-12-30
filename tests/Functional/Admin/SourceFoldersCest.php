@@ -70,24 +70,24 @@ final class SourceFoldersCest
   public function foldersOrganizeTheSourcesOfACollection(FunctionalTester $I): void
   {
     $client = $this->login();
-    $detail = self::BASE_URL.'/admin/source-group/'.$this->group->getId();
+    $detail = self::BASE_URL.'/admin/source-group/'.$this->group->getUuid();
     $page = $client->request('GET', $detail);
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
     $token = $page->filter('#cs-folder-form input[name="_token"]')->attr('value');
-    $groupId = $this->group->getId();
+    $groupId = $this->group->getUuid();
 
     $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders", ['_token' => $token, 'name' => 'API', 'parent' => '']);
     $api = $this->folderId('API');
-    $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders", ['_token' => $token, 'name' => 'v2', 'parent' => (string) $api]);
+    $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders", ['_token' => $token, 'name' => 'v2', 'parent' => $api]);
     $v2 = $this->folderId('v2');
-    $page = $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders/$v2/update", ['_token' => $token, 'name' => 'v2', 'parent' => (string) $v2]);
+    $page = $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders/$v2/update", ['_token' => $token, 'name' => 'v2', 'parent' => $v2]);
     Assert::assertStringContainsString('ne peut pas aller dans lui-même', $page->filter('.alert-danger')->text());
 
-    $page = $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/sources/{$this->source->getId()}/move", ['_token' => $token, 'folder' => (string) $v2]);
+    $page = $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/sources/{$this->source->getUuid()}/move", ['_token' => $token, 'folder' => $v2]);
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
-    Assert::assertSame($v2, (int) $this->connection->fetchOne('SELECT folder_id FROM source WHERE id = ?', [$this->source->getId()]));
+    Assert::assertSame($v2, $this->connection->fetchOne('SELECT f.uuid FROM source s JOIN source_folder f ON f.id = s.folder_id WHERE s.uuid = ?', [$this->source->getUuid()]));
     // The tree: the source under API / v2, the folder just changed marked.
-    Assert::assertSame("$this->marker-users", $page->filter("#folder-$api #folder-$v2 #source-{$this->source->getId()} a")->first()->text());
+    Assert::assertSame("$this->marker-users", $page->filter("#folder-$api #folder-$v2 #source-{$this->source->getUuid()} a")->first()->text());
     Assert::assertCount(1, $page->filter("#folder-$v2.is-current"));
     // The sidebar folds its sections, all but the current one, and lists no collection.
     Assert::assertCount(1, $page->filter('[data-cs-menu-group="menu.configuration"].is-current [data-cs-menu-toggle="menu.configuration"]'));
@@ -97,7 +97,7 @@ final class SourceFoldersCest
     Assert::assertStringNotContainsString("$this->marker-collection", $page->filter('.ea-sidebar')->text());
 
     // The source's form offers this collection's folders, by path.
-    $edit = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit');
+    $edit = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid().'/edit');
     Assert::assertSame(['', 'API', 'API / v2'], $edit->filter('select[name="Source[folder]"] option')->each(static fn (Crawler $option): string => $option->attr('value') === '' ? '' : $option->text()));
     Assert::assertSame('API / v2', $edit->filter('select[name="Source[folder]"] option[selected]')->text());
 
@@ -106,13 +106,13 @@ final class SourceFoldersCest
     $back = $new->filter('.content-header-title .cs-back-link');
     Assert::assertStringContainsString("/admin/source-group/$groupId?folder=$v2#folder-$v2", $back->attr('href'));
     Assert::assertStringContainsString("$this->marker-collection / API / v2", $back->text());
-    Assert::assertSame((string) $v2, $new->filter('select[name="Source[folder]"] option[selected]')->attr('value'));
+    Assert::assertSame($v2, $new->filter('select[name="Source[folder]"] option[selected]')->attr('value'));
     $form = $new->filter('button[value="saveAndReturn"]')->form();
     $form['Source[label]'] = "$this->marker-orders";
     $form['Source[url]'] = 'https://example.test/orders';
     $page = $client->submit($form);
-    $added = (int) $this->connection->fetchOne('SELECT id FROM source WHERE label = ?', ["$this->marker-orders"]);
-    Assert::assertSame($v2, (int) $this->connection->fetchOne('SELECT folder_id FROM source WHERE id = ?', [$added]));
+    $added = $this->connection->fetchOne('SELECT uuid FROM source WHERE label = ?', ["$this->marker-orders"]);
+    Assert::assertSame($v2, $this->connection->fetchOne('SELECT f.uuid FROM source s JOIN source_folder f ON f.id = s.folder_id WHERE s.uuid = ?', [$added]));
     Assert::assertStringContainsString("/admin/source-group/$groupId?folder=$v2&source=$added", (string) $client->getHistory()->current()->getUri());
     Assert::assertCount(1, $page->filter("#folder-$v2 #source-$added.is-current"));
     Assert::assertStringContainsString("$this->marker-orders", $page->filter('.alert-success')->text());
@@ -133,14 +133,14 @@ final class SourceFoldersCest
 
     // Deleting API moves v2, and the source with it, up to the root.
     $client->request('POST', self::BASE_URL."/admin/source-group/$groupId/folders/$api/delete", ['_token' => $token]);
-    Assert::assertFalse($this->connection->fetchOne('SELECT id FROM source_folder WHERE id = ?', [$api]));
-    Assert::assertNull($this->connection->fetchOne('SELECT parent_id FROM source_folder WHERE id = ?', [$v2]));
-    Assert::assertSame($v2, (int) $this->connection->fetchOne('SELECT folder_id FROM source WHERE id = ?', [$this->source->getId()]));
+    Assert::assertFalse($this->connection->fetchOne('SELECT id FROM source_folder WHERE uuid = ?', [$api]));
+    Assert::assertNull($this->connection->fetchOne('SELECT parent_id FROM source_folder WHERE uuid = ?', [$v2]));
+    Assert::assertSame($v2, $this->connection->fetchOne('SELECT f.uuid FROM source s JOIN source_folder f ON f.id = s.folder_id WHERE s.uuid = ?', [$this->source->getUuid()]));
   }
 
-  private function folderId(string $name): int
+  private function folderId(string $name): string
   {
-    return (int) $this->connection->fetchOne('SELECT id FROM source_folder WHERE source_group_id = ? AND name = ?', [$this->group->getId(), $name]);
+    return $this->connection->fetchOne('SELECT uuid FROM source_folder WHERE source_group_id = ? AND name = ?', [$this->group->getId(), $name]);
   }
 
   private function login(?User $user = null): HttpBrowser

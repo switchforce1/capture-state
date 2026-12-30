@@ -122,8 +122,8 @@ final class CheckSuggestionsCest
   public function thePageAndItsFormsAreGuarded(FunctionalTester $I): void
   {
     $client = $this->login($this->user);
-    $detail = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId());
-    $link = $detail->filter('a[href$="/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks"]');
+    $detail = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid());
+    $link = $detail->filter('a[href$="/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks"]');
     Assert::assertCount(1, $link);
 
     $page = $client->click($link->link());
@@ -132,34 +132,34 @@ final class CheckSuggestionsCest
     Assert::assertStringContainsString('Ajoutez un connecteur', $page->filter('.cs-empty')->text());
     Assert::assertCount(0, $page->filter('form[action$="/suggest-checks"]'));
     (new AiConnectorRepository($this->connection))->save($this->user, 0, 'Test', AiProvider::OpenAI, 'model', 'sealed', true, false);
-    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks');
+    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks');
     Assert::assertCount(1, $page->filter('form[action$="/suggest-checks"] select[name="connector"] option'));
 
     // Nothing suggested yet: nothing to add, whatever is posted.
     $token = $this->token($client);
-    $client->request('POST', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks/add', [
-      '_token' => $token, 'rules' => ['0'], 'schedule' => (string) $this->schedules['source']->getId(),
+    $client->request('POST', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks/add', [
+      '_token' => $token, 'rules' => ['0'], 'schedule' => (string) $this->schedules['source']->getUuid(),
     ]);
     Assert::assertStringContainsString('Cochez au moins une règle.', $client->getResponse()->getContent());
     Assert::assertCount(1, $this->reload($this->schedules['source'])->getChecks());
 
     // Without a schedule, the page offers a new one on the source.
-    $new = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new?source='.$this->source->getId());
-    Assert::assertSame((string) $this->source->getId(), $new->filter('select[name="CaptureSchedule[source]"] option[selected]')->attr('value'));
+    $new = $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new?source='.$this->source->getUuid());
+    Assert::assertSame((string) $this->source->getUuid(), $new->filter('select[name="CaptureSchedule[source]"] option[selected]')->attr('value'));
     Assert::assertSame('source', $new->filter('input[name="CaptureSchedule[targetType]"][checked]')->attr('value'));
 
     // Neither the page nor its forms for whoever does not see the capture.
     $outsider = $this->login($this->outsider);
-    $outsider->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks');
+    $outsider->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks');
     Assert::assertSame(404, $outsider->getResponse()->getStatusCode());
-    $outsider->request('POST', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks', ['_token' => 'forged', 'connector' => '1']);
+    $outsider->request('POST', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks', ['_token' => 'forged', 'connector' => '1']);
     Assert::assertContains($outsider->getResponse()->getStatusCode(), [403, 404]);
   }
 
   /** The CSRF token of the page's forms, shared by both. */
   private function token(HttpBrowser $client): string
   {
-    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getId().'/suggest-checks');
+    $page = $client->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->snapshot->getUuid().'/suggest-checks');
 
     return (string) $page->filter('form[action$="/suggest-checks"] input[name="_token"]')->attr('value');
   }

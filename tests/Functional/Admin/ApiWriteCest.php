@@ -84,7 +84,7 @@ final class ApiWriteCest
     ]);
     Assert::assertSame(201, $status, json_encode($body));
     $collection = $body['data'];
-    Assert::assertSame(['Boutique', $this->user->getUserIdentifier(), 30, $this->environment->getId(), 'ignore data.meta.generatedAt'], [$collection['name'], $collection['owner'], $collection['retention_days'], $collection['default_environment']['id'], $collection['comparison_rules']]);
+    Assert::assertSame(['Boutique', $this->user->getUserIdentifier(), 30, $this->environment->getUuid(), 'ignore data.meta.generatedAt'], [$collection['name'], $collection['owner'], $collection['retention_days'], $collection['default_environment']['id'], $collection['comparison_rules']]);
     Assert::assertSame('&lt;b&gt;API&lt;/b&gt; publique', $collection['description'], 'Plain text, escaped for the admin.');
 
     // A source with its secrets: accepted, never read back.
@@ -100,16 +100,16 @@ final class ApiWriteCest
     foreach ([json_encode($body), $this->call('GET', '/api/v1/sources/'.$source['id'], $this->token)[2], $this->call('GET', '/api/v1/collections/'.$collection['id'], $this->token)[2]] as $text) {
       Assert::assertStringNotContainsString(self::SECRET, $text);
     }
-    $stored = $this->manager->find(Source::class, $source['id']);
+    $stored = $this->manager->getRepository(Source::class)->findOneBy(['uuid' => $source['id']]);
     Assert::assertSame('{"session":"cs-write-secret-value"}', $stored->getCookies());
-    Assert::assertStringNotContainsString(self::SECRET, (string) $this->connection->fetchOne('SELECT cookies FROM source WHERE id = ?', [$source['id']]), 'Sealed in the database.');
+    Assert::assertStringNotContainsString(self::SECRET, (string) $this->connection->fetchOne('SELECT cookies FROM source WHERE uuid = ?', [$source['id']]), 'Sealed in the database.');
 
     // Changed: only what is given; null clears.
     [$status, $body] = $this->call('PATCH', '/api/v1/sources/'.$source['id'], $this->token, ['cookies' => null, 'method' => 'post']);
     Assert::assertSame(200, $status, json_encode($body));
     Assert::assertSame(['POST', false, true, 'Produits'], [$body['data']['method'], $body['data']['request']['cookies'], $body['data']['request']['options'], $body['data']['label']]);
     $this->manager->clear();
-    Assert::assertSame('{"auth_bearer":"cs-write-secret-value"}', $this->manager->find(Source::class, $source['id'])->getOptions());
+    Assert::assertSame('{"auth_bearer":"cs-write-secret-value"}', $this->manager->getRepository(Source::class)->findOneBy(['uuid' => $source['id']])->getOptions());
 
     // A schedule on it, with checks, disabled for runs on demand.
     [$status, $body] = $this->call('POST', '/api/v1/schedules', $this->token, [
@@ -151,7 +151,7 @@ final class ApiWriteCest
     Assert::assertSame(404, $this->call('POST', '/api/v1/schedules', $this->outsiderToken, ['name' => 'x', 'target_type' => 'source', 'target_id' => $source['id'], 'cron_expression' => '0 6 * * *'])[0]);
     Assert::assertTrue($this->tool($this->outsiderToken, 'update_collection', ['collection_id' => $collection['id'], 'name' => 'x'])['isError']);
     // Nor someone else's environment, or channel.
-    Assert::assertSame(404, $this->call('PATCH', '/api/v1/collections/'.$collection['id'], $this->token, ['default_environment' => $this->otherEnvironment->getId()])[0]);
+    Assert::assertSame(404, $this->call('PATCH', '/api/v1/collections/'.$collection['id'], $this->token, ['default_environment' => $this->otherEnvironment->getUuid()])[0]);
 
     foreach ([
       [['url' => 'ftp://example.test'], 'url'],

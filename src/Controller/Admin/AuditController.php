@@ -6,6 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Audit\AuditLog;
 use App\Entity\User;
+use App\Identifier\Uuids;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[AdminRoute('/settings/audit', name: 'audit')]
 final class AuditController extends AbstractController
 {
-  public function __construct(private readonly AuditLog $audit)
+  public function __construct(private readonly AuditLog $audit, private readonly Uuids $uuids)
   {
   }
 
@@ -27,8 +28,8 @@ final class AuditController extends AbstractController
   public function index(Request $request, #[CurrentUser] User $user): Response
   {
     $organizations = $this->audit->administeredBy($user);
-    // "All organizations" sends an empty value, which getInt() refuses with a 400.
-    $organization = (int) $request->query->getString('organization') ?: null;
+    // "All organizations" sends an empty value.
+    $organization = $this->uuids->id('organization', $request->query->getString('organization'));
     if ($organization !== null && !isset($organizations[$organization])) {
       $organization = null;
     }
@@ -42,6 +43,7 @@ final class AuditController extends AbstractController
       'pages' => max(1, (int) ceil($total / AuditLog::PER_PAGE)),
       'organizations' => $organizations,
       'organization' => $organization,
+      'organization_uuids' => $this->uuids->uuids('organization', array_keys($organizations)),
     ])->setPrivate()->setMaxAge(0);
   }
 }

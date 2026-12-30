@@ -582,6 +582,12 @@ Les administrateurs de l’application voient et gèrent aussi **toutes les orga
 
 Votre propre compte et ceux des administrateurs de l’application sont protégés : retirez d’abord ce statut. Chaque action est enregistrée dans le journal d’audit. Migrations `Version20270113100000` et `Version20270114100000`.
 
+## Identifiants publics
+
+Chaque élément a un UUID v4 (colonne `uuid`, unique) : c’est lui qui figure dans les adresses de l’administration, les liens, les formulaires, les ancres, l’API, le MCP et les webhooks. Les identifiants numériques restent les clés internes de la base et les numéros affichés, comme « Comparaison n° 12 ». Un UUID ne donne aucun droit : l’accès est vérifié comme avant.
+
+La migration `Version20270120100000` donne un UUID à tous les éléments existants. Arrêtez les workers pendant la mise à jour, puis relancez-les : l’ancien et le nouveau code ne partagent pas les mêmes liens. Les anciennes adresses numériques d’une fiche (`/admin/source/12`) redirigent vers la nouvelle. En revanche, un webhook ou un programme qui enregistrait les `id` numériques renvoyés par l’API doit passer aux UUID.
+
 ## API et serveur MCP
 
 cheqGaps s’utilise aussi depuis un programme ou un assistant IA, avec les droits de l’utilisateur : chacun ne voit, par l’API comme par le MCP, que ce que l’administration lui montre.
@@ -591,6 +597,8 @@ cheqGaps s’utilise aussi depuis un programme ou un assistant IA, avec les droi
 Chaque utilisateur crée ses jetons sur la page **Jetons d’accès API** (menu du compte, ou **Paramètres** dans le menu latéral) : un nom et une durée de validité de 30, 90 ou 365 jours. Le jeton (`cs_…`) n’est affiché qu’une fois, juste après sa création ; seule son empreinte SHA-256 est enregistrée (table `api_token`). La page indique la date de dernière utilisation et permet de révoquer un jeton, avec confirmation. Un utilisateur a au plus 20 jetons. Un jeton s’envoie dans l’en-tête `Authorization: Bearer cs_…` ; la session de l’administration n’ouvre ni l’API ni le MCP.
 
 ### API JSON
+
+Chaque élément est désigné par son UUID, dans `id` comme dans les champs `*_id` et dans l’adresse de sa page. Les anciens identifiants numériques restent acceptés en entrée, mais ne sont plus renvoyés.
 
 Base : `/api/v1`. Les listes sont paginées (`page`, `per_page` jusqu’à 100) et renvoient `{"data": [...], "meta": {"page", "per_page", "total"}}` ; une fiche renvoie `{"data": {...}}`. Les erreurs renvoient `{"error": {"code", "message", "details"}}`, le message dans la langue de `Accept-Language`.
 

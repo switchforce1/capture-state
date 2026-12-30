@@ -123,7 +123,7 @@ final class CollectionImportCest
 
     // Out of reach of other users.
     $other = $this->login($this->stranger);
-    $other->request('GET', self::BASE_URL.'/admin/source-group/'.$group->getId());
+    $other->request('GET', self::BASE_URL.'/admin/source-group/'.$group->getUuid());
     Assert::assertNotSame(200, $other->getResponse()->getStatusCode());
   }
 

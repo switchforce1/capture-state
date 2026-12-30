@@ -17,6 +17,8 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[ORM\Table(name: 'app_user')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFactorInterface, BackupCodeInterface
 {
+  use HasUuid;
+
   public const int BACKUP_CODES = 10;
 
   /** Administers the application, unlike the admin role of an organization (OrganizationRoles). */
@@ -56,6 +58,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TwoFact
 
   public function __construct(string $email)
   {
+    $this->initializeUuid();
     $this->email = self::normalizeEmail($email);
   }
 

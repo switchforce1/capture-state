@@ -7,15 +7,15 @@
   {% if schedule.reference is null %}
     <span class="badge badge-warning">{{ 'schedule.reference_missing'|trans }}</span>
   {% elseif schedule.sourceTarget %}
-    <a href="{{ path('admin_snapshot_detail', {entityId: schedule.reference.id}) }}">#{{ schedule.reference.id }}</a>
+    <a href="{{ path('admin_snapshot_detail', {entityId: schedule.reference.uuid}) }}">#{{ schedule.reference.id }}</a>
   {% else %}
-    <a href="{{ path('admin_source_group_snapshot_detail', {entityId: schedule.reference.id}) }}">#{{ schedule.reference.id }}</a>
+    <a href="{{ path('admin_source_group_snapshot_detail', {entityId: schedule.reference.uuid}) }}">#{{ schedule.reference.id }}</a>
   {% endif %}
 {%- elseif schedule.comparesSources %} :
   {% if schedule.comparedSource is null %}
     <span class="badge badge-warning">{{ 'schedule.compared_source_missing'|trans }}</span>
   {% else %}
-    <a href="{{ path('admin_source_detail', {entityId: schedule.comparedSource.id}) }}">{{ schedule.comparedSource.label }}</a>
+    <a href="{{ path('admin_source_detail', {entityId: schedule.comparedSource.uuid}) }}">{{ schedule.comparedSource.label }}</a>
   {% endif %}
 {%- elseif schedule.comparesEnvironments %} :
   {{ schedule.environment.name ?? schedule.targetGroup.defaultEnvironment.name ?? '—' }}

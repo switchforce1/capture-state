@@ -154,7 +154,7 @@ final class PermissionsCest
 
   public function theEditRightIsInheritedAndOnlyRestricted(FunctionalTester $I): void
   {
-    $path = '/api/v1/sources/'.$this->source->getId();
+    $path = '/api/v1/sources/'.$this->source->getUuid();
     $rename = fn (): array => array_combine(self::USERS, array_map(fn (string $user): int => $this->call('PATCH', $path, $user, ['label' => 'permissions renamed'])[0], self::USERS));
     Assert::assertSame(['boss' => 200, 'author' => 200, 'inside' => 200, 'outside' => 200, 'reader' => 403], $rename());
 
@@ -175,22 +175,22 @@ final class PermissionsCest
 
     // The admin: no button; the form is refused at save. Its captures follow it, the collection does not.
     $browser = $this->login('inside');
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId());
-    Assert::assertCount(0, $page->filter('a[href*="/source/'.$this->source->getId().'/edit"]'));
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid());
+    Assert::assertCount(0, $page->filter('a[href*="/source/'.$this->source->getUuid().'/edit"]'));
     Assert::assertCount(0, $page->filter('a[href*="/admin/permissions/"]'));
-    $form = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit')->filter('form[name="Source"]')->form();
+    $form = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid().'/edit')->filter('form[name="Source"]')->form();
     $form['Source[label]'] = 'permissions refused';
     Assert::assertStringContainsString('mais pas le modifier', $browser->submit($form)->text());
     Assert::assertSame('permissions renamed', $this->connection->fetchOne('SELECT label FROM source WHERE id = ?', [$this->source->getId()]));
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getUuid());
     Assert::assertSame(200, $browser->getResponse()->getStatusCode());
-    Assert::assertGreaterThan(0, $page->filter('a[href*="/source-group/'.$this->group->getId().'/edit"]')->count());
+    Assert::assertGreaterThan(0, $page->filter('a[href*="/source-group/'.$this->group->getUuid().'/edit"]')->count());
   }
 
   public function thePageOffersAndSavesTheChoices(FunctionalTester $I): void
   {
     $author = $this->login('author');
-    $url = self::BASE_URL.'/admin/permissions/source/'.$this->source->getId();
+    $url = self::BASE_URL.'/admin/permissions/source/'.$this->source->getUuid();
     $page = $author->request('GET', $url);
     // A mere member of the organization names none of its groups, not even theirs.
     $this->team->addMember($this->users['author']);
@@ -199,11 +199,11 @@ final class PermissionsCest
     Assert::assertSame(['inherit', 'private'], $this->choices($page, 'visibility'));
     Assert::assertStringContainsString($this->organization->getName(), $page->filter('select[name="visibility[]"] option[value="inherit"]')->text());
     $boss = $this->login('boss');
-    Assert::assertSame(['inherit', 'team:'.$this->team->getId()], $this->choices($boss->request('GET', $url), 'visibility'), 'Never private for someone else.');
+    Assert::assertSame(['inherit', 'team:'.$this->team->getUuid()], $this->choices($boss->request('GET', $url), 'visibility'), 'Never private for someone else.');
 
     // A choice that is not offered is refused.
     $token = $page->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
-    $author->request('POST', $url, ['_token' => $token, 'visibility' => ['team:'.$this->team->getId()], 'editing' => ['inherit']]);
+    $author->request('POST', $url, ['_token' => $token, 'visibility' => ['team:'.$this->team->getUuid()], 'editing' => ['inherit']]);
     Assert::assertSame(422, $author->getResponse()->getStatusCode());
     // Nor may a member change what is not theirs.
     $member = $this->login('inside');
@@ -214,7 +214,7 @@ final class PermissionsCest
     $this->source->restrictEditing(Scope::PRIVATE);
     $this->manager->flush();
     $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
-    $form['visibility'] = ['team:'.$this->team->getId()];
+    $form['visibility'] = ['team:'.$this->team->getUuid()];
     $form['editing'] = ['inherit'];
     $page = $boss->submit($form);
     Assert::assertStringContainsString('enregistrés', $page->filter('#flash-messages .cs-toast.alert-success[role="status"]')->text());
@@ -226,12 +226,12 @@ final class PermissionsCest
     Assert::assertSame(200, $boss->getResponse()->getStatusCode());
 
     // The collection: its owner shares it, or keeps it.
-    $collection = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getId();
-    $organization = 'organization:'.$this->organization->getId();
+    $collection = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getUuid();
+    $organization = 'organization:'.$this->organization->getUuid();
     Assert::assertSame(['private', $organization], $this->choices($author->request('GET', $collection), 'visibility'), 'The current sharing only.');
     $roles = new OrganizationRoles($this->connection);
     $roles->setRole($this->organization, $this->users['author'], OrganizationRoles::ADMIN);
-    Assert::assertSame(['private', $organization, 'team:'.$this->team->getId()], $this->choices($author->request('GET', $collection), 'visibility'), 'An administrator, on their own collection.');
+    Assert::assertSame(['private', $organization, 'team:'.$this->team->getUuid()], $this->choices($author->request('GET', $collection), 'visibility'), 'An administrator, on their own collection.');
     $roles->setRole($this->organization, $this->users['author'], OrganizationRoles::EDITOR);
     Assert::assertNotContains('private', $this->choices($boss->request('GET', $collection), 'visibility'));
     $form = $author->request('GET', $collection)->filter('form[data-cs-permissions]')->form();
@@ -248,7 +248,7 @@ final class PermissionsCest
       Assert::assertGreaterThan(0, $page->filter('a[href*="/admin/permissions/"]')->count(), $list);
     }
     foreach (['capture' => $this->second, 'scenario' => $this->scenario] as $type => $element) {
-      $author->request('GET', self::BASE_URL.'/admin/permissions/'.$type.'/'.$element->getId());
+      $author->request('GET', self::BASE_URL.'/admin/permissions/'.$type.'/'.$element->getUuid());
       Assert::assertSame(200, $author->getResponse()->getStatusCode(), $type);
     }
   }
@@ -261,10 +261,10 @@ final class PermissionsCest
     $this->manager->persist($second);
     $this->manager->persist($third);
     $this->manager->flush();
-    [$a, $b, $c] = array_map(static fn (Team $team): string => 'team:'.$team->getId(), [$this->team, $second, $third]);
+    [$a, $b, $c] = array_map(static fn (Team $team): string => 'team:'.$team->getUuid(), [$this->team, $second, $third]);
 
     $boss = $this->login('boss');
-    $url = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getId();
+    $url = self::BASE_URL.'/admin/permissions/collection/'.$this->group->getUuid();
     $form = $boss->request('GET', $url)->filter('form[data-cs-permissions]')->form();
     $form['visibility'] = [$a, $b];
     $form['editing'] = [$b];
@@ -273,7 +273,7 @@ final class PermissionsCest
     $this->reloadGroups();
     $everyone = self::USERS;
     $this->assertSeen($everyone, $everyone, $everyone, 'A member of any of the groups.');
-    $path = '/api/v1/sources/'.$this->source->getId();
+    $path = '/api/v1/sources/'.$this->source->getUuid();
     Assert::assertSame([200, 403], [$this->call('PATCH', $path, 'outside', ['label' => 'permissions'])[0], $this->call('PATCH', $path, 'inside', ['label' => 'permissions'])[0]]);
 
     // One group for another: the scope is the same, the change is saved.
@@ -287,13 +287,13 @@ final class PermissionsCest
     $this->assertSeen($left, $left, $left, 'Without the first group.');
 
     // A source of it narrows to groups of the collection only.
-    Assert::assertSame(['inherit', $b, $c], $this->choices($boss->request('GET', self::BASE_URL.'/admin/permissions/source/'.$this->source->getId()), 'visibility'));
+    Assert::assertSame(['inherit', $b, $c], $this->choices($boss->request('GET', self::BASE_URL.'/admin/permissions/source/'.$this->source->getUuid()), 'visibility'));
 
     // Both rights offer the same; whoever edits also sees.
     $page = $boss->request('GET', $url);
     Assert::assertSame($this->choices($page, 'visibility'), $this->choices($page, 'editing'));
     $token = $page->filter('form[data-cs-permissions] input[name="_token"]')->attr('value');
-    foreach ([[[$b], [$a]], [[$b, $c], ['organization:'.$this->organization->getId()]]] as [$visibility, $editing]) {
+    foreach ([[[$b], [$a]], [[$b, $c], ['organization:'.$this->organization->getUuid()]]] as [$visibility, $editing]) {
       $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => $editing]);
       Assert::assertSame(422, $boss->getResponse()->getStatusCode());
       Assert::assertStringContainsString('parmi la visibilité', $page->filter('.alert-danger')->text());
@@ -309,7 +309,7 @@ final class PermissionsCest
     $boss->request('POST', $url, ['_token' => $token, 'visibility' => [$a], 'editing' => [$b, $c]]);
     Assert::assertSame(['inherit', []], $stored());
 
-    foreach (['au moins une option' => [], 'même organisation' => ['organization:'.$this->organization->getId(), $a]] as $message => $visibility) {
+    foreach (['au moins une option' => [], 'même organisation' => ['organization:'.$this->organization->getUuid(), $a]] as $message => $visibility) {
       $page = $boss->request('POST', $url, ['_token' => $token, 'visibility' => $visibility, 'editing' => [$a]]);
       Assert::assertSame(422, $boss->getResponse()->getStatusCode());
       Assert::assertStringContainsString($message, $page->filter('.alert-danger')->text());
@@ -328,7 +328,7 @@ final class PermissionsCest
     $this->manager->flush();
 
     $author = $this->login('author');
-    $form = $author->request('GET', self::BASE_URL.'/admin/permissions/capture/'.$this->first->getId())->filter('form[data-cs-permissions]')->form();
+    $form = $author->request('GET', self::BASE_URL.'/admin/permissions/capture/'.$this->first->getUuid())->filter('form[data-cs-permissions]')->form();
     $form['visibility'] = ['private'];
     $author->submit($form);
     Assert::assertSame(200, $author->getResponse()->getStatusCode());
@@ -339,21 +339,21 @@ final class PermissionsCest
 
     $outside = $this->login('outside');
     foreach (['first' => 404, 'second' => 200, 'third' => 200] as $name => $expected) {
-      [$status, $data] = $this->call('GET', '/api/v1/captures/'.$this->$name->getId(), 'outside');
+      [$status, $data] = $this->call('GET', '/api/v1/captures/'.$this->$name->getUuid(), 'outside');
       Assert::assertSame($expected, $status, $name);
       if ($expected === 200) {
         Assert::assertStringContainsString('{\"id\":1}', json_encode($data, JSON_THROW_ON_ERROR));
-        $outside->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->$name->getId());
+        $outside->request('GET', self::BASE_URL.'/admin/snapshot/'.$this->$name->getUuid());
         Assert::assertSame(200, $outside->getResponse()->getStatusCode(), $name);
       }
     }
-    foreach (['/admin/capture-schedule', '/admin/capture-schedule/'.$schedule->getId(), '/admin/capture-schedule/'.$schedule->getId().'/edit', '/admin'] as $path) {
+    foreach (['/admin/capture-schedule', '/admin/capture-schedule/'.$schedule->getUuid(), '/admin/capture-schedule/'.$schedule->getUuid().'/edit', '/admin'] as $path) {
       $page = $outside->request('GET', self::BASE_URL.$path);
       Assert::assertSame(200, $outside->getResponse()->getStatusCode(), $path);
-      Assert::assertCount(0, $page->filter('a[href$="/admin/snapshot/'.$this->first->getId().'"]'), $path);
+      Assert::assertCount(0, $page->filter('a[href$="/admin/snapshot/'.$this->first->getUuid().'"]'), $path);
     }
-    Assert::assertSame(200, $this->call('GET', '/api/v1/schedules/'.$schedule->getId(), 'outside')[0]);
-    Assert::assertSame(200, $this->call('GET', '/api/v1/runs/'.$run->getId(), 'outside')[0]);
+    Assert::assertSame(200, $this->call('GET', '/api/v1/schedules/'.$schedule->getUuid(), 'outside')[0]);
+    Assert::assertSame(200, $this->call('GET', '/api/v1/runs/'.$run->getUuid(), 'outside')[0]);
   }
 
   /**

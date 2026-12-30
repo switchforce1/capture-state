@@ -110,14 +110,14 @@ final class UrlRulesCest
 
   public function eachRuleIsForItsScope(FunctionalTester $I): void
   {
-    $own = ['organization-'.$this->organization->getId(), 'team-'.$this->team->getId()];
+    $own = ['organization-'.$this->organization->getUuid(), 'team-'.$this->team->getUuid()];
     $owner = $this->login('owner');
     // Their choices: the whole organization, chosen, then its group; never everyone.
     $form = $this->form($owner);
     Assert::assertSame($own, $form['UrlRule[scope]']->availableOptionValues());
     Assert::assertSame($own[0], $form['UrlRule[scope]']->getValue());
     // The page of a group proposes it.
-    $team = $owner->request('GET', self::BASE_URL.'/admin/organizations/teams/'.$this->team->getId());
+    $team = $owner->request('GET', self::BASE_URL.'/admin/organizations/teams/'.$this->team->getUuid());
     Assert::assertSame($own[1], $owner->click($team->filter('a[href*="/url-rules/new"]')->link())->filter('form[name="UrlRule"]')->form()['UrlRule[scope]']->getValue());
 
     // Wrong, then right, for the group only.
@@ -150,7 +150,7 @@ final class UrlRulesCest
     Assert::assertStringContainsString('interdite par l’administrateur de l’application', $this->capture($stranger, 'personal'));
 
     // Saving a source is refused too, in the form and through the API.
-    $form = $stranger->request('GET', self::BASE_URL.'/admin/source/'.$this->sources['personal']->getId().'/edit')->filter('form[name="Source"]')->form();
+    $form = $stranger->request('GET', self::BASE_URL.'/admin/source/'.$this->sources['personal']->getUuid().'/edit')->filter('form[name="Source"]')->form();
     $refused = $stranger->submit($form, ['Source[label]' => "$this->marker-changed"]);
     Assert::assertStringContainsString('adresse interdite', $refused->filter('form[name="Source"]')->text());
     Assert::assertSame("$this->marker-personal-source", $this->connection->fetchOne('SELECT label FROM source WHERE id = ?', [$this->sources['personal']->getId()]));
@@ -158,7 +158,7 @@ final class UrlRulesCest
     foreach (["https://www.$this->marker.invalid/" => 422, 'https://allowed.invalid/' => 201] as $url => $status) {
       $response = HttpClient::create()->request('POST', self::BASE_URL.'/api/v1/sources', [
         'auth_bearer' => $key,
-        'json' => ['collection_id' => $this->groups['personal']->getId(), 'label' => 'x', 'url' => $url],
+        'json' => ['collection_id' => $this->groups['personal']->getUuid(), 'label' => 'x', 'url' => $url],
       ]);
       Assert::assertSame($status, $response->getStatusCode(), $response->getContent(false));
     }
@@ -168,7 +168,7 @@ final class UrlRulesCest
     $administrator->submit($administrator->request('GET', self::BASE_URL."/admin/url-rules/$rule/edit")->filter('form[name="UrlRule"]')->form(), ['UrlRule[scope]' => $own[0]]);
     Assert::assertSame(['whole', 'team'], $this->blocked());
     $this->delete($administrator, $rule);
-    Assert::assertFalse($this->connection->fetchOne('SELECT id FROM url_rule WHERE id = ?', [$rule]));
+    Assert::assertFalse($this->connection->fetchOne('SELECT id FROM url_rule WHERE uuid = ?', [$rule]));
     foreach (['added' => 3, 'updated' => 1, 'removed' => 1] as $action => $count) {
       Assert::assertSame($count, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM audit_log WHERE action = ? AND organization_id = ?', ["url_rule.$action", $this->organization->getId()]), $action);
     }
@@ -192,8 +192,8 @@ final class UrlRulesCest
     Assert::assertSame(5, $values('?page=2'));
     $filter = static fn (string $name, string|int $value): string => '?'.http_build_query(['filters' => [$name => ['comparison' => '=', 'value' => $value]]]);
     Assert::assertSame(3, $values($filter('kind', 'url')));
-    Assert::assertSame(1, $values($filter('team', $this->team->getId())));
-    Assert::assertSame(20, $values($filter('organization', $this->organization->getId())));
+    Assert::assertSame(1, $values($filter('team', $this->team->getUuid())));
+    Assert::assertSame(20, $values($filter('organization', $this->organization->getUuid())));
     Assert::assertSame(1, $values('?query=n07'));
 
     // Someone who owns another organization has the page, without these rules nor their filters.
@@ -215,18 +215,18 @@ final class UrlRulesCest
       }
       // With valid tokens: only the right is missing.
       $form = $this->form($browser);
-      Assert::assertSame(['organization-'.$this->others[$role === 'admin' ? 0 : 1]->getId()], $form['UrlRule[scope]']->availableOptionValues());
+      Assert::assertSame(['organization-'.$this->others[$role === 'admin' ? 0 : 1]->getUuid()], $form['UrlRule[scope]']->availableOptionValues());
       $before = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM url_rule');
-      foreach (['everyone', 'organization-'.$this->organization->getId(), 'team-'.$this->team->getId()] as $scope) {
+      foreach (['everyone', 'organization-'.$this->organization->getUuid(), 'team-'.$this->team->getUuid()] as $scope) {
         $browser->request('POST', $form->getUri(), ['UrlRule' => ['scope' => $scope, 'kind' => 'domain', 'value' => "x.$this->marker.invalid"] + $form->getPhpValues()['UrlRule']] + $form->getPhpValues());
         Assert::assertSame(422, $browser->getResponse()->getStatusCode(), "$role $scope");
       }
       Assert::assertSame($before, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM url_rule'), $role);
-      $this->add($browser, 'organization-'.$this->others[$role === 'admin' ? 0 : 1]->getId(), 'domain', "$role.$this->marker.invalid");
+      $this->add($browser, 'organization-'.$this->others[$role === 'admin' ? 0 : 1]->getUuid(), 'domain', "$role.$this->marker.invalid");
       $token = $browser->request('GET', self::BASE_URL.'/admin/url-rules')->filter('input[name="token"]')->first()->attr('value');
       $browser->request('POST', self::BASE_URL."/admin/url-rules/$rule/delete", ['token' => $token]);
       Assert::assertSame(404, $browser->getResponse()->getStatusCode(), $role);
-      Assert::assertNotFalse($this->connection->fetchOne('SELECT id FROM url_rule WHERE id = ?', [$rule]), $role);
+      Assert::assertNotFalse($this->connection->fetchOne('SELECT id FROM url_rule WHERE uuid = ?', [$rule]), $role);
     }
     // Members read the organization's rules, and those of their groups only.
     $teamRule = $this->rule("n01.$this->marker.invalid/");
@@ -242,7 +242,7 @@ final class UrlRulesCest
         Assert::assertCount(0, $page->filter('[formaction*="/delete"]'), "$role $path");
       }
     }
-    $page = $browser->request('GET', self::BASE_URL.'/admin/organizations/teams/'.$this->team->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/organizations/teams/'.$this->team->getUuid());
     Assert::assertCount(1, $page->filter('.cs-org a[href*="/url-rules?"]'));
     Assert::assertCount(0, $page->filter('.cs-org a[href*="/url-rules/new"]'));
     // Someone in no organization has no such page.
@@ -302,9 +302,9 @@ final class UrlRulesCest
     return array_keys(array_filter($this->sources, static fn (Source $source): bool => $blocklist->ruleAgainst($source) !== null));
   }
 
-  private function rule(string $value): int
+  private function rule(string $value): string
   {
-    return (int) $this->connection->fetchOne('SELECT id FROM url_rule WHERE value = ?', [$value]);
+    return $this->connection->fetchOne('SELECT uuid FROM url_rule WHERE value = ?', [$value]);
   }
 
   private function form(HttpBrowser $browser): Form
@@ -320,7 +320,7 @@ final class UrlRulesCest
     Assert::assertSame($before + 1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM url_rule'));
   }
 
-  private function delete(HttpBrowser $browser, int $rule): void
+  private function delete(HttpBrowser $browser, string $rule): void
   {
     $token = $browser->request('GET', self::BASE_URL."/admin/url-rules/$rule")->filter('input[name="token"]')->first()->attr('value');
     $browser->request('POST', self::BASE_URL."/admin/url-rules/$rule/delete", ['token' => $token]);
@@ -328,10 +328,10 @@ final class UrlRulesCest
 
   private function capture(HttpBrowser $browser, string $name): string
   {
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->sources[$name]->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->sources[$name]->getUuid());
     $token = $page->filter('form[action*="/test-endpoint"] input[name="_token"]')->first()->attr('value');
 
-    return $browser->request('POST', self::BASE_URL.'/admin/source/'.$this->sources[$name]->getId().'/create-snapshot', ['_token' => $token])->text();
+    return $browser->request('POST', self::BASE_URL.'/admin/source/'.$this->sources[$name]->getUuid().'/create-snapshot', ['_token' => $token])->text();
   }
 
   private function login(string $role): HttpBrowser

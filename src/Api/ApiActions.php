@@ -183,13 +183,13 @@ final class ApiActions
 
   public function markNotification(User $user, mixed $id, mixed $read = true): array
   {
-    $id = ApiReader::id($id, 'id');
+    $id = $this->reader->id($id, 'id', 'notification');
     $read = is_bool($read) ? $read : (filter_var($read, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? throw ApiException::invalid('read'));
     if (!$this->notifications->markRead((int) $user->getId(), $id, $read)) {
       throw ApiException::notFound('notification');
     }
 
-    return ['id' => $id, 'read' => $read, 'unread_notifications' => $this->notifications->countUnread((int) $user->getId())];
+    return ['id' => $this->notifications->uuid($id), 'read' => $read, 'unread_notifications' => $this->notifications->countUnread((int) $user->getId())];
   }
 
   /** @return array{marked: int} */

@@ -77,6 +77,7 @@ final class CheckRuleType extends AbstractType
       ->add('connector', ChoiceType::class, [
         'label' => 'schedule.check.connector',
         'choices' => $options['connectors'],
+        'choice_value' => static fn (?int $id): string => $options['connector_uuids'][$id] ?? '',
         'choice_translation_domain' => false,
         'required' => false,
         'placeholder' => 'schedule.check.connector_schedule',
@@ -91,9 +92,12 @@ final class CheckRuleType extends AbstractType
       'data_class' => null,
       'empty_data' => ['kind' => CheckRule::KIND_PATH, 'target' => CheckRule::TARGET_CONTENT, 'operator' => 'exists'],
       'label' => false,
+      // Label => id, and the UUID of each id, which the page carries.
       'connectors' => [],
+      'connector_uuids' => [],
     ]);
     $resolver->setAllowedTypes('connectors', 'array');
+    $resolver->setAllowedTypes('connector_uuids', 'array');
   }
 
   public function getBlockPrefix(): string

@@ -4,7 +4,7 @@
 {% block content_title %}{{ 'check_suggestion.title'|trans }}{% endblock %}
 {% block content_header %}
   <div class="content-header-title">
-    {{ include('admin/_back_link.html.twig', {url: path('admin_snapshot_detail', {entityId: snapshot.id}), label: 'entity.snapshot.singular'|trans}, with_context: false) }}
+    {{ include('admin/_back_link.html.twig', {url: path('admin_snapshot_detail', {entityId: snapshot.uuid}), label: 'entity.snapshot.singular'|trans}, with_context: false) }}
     <h1 class="title">{{ block('content_title') }}</h1>
   </div>
 {% endblock %}
@@ -15,13 +15,13 @@
   {% if connectors is empty %}
     <p class="cs-empty">{{ 'check_suggestion.no_connector'|trans({url: path('admin_ai_settings_index')})|raw }}</p>
   {% else %}
-    <form method="post" action="{{ path('admin_snapshot_suggest_checks_ask', {id: snapshot.id}) }}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+    <form method="post" action="{{ path('admin_snapshot_suggest_checks_ask', {id: snapshot.uuid}) }}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
       <input type="hidden" name="_token" value="{{ csrf_token('check_suggestions_' ~ snapshot.id) }}">
       <div>
         <label class="form-label" for="suggest-connector">{{ 'check_suggestion.connector'|trans }}</label>
         <select class="form-select" id="suggest-connector" name="connector" required>
-          {% for id, connector in connectors %}
-            <option value="{{ id }}" {{ id == selected ? 'selected' }}>{{ connector.name }} · {{ connector.model }}</option>
+          {% for connector in connectors %}
+            <option value="{{ connector.uuid }}" {{ connector.uuid == selected ? 'selected' }}>{{ connector.name }} · {{ connector.model }}</option>
           {% endfor %}
         </select>
       </div>
@@ -30,7 +30,7 @@
   {% endif %}
 
   {% if suggestions is not empty %}
-    <form method="post" action="{{ path('admin_snapshot_suggest_checks_add', {id: snapshot.id}) }}" class="cs-detail-section cs-check-suggestions">
+    <form method="post" action="{{ path('admin_snapshot_suggest_checks_add', {id: snapshot.uuid}) }}" class="cs-detail-section cs-check-suggestions">
       <input type="hidden" name="_token" value="{{ csrf_token('check_suggestions_' ~ snapshot.id) }}">
       <h2 class="cs-org-section-title"><i class="fa fa-list-check" aria-hidden="true"></i> {{ 'check_suggestion.list_title'|trans({count: suggestions|length}) }}</h2>
       <ul class="list-unstyled">
@@ -51,14 +51,14 @@
         {% endfor %}
       </ul>
       {% if schedules is empty %}
-        <p class="cs-empty">{{ 'check_suggestion.no_schedule'|trans({url: path('admin_capture_schedule_new', {source: snapshot.source.id})})|raw }}</p>
+        <p class="cs-empty">{{ 'check_suggestion.no_schedule'|trans({url: path('admin_capture_schedule_new', {source: snapshot.source.uuid})})|raw }}</p>
       {% else %}
         <div class="d-flex flex-wrap align-items-end gap-2">
           <div>
             <label class="form-label" for="suggest-schedule">{{ 'check_suggestion.schedule'|trans }}</label>
             <select class="form-select" id="suggest-schedule" name="schedule" required>
               {% for schedule in schedules %}
-                <option value="{{ schedule.id }}">{{ schedule.name }} · {{ 'check_suggestion.rule_count'|trans({count: schedule.checks|length}) }}</option>
+                <option value="{{ schedule.uuid }}">{{ schedule.name }} · {{ 'check_suggestion.rule_count'|trans({count: schedule.checks|length}) }}</option>
               {% endfor %}
             </select>
           </div>

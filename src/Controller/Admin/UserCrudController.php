@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\User;
+use App\Identifier\Uuids;
 use App\Security\AccountManager;
 use App\Security\AccountVoter;
 use App\Translation\TranslatesMessages;
@@ -145,7 +146,7 @@ final class UserCrudController extends AbstractCrudController
       throw $this->createAccessDeniedException();
     }
 
-    return $this->entityManager->getRepository(User::class)->findBy(['id' => array_filter($batch->getEntityIds(), is_numeric(...))], ['email' => 'ASC']);
+    return $this->entityManager->getRepository(User::class)->findBy(['uuid' => array_values(array_filter($batch->getEntityIds(), Uuids::isValid(...)))], ['email' => 'ASC']);
   }
 
   /**

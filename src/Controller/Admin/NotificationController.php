@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\User;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Repository\NotificationRepository;
 use App\Translation\TranslatesMessages;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -56,27 +58,27 @@ final class NotificationController extends AbstractController
   }
 
   /** Opens what the notification is about, marking it read. */
-  #[AdminRoute('/{id}/open', name: 'open', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function open(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/open', name: 'open', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function open(Request $request, #[CurrentUser] User $user, #[MapUuid('notification')] int $id): Response
   {
     $this->checkToken($request, 'notification_'.$id);
     $notification = $this->notifications->find($user->getId(), $id) ?? throw $this->createNotFoundException();
     $this->notifications->markRead($user->getId(), $id);
 
     // The schedule may be gone, or no longer visible: the list then stays open.
-    if ($notification['schedule_id'] === null) {
+    if ($notification['schedule_uuid'] === null) {
       return $this->redirectToRoute('admin_notifications_index', status: Response::HTTP_SEE_OTHER);
     }
 
     return $this->redirect(
-      $this->generateUrl('admin_capture_schedule_detail', ['entityId' => $notification['schedule_id']])
-        .($notification['run_id'] !== null ? '#run-'.$notification['run_id'] : '#schedule-runs'),
+      $this->generateUrl('admin_capture_schedule_detail', ['entityId' => $notification['schedule_uuid']])
+        .($notification['run_uuid'] !== null ? '#run-'.$notification['run_uuid'] : '#schedule-runs'),
       Response::HTTP_SEE_OTHER,
     );
   }
 
-  #[AdminRoute('/{id}/read', name: 'read', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function read(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/read', name: 'read', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function read(Request $request, #[CurrentUser] User $user, #[MapUuid('notification')] int $id): Response
   {
     $this->checkToken($request, 'notification_'.$id);
     if (!$this->notifications->markRead($user->getId(), $id, $request->request->getString('read') !== '0')) {
@@ -86,8 +88,8 @@ final class NotificationController extends AbstractController
     return $this->back($request);
   }
 
-  #[AdminRoute('/{id}/delete', name: 'delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function delete(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/delete', name: 'delete', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function delete(Request $request, #[CurrentUser] User $user, #[MapUuid('notification')] int $id): Response
   {
     $this->checkToken($request, 'notification_'.$id);
     if (!$this->notifications->delete($user->getId(), $id)) {

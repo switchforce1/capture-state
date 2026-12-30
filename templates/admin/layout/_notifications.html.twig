@@ -25,7 +25,7 @@
         <ul class="cs-notifications-list">
           {% for notification in cs_bell.latest %}
             <li>
-              <form method="post" action="{{ path('admin_notifications_open', {id: notification.id}) }}">
+              <form method="post" action="{{ path('admin_notifications_open', {id: notification.uuid}) }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
                 <button type="submit" class="cs-notifications-item{{ notification.read_at is null ? ' is-unread' }}">
                   <span class="cs-notifications-dot" aria-hidden="true"></span>

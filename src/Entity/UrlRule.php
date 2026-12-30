@@ -18,6 +18,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ValidUrlRule]
 class UrlRule
 {
+  use HasUuid;
+
   #[ORM\Id]
   #[ORM\GeneratedValue(strategy: 'IDENTITY')]
   #[ORM\Column]
@@ -52,6 +54,7 @@ class UrlRule
 
   public function __construct()
   {
+    $this->initializeUuid();
     $this->createdAt = new \DateTimeImmutable();
   }
 

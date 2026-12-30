@@ -58,7 +58,7 @@ final class PermissionEditor
     foreach ($organizations as $organization) {
       // Its owner, once a mere member, keeps the current sharing or narrows it, and does not open it again.
       if ($this->administers($user, $organization) || $element->getVisibility() === Scope::ORGANIZATION) {
-        $choices['organization:'.$organization->getId()] = self::offer(Scope::ORGANIZATION, $organization->getName(), $organization);
+        $choices['organization:'.$organization->getUuid()] = self::offer(Scope::ORGANIZATION, $organization->getName(), $organization);
       }
       $choices += self::offerTeams([...$this->teams($user, $organization, $own), ...($organization === $current ? $element->getTeams() : [])]);
     }
@@ -83,7 +83,7 @@ final class PermissionEditor
   public static function visibilityOf(Restrictable $element): array
   {
     return $element->getVisibility() === Scope::ORGANIZATION
-      ? ['organization:'.$element->getPermissionCollection()?->getOrganization()?->getId()]
+      ? ['organization:'.$element->getPermissionCollection()?->getOrganization()?->getUuid()]
       : self::chosen($element->getVisibility(), $element->getVisibilityTeams());
   }
 
@@ -294,7 +294,7 @@ final class PermissionEditor
   {
     $choices = [];
     foreach ($teams as $team) {
-      $choices['team:'.$team->getId()] = self::offer(Scope::TEAM, $team->getName(), $team->getOrganization());
+      $choices['team:'.$team->getUuid()] = self::offer(Scope::TEAM, $team->getName(), $team->getOrganization());
     }
 
     return $choices;
@@ -308,7 +308,7 @@ final class PermissionEditor
   private static function chosen(string $scope, array $teams): array
   {
     // Its groups deleted, it is left to its owner.
-    return $scope !== Scope::TEAM ? [$scope] : ($teams === [] ? [Scope::PRIVATE] : array_map(static fn (Team $team): string => 'team:'.$team->getId(), $teams));
+    return $scope !== Scope::TEAM ? [$scope] : ($teams === [] ? [Scope::PRIVATE] : array_map(static fn (Team $team): string => 'team:'.$team->getUuid(), $teams));
   }
 
   /**
@@ -337,10 +337,10 @@ final class PermissionEditor
       if (!isset($offered[$choice])) {
         throw new UserRuntimeException('permission.error.unavailable');
       }
-      [$scope, $id] = explode(':', $choice, 2) + [1 => null];
+      [$scope, $uuid] = explode(':', $choice, 2) + [1 => null];
       $found = match ($scope) {
-        Scope::ORGANIZATION => $this->entityManager->find(Organization::class, (int) $id),
-        Scope::TEAM => $this->entityManager->find(Team::class, (int) $id),
+        Scope::ORGANIZATION => $this->entityManager->getRepository(Organization::class)->findOneBy(['uuid' => $uuid]),
+        Scope::TEAM => $this->entityManager->getRepository(Team::class)->findOneBy(['uuid' => $uuid]),
         default => $scope,
       } ?? throw new UserRuntimeException('permission.error.unavailable');
       if ($found instanceof Team) {

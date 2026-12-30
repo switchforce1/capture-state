@@ -23,6 +23,7 @@ Read this guide before editing. cheqGaps uses Symfony 8.2, PHP 8.5, Doctrine ORM
 
 ## Conventions
 
+- Public identifiers are UUIDs; ids are internal keys (foreign keys, JSON columns, Messenger messages, CSRF token names, audit subjects) and displayed numbers. Every entity uses the `HasUuid` trait and calls `initializeUuid()` in its constructor; every table, written through DBAL or not, has a unique `uuid` column with a database default and is listed in `App\Identifier\Uuids::TABLES`. Emit only UUIDs in URLs, links, anchors, form values, the API, MCP and webhooks (`getUuid()`, `cs_uuids()` in Twig for ids kept in JSON). Receive them with `#[MapUuid('table')] int $id` in a route, `Uuids::id()` in a form, or `find()`: the repositories (`FindsByUuid`) accept a UUID or an id, and always go through the access filter for a UUID. EasyAdmin's links go through `UuidAdminUrlGenerator`; `NumericLinkSubscriber` redirects the former numeric addresses.
 - Keep reusable behavior in `src/Builder`, `src/Factory`, or `src/Formatter`. CRUD controllers coordinate requests, persistence, flashes, and redirects.
 - Update associations through entity `add*` and `remove*` methods. Doctrine maps entities with PHP attributes. Services under `src/` are normally autowired, with entities and `Kernel` excluded. Keep the removed `auto_generate_proxy_classes` option out of Doctrine configuration.
 - Use PHP attributes for routes and `type: attribute` for route imports. Follow the two-space indentation in `.editorconfig`.

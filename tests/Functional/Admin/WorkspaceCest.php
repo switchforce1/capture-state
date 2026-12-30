@@ -143,12 +143,12 @@ final class WorkspaceCest
 
     // The forms offer its collections, and propose it for a new one.
     $groups = $client->request('GET', self::BASE_URL.'/admin/source/new')->filter('form[name="Source"]')->form()['Source[sourceGroup]']->availableOptionValues();
-    Assert::assertContains((string) $this->groups['alpha']->getId(), $groups);
-    Assert::assertNotContains((string) $this->groups['beta']->getId(), $groups);
+    Assert::assertContains((string) $this->groups['alpha']->getUuid(), $groups);
+    Assert::assertNotContains((string) $this->groups['beta']->getUuid(), $groups);
     $form = $client->request('GET', self::BASE_URL.'/admin/source-group/new')->filter('form[name="SourceGroup"]')->form();
-    Assert::assertSame((string) $this->organizations['alpha']->getId(), $form['SourceGroup[organization]']->getValue());
+    Assert::assertSame((string) $this->organizations['alpha']->getUuid(), $form['SourceGroup[organization]']->getValue());
     // Only those they administer: not beta, where they are a member.
-    Assert::assertSame(['', (string) $this->organizations['alpha']->getId()], array_values($form['SourceGroup[organization]']->availableOptionValues()));
+    Assert::assertSame(['', (string) $this->organizations['alpha']->getUuid()], array_values($form['SourceGroup[organization]']->availableOptionValues()));
     $client->submit($form, ['SourceGroup[name]' => "$this->marker-created-collection"]);
     Assert::assertSame(['alpha', 'created'], $this->listed($client, 'source-group', 'collection'));
 
@@ -169,7 +169,7 @@ final class WorkspaceCest
     $offered = $client->request('GET', self::BASE_URL.'/admin')->filter('[data-cs-workspace="environment"] button[name="environment"]')->extract(['value']);
     $offered = array_values(array_unique($offered));
     sort($offered);
-    $expected = ['', ...array_map(fn (string $name): string => (string) $this->environments[$name]->getId(), ['mine', 'prod', 'staging'])];
+    $expected = ['', ...array_map(fn (string $name): string => (string) $this->environments[$name]->getUuid(), ['mine', 'prod', 'staging'])];
     sort($expected);
     Assert::assertSame($expected, $offered);
 
@@ -179,13 +179,13 @@ final class WorkspaceCest
     // Sources belong to no environment.
     Assert::assertSame(['alpha'], $this->listed($client, 'source', 'source'));
     // Proposed for what is captured next.
-    $staging = (string) $this->environments['staging']->getId();
+    $staging = (string) $this->environments['staging']->getUuid();
     Assert::assertSame($staging, $client->request('GET', self::BASE_URL.'/admin/snapshot/capture')->filter('#capture-environment option[selected]')->attr('value'));
     Assert::assertSame($staging, $client->request('GET', self::BASE_URL.'/admin/source-group-snapshot/new')->filter('form[name="SourceGroupSnapshot"]')->form()['SourceGroupSnapshot[environment]']->getValue());
     Assert::assertSame($staging, $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new')->filter('form[name="CaptureSchedule"]')->form()['CaptureSchedule[environment]']->getValue());
     // Used by the buttons that name none; the host does not exist, the environment still shows.
-    $test = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->sources['alpha']->getId())->filter('form[action*="/test-endpoint"], button[formaction*="/test-endpoint"]')->first();
-    $client->request('POST', self::BASE_URL.'/admin/source/'.$this->sources['alpha']->getId().'/test-endpoint', ['_token' => $test->filter('input[name="_token"]')->attr('value')]);
+    $test = $client->request('GET', self::BASE_URL.'/admin/source/'.$this->sources['alpha']->getUuid())->filter('form[action*="/test-endpoint"], button[formaction*="/test-endpoint"]')->first();
+    $client->request('POST', self::BASE_URL.'/admin/source/'.$this->sources['alpha']->getUuid().'/test-endpoint', ['_token' => $test->filter('input[name="_token"]')->attr('value')]);
     Assert::assertStringContainsString('staging', $client->getCrawler()->filter('[data-cs-test-environment]')->text());
 
     // Both last, and another organization leaves out the environment of the former one.
@@ -201,14 +201,14 @@ final class WorkspaceCest
     $client = $this->login();
     $this->choose($client, 'organization', 'alpha');
     $notice = static fn (string $path): int => $client->request('GET', self::BASE_URL.$path)->filter('.cs-workspace-outside')->count();
-    $beta = $this->sources['beta']->getId();
-    Assert::assertSame(0, $notice('/admin/source/'.$this->sources['alpha']->getId()));
+    $beta = $this->sources['beta']->getUuid();
+    Assert::assertSame(0, $notice('/admin/source/'.$this->sources['alpha']->getUuid()));
     Assert::assertSame(1, $notice("/admin/source/$beta"));
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
     // Its captures, and a form opened from it.
     Assert::assertSame(1, $notice("/admin/snapshot?filters[source][comparison]=%3D&filters[source][value]=$beta"));
     Assert::assertCount(2, $client->getCrawler()->filter('tbody tr[data-id]'));
-    Assert::assertSame((string) $beta, $client->request('GET', self::BASE_URL."/admin/snapshot/capture?source=$beta")->filter('#capture-source option[selected]')->attr('value'));
+    Assert::assertSame($beta, $client->request('GET', self::BASE_URL."/admin/snapshot/capture?source=$beta")->filter('#capture-source option[selected]')->attr('value'));
   }
 
   public function onlyWhatTheUserHasAccessToCanBeChosen(FunctionalTester $I): void
@@ -219,15 +219,15 @@ final class WorkspaceCest
       $client->followRedirects(false);
       $client->request('POST', self::BASE_URL.'/admin/workspace', $values);
     };
-    $post(['_token' => $token, 'organization' => (string) $this->organizations['gamma']->getId(), 'environment' => 'x']);
+    $post(['_token' => $token, 'organization' => (string) $this->organizations['gamma']->getUuid(), 'environment' => 'x']);
     Assert::assertSame([null, null], $this->saved());
-    $post(['_token' => 'wrong', 'organization' => (string) $this->organizations['alpha']->getId()]);
+    $post(['_token' => 'wrong', 'organization' => (string) $this->organizations['alpha']->getUuid()]);
     Assert::assertGreaterThanOrEqual(400, $client->getInternalResponse()->getStatusCode());
     Assert::assertSame([null, null], $this->saved());
 
     // Back to the admin only.
     foreach (['https://evil.test/' => '/admin', '//evil.test' => '/admin', '/admin.evil.test' => '/admin', '/admin/source?page=2' => '/admin/source?page=2'] as $return => $expected) {
-      $post(['_token' => $token, 'organization' => (string) $this->organizations['beta']->getId(), 'return' => $return]);
+      $post(['_token' => $token, 'organization' => (string) $this->organizations['beta']->getUuid(), 'return' => $return]);
       Assert::assertSame($expected, str_replace(self::BASE_URL, '', (string) $client->getInternalResponse()->getHeader('Location')));
     }
     $client->followRedirects(true);
@@ -247,7 +247,7 @@ final class WorkspaceCest
     $this->choose($client, 'organization', 'alpha');
     $offered = $client->request('GET', self::BASE_URL.'/admin')->filter('[data-cs-workspace="environment"] button[name="environment"]')->extract(['value']);
     foreach (['staging' => true, 'prod' => true, 'remote' => false, 'mine' => false] as $name => $expected) {
-      Assert::assertSame($expected, in_array((string) $this->environments[$name]->getId(), $offered, true), $name);
+      Assert::assertSame($expected, in_array((string) $this->environments[$name]->getUuid(), $offered, true), $name);
     }
     $this->choose($client, 'environment', 'staging');
     Assert::assertSame([$this->organizations['alpha']->getId(), $this->environments['staging']->getId()], $this->saved('administrator'));
@@ -258,9 +258,9 @@ final class WorkspaceCest
     Assert::assertSame(['alpha'], $this->listed($client, 'source-group', 'collection'));
 
     // Both are proposed in the forms, and a new collection goes to the organization.
-    $staging = (string) $this->environments['staging']->getId();
+    $staging = (string) $this->environments['staging']->getUuid();
     Assert::assertSame($staging, $client->request('GET', self::BASE_URL.'/admin/capture-schedule/new')->filter('form[name="CaptureSchedule"]')->form()['CaptureSchedule[environment]']->getValue());
-    $alpha = (string) $this->organizations['alpha']->getId();
+    $alpha = (string) $this->organizations['alpha']->getUuid();
     Assert::assertSame($alpha, $client->request('GET', self::BASE_URL.'/admin/environment/new')->filter('form[name="Environment"]')->form()['Environment[organization]']->getValue());
     $form = $client->request('GET', self::BASE_URL.'/admin/source-group/new')->filter('form[name="SourceGroup"]')->form();
     Assert::assertSame($alpha, $form['SourceGroup[organization]']->getValue());
@@ -269,7 +269,7 @@ final class WorkspaceCest
 
     // The environment itself opens; the member's own does not.
     foreach (['staging' => 200, 'mine' => 404] as $name => $status) {
-      $client->request('GET', self::BASE_URL.'/admin/environment/'.$this->environments[$name]->getId());
+      $client->request('GET', self::BASE_URL.'/admin/environment/'.$this->environments[$name]->getUuid());
       Assert::assertSame($status, $client->getResponse()->getStatusCode(), $name);
     }
 
@@ -282,7 +282,7 @@ final class WorkspaceCest
 
   private function choose(HttpBrowser $client, string $name, ?string $value): void
   {
-    $id = $value === null ? '' : ($name === 'organization' ? $this->organizations : $this->environments)[$value]->getId();
+    $id = $value === null ? '' : ($name === 'organization' ? $this->organizations : $this->environments)[$value]->getUuid();
     $button = $client->request('GET', self::BASE_URL.'/admin')->filter('[data-cs-workspace="'.$name.'"] button[name="'.$name.'"][value="'.$id.'"]')->first();
     $client->submit($button->form());
     Assert::assertSame(200, $client->getResponse()->getStatusCode());

@@ -72,9 +72,9 @@ final class ImpersonationCest
     Assert::assertSame($this->users['admin']->getUserIdentifier(), $page->filter('[data-cs-grid] tbody tr')->first()->filter('td[data-column="email"]')->text());
     Assert::assertCount(1, $page->filter('form[action="/admin/impersonation"]'), 'Neither themselves nor another administrator.');
     // An administrator reads the collection, and only changes it as its user.
-    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getUuid());
     Assert::assertStringContainsString($this->group->getName(), $page->text());
-    Assert::assertCount(0, $page->filter('a[href*="/source-group/'.$this->group->getId().'/edit"]'));
+    Assert::assertCount(0, $page->filter('a[href*="/source-group/'.$this->group->getUuid().'/edit"]'));
 
     $page = $browser->submit($this->accounts($browser)->filter('form[action="/admin/impersonation"]')->form());
     Assert::assertSame(self::BASE_URL.'/admin', $browser->getRequest()->getUri());
@@ -92,7 +92,7 @@ final class ImpersonationCest
     Assert::assertCount(0, $browser->submit($form)->filter('[data-cs-totp-secret]'));
 
     // A change is the user's, with the administrator's name.
-    $form = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getId().'/edit')->filter('form[name="SourceGroup"]')->form();
+    $form = $browser->request('GET', self::BASE_URL.'/admin/source-group/'.$this->group->getUuid().'/edit')->filter('form[name="SourceGroup"]')->form();
     $browser->submit($form, ['SourceGroup[name]' => "$this->marker-renamed"]);
     Assert::assertSame(
       ['collection.updated', $this->users['user']->getUserIdentifier(), $this->users['admin']->getUserIdentifier()],
@@ -118,7 +118,7 @@ final class ImpersonationCest
   {
     $browser = $this->login('user');
     Assert::assertCount(0, $browser->request('GET', self::BASE_URL.'/admin')->filter('a[href$="/admin/user"]'));
-    foreach (['/admin/user', '/admin/user/autocomplete', '/admin/user/'.$this->users['admin']->getId()] as $path) {
+    foreach (['/admin/user', '/admin/user/autocomplete', '/admin/user/'.$this->users['admin']->getUuid()] as $path) {
       $browser->request('GET', self::BASE_URL.$path);
       Assert::assertSame(403, $browser->getResponse()->getStatusCode(), $path);
     }

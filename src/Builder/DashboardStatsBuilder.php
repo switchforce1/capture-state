@@ -36,7 +36,7 @@ final class DashboardStatsBuilder
    *   week: array{sources: int, snapshots: int, comparisons: int, analyses: int},
    *   activity: list<array{date: \DateTimeImmutable, snapshots: int, comparisons: int}>,
    *   activityMax: int,
-   *   topSources: list<array{id: int, label: string, count: int}>,
+   *   topSources: list<array{uuid: string, label: string, count: int}>,
    * }
    */
   public function build(?\DateTimeImmutable $now = null): array
@@ -111,20 +111,20 @@ final class DashboardStatsBuilder
     return array_values($days);
   }
 
-  /** @return list<array{id: int, label: string, count: int}> the sources captured most often over the period */
+  /** @return list<array{uuid: string, label: string, count: int}> the sources captured most often over the period */
   private function topSources(\DateTimeImmutable $since): array
   {
     $rows = $this->query(Snapshot::class, 'snapshot')
-      ->select('source.id AS id, source.label AS label, COUNT(snapshot.id) AS count')
+      ->select('source.uuid AS uuid, source.label AS label, COUNT(snapshot.id) AS count')
       ->join('snapshot.source', 'source')
       ->andWhere('snapshot.createdAt >= :since')->setParameter('since', $since)
-      ->groupBy('source.id, source.label')
+      ->groupBy('source.uuid, source.label')
       ->orderBy('count', 'DESC')->addOrderBy('source.label', 'ASC')
       ->setMaxResults(5)
       ->getQuery()->getArrayResult();
 
     return array_map(static fn (array $row): array => [
-      'id' => (int) $row['id'], 'label' => (string) $row['label'], 'count' => (int) $row['count'],
+      'uuid' => (string) $row['uuid'], 'label' => (string) $row['label'], 'count' => (int) $row['count'],
     ], $rows);
   }
 

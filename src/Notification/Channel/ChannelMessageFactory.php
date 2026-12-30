@@ -35,16 +35,16 @@ final class ChannelMessageFactory
     $schedule = $run->getSchedule();
     $locale = $schedule->getAiLocale();
     $status = $this->translator->trans('schedule.status.'.$run->getStatus(), [], null, $locale);
-    $url = $this->url('admin_capture_schedule_detail', ['entityId' => $schedule->getId()]).'#run-'.$run->getId();
+    $url = $this->url('admin_capture_schedule_detail', ['entityId' => $schedule->getUuid()]).'#run-'.$run->getUuid();
 
     return new ChannelMessage(
       $this->translator->trans('channel.message.run_subject', ['name' => (string) $schedule->getName(), 'status' => $status], null, $locale),
       trim((string) $run->getMessage()),
       $url,
       $this->event(self::EVENT_RUN, [
-        'schedule' => ['id' => $schedule->getId(), 'name' => $schedule->getName(), 'target' => $schedule->getTargetType()],
+        'schedule' => ['id' => $schedule->getUuid(), 'name' => $schedule->getName(), 'target' => $schedule->getTargetType()],
         'run' => [
-          'id' => $run->getId(),
+          'id' => $run->getUuid(),
           'status' => $run->getStatus(),
           'message' => $run->getMessage(),
           'started_at' => $run->getStartedAt()?->format(\DATE_ATOM),

@@ -19,7 +19,7 @@ jobs:
         with:
           url: ${{ secrets.CHEQGAPS_URL }}
           token: ${{ secrets.CHEQGAPS_TOKEN }}
-          schedule-id: 12
+          schedule-id: 3f2b8c1e-6d4a-4f0b-9a57-1c2d3e4f5a6b
           # changes (default): any significant difference fails the job; breaking: only breaking changes; failures: only failed runs and checks.
           fail-on: changes
           timeout: 900

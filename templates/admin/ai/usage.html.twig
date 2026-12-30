@@ -61,7 +61,7 @@
             <tbody>
               {% for item in details.schedules %}
                 <tr>
-                  <th scope="row">{% if item.name is not null %}<a href="{{ path('admin_capture_schedule_detail', {entityId: item.schedule_id}) }}">{{ item.name }}</a>{% else %}{{ 'ai_usage.schedule_deleted'|trans }}{% endif %}</th>
+                  <th scope="row">{% if item.name is not null %}<a href="{{ path('admin_capture_schedule_detail', {entityId: item.schedule_uuid}) }}">{{ item.name }}</a>{% else %}{{ 'ai_usage.schedule_deleted'|trans }}{% endif %}</th>
                   <td class="text-end">{{ 'ai_usage.calls_count'|trans({count: item.calls}) }}</td><td class="text-end">{{ item.tokens|format_number }}</td>
                 </tr>
               {% else %}

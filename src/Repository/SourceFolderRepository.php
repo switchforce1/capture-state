@@ -15,6 +15,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class SourceFolderRepository extends ServiceEntityRepository
 {
+  use FindsByUuid;
+
   public function __construct(ManagerRegistry $registry)
   {
     parent::__construct($registry, SourceFolder::class);

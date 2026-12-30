@@ -66,7 +66,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             ->linkToCrudAction('createSnapshotsAction');
         $snapshotsAction = Action::new('groupSnapshotSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-camera')
-            ->linkToRoute('admin_snapshot_index', static fn (SourceGroupSnapshot $groupSnapshot): array => RelatedListLink::filter('sourceGroupSnapshot', $groupSnapshot->getId()));
+            ->linkToRoute('admin_snapshot_index', static fn (SourceGroupSnapshot $groupSnapshot): array => RelatedListLink::filter('sourceGroupSnapshot', $groupSnapshot->getUuid()));
 
         return parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
@@ -109,7 +109,7 @@ class SourceGroupSnapshotCrudController extends AbstractCrudController
             }
 
             // Show the captures that were just created.
-            return $this->redirectToRoute('admin_snapshot_index', RelatedListLink::filter('sourceGroupSnapshot', $sourceGroupSnapshot->getId()));
+            return $this->redirectToRoute('admin_snapshot_index', RelatedListLink::filter('sourceGroupSnapshot', $sourceGroupSnapshot->getUuid()));
         }
 
         $url = $this->container->get(AdminUrlGenerator::class)

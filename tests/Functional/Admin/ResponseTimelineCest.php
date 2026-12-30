@@ -75,7 +75,7 @@ final class ResponseTimelineCest
 
   public function theSourcePageShowsItsTimeline(FunctionalTester $I): void
   {
-    $page = $this->login($this->user)->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId());
+    $page = $this->login($this->user)->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid());
 
     $timeline = $page->filter('#source-timeline');
     Assert::assertCount(1, $timeline);

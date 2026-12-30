@@ -14,7 +14,7 @@ cheqGaps, **Settings → API tokens**).
   with:
     url: ${{ secrets.CHEQGAPS_URL }}
     token: ${{ secrets.CHEQGAPS_TOKEN }}
-    schedule-id: 12
+    schedule-id: 3f2b8c1e-6d4a-4f0b-9a57-1c2d3e4f5a6b
     fail-on: changes   # changes (default) | breaking | failures
     timeout: 900       # seconds
 ```
@@ -23,7 +23,7 @@ cheqGaps, **Settings → API tokens**).
 | --- | --- | --- |
 | `url` | | Base URL of the instance. |
 | `token` | | Personal access token, from a secret. Masked in the log. |
-| `schedule-id` | | The schedule to run. To run a scenario or a web journey, use a schedule that targets it; it may stay disabled, so that it only runs when the pipeline asks. |
+| `schedule-id` | | The schedule to run: the UUID at the end of its page's address (the former numeric ids still work). To run a scenario or a web journey, use a schedule that targets it; it may stay disabled, so that it only runs when the pipeline asks. |
 | `fail-on` | `changes` | What fails the job besides a failed run: `changes` (any significant difference, once the comparison rules are applied), `breaking` (breaking changes only: removed fields, changed types) or `failures` (only failed runs and checks). |
 | `timeout` | `900` | Seconds to wait for the run. |
 | `interval` | `10` | Seconds between two checks of the run. |
@@ -37,7 +37,7 @@ Node 20 or later, no dependency:
 
 ```bash
 CHEQGAPS_TOKEN=cs_… node ci/github-action/cheqgaps-run.mjs \
-  --url https://capture.example.com --schedule 12 [--fail-on changes] [--timeout 900] [--interval 10]
+  --url https://capture.example.com --schedule 3f2b8c1e-6d4a-4f0b-9a57-1c2d3e4f5a6b [--fail-on changes] [--timeout 900] [--interval 10]
 ```
 
 Exit code: `0` passed, `1` failed or regression (as `--fail-on` asks), `2` could not run or follow the run

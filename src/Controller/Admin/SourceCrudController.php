@@ -28,6 +28,7 @@ use App\Repository\SourceRepository;
 use Doctrine\ORM\QueryBuilder;
 use App\Factory\SourceFactory;
 use App\Form\SourceHeaderType;
+use App\Identifier\Uuids;
 use App\Translation\TranslatesMessages;
 use App\Translation\UserRuntimeException;
 use App\Workspace\Workspace;
@@ -92,9 +93,9 @@ class SourceCrudController extends AbstractCrudController
         $query = $this->getContext()?->getRequest()->query;
         $doctrine = $this->container->get('doctrine');
         // findOneBy(), unlike find(), goes through the capture_access filter.
-        $folder = $query?->getInt('folder') > 0 ? $doctrine->getRepository(SourceFolder::class)->findOneBy(['id' => $query->getInt('folder')]) : null;
+        $folder = $doctrine->getRepository(SourceFolder::class)->findOneBy(['uuid' => Uuids::valid($query?->getString('folder'))]);
         $group = $folder?->getSourceGroup()
-            ?? ($query?->getInt('sourceGroup') > 0 ? $doctrine->getRepository(SourceGroup::class)->findOneBy(['id' => $query->getInt('sourceGroup')]) : null);
+            ?? $doctrine->getRepository(SourceGroup::class)->findOneBy(['uuid' => Uuids::valid($query?->getString('sourceGroup'))]);
         if ($group !== null) {
             $source->setSourceGroup($group);
             $source->setFolder($folder);
@@ -167,9 +168,9 @@ class SourceCrudController extends AbstractCrudController
         $urls = $this->container->get(AdminUrlGenerator::class)->unsetAll()->setController(self::class);
 
         return match ($context->getRequest()->request->all()['ea']['newForm']['btn'] ?? Action::SAVE_AND_RETURN) {
-            Action::SAVE_AND_CONTINUE => $this->redirect($urls->setAction(Action::EDIT)->setEntityId($source->getId())->set('back', 'collection')->generateUrl()),
+            Action::SAVE_AND_CONTINUE => $this->redirect($urls->setAction(Action::EDIT)->setEntityId($source->getUuid())->set('back', 'collection')->generateUrl()),
             Action::SAVE_AND_ADD_ANOTHER => $this->redirect($urls->setAction(Action::NEW)
-                ->set($source->getFolder() === null ? 'sourceGroup' : 'folder', $source->getFolder()?->getId() ?? $source->getSourceGroup()?->getId())
+                ->set($source->getFolder() === null ? 'sourceGroup' : 'folder', $source->getFolder()?->getUuid() ?? $source->getSourceGroup()?->getUuid())
                 ->generateUrl()),
             default => $this->redirect($back['url']),
         };
@@ -185,16 +186,16 @@ class SourceCrudController extends AbstractCrudController
         }
         $folder = $source->getFolder();
         $anchor = match (true) {
-            $source->getId() !== null => '#source-'.$source->getId(),
-            $folder !== null => '#folder-'.$folder->getId(),
+            $source->getId() !== null => '#source-'.$source->getUuid(),
+            $folder !== null => '#folder-'.$folder->getUuid(),
             default => '#folders',
         };
 
         return [
             'url' => $this->generateUrl('admin_source_group_detail', array_filter([
-                'entityId' => $group->getId(),
-                'folder' => $folder?->getId(),
-                'source' => $source->getId(),
+                'entityId' => $group->getUuid(),
+                'folder' => $folder?->getUuid(),
+                'source' => $source->getId() === null ? null : $source->getUuid(),
             ])).$anchor,
             'label' => $folder === null ? (string) $group->getName() : $group->getName().' / '.$folder,
         ];
@@ -297,7 +298,7 @@ class SourceCrudController extends AbstractCrudController
                 return $query->join("$alias.sourceGroup", 'folder_collection')->orderBy('folder_collection.name')->addOrderBy("$alias.id");
             })
             ->setFormTypeOption('choice_label', static fn (SourceFolder $folder): string => $group === null ? $folder->getSourceGroup()->getName().' · '.$folder : (string) $folder)
-            ->setFormTypeOption('choice_attr', static fn (SourceFolder $folder): array => ['data-collection' => (string) $folder->getSourceGroup()->getId()])
+            ->setFormTypeOption('choice_attr', static fn (SourceFolder $folder): array => ['data-collection' => $folder->getSourceGroup()->getUuid()])
             ->setFormTypeOption('placeholder', 'field.folder_root')
             ->setFormTypeOption('attr', ['data-cs-source-folder' => ''])
             ->formatValue(static fn (?SourceFolder $folder): ?string => $folder === null ? null : (string) $folder)
@@ -414,20 +415,20 @@ class SourceCrudController extends AbstractCrudController
             ->linkToCrudAction('createSelectedSnapshots');
         $snapshotsAction = Action::new('sourceSnapshots', 'action.view_snapshots')
             ->setIcon('fa fa-camera')
-            ->linkToRoute('admin_snapshot_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+            ->linkToRoute('admin_snapshot_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getUuid()));
         // Only a "web page" source holds journeys.
         $isWebPage = static fn (Source $source): bool => $source->getType() === SourceType::WEB_PAGE;
         $journeysAction = Action::new('sourceJourneys', 'journey.action.view')
             ->setIcon('fa fa-route')
             ->displayIf($isWebPage)
-            ->linkToRoute('admin_web_journey_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+            ->linkToRoute('admin_web_journey_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getUuid()));
         $newJourneyAction = Action::new('newJourney', 'journey.action.new')
             ->setIcon('fa fa-plus')
             ->displayIf($isWebPage)
-            ->linkToRoute('admin_web_journey_new', static fn (Source $source): array => ['source' => $source->getId()]);
+            ->linkToRoute('admin_web_journey_new', static fn (Source $source): array => ['source' => $source->getUuid()]);
         $comparisonsAction = Action::new('sourceComparisons', 'action.view_comparisons')
             ->setIcon('fa fa-binoculars')
-            ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getId()));
+            ->linkToRoute('admin_comparison_index', static fn (Source $source): array => RelatedListLink::filter('source', $source->getUuid()));
 
         return $this->forEditorsOnly(parent::configureActions($actions)
             ->add(Crud::PAGE_INDEX, $createSnapshotAction)
@@ -454,7 +455,7 @@ class SourceCrudController extends AbstractCrudController
         /** @var Source $source */
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
-            ->find($id) ?? throw $this->createNotFoundException();
+            ->findOneBy(['uuid' => Uuids::valid($id)]) ?? throw $this->createNotFoundException();
 
         $duplicate = $sourceFactory->duplicate($source, $this->trans('field.copy_of', ['name' => (string) $source->getLabel()]));
         $this->persistEntity(
@@ -478,7 +479,7 @@ class SourceCrudController extends AbstractCrudController
         /** @var Source $source */
         $source = $this->container->get('doctrine')
             ->getRepository(Source::class)
-            ->find($id) ?? throw $this->createNotFoundException();
+            ->findOneBy(['uuid' => Uuids::valid($id)]) ?? throw $this->createNotFoundException();
         // Before the request leaves: a viewer of the collection does not capture.
         $access->denyUnlessActionable($source);
 
@@ -540,7 +541,7 @@ class SourceCrudController extends AbstractCrudController
 
         $urls = $this->container->get(AdminUrlGenerator::class)
             ->setController(SourceCrudController::class)
-            ->setEntityId($source->getId());
+            ->setEntityId($source->getUuid());
 
         $template = $adminContext->getRequest()->isXmlHttpRequest()
             ? 'admin/source/_test_endpoint.html.twig'
@@ -561,12 +562,12 @@ class SourceCrudController extends AbstractCrudController
     /** The environment posted with a capture or a test, among those the user sees, else the current one; none for the collection's default. */
     private function chosenEnvironment(Source $source, \Symfony\Component\HttpFoundation\Request $request): ?\App\Entity\Environment
     {
-        $id = $request->request->getString('environment');
-        if (!ctype_digit($id)) {
+        $uuid = $request->request->getString('environment');
+        if (!Uuids::isValid($uuid)) {
             return $request->request->has('environment') ? null : $this->workspace->environmentFor($source);
         }
 
-        $environment = $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->findOneBy(['id' => (int) $id]);
+        $environment = $this->container->get('doctrine')->getRepository(\App\Entity\Environment::class)->findOneBy(['uuid' => $uuid]);
 
         // One shared with the user, or the collection's default one, which anyone who sees the collection may use.
         return $environment !== null && ($environment->isSharedWith($this->getUser()) || $environment === $source->getSourceGroup()?->getDefaultEnvironment()) ? $environment : null;

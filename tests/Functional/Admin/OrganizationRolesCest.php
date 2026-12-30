@@ -97,26 +97,26 @@ final class OrganizationRolesCest
     Assert::assertSame([OrganizationRoles::OWNER, OrganizationRoles::VIEWER, OrganizationRoles::EDITOR, OrganizationRoles::ADMIN], array_map(fn (User $user): ?string => $roles->forCollection($user, $this->group), [$this->owner, $this->viewer, $this->editor, $this->admin]));
 
     // The API and MCP: reads, no change nor capture.
-    $source = '/api/v1/sources/'.$this->source->getId();
+    $source = '/api/v1/sources/'.$this->source->getUuid();
     Assert::assertSame(200, $this->call('GET', $source, 'viewer')[0]);
-    foreach ([['PATCH', $source, ['label' => 'x']], ['POST', $source.'/capture', null], ['POST', '/api/v1/sources', ['collection_id' => $this->group->getId(), 'label' => 'x', 'url' => 'https://example.test/x']]] as [$method, $path, $body]) {
+    foreach ([['PATCH', $source, ['label' => 'x']], ['POST', $source.'/capture', null], ['POST', '/api/v1/sources', ['collection_id' => $this->group->getUuid(), 'label' => 'x', 'url' => 'https://example.test/x']]] as [$method, $path, $body]) {
       [$status, $data] = $this->call($method, $path, 'viewer', $body);
       Assert::assertSame([403, 'read_only'], [$status, $data['error']['code'] ?? null], "$method $path");
       Assert::assertStringContainsString($this->group->getName(), $data['error']['message']);
     }
-    [, $data] = $this->call('POST', '/mcp', 'viewer', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'update_source', 'arguments' => ['source_id' => $this->source->getId(), 'label' => 'x']]]);
+    [, $data] = $this->call('POST', '/mcp', 'viewer', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'update_source', 'arguments' => ['source_id' => $this->source->getUuid(), 'label' => 'x']]]);
     Assert::assertSame([true, 'read_only'], [$data['result']['isError'], $data['result']['structuredContent']['error']['code']]);
     Assert::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM snapshot WHERE source_id = ?', [$this->source->getId()]), 'Nothing captured.');
 
     // The admin: no edit button, and the edit form refused at save, back with the reason.
     $browser = $this->login($this->viewer);
-    $list = $browser->request('GET', self::BASE_URL.'/admin/source?filters[sourceGroup][comparison]=%3D&filters[sourceGroup][value]='.$this->group->getId());
+    $list = $browser->request('GET', self::BASE_URL.'/admin/source?filters[sourceGroup][comparison]=%3D&filters[sourceGroup][value]='.$this->group->getUuid());
     Assert::assertStringContainsString($this->source->getLabel(), $list->text());
-    Assert::assertCount(0, $list->filter('a[href*="/admin/source/'.$this->source->getId().'/edit"]'));
-    $detail = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId());
+    Assert::assertCount(0, $list->filter('a[href*="/admin/source/'.$this->source->getUuid().'/edit"]'));
+    $detail = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid());
     Assert::assertStringContainsString($this->source->getLabel(), $detail->filter('.cs-detail')->text());
     Assert::assertCount(0, $detail->filter('[data-cs-source-test]'));
-    $form = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getId().'/edit')->filter('form[name="Source"]')->form();
+    $form = $browser->request('GET', self::BASE_URL.'/admin/source/'.$this->source->getUuid().'/edit')->filter('form[name="Source"]')->form();
     $form['Source[label]'] = 'Renamed by a viewer';
     $page = $browser->submit($form);
     Assert::assertStringContainsString('lecture seule', $page->text());
@@ -135,16 +135,16 @@ final class OrganizationRolesCest
   public function anAdminManagesRolesAndReadsTheAuditLog(FunctionalTester $I): void
   {
     $browser = $this->login($this->admin);
-    $page = $browser->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getId());
+    $page = $browser->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getUuid());
     Assert::assertCount(1, $page->filter('[data-cs-role="viewer"]'));
     // The admin promotes the viewer: their changes then go through.
     $form = $page->filter('input[name="email"][value="'.$this->viewer->getUserIdentifier().'"]')->closest('form')->filter('button[value="role"]')->form();
     $form['role'] = OrganizationRoles::EDITOR;
     $browser->submit($form);
     Assert::assertSame(OrganizationRoles::EDITOR, (new OrganizationRoles($this->connection))->forCollection($this->viewer, $this->group));
-    Assert::assertSame(200, $this->call('PATCH', '/api/v1/sources/'.$this->source->getId(), 'viewer', ['label' => 'Promoted'])[0]);
+    Assert::assertSame(200, $this->call('PATCH', '/api/v1/sources/'.$this->source->getUuid(), 'viewer', ['label' => 'Promoted'])[0]);
     // The network exceptions stay the owner's.
-    Assert::assertCount(0, $browser->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getId())->filter('textarea[name="entries"]'));
+    Assert::assertCount(0, $browser->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getUuid())->filter('textarea[name="entries"]'));
 
     $audit = $browser->request('GET', self::BASE_URL.'/admin/settings/audit');
     $actions = $audit->filter('[data-cs-audit-action]')->each(static fn ($row): string => $row->attr('data-cs-audit-action'));
@@ -154,13 +154,13 @@ final class OrganizationRolesCest
     $browser->submit($audit->filter('#cs-audit-organization')->closest('form')->form(['organization' => '']));
     Assert::assertSame(200, $browser->getResponse()->getStatusCode());
     Assert::assertStringContainsString('organization=', $browser->getRequest()->getUri());
-    $browser->request('GET', self::BASE_URL.'/admin/settings/audit?organization='.$this->organization->getId().'&page=x');
+    $browser->request('GET', self::BASE_URL.'/admin/settings/audit?organization='.$this->organization->getUuid().'&page=x');
     Assert::assertSame(200, $browser->getResponse()->getStatusCode());
 
     // An editor is not an admin: only their own entries, and no member management.
     $editor = $this->login($this->editor);
     Assert::assertCount(0, $editor->request('GET', self::BASE_URL.'/admin/settings/audit')->filter('[data-cs-audit-action="member.role_changed"]'));
-    Assert::assertCount(0, $editor->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getId())->filter('select[name="role"]'));
+    Assert::assertCount(0, $editor->request('GET', self::BASE_URL.'/admin/organization/'.$this->organization->getUuid())->filter('select[name="role"]'));
   }
 
   public function twoFactorAuthenticationIsTurnedOnByTheUser(FunctionalTester $I): void

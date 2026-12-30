@@ -115,41 +115,41 @@ final class AccountManagementCest
       Assert::assertCount(0, $page->filter($this->action($name, 'disable')));
       Assert::assertCount(0, $page->filter($this->action($name, 'remove')));
     }
-    $result = $this->batch($browser, 'disable', array_values($this->ids));
+    $result = $this->batch($browser, 'disable', array_keys($this->ids));
     Assert::assertStringContainsString('3 comptes désactivés.', $result->text());
     Assert::assertStringContainsString('Non modifié', $result->text());
     Assert::assertSame(['admin', 'other-admin'], $this->names('enabled'));
 
-    Assert::assertStringContainsString('2 comptes réactivés.', $this->batch($browser, 'enable', [$this->ids['user'], $this->ids['second']])->text());
+    Assert::assertStringContainsString('2 comptes réactivés.', $this->batch($browser, 'enable', ['user', 'second'])->text());
     Assert::assertSame(['admin', 'other-admin', 'second', 'user'], $this->names('enabled'));
 
-    $result = $this->batch($browser, 'remove', array_values($this->ids));
+    $result = $this->batch($browser, 'remove', array_keys($this->ids));
     Assert::assertStringContainsString('2 comptes supprimés.', $result->text());
     Assert::assertSame(['admin', 'other-admin', 'owner'], $this->names());
 
     // Without the token of that very action, or without being an administrator: nothing.
-    $this->batch($browser, 'remove', [$this->ids['owner']], 'x');
+    $this->batch($browser, 'remove', ['owner'], 'x');
     Assert::assertSame(403, $browser->getResponse()->getStatusCode());
     $this->connection->update('app_user', ['enabled' => 'true'], ['id' => $this->ids['owner']]);
     $owner = $this->login('owner');
-    $this->batch($owner, 'disable', [$this->ids['owner']], 'x');
+    $this->batch($owner, 'disable', ['owner'], 'x');
     Assert::assertSame(403, $owner->getResponse()->getStatusCode());
     Assert::assertSame(['admin', 'other-admin', 'owner'], $this->names('enabled'));
   }
 
   private function action(string $name, string $action): string
   {
-    return sprintf('form[action*="/admin/user/%d/%s"] button', $this->ids[$name], $action);
+    return sprintf('form[action*="/admin/user/%s/%s"] button', $this->users[$name]->getUuid(), $action);
   }
 
-  /** @param list<int> $ids */
-  private function batch(HttpBrowser $browser, string $action, array $ids, ?string $token = null): Crawler
+  /** @param list<string> $names */
+  private function batch(HttpBrowser $browser, string $action, array $names, ?string $token = null): Crawler
   {
     // What EasyAdmin's script posts for the ticked rows.
     $token ??= $this->accounts($browser)->filter("[data-action-name=\"{$action}Selected\"]")->attr('data-action-csrf-token');
 
     return $browser->request('POST', self::BASE_URL."/admin/user/$action-selected", [
-      'batchActionName' => $action.'Selected', 'entityFqcn' => User::class, 'batchActionUrl' => '', 'batchActionCsrfToken' => $token, 'batchActionEntityIds' => $ids,
+      'batchActionName' => $action.'Selected', 'entityFqcn' => User::class, 'batchActionUrl' => '', 'batchActionCsrfToken' => $token, 'batchActionEntityIds' => array_map(fn (string $name): string => $this->users[$name]->getUuid(), $names),
     ]);
   }
 

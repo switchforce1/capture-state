@@ -8,6 +8,7 @@ use App\Entity\Source;
 use App\Entity\SourceType;
 use App\Entity\User;
 use App\Entity\WebJourney;
+use App\Identifier\Uuids;
 use App\Journey\JourneyRunner;
 use App\Journey\JourneyScriptConverter;
 use App\Journey\JourneyTester;
@@ -83,13 +84,10 @@ class WebJourneyCrudController extends AbstractCrudController
     /** @var User $user */
     $user = $this->getUser();
     $journey = new WebJourney()->setOwner($user);
-    // From the source's page: its id, read through the capture_access filter.
-    $sourceId = $this->getContext()?->getRequest()->query->getInt('source');
-    if ($sourceId > 0) {
-      $source = $this->container->get('doctrine')->getRepository(Source::class)->find($sourceId);
-      if ($source instanceof Source && $source->getType() === SourceType::WEB_PAGE) {
-        $journey->setSource($source);
-      }
+    // From the source's page: its UUID, read through the capture_access filter.
+    $source = $this->container->get('doctrine')->getRepository(Source::class)->find($this->getContext()?->getRequest()->query->getString('source') ?? '');
+    if ($source instanceof Source && $source->getType() === SourceType::WEB_PAGE) {
+      $journey->setSource($source);
     }
 
     return $journey;
@@ -120,10 +118,10 @@ class WebJourneyCrudController extends AbstractCrudController
     // Tests on a frequency are schedules, whose wizard opens on this journey.
     $schedule = Action::new('scheduleJourney', 'journey.action.schedule')
       ->setIcon('fa fa-clock')
-      ->linkToRoute('admin_capture_schedule_new', static fn (WebJourney $journey): array => ['journey' => $journey->getId()]);
+      ->linkToRoute('admin_capture_schedule_new', static fn (WebJourney $journey): array => ['journey' => $journey->getUuid()]);
     $schedules = Action::new('journeySchedules', 'journey.action.schedules')
       ->setIcon('fa fa-list')
-      ->linkToRoute('admin_capture_schedule_index', static fn (WebJourney $journey): array => RelatedListLink::filter('webJourney', $journey->getId()));
+      ->linkToRoute('admin_capture_schedule_index', static fn (WebJourney $journey): array => RelatedListLink::filter('webJourney', $journey->getUuid()));
 
     return parent::configureActions($actions)
       ->add(Crud::PAGE_INDEX, $run)
@@ -234,7 +232,7 @@ class WebJourneyCrudController extends AbstractCrudController
     };
 
     return $this->redirect(
-      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).($run === null ? '#journey-runs' : '#run-'.$run->getId()),
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getUuid()]).($run === null ? '#journey-runs' : '#run-'.$run->getUuid()),
       Response::HTTP_SEE_OTHER,
     );
   }
@@ -244,9 +242,9 @@ class WebJourneyCrudController extends AbstractCrudController
    * one at the worker's next check, which closes the browser (JourneyRunner::run()). What the journey
    * already did on the site stays done.
    */
-  #[AdminRoute('/{id}/runs/{runId}/stop', name: 'stop', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[AdminRoute('/{id}/runs/{runId}/stop', name: 'stop', options: ['methods' => ['POST'], 'requirements' => ['runId' => Uuids::PATTERN]])]
   #[IsCsrfTokenValid('journey_stop')]
-  public function stopRun(AdminContext $adminContext, ClockInterface $clock, int $runId): Response
+  public function stopRun(AdminContext $adminContext, ClockInterface $clock, string $runId): Response
   {
     $journey = $this->journey($adminContext);
     // The run only through its journey, which the capture_access filter let through.
@@ -259,13 +257,13 @@ class WebJourneyCrudController extends AbstractCrudController
     }
 
     return $this->redirect(
-      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(),
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getUuid()]).'#run-'.$run->getUuid(),
       Response::HTTP_SEE_OTHER,
     );
   }
 
-  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/screenshot', name: 'screenshot', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+', 'step' => '\d+']])]
-  public function screenshot(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, int $runId, int $step): Response
+  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/screenshot', name: 'screenshot', options: ['methods' => ['GET'], 'requirements' => ['runId' => Uuids::PATTERN, 'step' => '\d+']])]
+  public function screenshot(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, string $runId, int $step): Response
   {
     $journey = $this->journey($adminContext);
     // The run only through its journey, which the capture_access filter let through.
@@ -283,8 +281,8 @@ class WebJourneyCrudController extends AbstractCrudController
   }
 
   /** The highlight of the pixels of a step that changed since the compared test, see VisualCheck. */
-  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/diff', name: 'screenshot_diff', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+', 'step' => '\d+']])]
-  public function screenshotDiff(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, int $runId, int $step): Response
+  #[AdminRoute('/{id}/runs/{runId}/steps/{step}/diff', name: 'screenshot_diff', options: ['methods' => ['GET'], 'requirements' => ['runId' => Uuids::PATTERN, 'step' => '\d+']])]
+  public function screenshotDiff(AdminContext $adminContext, WebJourneyScreenshotRepository $screenshots, string $runId, int $step): Response
   {
     $journey = $this->journey($adminContext);
     $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
@@ -304,9 +302,9 @@ class WebJourneyCrudController extends AbstractCrudController
    * Makes a finished test with screenshots the one the next tests are compared with,
    * or goes back to the latest passed test when it already is: accepting a visual change.
    */
-  #[AdminRoute('/{id}/runs/{runId}/reference', name: 'reference', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[AdminRoute('/{id}/runs/{runId}/reference', name: 'reference', options: ['methods' => ['POST'], 'requirements' => ['runId' => Uuids::PATTERN]])]
   #[IsCsrfTokenValid('journey_reference')]
-  public function setReference(AdminContext $adminContext, EntityManagerInterface $entityManager, int $runId): Response
+  public function setReference(AdminContext $adminContext, EntityManagerInterface $entityManager, string $runId): Response
   {
     $journey = $this->journey($adminContext);
     $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
@@ -323,7 +321,7 @@ class WebJourneyCrudController extends AbstractCrudController
     $entityManager->flush();
 
     return $this->redirect(
-      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(),
+      $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getUuid()]).'#run-'.$run->getUuid(),
       Response::HTTP_SEE_OTHER,
     );
   }
@@ -332,8 +330,8 @@ class WebJourneyCrudController extends AbstractCrudController
    * The code a passed test in plain language becomes, see JourneyScriptConverter: shown before the
    * journey changes, with the choice of self-repair.
    */
-  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert', options: ['methods' => ['GET'], 'requirements' => ['runId' => '\d+']])]
-  public function convertRun(AdminContext $adminContext, JourneyScriptConverter $converter, int $runId): Response
+  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert', options: ['methods' => ['GET'], 'requirements' => ['runId' => Uuids::PATTERN]])]
+  public function convertRun(AdminContext $adminContext, JourneyScriptConverter $converter, string $runId): Response
   {
     $journey = $this->journey($adminContext);
     $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
@@ -342,7 +340,7 @@ class WebJourneyCrudController extends AbstractCrudController
     } catch (UserMessageException $exception) {
       $this->addFlash('warning', $this->errorMessage($exception));
 
-      return $this->redirect($this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]).'#run-'.$run->getId(), Response::HTTP_SEE_OTHER);
+      return $this->redirect($this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getUuid()]).'#run-'.$run->getUuid(), Response::HTTP_SEE_OTHER);
     }
 
     return $this->render('admin/journey/convert.html.twig', [
@@ -357,13 +355,13 @@ class WebJourneyCrudController extends AbstractCrudController
    * Replaces the description by the code of the test, computed again here: never code posted by the
    * browser. The description stays as the journey's goal, for the AI that repairs.
    */
-  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert_apply', options: ['methods' => ['POST'], 'requirements' => ['runId' => '\d+']])]
+  #[AdminRoute('/{id}/runs/{runId}/convert', name: 'convert_apply', options: ['methods' => ['POST'], 'requirements' => ['runId' => Uuids::PATTERN]])]
   #[IsCsrfTokenValid('journey_convert')]
-  public function applyConversion(AdminContext $adminContext, JourneyScriptConverter $converter, EntityManagerInterface $entityManager, int $runId): Response
+  public function applyConversion(AdminContext $adminContext, JourneyScriptConverter $converter, EntityManagerInterface $entityManager, string $runId): Response
   {
     $journey = $this->journey($adminContext);
     $run = $this->runs->findOfJourney($journey, $runId) ?? throw $this->createNotFoundException();
-    $detail = $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getId()]);
+    $detail = $this->generateUrl('admin_web_journey_detail', ['entityId' => $journey->getUuid()]);
     if (!$journey->isAi()) {
       $this->flash('info', 'journey.convert.flash.already_script', ['name' => (string) $journey->getName()]);
 
@@ -374,7 +372,7 @@ class WebJourneyCrudController extends AbstractCrudController
     } catch (UserMessageException $exception) {
       $this->addFlash('warning', $this->errorMessage($exception));
 
-      return $this->redirect($detail.'#run-'.$run->getId(), Response::HTTP_SEE_OTHER);
+      return $this->redirect($detail.'#run-'.$run->getUuid(), Response::HTTP_SEE_OTHER);
     }
     $selfHeal = $adminContext->getRequest()->request->getBoolean('self_heal');
     $journey->setGoal($journey->getScript())
@@ -443,18 +441,21 @@ class WebJourneyCrudController extends AbstractCrudController
   {
     $journey = $this->getContext()?->getEntity()->getInstance();
     $owner = $this->owner();
-    $connectors = [];
+    $connectors = $uuids = [];
     foreach ($owner !== null ? $this->connectors->listFor($owner, true) : [] as $id => $connector) {
       $connectors[sprintf('%s · %s', $connector['name'], $connector['model'])] = (int) $id;
+      $uuids[(int) $id] = $connector['uuid'];
     }
     // A connector disabled since it was chosen stays visible, so that saving does not drop it silently.
     if ($journey instanceof WebJourney && $journey->getAiConnectorId() !== null && !in_array($journey->getAiConnectorId(), $connectors, true)) {
       $connectors[$this->trans('journey.connector_disabled')] = $journey->getAiConnectorId();
+      $uuids[$journey->getAiConnectorId()] = $this->connectors->listFor($owner)[$journey->getAiConnectorId()]['uuid'] ?? '';
     }
 
     yield ChoiceField::new('aiConnectorId', 'journey.field.connector')
       ->setChoices($connectors)
       ->setFormTypeOptions([
+        'choice_value' => static fn (?int $id): string => $uuids[$id] ?? '',
         'placeholder' => $connectors === [] ? 'journey.connector_none' : 'journey.connector_placeholder',
         'row_attr' => ['data-cs-journey-ai' => ''],
       ])

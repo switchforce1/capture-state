@@ -17,6 +17,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class SourceGroupSnapshotRepository extends ServiceEntityRepository
 {
+    use FindsByUuid;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, SourceGroupSnapshot::class);
@@ -25,16 +27,16 @@ class SourceGroupSnapshotRepository extends ServiceEntityRepository
     /**
      * Captures of a collection to choose a reference from, newest first. Empty ones cannot be compared.
      *
-     * @return list<array{id: int, name: ?string, createdAt: \DateTimeInterface, total: int}>
+     * @return list<array{id: int, uuid: string, name: ?string, createdAt: \DateTimeInterface, total: int}>
      */
     public function listReferences(SourceGroup $sourceGroup, int $limit, ?int $id = null): array
     {
         $query = $this->createQueryBuilder('groupSnapshot')
-            ->select('groupSnapshot.id', 'groupSnapshot.name', 'MIN(snapshot.createdAt) AS createdAt', 'COUNT(snapshot.id) AS total')
+            ->select('groupSnapshot.id', 'groupSnapshot.uuid', 'groupSnapshot.name', 'MIN(snapshot.createdAt) AS createdAt', 'COUNT(snapshot.id) AS total')
             ->join('groupSnapshot.snapshots', 'snapshot')
             ->andWhere('groupSnapshot.sourceGroup = :group')
             ->setParameter('group', $sourceGroup)
-            ->groupBy('groupSnapshot.id', 'groupSnapshot.name')
+            ->groupBy('groupSnapshot.id', 'groupSnapshot.uuid', 'groupSnapshot.name')
             ->orderBy('groupSnapshot.id', 'DESC')
             ->setMaxResults($limit);
         if ($id !== null) {

@@ -1,2 +1,4 @@
 {% extends '@!EasyAdmin/crud/edit.html.twig' %}
 {% use 'admin/crud/_back_link.html.twig' %}
+
+{% block body_id 'ea-edit-' ~ entity.name ~ '-' ~ entity.instance.uuid %}

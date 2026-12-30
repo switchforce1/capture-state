@@ -17,6 +17,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'web_journey_run_history', columns: ['journey_id', 'queued_at'])]
 class WebJourneyRun
 {
+  use HasUuid;
+
   public const STATUS_QUEUED = 'queued';
   public const STATUS_RUNNING = 'running';
   public const STATUS_PASSED = 'passed';
@@ -94,6 +96,7 @@ class WebJourneyRun
     #[ORM\Column(length: 5)]
     private string $locale = 'fr',
   ) {
+    $this->initializeUuid();
     $this->mode = $journey->getMode();
   }
 

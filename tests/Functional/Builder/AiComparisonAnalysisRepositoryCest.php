@@ -19,7 +19,7 @@ final class AiComparisonAnalysisRepositoryCest
     try {
       // Temporary tables shadow the real ones for this connection only.
       $db->executeStatement('CREATE TEMP TABLE app_user (id INT PRIMARY KEY, email TEXT)');
-      $db->executeStatement('CREATE TEMP TABLE ai_comparison_analysis (id SERIAL PRIMARY KEY, comparison_id INT NOT NULL, user_id INT, mode TEXT, provider TEXT, model TEXT, locale TEXT, markdown TEXT NOT NULL, created_at TIMESTAMP NOT NULL)');
+      $db->executeStatement('CREATE TEMP TABLE ai_comparison_analysis (id SERIAL PRIMARY KEY, uuid UUID NOT NULL DEFAULT gen_random_uuid(), comparison_id INT NOT NULL, user_id INT, mode TEXT, provider TEXT, model TEXT, locale TEXT, markdown TEXT NOT NULL, created_at TIMESTAMP NOT NULL)');
       $db->executeStatement("INSERT INTO app_user VALUES (1, 'author@example.test'), (2, 'other@example.test')");
       $author = $this->user(1);
       $other = $this->user(2);

@@ -31,7 +31,7 @@
       <ul class="cs-notification-list">
         {% for notification in notifications %}
           {% set unread_item = notification.read_at is null %}
-          <li class="cs-notification{{ unread_item ? ' is-unread' }}" id="notification-{{ notification.id }}">
+          <li class="cs-notification{{ unread_item ? ' is-unread' }}" id="notification-{{ notification.uuid }}">
             <span class="cs-notifications-dot" aria-hidden="true"></span>
             <div class="cs-notification-body">
               <div class="cs-notification-head">
@@ -47,20 +47,20 @@
               {% endif %}
               <div class="cs-notification-meta">
                 <time datetime="{{ notification.created_at|date('c') }}">{{ notification.created_at|format_datetime('medium', 'short') }}</time>
-                {% if notification.snapshot_id %}<a href="{{ path('admin_snapshot_detail', {entityId: notification.snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
-                {% if notification.group_snapshot_id %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: notification.group_snapshot_id}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
-                {% if notification.comparison_id %}<a href="{{ path('admin_comparison_detail', {entityId: notification.comparison_id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
-                {% if notification.group_comparison_id %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: notification.group_comparison_id}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+                {% if notification.snapshot_uuid %}<a href="{{ path('admin_snapshot_detail', {entityId: notification.snapshot_uuid}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+                {% if notification.group_snapshot_uuid %}<a href="{{ path('admin_source_group_snapshot_detail', {entityId: notification.group_snapshot_uuid}) }}">{{ 'schedule.view_capture'|trans }}</a>{% endif %}
+                {% if notification.comparison_uuid %}<a href="{{ path('admin_comparison_detail', {entityId: notification.comparison_uuid}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
+                {% if notification.group_comparison_uuid %}<a href="{{ path('admin_source_group_comparison_detail', {entityId: notification.group_comparison_uuid}) }}">{{ 'schedule.view_comparison'|trans }}</a>{% endif %}
               </div>
             </div>
             <div class="cs-notification-actions">
-              {% if notification.schedule_id %}
-                <form method="post" action="{{ path('admin_notifications_open', {id: notification.id}) }}">
+              {% if notification.schedule_uuid %}
+                <form method="post" action="{{ path('admin_notifications_open', {id: notification.uuid}) }}">
                   <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
                   <button type="submit" class="btn btn-sm btn-outline-primary">{{ 'notification.open_report'|trans }}</button>
                 </form>
               {% endif %}
-              <form method="post" action="{{ path('admin_notifications_read', {id: notification.id}) }}">
+              <form method="post" action="{{ path('admin_notifications_read', {id: notification.uuid}) }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
                 <input type="hidden" name="read" value="{{ unread_item ? '1' : '0' }}">
                 <input type="hidden" name="filter" value="{{ unread_only ? 'unread' }}">
@@ -70,18 +70,18 @@
                   <span class="visually-hidden">{{ (unread_item ? 'notification.mark_read' : 'notification.mark_unread')|trans }}</span>
                 </button>
               </form>
-              <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-notification-delete-{{ notification.id }}" title="{{ 'notification.delete'|trans }}">
+              <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-notification-delete-{{ notification.uuid }}" title="{{ 'notification.delete'|trans }}">
                 <i class="fa fa-trash" aria-hidden="true"></i><span class="visually-hidden">{{ 'notification.delete'|trans }}</span>
               </button>
             </div>
-            <div class="modal fade" id="cs-notification-delete-{{ notification.id }}" tabindex="-1" aria-labelledby="cs-notification-delete-{{ notification.id }}-title" aria-hidden="true">
+            <div class="modal fade" id="cs-notification-delete-{{ notification.uuid }}" tabindex="-1" aria-labelledby="cs-notification-delete-{{ notification.uuid }}-title" aria-hidden="true">
               <div class="modal-dialog">
-                <form class="modal-content" method="post" action="{{ path('admin_notifications_delete', {id: notification.id}) }}">
+                <form class="modal-content" method="post" action="{{ path('admin_notifications_delete', {id: notification.uuid}) }}">
                   <input type="hidden" name="_token" value="{{ csrf_token('notification_' ~ notification.id) }}">
                   <input type="hidden" name="filter" value="{{ unread_only ? 'unread' }}">
                   <input type="hidden" name="page" value="{{ page }}">
                   <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="cs-notification-delete-{{ notification.id }}-title">{{ 'notification.delete_title'|trans }}</h2>
+                    <h2 class="modal-title fs-5" id="cs-notification-delete-{{ notification.uuid }}-title">{{ 'notification.delete_title'|trans }}</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
                   </div>
                   <div class="modal-body"><p class="mb-0">{{ 'notification.delete_text'|trans }}</p></div>

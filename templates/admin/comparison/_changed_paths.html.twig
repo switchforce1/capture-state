@@ -26,7 +26,7 @@
 
     <div class="modal fade" id="cs-ignore-path" tabindex="-1" aria-labelledby="cs-ignore-path-title" aria-hidden="true">
       <div class="modal-dialog">
-        <form class="modal-content" method="post" action="{{ path('admin_comparison_ignore_path', {id: comparison.id}) }}">
+        <form class="modal-content" method="post" action="{{ path('admin_comparison_ignore_path', {id: comparison.uuid}) }}">
           <input type="hidden" name="_token" value="{{ csrf_token('comparison_ignore_' ~ comparison.id) }}">
           <div class="modal-header">
             <h2 class="modal-title fs-5" id="cs-ignore-path-title">{{ 'comparison_rules.ignore_title'|trans }}</h2>

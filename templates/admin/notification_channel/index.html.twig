@@ -4,7 +4,7 @@
 
 {% macro fields(channel, types, digests, connectors) %}
   {% set editing = channel is not null %}
-  {% set prefix = editing ? 'cs-channel-' ~ channel.id : 'cs-channel-new' %}
+  {% set prefix = editing ? 'cs-channel-' ~ channel.uuid : 'cs-channel-new' %}
   <div>
     <label class="form-label" for="{{ prefix }}-name">{{ 'channel.name'|trans }}</label>
     <input id="{{ prefix }}-name" class="form-control" type="text" name="name" required maxlength="100" value="{{ editing ? channel.name }}" placeholder="{{ 'channel.name_placeholder'|trans }}">
@@ -37,7 +37,7 @@
     <select id="{{ prefix }}-ai" class="form-select" name="ai_connector">
       <option value="">{{ 'channel.digest_ai_none'|trans }}</option>
       {% for id, connector in connectors %}
-        <option value="{{ id }}"{{ editing and channel.digest_ai_connector_id == id ? ' selected' }}>{{ connector.name }} · {{ connector.model }}</option>
+        <option value="{{ connector.uuid }}"{{ editing and channel.digest_ai_connector_id == id ? ' selected' }}>{{ connector.name }} · {{ connector.model }}</option>
       {% endfor %}
     </select>
     <div class="form-text">{{ 'channel.digest_ai_help'|trans }}</div>
@@ -66,7 +66,7 @@
     {% if edit %}
       <section class="cs-api-token-section" aria-labelledby="cs-channel-edit-title">
         <h2 class="h5" id="cs-channel-edit-title">{{ 'channel.edit_title'|trans({name: edit.name}) }}</h2>
-        <form method="post" action="{{ path('admin_notification_channels_update', {id: edit.id}) }}" class="cs-channel-form">
+        <form method="post" action="{{ path('admin_notification_channels_update', {id: edit.uuid}) }}" class="cs-channel-form">
           <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
           {{ _self.fields(edit, types, digests, connectors) }}
           <div class="cs-channel-submit">
@@ -111,7 +111,7 @@
             </thead>
             <tbody>
               {% for channel in channels %}
-                <tr id="channel-{{ channel.id }}"{{ secret and secret.id == channel.id ? ' class="is-new"' }}>
+                <tr id="channel-{{ channel.uuid }}"{{ secret and secret.id == channel.id ? ' class="is-new"' }}>
                   <td>
                     {{ channel.name }}
                     {% if not channel.enabled %}<span class="badge badge-secondary">{{ 'channel.disabled'|trans }}</span>{% endif %}
@@ -125,21 +125,21 @@
                   </td>
                   <td class="cs-channel-actions-cell">
                     <div class="cs-channel-actions">
-                    <form method="post" action="{{ path('admin_notification_channels_test', {id: channel.id}) }}">
+                    <form method="post" action="{{ path('admin_notification_channels_test', {id: channel.uuid}) }}">
                       <input type="hidden" name="_token" value="{{ csrf_token('notification_channels') }}">
                       <button type="submit" class="btn btn-sm btn-link"><i class="fa fa-paper-plane" aria-hidden="true"></i> {{ 'channel.test'|trans }}</button>
                     </form>
-                    <a class="btn btn-sm btn-link" href="{{ path('admin_notification_channels_index', {edit: channel.id}) }}"><i class="fa fa-pen" aria-hidden="true"></i> {{ 'channel.edit'|trans }}</a>
+                    <a class="btn btn-sm btn-link" href="{{ path('admin_notification_channels_index', {edit: channel.uuid}) }}"><i class="fa fa-pen" aria-hidden="true"></i> {{ 'channel.edit'|trans }}</a>
                     {% if channel.type == 'webhook' %}
-                      <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#cs-channel-secret-{{ channel.id }}"><i class="fa fa-key" aria-hidden="true"></i> {{ 'channel.new_secret'|trans }}</button>
+                      <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#cs-channel-secret-{{ channel.uuid }}"><i class="fa fa-key" aria-hidden="true"></i> {{ 'channel.new_secret'|trans }}</button>
                     {% endif %}
-                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-channel-delete-{{ channel.id }}"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'channel.delete'|trans }}</button>
+                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-channel-delete-{{ channel.uuid }}"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'channel.delete'|trans }}</button>
                     </div>
                     {# The modals stay outside the row of buttons. #}
                     {% if channel.type == 'webhook' %}
-                      {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-secret-' ~ channel.id, action: path('admin_notification_channels_secret', {id: channel.id}), title: 'channel.new_secret_title'|trans({name: channel.name}), text: 'channel.new_secret_text'|trans, button: 'channel.new_secret'|trans, danger: false} %}
+                      {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-secret-' ~ channel.uuid, action: path('admin_notification_channels_secret', {id: channel.uuid}), title: 'channel.new_secret_title'|trans({name: channel.name}), text: 'channel.new_secret_text'|trans, button: 'channel.new_secret'|trans, danger: false} %}
                     {% endif %}
-                    {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-delete-' ~ channel.id, action: path('admin_notification_channels_delete', {id: channel.id}), title: 'channel.delete_title'|trans({name: channel.name}), text: 'channel.delete_text'|trans, button: 'channel.delete'|trans, danger: true} %}
+                    {% include 'admin/notification_channel/_confirm.html.twig' with {id: 'cs-channel-delete-' ~ channel.uuid, action: path('admin_notification_channels_delete', {id: channel.uuid}), title: 'channel.delete_title'|trans({name: channel.name}), text: 'channel.delete_text'|trans, button: 'channel.delete'|trans, danger: true} %}
                   </td>
                 </tr>
               {% endfor %}

@@ -17,6 +17,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'scenario_run_history', columns: ['scenario_id', 'queued_at'])]
 class ScenarioRun
 {
+  use HasUuid;
+
   public const STATUS_QUEUED = 'queued';
   public const STATUS_RUNNING = 'running';
   public const STATUS_PASSED = 'passed';
@@ -77,6 +79,7 @@ class ScenarioRun
     #[ORM\Column(length: 5)]
     private string $locale = 'fr',
   ) {
+    $this->initializeUuid();
     $this->sharedSession = $scenario->isSharedSession();
     $this->onFailure = $scenario->getOnFailure();
   }

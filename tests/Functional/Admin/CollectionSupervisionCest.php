@@ -119,19 +119,19 @@ final class CollectionSupervisionCest
   {
     $client = $this->login('administrator');
     foreach (['private', 'shared'] as $name) {
-      $id = $this->groups[$name]->getId();
+      $id = $this->groups[$name]->getUuid();
       $page = $this->get($client, "/admin/source-group/$id");
       Assert::assertStringContainsString("$this->marker-$name-source", $page->text(), 'Private, and even a source kept to its owner.');
       Assert::assertCount(0, $page->filter('a[href*="/source-group/'.$id.'/edit"]'));
-      $this->get($client, '/admin/source/'.$this->sources[$name]->getId());
-      $this->get($client, '/admin/snapshot/'.$this->snapshots[$name.'1']->getId());
+      $this->get($client, '/admin/source/'.$this->sources[$name]->getUuid());
+      $this->get($client, '/admin/snapshot/'.$this->snapshots[$name.'1']->getUuid());
 
       // A real form, saved: refused, whatever the page offers.
       $form = $client->request('GET', self::BASE_URL."/admin/source-group/$id/edit")->filter('form[name="SourceGroup"]');
       if ($form->count() > 0) {
         $client->submit($form->form(), ['SourceGroup[name]' => "$this->marker-changed"]);
       }
-      Assert::assertSame("$this->marker-$name", $this->connection->fetchOne('SELECT name FROM source_group WHERE id = ?', [$id]));
+      Assert::assertSame("$this->marker-$name", $this->connection->fetchOne('SELECT name FROM source_group WHERE uuid = ?', [$id]));
     }
 
     $administrator = $this->users['administrator'];
@@ -152,7 +152,7 @@ final class CollectionSupervisionCest
   public function theyRunEveryActionButNoChange(FunctionalTester $I): void
   {
     $client = $this->login('administrator');
-    $source = (int) $this->sources['private']->getId();
+    $source = $this->sources['private']->getUuid();
     $page = $this->get($client, "/admin/source/$source");
     $token = $page->filter('form[action*="/test-endpoint"] input[name="_token"]')->first()->attr('value');
     $post = function (string $path) use ($client, $token): string {
@@ -165,47 +165,48 @@ final class CollectionSupervisionCest
       Assert::assertSame(200, $client->getResponse()->getStatusCode(), $path);
     }
     // Run now, on a schedule of someone else.
-    $schedule = (int) $this->connection->fetchOne('SELECT id FROM capture_schedule WHERE source_id = ?', [$source]);
+    [$scheduleId, $schedule] = $this->connection->fetchNumeric('SELECT id, uuid FROM capture_schedule WHERE source_id = ?', [$this->sources['private']->getId()]);
     Assert::assertGreaterThan(0, $this->get($client, "/admin/capture-schedule/$schedule")->filter('[action*="/run-now"], [formaction*="/run-now"]')->count());
     $post("/admin/capture-schedule/$schedule/run-now");
-    Assert::assertSame(1, $this->count('capture_schedule_run', 'schedule_id', $schedule));
+    Assert::assertSame(1, $this->count('capture_schedule_run', 'schedule_id', $scheduleId));
     // A new calculation of a comparison.
-    $comparison = (int) $this->connection->fetchOne('SELECT id FROM comparison WHERE source_id = ?', [$source]);
-    $this->connection->update('comparison', ['ignored_differences' => 7], ['id' => $comparison]);
+    $comparison = $this->connection->fetchOne('SELECT uuid FROM comparison WHERE source_id = ?', [$this->sources['private']->getId()]);
+    $this->connection->update('comparison', ['ignored_differences' => 7], ['uuid' => $comparison]);
     $post("/admin/comparison/$comparison/refresh-data");
-    Assert::assertSame(0, (int) $this->connection->fetchOne('SELECT ignored_differences FROM comparison WHERE id = ?', [$comparison]));
+    Assert::assertSame(0, (int) $this->connection->fetchOne('SELECT ignored_differences FROM comparison WHERE uuid = ?', [$comparison]));
     // A copy is a new source; the source itself stays as it is.
     $post("/admin/source/$source/duplicate");
     Assert::assertSame(2, $this->count('source', 'source_group_id', (int) $this->groups['private']->getId()));
     $edit = $client->request('GET', self::BASE_URL."/admin/source/$source/edit")->filter('form[name="Source"]')->form();
     $page = $client->submit($edit, ['Source[label]' => "$this->marker-changed"]);
     Assert::assertStringContainsString('mais pas le modifier', $page->text());
-    Assert::assertSame("$this->marker-private-source", $this->connection->fetchOne('SELECT label FROM source WHERE id = ?', [$source]));
+    Assert::assertSame("$this->marker-private-source", $this->connection->fetchOne('SELECT label FROM source WHERE uuid = ?', [$source]));
     // A capture goes, alone.
-    $capture = (int) $this->snapshots['shared2']->getId();
+    $capture = $this->snapshots['shared2']->getUuid();
     $token = $this->get($client, "/admin/snapshot/$capture")->filter('input[name="token"]')->first()->attr('value');
     $client->request('POST', self::BASE_URL."/admin/snapshot/$capture/delete", ['token' => $token]);
-    Assert::assertSame(0, $this->count('snapshot', 'id', $capture));
+    Assert::assertSame(0, $this->count('snapshot', 'uuid', $capture));
   }
 
   public function theyDeleteAnyCollectionWithAllItHolds(FunctionalTester $I): void
   {
     $id = (int) $this->groups['private']->getId();
+    $uuid = $this->groups['private']->getUuid();
     // Nobody else reaches it.
     $stranger = $this->login('stranger');
-    $stranger->request('GET', self::BASE_URL."/admin/source-group/$id");
+    $stranger->request('GET', self::BASE_URL."/admin/source-group/$uuid");
     Assert::assertGreaterThanOrEqual(400, $stranger->getResponse()->getStatusCode());
 
     $client = $this->login('administrator');
-    $page = $this->get($client, "/admin/source-group/$id");
+    $page = $this->get($client, "/admin/source-group/$uuid");
     Assert::assertStringContainsString('Supprimer définitivement la collection « '."$this->marker-private", html_entity_decode($page->html(), ENT_QUOTES | ENT_HTML5));
     $token = $page->filter('input[name="token"]')->first()->attr('value');
     // The address the button posts to.
     $delete = (string) $page->filter('[data-action-confirmation-message]')->first()->attr('formaction');
-    Assert::assertStringEndsWith("/admin/source-group/$id/delete", (string) parse_url($delete, PHP_URL_PATH));
-    $client->request('POST', self::BASE_URL."/admin/source-group/$id/delete", ['token' => 'wrong']);
+    Assert::assertStringEndsWith("/admin/source-group/$uuid/delete", (string) parse_url($delete, PHP_URL_PATH));
+    $client->request('POST', self::BASE_URL."/admin/source-group/$uuid/delete", ['token' => 'wrong']);
     Assert::assertSame(1, $this->count('source_group', 'id', $id));
-    $client->request('POST', self::BASE_URL."/admin/source-group/$id/delete", ['token' => $token]);
+    $client->request('POST', self::BASE_URL."/admin/source-group/$uuid/delete", ['token' => $token]);
     Assert::assertSame(200, $client->getResponse()->getStatusCode());
 
     Assert::assertSame(0, $this->count('source_group', 'id', $id));
@@ -222,7 +223,7 @@ final class CollectionSupervisionCest
     Assert::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'collection.deleted' AND subject_id = ? AND actor_id = ?", [$id, $this->users['administrator']->getId()]));
   }
 
-  private function count(string $table, string $column, int $id): int
+  private function count(string $table, string $column, int|string $id): int
   {
     return (int) $this->connection->fetchOne("SELECT COUNT(*) FROM $table WHERE $column = ?", [$id]);
   }

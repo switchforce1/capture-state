@@ -1,6 +1,6 @@
 {# History of the AI analyses of a comparison, newest first.
    Parameters: comparison, history (AiComparisonAnalysisRepository::listFor),
-   openAnalysis (id of the analysis to unfold, 0 for the latest),
+   openAnalysis (UUID of the analysis to unfold, empty for the latest),
    returnMode (the page to come back to after a deletion: diff, captures,
    detail, or null for the history page). The whole history and each analysis
    fold and unfold. #}
@@ -27,12 +27,12 @@
   {% if history is empty %}
     <p class="text-body-secondary">{{ 'ai.history_empty'|trans }}</p>
   {% else %}
-    {% set open_id = openAnalysis ?: history|first.id %}
+    {% set open_id = openAnalysis ?: history|first.uuid %}
     <ol class="cs-ai-history-list">
       {% for analysis in history %}
         {% set mine = analysis.user_id is not null and analysis.user_id == app.user.id %}
         <li class="cs-ai-history-item">
-          <details {{ analysis.id == open_id ? 'open' }} id="analysis-{{ analysis.id }}">
+          <details {{ analysis.uuid == open_id ? 'open' }} id="analysis-{{ analysis.uuid }}">
             <summary>
               <span class="cs-ai-history-when">{{ analysis.created_at|format_datetime('medium', 'short') }}</span>
               {% if loop.first %}<span class="badge text-bg-primary">{{ 'ai.history_latest'|trans }}</span>{% endif %}
@@ -61,17 +61,17 @@
               <pre class="cs-ai-history-markdown" data-cs-ai-panel="source" hidden>{{ analysis.markdown }}</pre>
               {% if mine %}
                 <div class="cs-ai-history-actions">
-                  <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#ai-delete-{{ analysis.id }}">
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#ai-delete-{{ analysis.uuid }}">
                     <i class="fa fa-trash" aria-hidden="true"></i> {{ 'ai.history_delete'|trans }}
                   </button>
                 </div>
-                <div class="modal fade" id="ai-delete-{{ analysis.id }}" tabindex="-1" aria-labelledby="ai-delete-{{ analysis.id }}-title" aria-hidden="true">
+                <div class="modal fade" id="ai-delete-{{ analysis.uuid }}" tabindex="-1" aria-labelledby="ai-delete-{{ analysis.uuid }}-title" aria-hidden="true">
                   <div class="modal-dialog">
-                    <form class="modal-content" method="post" action="{{ path('admin_comparison_ai_history_delete', {id: comparison.id, analysis: analysis.id}) }}">
+                    <form class="modal-content" method="post" action="{{ path('admin_comparison_ai_history_delete', {id: comparison.uuid, analysis: analysis.uuid}) }}">
                       <input type="hidden" name="_token" value="{{ csrf_token('ai_analysis_delete_' ~ analysis.id) }}">
                       {% if returnMode %}<input type="hidden" name="return_mode" value="{{ returnMode }}">{% endif %}
                       <div class="modal-header">
-                        <h2 class="modal-title fs-5" id="ai-delete-{{ analysis.id }}-title">{{ 'ai.history_delete_title'|trans }}</h2>
+                        <h2 class="modal-title fs-5" id="ai-delete-{{ analysis.uuid }}-title">{{ 'ai.history_delete_title'|trans }}</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
                       </div>
                       <div class="modal-body">

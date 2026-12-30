@@ -6,6 +6,8 @@ namespace App\Controller\Admin;
 
 use App\Ai\ConnectorVault;
 use App\Entity\User;
+use App\Identifier\MapUuid;
+use App\Identifier\Uuids;
 use App\Notification\Channel\ChannelMessageFactory;
 use App\Notification\Channel\ChannelSender;
 use App\Notification\Channel\ChannelTarget;
@@ -37,6 +39,7 @@ final class NotificationChannelController extends AbstractController
     private readonly Channels $channels,
     private readonly ConnectorVault $vault,
     private readonly AiConnectorRepository $connectors,
+    private readonly Uuids $uuids,
   ) {
   }
 
@@ -46,7 +49,7 @@ final class NotificationChannelController extends AbstractController
     // Shown once: the session forgets it as soon as the page is rendered.
     $secret = $request->getSession()->remove(self::SECRET);
     $channels = $this->channels->listFor($user->getId());
-    $edit = $channels[self::id($request->query->getString('edit'))] ?? null;
+    $edit = $channels[$this->uuids->id('notification_channel', $request->query->getString('edit'))] ?? null;
 
     return $this->render('admin/notification_channel/index.html.twig', [
       'channels' => $channels,
@@ -93,11 +96,11 @@ final class NotificationChannelController extends AbstractController
     }
     $this->flash('success', 'channel.created', ['name' => $input['name']]);
 
-    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$id], Response::HTTP_SEE_OTHER);
+    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$this->uuids->uuid('notification_channel', $id)], Response::HTTP_SEE_OTHER);
   }
 
-  #[AdminRoute('/{id}/update', name: 'update', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function update(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/update', name: 'update', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function update(Request $request, #[CurrentUser] User $user, #[MapUuid('notification_channel')] int $id): Response
   {
     $this->checkToken($request);
     $channel = $this->channels->findSealed($user->getId(), $id) ?? throw $this->createNotFoundException();
@@ -107,7 +110,7 @@ final class NotificationChannelController extends AbstractController
     if ($error !== null) {
       $this->flash('danger', $error);
 
-      return $this->redirectToRoute('admin_notification_channels_index', ['edit' => $id], Response::HTTP_SEE_OTHER);
+      return $this->redirectToRoute('admin_notification_channels_index', ['edit' => $channel['uuid']], Response::HTTP_SEE_OTHER);
     }
     $this->channels->update(
       $user->getId(),
@@ -121,15 +124,15 @@ final class NotificationChannelController extends AbstractController
     );
     $this->flash('success', 'channel.updated', ['name' => $input['name']]);
 
-    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$id], Response::HTTP_SEE_OTHER);
+    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$request->attributes->get('id')], Response::HTTP_SEE_OTHER);
   }
 
   /** Sends a test message now, so that the user sees at once whether the channel works. */
-  #[AdminRoute('/{id}/test', name: 'test', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
+  #[AdminRoute('/{id}/test', name: 'test', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
   public function test(
     Request $request,
     #[CurrentUser] User $user,
-    int $id,
+    #[MapUuid('notification_channel')] int $id,
     ChannelSender $sender,
     ChannelMessageFactory $messages,
     ClockInterface $clock,
@@ -151,12 +154,12 @@ final class NotificationChannelController extends AbstractController
       }
     }
 
-    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$id], Response::HTTP_SEE_OTHER);
+    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$request->attributes->get('id')], Response::HTTP_SEE_OTHER);
   }
 
   /** A new signing secret for a webhook: the former one stops being valid at once. */
-  #[AdminRoute('/{id}/secret', name: 'secret', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function secret(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/secret', name: 'secret', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function secret(Request $request, #[CurrentUser] User $user, #[MapUuid('notification_channel')] int $id): Response
   {
     $this->checkToken($request);
     $channel = $this->channels->findSealed($user->getId(), $id) ?? throw $this->createNotFoundException();
@@ -166,11 +169,11 @@ final class NotificationChannelController extends AbstractController
     }
     $request->getSession()->set(self::SECRET, ['id' => $id, 'name' => (string) $channel['name'], 'secret' => $secret]);
 
-    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$id], Response::HTTP_SEE_OTHER);
+    return $this->redirectToRoute('admin_notification_channels_index', ['_fragment' => 'channel-'.$request->attributes->get('id')], Response::HTTP_SEE_OTHER);
   }
 
-  #[AdminRoute('/{id}/delete', name: 'delete', options: ['methods' => ['POST'], 'requirements' => ['id' => '\d+']])]
-  public function delete(Request $request, #[CurrentUser] User $user, int $id): Response
+  #[AdminRoute('/{id}/delete', name: 'delete', options: ['methods' => ['POST'], 'requirements' => ['id' => Uuids::PATTERN]])]
+  public function delete(Request $request, #[CurrentUser] User $user, #[MapUuid('notification_channel')] int $id): Response
   {
     $this->checkToken($request);
     if (!$this->channels->delete($user->getId(), $id)) {
@@ -188,8 +191,8 @@ final class NotificationChannelController extends AbstractController
   {
     $type ??= $request->request->getString('type');
     $digest = $request->request->getString('digest', Channels::DIGEST_NONE);
-    // Empty for "no synthesis": getInt() would refuse it.
-    $connector = self::id($request->request->getString('ai_connector'));
+    // Empty for "no synthesis".
+    $connector = $this->uuids->id('ai_connector', $request->request->getString('ai_connector'));
     $input = [
       'name' => trim($request->request->getString('name')),
       'type' => $type,
@@ -205,12 +208,6 @@ final class NotificationChannelController extends AbstractController
     }
 
     return $input;
-  }
-
-  /** A positive id given as text, or null. */
-  private static function id(string $value): ?int
-  {
-    return ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
   }
 
   private function checkToken(Request $request): void

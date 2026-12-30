@@ -12,6 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'capture_schedule_run_history', columns: ['schedule_id', 'queued_at'])]
 class CaptureScheduleRun
 {
+  use HasUuid;
   use ReadsVisibleOnly;
 
   #[ORM\Id]
@@ -86,6 +87,7 @@ class CaptureScheduleRun
     #[ORM\Column]
     private \DateTimeImmutable $queuedAt,
   ) {
+    $this->initializeUuid();
   }
 
   public function start(\DateTimeImmutable $at): void

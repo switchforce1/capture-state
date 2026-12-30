@@ -38,6 +38,6 @@ final class GithubActionCest
     $process->run();
 
     $I->assertTrue($process->isSuccessful(), $process->getOutput().$process->getErrorOutput());
-    $I->assertStringContainsString('# pass 5', $process->getOutput());
+    $I->assertStringContainsString('# pass 6', $process->getOutput());
   }
 }

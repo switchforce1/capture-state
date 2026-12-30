@@ -27,7 +27,7 @@ final class AiComparisonAnalysisRepository
   }
 
   /**
-   * @return list<array{id: int, user_id: int|null, author: string|null, mode: string|null, provider: string|null,
+   * @return list<array{id: int, uuid: string, user_id: int|null, author: string|null, mode: string|null, provider: string|null,
    *   model: string|null, locale: string|null, markdown: string, created_at: string}>
    */
   public function listFor(Comparison $comparison): array
@@ -38,7 +38,7 @@ final class AiComparisonAnalysisRepository
 
       return $row;
     }, $this->db->fetchAllAssociative(
-      'SELECT a.id, a.user_id, u.email AS author, a.mode, a.provider, a.model, a.locale, a.markdown, a.created_at
+      'SELECT a.id, a.uuid, a.user_id, u.email AS author, a.mode, a.provider, a.model, a.locale, a.markdown, a.created_at
        FROM ai_comparison_analysis a LEFT JOIN app_user u ON u.id = a.user_id
        WHERE a.comparison_id = ? ORDER BY a.created_at DESC, a.id DESC',
       [$comparison->getId()],

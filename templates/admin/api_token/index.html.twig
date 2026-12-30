@@ -59,7 +59,7 @@
             </thead>
             <tbody>
               {% for token in tokens %}
-                <tr id="api-token-{{ token.id }}"{{ created and created.id == token.id ? ' class="is-new"' }}>
+                <tr id="api-token-{{ token.uuid }}"{{ created and created.id == token.id ? ' class="is-new"' }}>
                   <td>{{ token.name }}</td>
                   <td><code>{{ token.token_hint }}…</code></td>
                   <td><time datetime="{{ token.created_at|date('c') }}">{{ token.created_at|format_datetime('medium', 'short') }}</time></td>
@@ -71,15 +71,15 @@
                     {% if token.last_used_at %}<time datetime="{{ token.last_used_at|date('c') }}">{{ token.last_used_at|format_datetime('medium', 'short') }}</time>{% else %}{{ 'api_token.never_used'|trans }}{% endif %}
                   </td>
                   <td class="text-end">
-                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-api-token-revoke-{{ token.id }}">
+                    <button type="button" class="btn btn-sm btn-link text-danger" data-bs-toggle="modal" data-bs-target="#cs-api-token-revoke-{{ token.uuid }}">
                       <i class="fa fa-ban" aria-hidden="true"></i> {{ 'api_token.revoke'|trans }}
                     </button>
-                    <div class="modal fade text-start" id="cs-api-token-revoke-{{ token.id }}" tabindex="-1" aria-labelledby="cs-api-token-revoke-{{ token.id }}-title" aria-hidden="true">
+                    <div class="modal fade text-start" id="cs-api-token-revoke-{{ token.uuid }}" tabindex="-1" aria-labelledby="cs-api-token-revoke-{{ token.uuid }}-title" aria-hidden="true">
                       <div class="modal-dialog">
-                        <form class="modal-content" method="post" action="{{ path('admin_api_tokens_revoke', {id: token.id}) }}">
+                        <form class="modal-content" method="post" action="{{ path('admin_api_tokens_revoke', {id: token.uuid}) }}">
                           <input type="hidden" name="_token" value="{{ csrf_token('api_tokens') }}">
                           <div class="modal-header">
-                            <h2 class="modal-title fs-5" id="cs-api-token-revoke-{{ token.id }}-title">{{ 'api_token.revoke_title'|trans({name: token.name}) }}</h2>
+                            <h2 class="modal-title fs-5" id="cs-api-token-revoke-{{ token.uuid }}-title">{{ 'api_token.revoke_title'|trans({name: token.name}) }}</h2>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ 'common.close'|trans }}"></button>
                           </div>
                           <div class="modal-body"><p class="mb-0">{{ 'api_token.revoke_text'|trans }}</p></div>

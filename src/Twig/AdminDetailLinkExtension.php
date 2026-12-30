@@ -37,8 +37,7 @@ final class AdminDetailLinkExtension extends AbstractExtension
 
     $metadata = $this->entityManager->getClassMetadata($entity::class);
     $controller = $this->controllers->findCrudControllerByEntity($metadata->getName());
-    $identifier = $metadata->getIdentifierValues($entity);
-    if ($controller === null || count($identifier) !== 1) {
+    if ($controller === null || !method_exists($entity, 'getUuid')) {
       return null;
     }
 
@@ -46,7 +45,7 @@ final class AdminDetailLinkExtension extends AbstractExtension
       ->unsetAll()
       ->setController($controller)
       ->setAction(Action::DETAIL)
-      ->setEntityId(current($identifier))
+      ->setEntityId($entity->getUuid())
       ->generateUrl();
   }
 }

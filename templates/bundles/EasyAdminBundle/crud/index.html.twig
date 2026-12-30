@@ -50,3 +50,19 @@
 {% block datagrid %}
   <div class="cs-grid" data-cs-grid tabindex="-1">{{ parent() }}</div>
 {% endblock datagrid %}
+
+{# The rows of EasyAdmin carry the primary key, for the scripts and the batch actions: the UUID instead. #}
+{% block table_body_row %}
+  {%- set row %}{{ parent() }}{% endset -%}
+  {%- if entity.isAccessible -%}
+    {%- set id = entity.primaryKeyValueAsString -%}
+    {%- set uuid = entity.instance.uuid -%}
+    {{- row|replace({
+      ('<tr data-id="' ~ id ~ '"'): '<tr data-id="' ~ uuid ~ '"',
+      ('id="form-batch-checkbox-' ~ loop.index0 ~ '" value="' ~ id ~ '"'): 'id="form-batch-checkbox-' ~ loop.index0 ~ '" value="' ~ uuid ~ '"',
+      ('data-action-entity-id="' ~ id ~ '"'): 'data-action-entity-id="' ~ uuid ~ '"',
+    })|raw -}}
+  {%- else -%}
+    {{- row -}}
+  {%- endif -%}
+{% endblock table_body_row %}
